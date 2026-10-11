@@ -1,0 +1,57 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+build/
+dist/
+
+# Node
+node_modules/
+.next/
+out/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Real data (recordings and audio stay outside the repo)
+*.cast
+*.rec
+*.session
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+data/raw/
+data/private/
+# ...except fake or scrubbed samples
+!data/samples/**/*.cast
+!data/samples/**/*.rec
+
+# Model weights and local databases
+*.safetensors
+*.gguf
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.db
+*.sqlite
+*.sqlite3
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.log
