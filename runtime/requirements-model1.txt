@@ -1,0 +1,4 @@
+# Model 1 (Qwen2.5-7B-Instruct): --backend vllm. Separate env from Model 0;
+# vllm pins its own torch.
+-r requirements.txt
+vllm

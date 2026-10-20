@@ -1,0 +1,8 @@
+# Model 0 (Phi-4 LoRA): --backend unsloth / hf
+-r requirements.txt
+torch
+transformers==4.56.2
+peft
+accelerate
+bitsandbytes
+unsloth
