@@ -1,0 +1,21 @@
+{"version": 2, "width": 80, "height": 24, "timestamp": 1760000000, "env": {"SHELL": "/bin/bash", "TERM": "xterm-256color"}}
+[0.1, "o", "Welcome to the fake lab machine\r\n"]
+[0.2, "o", "student@lab:~$ "]
+[1.0, "o", "l"]
+[1.05, "o", "s"]
+[1.1, "o", "\r\n"]
+[1.2, "o", "\u001b[01;34mnotes\u001b[0m  setup.sh\r\n"]
+[1.25, "o", "student@lab:~$ "]
+this line is broken
+[2.0, "o", "cat setup.sh\r\n"]
+[2.1, "o", "#!/bin/sh\r\necho hello\r\n"]
+[2.5, "r", "100x30"]
+[2.6, "o", "student@lab:~$ "]
+[3.0, "o", "false\r\n"]
+[3.1, "o", "student@lab:~$ "]
+[3.5, "o", "vim notes\r\n"]
+[3.6, "o", "\u001b[?1049h\u001b[Hnotes in vim\u001b[?1049l"]
+[4.0, "o", "student@lab:~$ "]
+[4.5, "o", "exit\r\n"]
+[4.6, "o", "logout\r\n"]
+[5.0, "o"
