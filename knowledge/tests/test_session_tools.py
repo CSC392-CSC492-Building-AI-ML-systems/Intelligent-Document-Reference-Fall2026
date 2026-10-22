@@ -1,7 +1,7 @@
 """Acceptance tests for the AutoDocs MCP tools (KAN-18), run on the mock sessions.
 
-The tools don't exist yet. Each test is marked with the story that builds it
-and is expected to fail until then; remove the mark when the story lands.
+Tests for tools that don't exist yet are marked with the story that builds
+them and are expected to fail until then; remove the mark when the story lands.
 The interface they pin down:
 
     tools = SessionTools(load_sessions())
@@ -21,7 +21,6 @@ import pytest
 from sessions.mock import load_answer_key, load_sessions
 
 KEY = load_answer_key()
-KAN_90 = pytest.mark.xfail(reason="search_events and how_did_i_fix land in KAN-90", strict=True)
 KAN_91 = pytest.mark.xfail(reason="get_file_history lands in KAN-91", strict=True)
 KAN_92 = pytest.mark.xfail(reason="generate_runbook lands in KAN-92", strict=True)
 
@@ -32,7 +31,6 @@ def tools():
     return SessionTools(load_sessions())
 
 
-@KAN_90
 @pytest.mark.parametrize("case", KEY["search_events"], ids=lambda c: c["query"])
 def test_search_events_finds_the_event(case):
     hits = tools().search_events(case["query"], k=3)
@@ -40,7 +38,6 @@ def test_search_events_finds_the_event(case):
     assert all(h.citation and h.excerpt for h in hits)
 
 
-@KAN_90
 def test_search_events_filters_by_session_and_tag():
     hits = tools().search_events("restart nginx", session_id="s_2026-09-14_nginx")
     assert hits and all(h.metadata["session_id"] == "s_2026-09-14_nginx" for h in hits)
@@ -48,7 +45,6 @@ def test_search_events_filters_by_session_and_tag():
     assert hits and all("mistake" in h.metadata["tags"] for h in hits)
 
 
-@KAN_90
 @pytest.mark.parametrize("case", KEY["how_did_i_fix"], ids=lambda c: c["mistake"])
 def test_how_did_i_fix_returns_the_fix(case):
     fix = tools().how_did_i_fix(case["error"], command=case.get("command"))
@@ -58,13 +54,11 @@ def test_how_did_i_fix_returns_the_fix(case):
     assert fix.success.record_id == case["success"]
 
 
-@KAN_90
 @pytest.mark.parametrize("error", KEY["how_did_i_fix_none"])
 def test_how_did_i_fix_returns_none_when_never_fixed(error):
     assert tools().how_did_i_fix(error) is None
 
 
-@KAN_90
 def test_search_never_returns_the_secret_event():
     secret = KEY["secret"]
     hits = tools().search_events("ALTER ROLE app PASSWORD", k=50)
