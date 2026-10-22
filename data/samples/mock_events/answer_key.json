@@ -1,0 +1,75 @@
+{
+  "search_events": [
+    {"query": "nginx cannot load certificate", "top3_includes": "evt_nginx_04"},
+    {"query": "error.log permission denied", "top3_includes": "evt_nginx_09"},
+    {"query": "no matching distribution for torch", "top3_includes": "evt_py_05"},
+    {"query": "peer authentication failed", "top3_includes": "evt_pg_07"},
+    {"query": "docusaurus broken links", "top3_includes": "evt_build_05"},
+    {"query": "pg_hba.conf scram-sha-256", "top3_includes": "evt_pg_08"}
+  ],
+  "how_did_i_fix": [
+    {
+      "error": "Job for nginx.service failed because the control process exited with error code.",
+      "command": "sudo systemctl restart nginx",
+      "mistake": "evt_nginx_08",
+      "steps": ["evt_nginx_09", "evt_nginx_10"],
+      "success": "evt_nginx_11"
+    },
+    {
+      "error": "cannot load certificate \"/etc/ssl/certs/exmaple.crt\"",
+      "mistake": "evt_nginx_04",
+      "steps": ["evt_nginx_05", "evt_nginx_06"],
+      "success": "evt_nginx_07"
+    },
+    {
+      "error": "The virtual environment was not created successfully",
+      "mistake": "evt_py_01",
+      "steps": ["evt_py_02"],
+      "success": "evt_py_03"
+    },
+    {
+      "error": "No matching distribution found for torch==2.4.1+cpu",
+      "mistake": "evt_py_05",
+      "steps": [],
+      "success": "evt_py_06"
+    },
+    {
+      "error": "FATAL:  database \"appdb\" does not exist",
+      "mistake": "evt_pg_04",
+      "steps": ["evt_pg_05"],
+      "success": "evt_pg_06"
+    },
+    {
+      "error": "Peer authentication failed for user \"app\"",
+      "mistake": "evt_pg_07",
+      "steps": ["evt_pg_08", "evt_pg_09"],
+      "success": "evt_pg_10"
+    },
+    {
+      "error": "npm ERR! code EBADENGINE",
+      "mistake": "evt_build_02",
+      "steps": ["evt_build_03"],
+      "success": "evt_build_04"
+    }
+  ],
+  "how_did_i_fix_none": [
+    "Docusaurus found broken links!",
+    "Segmentation fault (core dumped)"
+  ],
+  "get_file_history": [
+    {"path": "/etc/nginx/sites-available/default", "ids": ["evt_nginx_06", "evt_nginx_03"]},
+    {"path": "/etc/postgresql/15/main/pg_hba.conf", "ids": ["evt_pg_08"]},
+    {"path": "/etc/hosts", "ids": []}
+  ],
+  "generate_runbook": [
+    {
+      "goal": "Install Postgres for the app",
+      "sources": ["evt_pg_01", "evt_pg_02", "evt_pg_05", "evt_pg_06", "evt_pg_08", "evt_pg_09", "evt_pg_10"]
+    },
+    {
+      "goal": "Deploy nginx with TLS",
+      "sources": ["evt_nginx_01", "evt_nginx_02", "evt_nginx_03", "evt_nginx_06", "evt_nginx_07", "evt_nginx_10", "evt_nginx_11"]
+    }
+  ],
+  "secret": {"event": "evt_pg_03", "text": "example-password"}
+}
