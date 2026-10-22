@@ -1,2 +1,6 @@
 pydantic>=2.7
 pytest>=8
+mcp>=2.3,<3
+sqlite-vec>=0.1.9
+fastembed>=0.9
+watchdog>=6
