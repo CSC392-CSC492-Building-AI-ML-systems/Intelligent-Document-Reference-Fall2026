@@ -1,0 +1,117 @@
+{
+  "session_id": "s_2026-09-28_postgres",
+  "title": "Install Postgres for the app",
+  "events": [
+    {
+      "id": "evt_pg_01",
+      "ts": "2026-09-28T10:15:03Z",
+      "kind": "command",
+      "goal_path": ["Install Postgres for the app", "Install packages"],
+      "command": "sudo apt-get install -y postgresql",
+      "cwd": "/home/ops",
+      "exit_code": 0,
+      "output_tail": "Setting up postgresql-15 (15.8-0+deb12u1) ...\nSetting up postgresql (15+248) ..."
+    },
+    {
+      "id": "evt_pg_02",
+      "ts": "2026-09-28T10:17:40Z",
+      "kind": "command",
+      "goal_path": ["Install Postgres for the app", "Create role and database"],
+      "command": "sudo -u postgres psql -c \"CREATE ROLE app LOGIN;\"",
+      "cwd": "/home/ops",
+      "exit_code": 0,
+      "output_tail": "CREATE ROLE"
+    },
+    {
+      "id": "evt_pg_03",
+      "ts": "2026-09-28T10:18:05Z",
+      "kind": "command",
+      "goal_path": ["Install Postgres for the app", "Create role and database"],
+      "command": "sudo -u postgres psql -c \"ALTER ROLE app PASSWORD 'example-password';\"",
+      "cwd": "/home/ops",
+      "exit_code": 0,
+      "output_tail": "ALTER ROLE",
+      "tags": ["secret"]
+    },
+    {
+      "id": "evt_pg_04",
+      "ts": "2026-09-28T10:19:22Z",
+      "kind": "command",
+      "goal_path": ["Install Postgres for the app", "Create role and database"],
+      "command": "sudo -u postgres psql -d appdb -c \"GRANT ALL ON SCHEMA public TO app;\"",
+      "cwd": "/home/ops",
+      "exit_code": 2,
+      "output_tail": "psql: error: connection to server on socket \"/var/run/postgresql/.s.PGSQL.5432\" failed: FATAL:  database \"appdb\" does not exist",
+      "tags": ["mistake"],
+      "notes": {
+        "mistakeReason": "the database was not created yet",
+        "mistakeResult": "the grant was not applied"
+      }
+    },
+    {
+      "id": "evt_pg_05",
+      "ts": "2026-09-28T10:20:01Z",
+      "kind": "command",
+      "goal_path": ["Install Postgres for the app", "Create role and database"],
+      "command": "sudo -u postgres createdb -O app appdb",
+      "cwd": "/home/ops",
+      "exit_code": 0,
+      "output_tail": ""
+    },
+    {
+      "id": "evt_pg_06",
+      "ts": "2026-09-28T10:20:30Z",
+      "kind": "command",
+      "goal_path": ["Install Postgres for the app", "Create role and database"],
+      "command": "sudo -u postgres psql -d appdb -c \"GRANT ALL ON SCHEMA public TO app;\"",
+      "cwd": "/home/ops",
+      "exit_code": 0,
+      "output_tail": "GRANT",
+      "tags": ["successResult"]
+    },
+    {
+      "id": "evt_pg_07",
+      "ts": "2026-09-28T10:24:15Z",
+      "kind": "command",
+      "goal_path": ["Install Postgres for the app", "Connect as app"],
+      "command": "psql -U app -d appdb -c \"SELECT 1;\"",
+      "cwd": "/home/ops",
+      "exit_code": 2,
+      "output_tail": "psql: error: connection to server on socket \"/var/run/postgresql/.s.PGSQL.5432\" failed: FATAL:  Peer authentication failed for user \"app\"",
+      "tags": ["mistake"],
+      "notes": {
+        "mistakeReason": "local socket connections use peer authentication in pg_hba.conf",
+        "mistakeResult": "the app role could not connect"
+      }
+    },
+    {
+      "id": "evt_pg_08",
+      "ts": "2026-09-28T10:27:50Z",
+      "kind": "file_edit",
+      "goal_path": ["Install Postgres for the app", "Connect as app"],
+      "path": "/etc/postgresql/15/main/pg_hba.conf",
+      "diff": "@@ -118,7 +118,7 @@\n # \"local\" is for Unix domain socket connections only\n-local   all             all                                     peer\n+local   all             all                                     scram-sha-256\n # IPv4 local connections:"
+    },
+    {
+      "id": "evt_pg_09",
+      "ts": "2026-09-28T10:28:10Z",
+      "kind": "command",
+      "goal_path": ["Install Postgres for the app", "Connect as app"],
+      "command": "sudo systemctl reload postgresql",
+      "cwd": "/home/ops",
+      "exit_code": 0,
+      "output_tail": ""
+    },
+    {
+      "id": "evt_pg_10",
+      "ts": "2026-09-28T10:28:42Z",
+      "kind": "command",
+      "goal_path": ["Install Postgres for the app", "Connect as app"],
+      "command": "psql -U app -d appdb -c \"SELECT 1;\"",
+      "cwd": "/home/ops",
+      "exit_code": 0,
+      "output_tail": " ?column?\n----------\n        1\n(1 row)",
+      "tags": ["successResult"]
+    }
+  ]
+}
