@@ -1,0 +1,9 @@
+{
+  "description": "Session-level split for the tagging labels. Every event of a recording stays in one split. Tune prompts and rules on dev only; test is the held-out set KAN-40 must beat.",
+  "dev": ["1727009412", "rene.annotated1"],
+  "test": ["1727009556", "renee_rec2"],
+  "excluded": {
+    "first_julia_rec": "Same recording as 1727009412 with different event boundaries; counting both would leak.",
+    "1727009592": "Annotation file is malformed JSON and there is no recording or event XML for it."
+  }
+}
