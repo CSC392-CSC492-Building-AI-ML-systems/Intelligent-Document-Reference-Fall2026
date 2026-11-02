@@ -36,6 +36,9 @@ decision log and the acceptance tests are in [docs/KAN-9-llm-router.md](../docs/
 | `model_router/log.py` | Decision log: one JSON line per request, prompt hash only | KAN-54 |
 | `model_router/app.py` | The router as an HTTP service | KAN-54 |
 | `model_router/demo.py`, `demo_web.py` | Routing-stage demo in the terminal and the browser | KAN-54 |
+| `model_router/client.py` | `RouterClient`: how every other group calls a model | KAN-55 |
+| `model_router/integrations/model1.py` | `router_complete(prompt, schema)` for Group 2's Model 1 runner | KAN-55 |
+| `model_router/check_calls.py` | Flags model calls that bypass the router | KAN-55 |
 
 Out of the box nothing leaves the machine: `ROUTING_ENABLED` and `CLOUD_ALLOWED` both default to `false`.
 
@@ -69,3 +72,41 @@ python -m model_router.demo --samples                    # the same grading in t
 
 On macOS/Linux, start Laya yourself and then the page:
 `LAYA_PORT=11436 LAYA_MODELS=english LAYA_DEFAULT_MODEL=english .venv-laya/bin/laya-serve`, then `python -m model_router.demo_web 8766`.
+
+### Calling a model from your group's code
+
+Call the router, not a model. Install it into your folder's venv once, then use `RouterClient`:
+
+```sh
+pip install -e ../runtime                      # from your group's folder
+```
+
+```python
+from model_router.client import RouterClient
+
+llm = RouterClient()                           # ROUTER_URL, default http://localhost:8000
+reply = llm.chat(messages, task="summarize", temperature=0.2)
+reply.text, reply.target, reply.rule           # the answer, "local" or "cloud", and which rule decided
+```
+
+Always pass `task` (`tag_event`, `summarize`, `generate_artifact`, `qa` or `other`): cloud approval is per task.
+Pass `local_only=True` for anything that must never leave the machine.
+
+| Group | Model calls | How they go through the router |
+|---|---|---|
+| 2 · Understanding | Model 1 tagging (`understanding/tagging/model1.py`, PR #8), vLLM loaded in-process | Pass `router_complete` from `model_router.integrations.model1` to `annotate_recording`. It keeps the JSON-schema constrained output and declares `task="tag_event"`. |
+| 5 · Artifacts | Dockerfiles, scripts, post-mortems (not written yet) | `RouterClient().chat(..., task="generate_artifact")` |
+| 6 · Knowledge | Q&A and the terminal copilot (not written yet) | `RouterClient().chat(..., task="qa")` |
+| 4 · Evals | Teacher rationales (not written yet) | `RouterClient().chat(..., task="other")`, with the cloud approved for that task only if the teacher model is |
+
+Embeddings, the Model 0 boundary classifier and Whisper aren't chat calls, so they don't go through the router.
+Mark such a line with `# router-exempt: <reason>`.
+
+**Check for bypasses** before a merge, from `runtime/`:
+
+```sh
+python -m model_router.check_calls .. --exclude .
+```
+
+It fails on hosted model URLs, ngrok or Colab endpoints, direct local model ports, LLM SDK clients and models loaded
+in-process (vLLM, llama.cpp, `transformers` text generation), unless the line carries `# router-exempt: <reason>`.
