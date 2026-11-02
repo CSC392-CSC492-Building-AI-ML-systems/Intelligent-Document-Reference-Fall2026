@@ -1,0 +1,24 @@
+# Run the router from this folder with requirements.txt, like the other groups' folders.
+# This file only lets another group's venv `pip install -e ../runtime` to import the router client,
+# and points pytest at the package. Keep `dependencies` in step with requirements.txt.
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autodocs-model-router"
+version = "0.1.0"
+description = "AutoDocs local/cloud model router (KAN-9)"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+]
+
+[tool.setuptools.packages.find]
+include = ["model_router*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
