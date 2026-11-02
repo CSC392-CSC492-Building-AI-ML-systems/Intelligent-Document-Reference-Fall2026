@@ -39,6 +39,10 @@ decision log and the acceptance tests are in [docs/KAN-9-llm-router.md](../docs/
 | `model_router/client.py` | `RouterClient`: how every other group calls a model | KAN-55 |
 | `model_router/integrations/model1.py` | `router_complete(prompt, schema)` for Group 2's Model 1 runner | KAN-55 |
 | `model_router/check_calls.py` | Flags model calls that bypass the router | KAN-55 |
+| `eval/routing_test_set.jsonl` | 69 requests from the mock sessions, labeled local or cloud from the policy | KAN-56 |
+| `eval/route_eval.py`, `eval/results/` | Accuracy and secret-leak report against a live classifier, and the Laya results | KAN-56 |
+| `tests/test_acceptance.py`, `tests/test_deployment.py` | AT-1 to AT-4, and DT-1 (the section 7 deployment test) | KAN-56 |
+| `HANDOVER.md` | Set up, run, connect and check the router from scratch | KAN-56 |
 
 Out of the box nothing leaves the machine: `ROUTING_ENABLED` and `CLOUD_ALLOWED` both default to `false`.
 
@@ -110,3 +114,15 @@ python -m model_router.check_calls .. --exclude .
 
 It fails on hosted model URLs, ngrok or Colab endpoints, direct local model ports, LLM SDK clients and models loaded
 in-process (vLLM, llama.cpp, `transformers` text generation), unless the line carries `# router-exempt: <reason>`.
+
+### Test set and evaluation
+
+```sh
+python -m pytest tests/test_acceptance.py tests/test_deployment.py   # nothing reaches the cloud without approval
+python eval/make_test_set.py                                         # rebuild the routing test set
+python eval/route_eval.py                                            # live: needs the classifier running
+```
+
+`test_deployment.py` starts the real service on loopback with a classifier that calls every request complex and
+harmless. It replays the routing test set under each policy and checks the cloud is reached only when approved,
+and only with scrubbed text. The live Laya results and what they show are in [HANDOVER.md](HANDOVER.md), section 6.
