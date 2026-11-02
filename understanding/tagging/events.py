@@ -117,6 +117,10 @@ def _parse_event(idx: int, node: ET.Element) -> Event:
     return event
 
 
+def parse_event_xml(idx: int, xml: str) -> Event:
+    return _parse_event(idx, ET.fromstring(xml))
+
+
 def load_events(xml_path: str | Path) -> list[Event]:
     root = ET.parse(xml_path).getroot()
     return [_parse_event(i, ev) for i, ev in enumerate(root.iter("event"))]
