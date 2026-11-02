@@ -22,6 +22,10 @@ python -m pytest tests                         # with the venv active; no networ
 Every model call in the pipeline goes through `model_router`. It answers simple work with the local model and
 sends hard work to a cloud model only when policy allows, and it logs every decision. The policy, the
 decision log and the acceptance tests are in [docs/KAN-9-llm-router.md](../docs/KAN-9-llm-router.md).
+To set it up from scratch, connect your stage, or check the privacy guarantee, start with [HANDOVER.md](HANDOVER.md).
+
+Built in four stories: KAN-53 policy (#9), KAN-54 router (#10), KAN-55 every call through it (#11), and
+KAN-56 test set, deployment test and handover (#12).
 
 | Path | What it is | Jira |
 |---|---|---|
