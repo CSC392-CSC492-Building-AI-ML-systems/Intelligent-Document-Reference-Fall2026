@@ -21,7 +21,32 @@ python -m pytest tests                         # with the venv active
 |---|---|---|
 | `search/` | Shared `Record` and `Hit` types; hybrid index: SQLite FTS5 (BM25) + sqlite-vec vectors, fused with RRF ([design](../docs/KAN-17-idr.md)) | KAN-17 |
 | `idr/` | Document index: extract (Docling for PDFs and images), chunk, watch folders, MCP server | KAN-17 |
-| `sessions/` | AutoDocs tools over terminal sessions: `search_events`, `how_did_i_fix` | KAN-18 |
+| `sessions/` | AutoDocs tools over terminal sessions: `search_events`, `how_did_i_fix`, and their MCP server | KAN-18 |
+| `agent/` | One index and one MCP server over documents and terminal sessions | KAN-19 |
+
+## One endpoint over documents and sessions (KAN-94)
+
+```sh
+python -m agent.server ~/notes --once --ask "how did we set up nginx?"   # index, search once, exit
+python -m agent.server ~/notes                 # MCP over stdio; keeps watching ~/notes
+python -m agent.server ~/notes --http          # MCP over HTTP at http://127.0.0.1:8765/mcp
+```
+
+Documents and terminal events go into one SQLite file (`~/.autodocs/knowledge.db`), so `search` ranks them against each other. Every hit carries its source type (`document`, `terminal_event` or `file_edit`), its path or its session and timestamp, a citation and an excerpt. Secret-tagged events are never indexed. Terminal events are the mock sessions until KAN-91.
+
+| Tool | Returns |
+|---|---|
+| `search(query, k, sources, session_id, tags, path_prefix, file_type)` | The best results from every source, or only from `sources` |
+| `search_documents`, `get_document` | Documents only (below) |
+| `search_events`, `how_did_i_fix` | Terminal sessions only (below) |
+
+To use it from Claude Code, run this from the repo root (on Windows, use `.venv\Scripts\python.exe`):
+
+```sh
+claude mcp add autodocs --env PYTHONPATH="$PWD/knowledge" -- "$PWD/knowledge/.venv/bin/python" -m agent.server ~/notes
+```
+
+`python -m sessions.server` serves only the session tools, and `python -m idr.server` only the document tools.
 
 ## Document search over MCP (KAN-86)
 

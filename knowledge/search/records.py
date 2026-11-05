@@ -3,7 +3,7 @@
 Sources write Records into one index; search() returns Hits. The design is in
 docs/KAN-17-idr.md ("Shared interface").
 """
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -31,6 +31,23 @@ class Record(BaseModel):
         return " › ".join(part for part in (m.get("path"), m.get("heading")) if part)
 
 
+class SourceHit(BaseModel):
+    """A hit as the MCP tools return it: what it is, where it came from and the matching text (KAN-94)."""
+    record_id: str
+    source: Source
+    citation: str
+    excerpt: str
+    score: float
+    path: Optional[str] = None  # documents and file edits
+    heading: Optional[str] = None  # documents
+    chunk: Optional[int] = None  # documents: pass to get_document for the surrounding text
+    session_id: Optional[str] = None  # terminal events and file edits
+    timestamp: Optional[str] = None
+    command: Optional[str] = None
+    exit_code: Optional[int] = None
+    tags: list[str] = Field(default_factory=list)
+
+
 class Hit(BaseModel):
     record_id: str
     source: Source
@@ -44,3 +61,9 @@ class Hit(BaseModel):
         return cls(record_id=record.id, source=record.source, score=score,
                    excerpt=excerpt or record.text[:240], citation=record.citation(),
                    metadata=record.metadata)
+
+    def labeled(self) -> SourceHit:
+        m = self.metadata
+        return SourceHit(record_id=self.record_id, source=self.source, citation=self.citation, excerpt=" ".join(self.excerpt.split()), score=round(self.score, 5),
+                         path=m.get("path"), heading=m.get("heading"), chunk=m.get("chunk"), session_id=m.get("session_id"), timestamp=m.get("ts"),
+                         command=m.get("command"), exit_code=m.get("exit_code"), tags=m.get("tags", []))

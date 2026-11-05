@@ -20,6 +20,7 @@ from sessions.mock import Event, load_sessions
 
 # Share of the error's words a past mistake must contain to count as the same failure.
 MIN_COVERAGE = 0.6
+SESSION_SOURCES = ("terminal_event", "file_edit")
 
 
 class Fix(BaseModel):
@@ -44,6 +45,8 @@ class SessionTools:
         self.events = sorted(events, key=lambda e: (e.session_id, e.ts))
         self.by_id = {e.id: e for e in self.events}
         self.index = index or Index()
+        # The index may be shared with documents and kept on disk, so it can hold events from an earlier run.
+        self.index.remove(set(self.index.ids_for_sources(SESSION_SOURCES)) - set(self.by_id))
         self.index.add(e.to_record() for e in self.events)
 
     def search_events(self, query: str, k: int = 10, session_id: Optional[str] = None,
@@ -54,7 +57,7 @@ class SessionTools:
             filters["session_id"] = session_id
         if tags:
             filters["tags"] = tags
-        return self.index.search(query, sources=["terminal_event", "file_edit"], filters=filters, k=k)
+        return self.index.search(query, sources=list(SESSION_SOURCES), filters=filters, k=k)
 
     def how_did_i_fix(self, error: str, command: Optional[str] = None) -> Optional[Fix]:
         """Find a past mistake with this error, then what fixed it: the next successResult in
