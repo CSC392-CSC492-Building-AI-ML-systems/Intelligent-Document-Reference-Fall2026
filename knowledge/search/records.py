@@ -18,6 +18,7 @@ class Record(BaseModel):
     source: Source
     text: str
     metadata: dict = Field(default_factory=dict)
+    label: str = ""  # extra words to find it by, such as a file's name; searched but never shown
 
     @property
     def is_secret(self) -> bool:

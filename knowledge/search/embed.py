@@ -6,7 +6,9 @@ all: tests use it so they stay fast and offline.
 """
 import hashlib
 import math
+import os
 import re
+from pathlib import Path
 from typing import Protocol
 
 
@@ -40,6 +42,9 @@ class HashEmbedder:
         return self._embed(text)
 
 
+# fastembed's own default is the system temp folder, which gets cleaned, and then "offline" needs the network again.
+MODEL_CACHE = Path(os.environ.get("AUTODOCS_MODEL_CACHE", Path.home() / ".cache" / "autodocs" / "models"))
+
 # Short names for the models we compare (both 384 dimensions, both run on CPU through ONNX).
 MODELS = {
     "bge-small": "BAAI/bge-small-en-v1.5",                            # MIT
@@ -56,7 +61,7 @@ class FastEmbedder:
         name = MODELS.get(model, model)
         dims = {m["model"]: m["dim"] for m in TextEmbedding.list_supported_models()}
         self.name, self.dim = name, dims[name]
-        self._model = TextEmbedding(model_name=name)
+        self._model = TextEmbedding(model_name=name, cache_dir=str(MODEL_CACHE))
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         return [v.tolist() for v in self._model.embed(texts, batch_size=64)]
