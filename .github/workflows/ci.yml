@@ -1,90 +1,17 @@
-# AutoDocs CI — quick checks on every pull request.
-# Ticket: KAN-107 (epic KAN-22 "Testing and CI").
+# AutoDocs CI — quick checks on every pull request. Ticket: KAN-107 (epic KAN-22).
 #
-# What runs on every PR into `main`, every push to `main`, and on manual dispatch:
+# Read docs/KAN-22-testing-and-ci.md before changing this file. It is the canonical doc and holds
+# the job table, how to add your folder to CI, the admin branch-protection runbook with the exact
+# required-check names, and every design decision with its reason. Keep it the only copy: add
+# prose there, not here.
 #
-#   tests (knowledge) · tests (understanding) · tests (runtime) · tests (capture)
-#       One job per group folder. Each folder is self-contained (own requirements file, tests run
-#       from inside the folder) exactly as the folder READMEs say, so CI does the same:
-#       `cd <folder> && python -m pytest -q`. There is no root test runner and no root
-#       requirements.txt, and this workflow does not add one.
-#
-#   gitleaks
-#       Secret scan over the full history of the branch, using the repo-root `.gitleaks.toml`.
-#       Enforces safety rule 2 ("no secrets in git") mechanically instead of by review.
-#
-#   router bypass check (advisory)
-#       Group 3's `model_router.check_calls` (Danny, asked for in PRs #11/#13). Advisory only
-#       for now — see the comment on that job.
-#
-# ---------------------------------------------------------------------------------------------
-# Why it is built this way (decisions taken in KAN-107; change them deliberately, not by accident)
-#
-#   Python 3.12. The folder READMEs say "3.11 or newer"; 3.12 is the version the four suites were
-#   actually verified on (CPython 3.12.13, 2026-11-05: knowledge 47 passed + 5 xfailed,
-#   understanding 33 passed + 8 skipped, runtime 328 passed, capture 14 passed). One version, not
-#   a matrix: these are quick checks, not a compatibility sweep.
-#
-#   No `paths-ignore`. GitHub reports a required check that never ran as *pending*, which would
-#   block docs-only PRs forever. Running four small jobs on a README change is the cheaper
-#   mistake. (Discussed in KAN-107 §9.)
-#
-#   Folder guard instead of a job-level `if`. Not every branch has every folder: a Group 6 branch
-#   has no `capture/`, and `main` itself has only `knowledge` tests today. A *skipped* required
-#   check also blocks merging, so each job always runs and reports green with a
-#   "skipped: no tests on this branch" message when the folder has no `test_*.py` files.
-#
-#   pip cache via `actions/cache`, not `setup-python`'s `cache: pip`. `capture/` ships no
-#   requirements file, and setup-python's cache fails the step when its dependency glob matches
-#   nothing. `knowledge/requirements.txt` pulls `fastembed` (and transitively onnxruntime), which
-#   is the slowest install in the repo, so the cache is worth the extra step.
-#
-#   Optional extras are never installed: `knowledge/requirements-docling.txt` and
-#   `runtime/requirements-laya.txt` both pull torch. Quick checks stay quick; the suites do not
-#   need them (knowledge's tests use `HashEmbedder`, so nothing downloads a model either).
-#
-#   Actions are pinned by major tag (`@v4`, `@v5`, `@v2`). SHA pinning is safer but a six-person
-#   student team will not keep SHAs current; revisit if the repo ever goes public.
-#
-# ---------------------------------------------------------------------------------------------
-# ADMIN STEP — "failing checks block merging" cannot be done by an agent or by any collaborator
-# with push-only rights. It needs a repo admin (today: `pyturtle`). Verified 2026-11-05:
-# `main` has no classic protection (404) and no rulesets ([]), so "nobody pushes to main" is a
-# convention only. After this workflow's first run on a PR, the admin does either:
-#
-#   GitHub UI: Settings -> Branches -> Add branch protection rule for `main`
-#     [x] Require a pull request before merging
-#     [x] Require status checks to pass before merging  ->  add, with these exact names:
-#            tests (knowledge)
-#            tests (understanding)
-#            tests (runtime)
-#            tests (capture)
-#            gitleaks
-#     [x] Require branches to be up to date before merging
-#
-#   or the API equivalent:
-#     gh api -X PUT repos/pyturtle/autodocs/branches/main/protection \
-#       -F required_status_checks.strict=true \
-#       -F 'required_status_checks.contexts[]=tests (knowledge)' \
-#       -F 'required_status_checks.contexts[]=tests (understanding)' \
-#       -F 'required_status_checks.contexts[]=tests (runtime)' \
-#       -F 'required_status_checks.contexts[]=tests (capture)' \
-#       -F 'required_status_checks.contexts[]=gitleaks' \
-#       -F required_pull_request_reviews.required_approving_review_count=1 \
-#       -F enforce_admins=false -F restrictions=
-#
-# Do NOT make "router bypass check (advisory)" required: it runs with `continue-on-error` and is
-# known to fail today (see that job). Job names are the required-check names, so renaming a job
-# silently un-requires it.
-#
-# Adding your folder to CI: give it a `tests/` directory with `test_*.py` files that pass from
-# inside the folder, and a `requirements.txt` if it needs more than pytest. Then add the folder
-# to the matrix below and tell the admin to require the new check.
-#
-# Extending this workflow: append a new job inside `# --- begin KAN-NNN --- / # --- end KAN-NNN ---`
-# fences at the bottom of the file (KAN-63 benchmark gate, KAN-72 retrieval gate, KAN-110 weekly
-# run). Do not reformat or reorder the jobs above.
-# ---------------------------------------------------------------------------------------------
+# In place here, because you need it while editing the YAML:
+#   * A job's `name` is its required-check name. Renaming a job silently un-requires it.
+#   * Jobs live inside `# --- begin KAN-NNN --- / # --- end KAN-NNN ---` fences. KAN-63, KAN-72 and
+#     KAN-110 append theirs at the extension point at the bottom of the file and reformat nothing
+#     above it, in one commit each whose message starts with the Jira key.
+#   * `hashFiles()` is useless in a job-level `if:` (it reads the workspace, which does not exist
+#     before checkout, so it always returns ''). Guarded jobs use a post-checkout `detect` step.
 
 name: CI
 
@@ -95,7 +22,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Quick checks only read the repo. Nothing here needs write access to contents, PRs or packages.
+# Quick checks only read the repo.
 permissions:
   contents: read
 
@@ -106,8 +33,10 @@ concurrency:
 
 jobs:
   # --- begin KAN-107 (per-folder pytest) ---
+  # One job per group folder: install that folder's requirements, then run its suite from inside
+  # the folder the way its README documents. Python 3.12. Required checks:
+  # "tests (knowledge)", "tests (understanding)", "tests (runtime)", "tests (capture)".
   tests:
-    # This name is the required-check name: "tests (knowledge)", "tests (runtime)", ...
     name: tests (${{ matrix.folder }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -118,8 +47,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Branches do not all carry all folders. A folder with no tests reports green with a
-      # message rather than failing or skipping the job (a skipped required check blocks merging).
+      # Not every branch carries every folder. A folder with no tests reports GREEN with a message;
+      # it must not skip the job, because a skipped required check blocks merging too.
       - name: Detect tests in ${{ matrix.folder }}
         id: detect
         run: |
@@ -139,13 +68,13 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Not setup-python's `cache: pip`: it fails the step when its dependency glob matches nothing,
+      # and capture/ has no requirements file. An empty hashFiles result is a valid key here.
       - name: Cache pip downloads
         if: steps.detect.outputs.present == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          # hashFiles returns an empty string when the folder has no requirements.txt
-          # (capture/), which is a valid key; the restore-key then reuses the last cache.
           key: pip-3.12-${{ matrix.folder }}-${{ hashFiles(format('{0}/requirements.txt', matrix.folder)) }}
           restore-keys: |
             pip-3.12-${{ matrix.folder }}-
@@ -156,12 +85,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then
-            # Only requirements.txt. The optional extras (requirements-docling.txt,
+            # requirements.txt only: the optional extras (requirements-docling.txt,
             # requirements-laya.txt) pull torch and no test needs them.
             pip install -r requirements.txt
           else
-            # capture/ has no requirements file: its tests need the stdlib plus pytest.
-            # Verified 2026-11-05: 14 passed with pytest alone.
+            # capture/ has no requirements file: stdlib plus pytest (verified: 14 passed).
             pip install 'pytest>=8'
           fi
 
@@ -169,21 +97,19 @@ jobs:
         if: steps.detect.outputs.present == 'true'
         working-directory: ${{ matrix.folder }}
         env:
-          # Keep the checkout clean and the log short. Test output must not carry prompt text
-          # or sample-secret contents into CI logs.
           PYTHONDONTWRITEBYTECODE: '1'
         run: python -m pytest -q -p no:cacheprovider
   # --- end KAN-107 (per-folder pytest) ---
 
   # --- begin KAN-107 (gitleaks) ---
+  # Secret scan over the full history of the branch, config .gitleaks.toml. Required check:
+  # "gitleaks". Allowlist policy and the planted-secrets rationale: see .gitleaks.toml and the doc.
   gitleaks:
-    # Required-check name: "gitleaks".
     name: gitleaks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # fetch-depth: 0 so a secret added and removed inside the same PR is still caught --
-      # deleting the file does not remove it from history (root README safety rule 5).
+      # fetch-depth: 0 so a secret added and removed inside the same PR is still caught.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -192,31 +118,25 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
-          # Never echo a finding outside the job log: no PR comment, no uploaded SARIF. A
-          # finding's whole point is that it quotes the secret.
+          # A finding quotes the secret: keep it in the job log, out of PR comments and artifacts.
           GITLEAKS_ENABLE_COMMENTS: false
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
-          # GITLEAKS_LICENSE is required only for organisation-owned repos. pyturtle/autodocs is
-          # user-owned, so no license key and no repo secret. If this job ever fails asking for
-          # one, the admin adds a repository secret -- do not commit a key.
+          # No GITLEAKS_LICENSE: that is for organisation-owned repos only. Never commit a key.
   # --- end KAN-107 (gitleaks) ---
 
   # --- begin KAN-107 (router bypass check, advisory) ---
+  # Group 3's check for model calls that go around the router (Danny, PRs #11/#13).
+  # ADVISORY: it exits 1 today on understanding/tagging/model1.py (five vllm imports), so it runs
+  # with continue-on-error and MUST NOT be added to the required checks — doing so blocks every PR.
+  # When and how it goes strict: docs/KAN-22-testing-and-ci.md.
   router-bypass-check:
     name: router bypass check (advisory)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # ADVISORY. Verified 2026-11-05 against the current branch tips: the check exits 1 because
-    # understanding/tagging/model1.py imports vllm in five places (Group 2's Model 1 does not go
-    # through the router yet). Make this strict -- drop continue-on-error and add it to the
-    # required checks -- once Group 2 switches Model 1 to the router client or marks those lines
-    # `# router-exempt: <reason>`. Job content is Danny's (runtime); the job wiring is KAN-107's.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
-      # hashFiles() cannot be used in a job-level `if`: it reads the workspace, which does not
-      # exist until checkout. Hence a detect step.
       - name: Detect the checker
         id: detect
         run: |
@@ -242,8 +162,8 @@ jobs:
           restore-keys: |
             pip-3.12-runtime-
 
-      # check_calls.py is stdlib-only, but `python -m model_router.check_calls` imports the
-      # package __init__, which needs pydantic. So the folder's requirements do have to be there.
+      # check_calls.py is stdlib-only, but `python -m model_router.check_calls` imports the package
+      # __init__, which imports pydantic. Without this the command dies before it scans anything.
       - name: Install runtime dependencies
         if: steps.detect.outputs.present == 'true'
         working-directory: runtime
@@ -258,12 +178,8 @@ jobs:
   # --- end KAN-107 (router bypass check, advisory) ---
 
   # =============================================================================================
-  # Extension point. Append new jobs below this line, each inside its own
-  #   # --- begin KAN-NNN ---
-  #   ...
-  #   # --- end KAN-NNN ---
-  # fence, in a separate commit whose message starts with that Jira key. Expected next:
-  # KAN-63 (benchmark gate), KAN-72 (retrieval eval gate), KAN-110 (weekly full run: add a
-  # `schedule:` trigger above and keep the gate jobs `if: github.event_name == 'schedule'`-aware).
-  # Do not reformat the jobs above; conflicts in this file are resolved by KAN-107's reviewer.
+  # Extension point. Append new jobs below, each in its own
+  #   # --- begin KAN-NNN --- ... # --- end KAN-NNN ---
+  # fence. Expected: KAN-63 (benchmark gate), KAN-72 (retrieval eval gate), KAN-110 (weekly full
+  # run, which also adds a `schedule:` trigger above). See docs/KAN-22-testing-and-ci.md.
   # =============================================================================================
