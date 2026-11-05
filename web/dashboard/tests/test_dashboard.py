@@ -15,7 +15,7 @@ from web.dashboard import settings
 from web.dashboard.pages import render_home, render_privacy, session_summary, settings_from_form
 from web.dashboard.server import make_handler
 
-REPO = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 FIX = REPO / "data/samples/schema_v1_sessions"
 
 

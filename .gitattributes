@@ -6,3 +6,4 @@ capture/live/hooks/bashrc text eol=lf
 capture/live/hooks/zdotdir/.zshrc text eol=lf
 *.cast text eol=lf
 *.jsonl text eol=lf
+evals/golden/** text eol=lf

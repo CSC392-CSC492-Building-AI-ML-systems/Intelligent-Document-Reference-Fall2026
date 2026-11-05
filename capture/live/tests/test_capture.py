@@ -15,7 +15,7 @@ from capture.live import Session, import_cast, load_cast_tolerant
 from capture.live.text import render
 from contracts import loads_session, validate_session
 
-REPO = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 
 
 def cast(events, version=2, width=80, height=24, **hdr):

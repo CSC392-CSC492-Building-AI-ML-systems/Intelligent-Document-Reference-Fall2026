@@ -29,7 +29,7 @@ from capture.scrubbing.detect import SECRET_KINDS
 
 from capture.scrubbing.planted_set import build_cases
 
-REPO = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 CASES = build_cases()
 FRAGMENT = 8
 

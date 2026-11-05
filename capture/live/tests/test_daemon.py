@@ -20,7 +20,7 @@ from understanding.streaming import StreamingAnnotator
 
 from capture.scrubbing.planted_set import build_cases
 
-REPO = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 SECRET = next(p.value for c in build_cases() for p in c.planted if p.kind == "TOKEN")
 
 

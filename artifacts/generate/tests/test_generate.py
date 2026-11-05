@@ -121,5 +121,5 @@ def test_cli_refuses_unscrubbed(tmp_path):
     f = tmp_path / "raw.events.jsonl"
     f.write_text('{"type":"session","id":"x","redaction":{}}\n')
     r = subprocess.run([sys.executable, "-m", "artifacts.generate", "script", str(f)], capture_output=True, text=True,
-                       cwd=next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists()))
+                       cwd=next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir()))
     assert r.returncode == 1 and "not scrubbed" in r.stderr

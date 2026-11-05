@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-_ROOT = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+_ROOT = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 

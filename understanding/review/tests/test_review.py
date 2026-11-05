@@ -20,7 +20,7 @@ from understanding.modelio.rules import RuleAnnotator
 from understanding.streaming import StreamingAnnotator
 from artifacts.trainrec import export_preferences, export_sft
 
-REPO = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 FIX = REPO / "data/samples/schema_v1_sessions"
 
 

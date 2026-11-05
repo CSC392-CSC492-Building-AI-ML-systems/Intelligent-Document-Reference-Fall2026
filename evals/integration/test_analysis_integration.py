@@ -27,7 +27,7 @@ from artifacts.trainrec.dataset import build
 
 from capture.scrubbing.planted_set import build_cases
 
-REPO = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 CASES = build_cases()
 
 

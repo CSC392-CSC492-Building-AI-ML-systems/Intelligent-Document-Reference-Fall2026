@@ -11,7 +11,7 @@ import os
 
 import pytest
 
-fileedit = pytest.importorskip("capture.fileedit", reason="fileedit not implemented yet (KAN-3)")
+fileedit = pytest.importorskip("capture.fileedit.detect", reason="fileedit not implemented yet (KAN-3)")
 
 CWD = "/home/dev/proj"
 HOME = os.path.expanduser("~")

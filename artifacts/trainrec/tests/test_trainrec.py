@@ -14,7 +14,7 @@ from contracts.fixtures import load_sessions
 from artifacts.trainrec import NotScrubbed, allowed, export_preferences, export_sft, validate_record
 
 SESSIONS = load_sessions()
-REPO = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 ALL = [(sid, h, evs) for sid, (h, evs) in sorted(SESSIONS.items())]
 
 

@@ -28,7 +28,7 @@ from .importer import import_cast
 from .session import Session
 
 HOOKS = Path(__file__).resolve().parent / "hooks"
-REPO = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 
 
 def _prov(p: argparse.ArgumentParser) -> None:

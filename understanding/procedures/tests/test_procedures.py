@@ -13,7 +13,7 @@ from understanding.procedures.__main__ import SAME_TASK_THRESHOLD
 
 S = load_sessions()
 RUNS = {k: make_run(*v) for k, v in S.items()}
-REPO = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 
 
 def test_normalize_command():

@@ -12,7 +12,7 @@ from understanding.streaming.annotator import build_prompt
 from artifacts.trainrec.core import export_sft
 from artifacts.trainrec.dataset import _user_prompt, build, split_of, task_groups
 
-FIX = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists()) / "data/samples/schema_v1_sessions"
+FIX = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir()) / "data/samples/schema_v1_sessions"
 S = load_sessions()
 
 

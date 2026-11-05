@@ -14,7 +14,7 @@ from artifacts.postmortem import check_wording, postmortems, render_markdown
 from capture.scrubbing.planted_set import build_cases
 
 S = load_sessions()
-FIX = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists()) / "data/samples/schema_v1_sessions"
+FIX = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir()) / "data/samples/schema_v1_sessions"
 
 
 def test_questions_target_mistakes_and_discoveries():

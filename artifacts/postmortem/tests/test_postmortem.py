@@ -13,7 +13,7 @@ from contracts.fixtures import load_sessions
 from artifacts.postmortem import apply_corrections, check_wording, postmortems, render, render_markdown
 
 SESSIONS = load_sessions()
-REPO = next(p for p in Path(__file__).resolve().parents if (p / "contracts" / "events.py").exists())
+REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 
 
 def pm(sid):
