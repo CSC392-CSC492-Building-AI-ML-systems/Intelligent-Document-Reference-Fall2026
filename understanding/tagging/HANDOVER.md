@@ -54,11 +54,17 @@ export HF_HOME=/virtual/<you>/hf MAX_MODEL_LEN=131072 GPU_UTIL=0.96 ENFORCE_EAGE
 On a GPU with 24 GB or more, leave everything except `HF_HOME` unset. Offload changes the numbers slightly:
 on dev, one event flips and the score drops from 0.637 to 0.603. Always report the setup next to the score.
 
+**Backend.** `generate` calls Model 1 through the KAN-9 router by default (`pip install -e ../runtime`, see
+`runtime/README.md`), as task `tag_event` with the same temperature, seed, token limit and schema. The
+environment variables above only apply to `--backend vllm`, which loads vLLM in this process. The results
+in §1 were made that way; report the backend next to the score too.
+
 ## 4. Run it
 
 ```sh
 python -m tagging.baseline                                   # rule and majority baselines -> results/baseline_v1.json
 python -m tagging.model1 generate --split test --out ../data/private/tagging/model1_preds_test_<commit>.jsonl
+python -m tagging.model1 generate --backend vllm ...         # in-process vLLM, as the Nov 5 runs were made
 python -m tagging.score --gold tagging/data/labels_v1.jsonl --pred <preds.jsonl> --split test
 python -m tagging.compare --pred <preds.jsonl> --split test --out tagging/results/kan40_vN.json
 python -m tagging.score --agreement labels_a.jsonl labels_b.jsonl   # KAN-105: Cohen's kappa per field
@@ -136,6 +142,6 @@ the event XML. The report's `per_event` rows hold only the three scored tags, so
 | `baseline.py` | Rule and majority taggers |
 | `model1_prompt.py` | The frozen prompt and its 3 synthetic examples. Start here before changing Model 1 |
 | `model1_schema.py` | The schema copy used for constrained decoding |
-| `model1.py` | `prompts` and `generate`; vLLM settings come from environment variables |
+| `model1.py` | `prompts` and `generate`; router by default, `--backend vllm` reads vLLM settings from environment variables |
 | `compare.py` | Paired comparison, session-resampled interval, verdict |
 | `results/` | `baseline_v1.json`, `model1_v1.json` (Model 1 dev and test), `kan40_v1.json` (provisional comparison) |

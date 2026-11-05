@@ -14,8 +14,10 @@ Usage, from understanding/:
 ``prompts`` does not call a model. Each row is one event with an empty depth
 stack, and the prompt contains the event XML. That file can hold secrets from
 the recording, so it goes under the gitignored ``data/private/``.
-``generate`` chains depth from the model's own previous summary and needs
-vLLM plus a GPU.
+``generate`` chains depth from the model's own previous summary. By default it
+calls the model through the KAN-9 router (``pip install -e ../runtime`` and a
+running router in front of a served Model 1). ``--backend vllm`` loads vLLM
+in-process on a GPU instead, which is how the KAN-38/KAN-40 results were made.
 
 A completion is saved only when it validates. A field that contains a private
 key or an access-key token is dropped and not written.
@@ -271,14 +273,14 @@ def decoder_schema(schema):
 
 def constrained_sampling_params(schema: dict):
     """vLLM sampling params that force this JSON schema. Raises if this vLLM cannot."""
-    from vllm import SamplingParams
+    from vllm import SamplingParams  # router-exempt: --backend vllm reproduces the KAN-38/KAN-40 runs
 
     schema = decoder_schema(schema)
     payload = json.dumps(schema)
     candidates: list[dict] = []
     notes: list[str] = []
     try:
-        from vllm.sampling_params import GuidedDecodingParams
+        from vllm.sampling_params import GuidedDecodingParams  # router-exempt: --backend vllm
 
         candidates.append({"guided_decoding": GuidedDecodingParams(json=schema)})
         candidates.append({"guided_decoding": GuidedDecodingParams(json=payload)})
@@ -286,9 +288,9 @@ def constrained_sampling_params(schema: dict):
         notes.append(f"GuidedDecodingParams: {type(exc).__name__}")
     try:
         try:
-            from vllm.sampling_params import StructuredOutputsParams
+            from vllm.sampling_params import StructuredOutputsParams  # router-exempt: --backend vllm
         except ImportError:
-            from vllm import StructuredOutputsParams
+            from vllm import StructuredOutputsParams  # router-exempt: --backend vllm
 
         candidates.append({"structured_outputs": StructuredOutputsParams(json=schema)})
     except Exception as exc:
@@ -308,7 +310,7 @@ def constrained_sampling_params(schema: dict):
 def load_vllm():
     """Same environment knobs as the previous team's ``model_1.py``. Imports vLLM only when called."""
     try:
-        from vllm import LLM
+        from vllm import LLM  # router-exempt: --backend vllm
     except ImportError as exc:
         raise RuntimeError(
             "vLLM is not installed. Write prompts with "
@@ -344,21 +346,42 @@ def complete_with_vllm(llm, prompt: str, schema: dict) -> str:
     return outputs[0].outputs[0].text.strip()
 
 
-def generate_split(split: str, out: str | Path, max_events: int | None = None) -> TagRun:
+def load_router_complete():
+    """``complete(prompt, schema)`` through the KAN-9 router, as task ``tag_event``."""
+    try:
+        from model_router.integrations.model1 import router_complete
+    except ImportError as exc:
+        raise RuntimeError(
+            "The model router is not installed. From understanding/, run `pip install -e ../runtime`, "
+            "or pass `--backend vllm` to load vLLM in-process."
+        ) from exc
+    return router_complete
+
+
+def load_complete(backend: str):
+    if backend == "router":
+        return load_router_complete()
+    if backend == "vllm":
+        llm = load_vllm()
+        return lambda prompt, schema: complete_with_vllm(llm, prompt, schema)
+    raise ValueError(f"unsupported backend: {backend}")
+
+
+def generate_split(
+    split: str, out: str | Path, max_events: int | None = None, backend: str = "router"
+) -> TagRun:
     if split == "test":
         print(
             "Test split. Do not change the prompt from these outputs. "
             "KAN-40 scores this split against the 0.390 baseline."
         )
-    llm = load_vllm()
+    complete = load_complete(backend)
     run = TagRun()
     for recording_id in recordings_for(split):
         xmls = event_xmls(INPUTS / f"{recording_id}_parsed.xml")
         if max_events is not None:
             xmls = xmls[:max_events]
-        part = annotate_recording(
-            recording_id, xmls, lambda prompt, schema: complete_with_vllm(llm, prompt, schema)
-        )
+        part = annotate_recording(recording_id, xmls, complete)
         run.predictions.extend(part.predictions)
         run.failures.extend(part.failures)
         for failure in part.failures:
@@ -380,6 +403,12 @@ def main(argv: list[str] | None = None) -> None:
     generate.add_argument("--split", default="dev", choices=["dev", "test"])
     generate.add_argument("--out", type=Path, required=True)
     generate.add_argument("--max-events", type=int, default=None)
+    generate.add_argument(
+        "--backend",
+        default="router",
+        choices=["router", "vllm"],
+        help="router: call Model 1 through the KAN-9 router (default). vllm: load vLLM in-process on this GPU.",
+    )
 
     args = parser.parse_args(argv)
     if args.command == "prompts":
@@ -389,7 +418,7 @@ def main(argv: list[str] | None = None) -> None:
         write_records(args.out, rows, "jsonl")
         print(f"Wrote {len(rows)} unchained prompts to {args.out}")
         return
-    generate_split(args.split, args.out, args.max_events)
+    generate_split(args.split, args.out, args.max_events, args.backend)
 
 
 if __name__ == "__main__":
