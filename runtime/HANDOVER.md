@@ -1,0 +1,169 @@
+# Handover: local/cloud LLM router (KAN-9)
+
+For someone who didn't build the router and needs to set it up, run it, connect the pipeline to it, and
+check the privacy guarantee. The handover passes when you can do all four from this page.
+
+## 1. What it is
+
+`runtime/model_router` is a Python package and an HTTP service. Every pipeline model call goes through it.
+For each request it picks:
+- **the local model** (the default): a quantized model on this machine; or
+- **a cloud model**, but only when the routing flag is on, the cloud is approved for that task, the classifier
+  doesn't think the text is sensitive, and the classifier rates it complex enough.
+
+The policy, its graph, the log format and the acceptance tests are in
+[docs/KAN-9-llm-router.md](../docs/KAN-9-llm-router.md).
+
+| Role | What | Where it runs |
+|---|---|---|
+| Classifier | TypeSafe Jev, or Laya, an open model speaking the same format | Laya on this machine (default), or `api.typesafe.ai` |
+| Local model | Phi-4 Q4 or any model under 16B, behind an OpenAI-compatible server | this machine |
+| Cloud model | any OpenAI-compatible provider; the ethics document decides which | off-machine, scrubbed text only |
+
+## 2. Set up from scratch
+
+Python 3.11+. From `runtime/`:
+
+```sh
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt          # Windows: .venv\Scripts\pip
+cp .env.example .env
+python -m pytest tests                             # all pass, no network needed
+```
+
+Open `.env` and follow its header. It lists the keys each mode needs (A: demo, B: routing off, C: routing
+on, D: cloud allowed), and labels every key required, secret or optional. `tests/test_env_template.py`
+fails if a setting is added to the code without being added to the template.
+
+Then start what the router talks to:
+
+1. **Local model** (always). For example `llama-server -m phi-4-Q4_K_M.gguf --port 8080`, or Ollama with
+   `LOCAL_BASE_URL=http://localhost:11434/v1`. Set `LOCAL_MODEL` to the name the server uses. Check the
+   port is free first: on the dev laptop, another program already answers on 8080.
+2. **Classifier** (once `ROUTING_ENABLED=true`). Laya runs on CPU in its own venv, because it pulls in torch:
+   ```sh
+   python -m venv .venv-laya
+   .venv-laya/bin/pip install -r requirements-laya.txt
+   LAYA_HOST=127.0.0.1 LAYA_PORT=11436 LAYA_MODELS=english LAYA_DEFAULT_MODEL=english .venv-laya/bin/laya-serve
+   ```
+   On Windows, `scripts/start-demo.ps1` does this. The first start downloads the model from Hugging Face.
+   - For hosted Jev instead: `JEV_BASE_URL=https://api.typesafe.ai`, `JEV_ALLOW_REMOTE=true`,
+     `JEV_MODEL=jev-latest`, `TYPESAFE_API_KEY=ts_...`, `JEV_COMPRESSION=true`, `JEV_MAX_CHARS=8000`.
+3. **Cloud model** (once `CLOUD_ALLOWED=true`): `CLOUD_BASE_URL`, `CLOUD_MODEL`, `CLOUD_API_KEY`.
+
+Run the router:
+
+```sh
+uvicorn --factory model_router.app:create_app --port 8000
+curl localhost:8000/health
+```
+
+## 3. The settings that control what leaves the machine
+
+| Variable | Default | Effect |
+|---|---|---|
+| `ROUTING_ENABLED` | `false` | Off: always local, and the classifier is never called. |
+| `CLOUD_ALLOWED` | `false` | Cloud approval. Off: always local. |
+| `CLOUD_TASKS` | `*` | Which declared tasks the approval covers, e.g. `summarize,generate_artifact`. |
+| `JEV_ALLOW_REMOTE` | `false` | Required before a classifier that isn't on this machine is accepted; the router won't start without it. |
+| `SENSITIVE_GATE` / `COMPLEXITY_THRESHOLD` / `CONFIDENCE_FLOOR` | `0.5` / `1.3` / `0` | Provisional thresholds. `CONFIDENCE_FLOOR` stays 0 with Laya. |
+
+The first three can change without a restart:
+`curl -X PUT localhost:8000/routing -H 'content-type: application/json' -d '{"routing_enabled": true, "cloud_tasks": "summarize"}'`
+
+## 4. Connect the pipeline
+
+Each stage calls the router, never a model. In your group's venv, run `pip install -e ../runtime`. Then:
+
+```python
+from model_router.client import RouterClient
+
+reply = RouterClient().chat(messages, task="generate_artifact", temperature=0.2)   # ROUTER_URL, default :8000
+reply.text, reply.target, reply.rule
+```
+
+- **Always declare `task`** (`tag_event`, `summarize`, `generate_artifact`, `qa`, `other`): cloud approval is per task.
+- **Pass `local_only=True`** for anything that must never leave the machine.
+- **Model 1 tagging** (Group 2) passes `model_router.integrations.model1.router_complete` to `annotate_recording`. It keeps the JSON-schema output.
+- **Not chat calls:** embeddings, Model 0 and Whisper. Mark those lines `# router-exempt: <reason>`.
+
+Check for bypasses before merging, from `runtime/`: `python -m model_router.check_calls .. --exclude .`
+On Nov 2 the only bypass in the repo was Model 1's in-process vLLM, on the KAN-38 branches.
+
+## 5. Check the privacy guarantee
+
+```sh
+python -m pytest tests/test_acceptance.py tests/test_deployment.py -v
+```
+
+- **AT-1:** across all 240 combinations of flag, approval, local-only, task scope and classifier outcome, the cloud is reached only when every approval holds.
+- **AT-2:** a remote classifier is contacted only for approved requests.
+- **AT-3:** simple events stay local, and complex ones go to the cloud only if allowed.
+- **AT-4:** what reaches the cloud is scrubbed.
+- **DT-1** (`test_deployment.py`): the real service on loopback, with a classifier that calls everything complex and harmless. The 69-case test set is replayed under each policy:
+  - flag off or cloud not approved: nothing reaches the cloud or the classifier;
+  - one approved task: only that task leaves;
+  - everything approved: everything leaves, scrubbed;
+  - every request is logged without its text.
+
+Removing any single safety rule makes these fail (see the doc for counts).
+
+## 6. Measure routing quality
+
+```sh
+python eval/make_test_set.py       # rebuild eval/routing_test_set.jsonl from data/samples/mock_events
+python eval/route_eval.py          # needs the classifier running; writes eval/results/
+```
+
+The test set has 69 requests built from the fake mock sessions, labeled from the written policy: 55 local, 14 cloud.
+Four of them carry the planted password `example-password`. The eval reports two things:
+- accuracy per category;
+- every local-labeled request the router would send out, and whether a planted secret would survive scrubbing.
+
+**Laya results (Nov 2, CPU, median about 1 s per request)** are in `eval/results/`:
+- **Accuracy:** 63/69 (91%) on the routing test set and 15/20 (75%) on the 20 hand-written prompts.
+- **No planted secret reached a cloud payload.**
+
+What the results show:
+- **The sensitivity check catches whole sessions but missed the single line that sets the password** (`tag-evt_pg_03`, sensitivity 0.39). That request stayed local only because it was rated simple. The scrubber is the backstop, so swap in KAN-34's scrubber when it merges.
+- **Requests already scrubbed at capture still look sensitive** (`PASSWORD '<PASSWORD_1>'`, 0.67) and stay local. That's the safe direction, but it costs cloud use.
+- **Laya under-rates cross-session questions** (1 of 3 sent out) and rated one simple tag complex (`tag-evt_pg_02`, 1.46, no secret).
+- **Thresholds:** set them from this report and the Evals benchmark before the Nov 24 freeze, not by fitting this set.
+
+## 7. Operating it
+
+- **Where a request went:** look at the response headers `x-route-target`, `x-route-rule`, `x-route-model`, `x-route-fallback`, or at `logs/decisions.jsonl` (prompt hash only).
+- **A decision without calling a model:** `POST /route` with `{"messages": [...], "task": "..."}`.
+- **The demo:** `scripts/start-demo.ps1` or `python -m model_router.demo_web 8766` shows the grades, the route and the censored text.
+
+| Symptom | Likely cause |
+|---|---|
+| Every decision is `classifier_unavailable` | The classifier isn't running at `JEV_BASE_URL`, or its key is wrong |
+| Router won't start, error mentions `JEV_ALLOW_REMOTE` | `JEV_BASE_URL` isn't local. Set `JEV_ALLOW_REMOTE=true` on purpose, or use Laya |
+| Router won't start, error mentions `CLOUD_BASE_URL` | `CLOUD_ALLOWED=true` without the cloud settings |
+| HTTP 502 | The local model is down, or `LOCAL_MODEL` doesn't match its name |
+| Complex requests stay local | Check `CLOUD_TASKS` and the caller's `task`; the `x-route-rule` header says which rule decided |
+
+## 8. Known limitations
+
+- **The scrubber is a regex placeholder.** It misses internal hostnames, customer names and free-text secrets. KAN-34's scrubber replaces it through the `Scrubber` interface.
+- **Laya reads about 512 tokens,** so the classifier sees only the last 1,500 characters (`JEV_MAX_CHARS`). A secret early in a long request is invisible to it, which is another reason the scrubber matters.
+- **No streaming:** `stream: true` returns 400. The terminal copilot will likely want it.
+- **No live run against a real local or cloud chat model yet.** Only the classifier has run live; the chat models are faked in the tests.
+- **gpt-oss-20b** (Model 1's default) has about 21B parameters in total; check it against the mentors' "under 16B" guidance.
+
+## 9. Code map
+
+| File | Responsibility |
+|---|---|
+| `model_router/policy.py` | The routing rules. Pure functions; start here |
+| `model_router/router.py` | Classify, decide, scrub, call, fall back, log |
+| `model_router/classifier.py` | The three questions and the `typesafe-sdk` call |
+| `model_router/scrub.py` | `Scrubber` interface and the regex placeholder |
+| `model_router/config.py` | Settings and their startup checks |
+| `model_router/backends.py` | OpenAI-compatible chat backend (local and cloud) |
+| `model_router/app.py` | HTTP endpoints |
+| `model_router/client.py`, `integrations/model1.py` | How other groups call the router |
+| `model_router/check_calls.py` | The bypass check |
+| `eval/` | Test sets, the eval runner and the Laya results |
+| `tests/test_acceptance.py`, `tests/test_deployment.py` | AT-1 to AT-4 and DT-1 |

@@ -23,6 +23,13 @@ class Record(BaseModel):
     def is_secret(self) -> bool:
         return not SECRET_TAGS.isdisjoint(self.metadata.get("tags", ()))
 
+    def citation(self) -> str:
+        """Where the record came from: "session <id> @ HH:MM:SSZ" or "<path> › <heading>"."""
+        m = self.metadata
+        if "session_id" in m:
+            return f"session {m['session_id']} @ {m['ts'][11:19]}Z"
+        return " › ".join(part for part in (m.get("path"), m.get("heading")) if part)
+
 
 class Hit(BaseModel):
     record_id: str
@@ -31,3 +38,9 @@ class Hit(BaseModel):
     excerpt: str
     citation: str
     metadata: dict = Field(default_factory=dict)
+
+    @classmethod
+    def from_record(cls, record: Record, score: float = 0.0, excerpt: str = "") -> "Hit":
+        return cls(record_id=record.id, source=record.source, score=score,
+                   excerpt=excerpt or record.text[:240], citation=record.citation(),
+                   metadata=record.metadata)

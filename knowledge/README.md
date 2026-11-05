@@ -13,13 +13,53 @@ Run from this folder, with Python 3.11 or newer:
 ```sh
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt      # Windows: .venv\Scripts\pip
+.venv/bin/pip install -r requirements-docling.txt   # optional: PDFs, Office files and images (large, pulls in torch)
 python -m pytest tests                         # with the venv active
 ```
 
 | Package | What it is | Jira |
 |---|---|---|
-| `search/` | Shared `Record` and `Hit` types; the search engine goes here ([design](../docs/KAN-17-idr.md)) | KAN-17 |
-| `sessions/` | AutoDocs MCP over terminal sessions | KAN-18 |
+| `search/` | Shared `Record` and `Hit` types; hybrid index: SQLite FTS5 (BM25) + sqlite-vec vectors, fused with RRF ([design](../docs/KAN-17-idr.md)) | KAN-17 |
+| `idr/` | Document index: extract (Docling for PDFs and images), chunk, watch folders, MCP server | KAN-17 |
+| `sessions/` | AutoDocs tools over terminal sessions: `search_events`, `how_did_i_fix` | KAN-18 |
+
+## Document search over MCP (KAN-86)
+
+```sh
+python -m idr.server ~/notes --once --ask "how do I rotate the TLS certificate?"   # index, search once, exit
+python -m idr.server ~/notes                   # MCP over stdio; keeps watching ~/notes
+python -m idr.server ~/notes --http            # MCP over HTTP at http://127.0.0.1:8765/mcp
+python -m idr.eval                             # retrieval check on the previous IDR team's corpus
+```
+
+The server indexes the folders and then keeps them up to date: a watchdog watcher re-indexes a file once it has been quiet for 1.5 s, and skips files whose mtime, size or content hash haven't changed. Its two tools are read-only:
+
+| Tool | Returns |
+|---|---|
+| `search_documents(query, k, path_prefix, file_type)` | The best excerpts, each with a citation (`path › heading`) |
+| `get_document(path, start_chunk, end_chunk)` | Indexed text of a file; nothing outside the watched folders |
+
+Folders like `.git`, `node_modules` and `.ssh`, and files like `.env`, `*.pem` and `*.key`, are never indexed (KAN-87 makes this configurable). The index lives in `~/.autodocs/idr.db`. The first run downloads bge-small-en-v1.5 (about 130 MB); after that, everything is offline.
+
+To use it from Claude Code, run this from the repo root (on Windows, use `.venv\Scripts\python.exe`):
+
+```sh
+claude mcp add autodocs-idr --env PYTHONPATH="$PWD/knowledge" -- "$PWD/knowledge/.venv/bin/python" -m idr.server ~/notes
+```
+
+## Try it (KAN-90)
+
+On the mock sessions:
+
+```sh
+python -m sessions.tools fix "Peer authentication failed for user"      # how was this fixed before?
+python -m sessions.tools fix "Job for nginx.service failed" --command "sudo systemctl restart nginx"
+python -m sessions.tools fix "Docusaurus found broken links"            # never fixed: says so
+python -m sessions.tools search "nginx certificate" -k 3
+python -m sessions.tools search "error" --tag mistake --session s_2026-09-14_nginx
+```
+
+`how_did_i_fix` finds past mistakes containing most of the error's words (`MIN_COVERAGE`), then returns the next `successResult` in the same subgoal and the steps in between. Secret-tagged events are never indexed, so no search can return them.
 
 ## Mock sessions (KAN-89)
 
@@ -29,4 +69,4 @@ Four fake sessions with mistake-then-fix pairs and one secret-tagged event live 
 python -m sessions.mock                        # one line per session
 ```
 
-`tests/test_mock_events.py` checks the sessions and the answer key. `tests/test_session_tools.py` holds the acceptance tests for `search_events`, `how_did_i_fix`, `get_file_history` and `generate_runbook`. They are marked as expected failures until KAN-90, KAN-91 and KAN-92 build the tools; remove each mark when its tool lands.
+`tests/test_mock_events.py` checks the sessions and the answer key. `tests/test_session_tools.py` holds the acceptance tests for `search_events`, `how_did_i_fix`, `get_file_history` and `generate_runbook`. The `search_events` and `how_did_i_fix` tests pass (KAN-90). The rest are marked as expected failures until KAN-91 and KAN-92 build their tools; remove each mark when its tool lands.

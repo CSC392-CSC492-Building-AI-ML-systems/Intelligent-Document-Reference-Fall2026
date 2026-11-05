@@ -1,0 +1,169 @@
+{
+  "source": "Intelligent-Document-Reference-Winter2026, benchmarks/default_benchmark.yaml (MIT license)",
+  "repo": "https://github.com/CSC392-CSC492-Building-AI-ML-systems/Intelligent-Document-Reference-Winter2026",
+  "commit": "d0990854ff57deab83e1e6c0e4ccd2d72b2c3b4e",
+  "queries": [
+    {
+      "id": "fr-001",
+      "query": "What does the project glossary say about BM25 and HNSW?",
+      "file_type": "text",
+      "expected_file": "datasets/dataset0/glossary.txt"
+    },
+    {
+      "id": "fr-002",
+      "query": "Show me the meeting notes from Project Alpha",
+      "file_type": "text",
+      "expected_file": "datasets/dataset0/meeting_notes.txt"
+    },
+    {
+      "id": "fr-003",
+      "query": "What are the Flask requirements and dependencies for the search application?",
+      "file_type": "text",
+      "expected_file": "datasets/dataset1/requirements.txt"
+    },
+    {
+      "id": "fr-004",
+      "query": "Find the catalog of literary works in the collection",
+      "file_type": "text",
+      "expected_file": "datasets/dataset8/catalog.txt"
+    },
+    {
+      "id": "fr-005",
+      "query": "Show me the adventures of Sherlock Holmes text",
+      "file_type": "text",
+      "expected_file": "datasets/dataset8/adventures_of_sherlock_holmes.txt"
+    },
+    {
+      "id": "fr-006",
+      "query": "Where is the BM25 search engine implementation with hybrid vector retrieval?",
+      "file_type": "code",
+      "expected_file": "datasets/dataset1/search_engine.py"
+    },
+    {
+      "id": "fr-007",
+      "query": "Find the Flask application with search API endpoints",
+      "file_type": "code",
+      "expected_file": "datasets/dataset1/app.py"
+    },
+    {
+      "id": "fr-008",
+      "query": "Show me the text chunking utility with overlap support",
+      "file_type": "code",
+      "expected_file": "datasets/dataset1/utils.py"
+    },
+    {
+      "id": "fr-009",
+      "query": "Where is the Dockerfile for Python 3.12 with gunicorn?",
+      "file_type": "code",
+      "expected_file": "datasets/dataset1/Dockerfile"
+    },
+    {
+      "id": "fr-010",
+      "query": "Find the Docusaurus configuration file with navigation setup",
+      "file_type": "code",
+      "expected_file": "datasets/dataset14/docusaurus.config.js"
+    },
+    {
+      "id": "fr-011",
+      "query": "Show me the TOML application configuration file",
+      "file_type": "config",
+      "expected_file": "datasets/dataset9/app_config.toml"
+    },
+    {
+      "id": "fr-012",
+      "query": "Find the YAML database configuration",
+      "file_type": "config",
+      "expected_file": "datasets/dataset9/database.yaml"
+    },
+    {
+      "id": "fr-013",
+      "query": "Show me the docker-compose configuration for deployment",
+      "file_type": "config",
+      "expected_file": "datasets/dataset9/docker-compose.yml"
+    },
+    {
+      "id": "fr-014",
+      "query": "Find the legacy INI settings file",
+      "file_type": "config",
+      "expected_file": "datasets/dataset9/legacy_settings.ini"
+    },
+    {
+      "id": "fr-015",
+      "query": "Where is the XML deployment configuration?",
+      "file_type": "config",
+      "expected_file": "datasets/dataset9/deployment.xml"
+    },
+    {
+      "id": "fr-016",
+      "query": "Show me the system architecture documentation",
+      "file_type": "markdown",
+      "expected_file": "datasets/dataset10/architecture.md"
+    },
+    {
+      "id": "fr-017",
+      "query": "Find the deployment guide documentation",
+      "file_type": "markdown",
+      "expected_file": "datasets/dataset10/deployment.md"
+    },
+    {
+      "id": "fr-018",
+      "query": "Show me the getting started guide with Python and Node.js prerequisites",
+      "file_type": "markdown",
+      "expected_file": "datasets/dataset10/getting-started.md"
+    },
+    {
+      "id": "fr-019",
+      "query": "Where is the troubleshooting guide?",
+      "file_type": "markdown",
+      "expected_file": "datasets/dataset10/troubleshooting.md"
+    },
+    {
+      "id": "fr-020",
+      "query": "Find the FAQ document",
+      "file_type": "markdown",
+      "expected_file": "datasets/dataset10/faq.md"
+    },
+    {
+      "id": "fr-021",
+      "query": "Show me the server metrics CSV with CPU and memory data",
+      "file_type": "data",
+      "expected_file": "datasets/dataset11/server_metrics.csv"
+    },
+    {
+      "id": "fr-022",
+      "query": "Find the relevance judgments tab-separated file",
+      "file_type": "data",
+      "expected_file": "datasets/dataset11/relevance_judgments.tsv"
+    },
+    {
+      "id": "fr-023",
+      "query": "Where is the team directory JSON?",
+      "file_type": "data",
+      "expected_file": "datasets/dataset11/team_directory.json"
+    },
+    {
+      "id": "fr-024",
+      "query": "Show me the application error log",
+      "file_type": "log",
+      "expected_file": "datasets/dataset2/error.log"
+    },
+    {
+      "id": "fr-025",
+      "query": "Find the HTTP access log file",
+      "file_type": "log",
+      "expected_file": "datasets/dataset2/access.log"
+    },
+    {
+      "id": "ocr-004",
+      "query": "Find the document scan image for OCR testing",
+      "file_type": "image",
+      "expected_file": "datasets/dataset4/document_scan.jpg"
+    },
+    {
+      "id": "ocr-005",
+      "query": "Find the test photo used for OCR in the smoke test dataset",
+      "file_type": "image",
+      "expected_file": "datasets/dataset5/photo.jpg"
+    }
+  ]
+}

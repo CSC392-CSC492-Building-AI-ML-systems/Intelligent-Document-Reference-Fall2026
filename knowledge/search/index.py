@@ -1,0 +1,166 @@
+"""Hybrid index over Records: SQLite FTS5 (BM25) plus sqlite-vec vectors, fused with RRF.
+
+This is search() from docs/KAN-17-idr.md. Without an embedder it is keyword
+only (the copilot and the session tools need nothing more). With one, every
+record is also embedded, and the keyword and vector rankings are combined with
+Reciprocal Rank Fusion (Cormack, Clarke and Büttcher, SIGIR 2009; k = 60).
+
+Secret-tagged records are never stored, so no query or filter can return them.
+"""
+import json
+import re
+import sqlite3
+from typing import Iterable, Optional
+
+from .embed import Embedder
+from .records import Hit, Record
+
+FILTERS = {"session_id", "tags", "path_prefix", "file_type"}
+RRF_K = 60
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS records (
+    rowid INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, source TEXT NOT NULL,
+    text TEXT NOT NULL, metadata TEXT NOT NULL
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS records_fts USING fts5(text, content='records', content_rowid='rowid');
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"""
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
+
+def match_query(query: str) -> str:
+    """Any of the query's words, each quoted so punctuation like '-' or ':' can't break FTS5 syntax."""
+    return " OR ".join(f'"{w}"' for w in dict.fromkeys(words(query)))
+
+
+class Index:
+    def __init__(self, path: str = ":memory:", embedder: Optional[Embedder] = None):
+        self.db = sqlite3.connect(path, check_same_thread=False)  # callers serialize access (see idr.server)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.executescript(SCHEMA)
+        self.embedder = embedder
+        if embedder:
+            import sqlite_vec
+
+            self.db.enable_load_extension(True)
+            sqlite_vec.load(self.db)
+            self.db.enable_load_extension(False)
+            self._check_embedder(embedder)
+            self.db.execute(f"CREATE VIRTUAL TABLE IF NOT EXISTS records_vec USING vec0(embedding float[{embedder.dim}])")
+
+    def _check_embedder(self, embedder: Embedder) -> None:
+        """Vectors from different models can't be compared, so one index file keeps one model."""
+        row = self.db.execute("SELECT value FROM settings WHERE key = 'embedder'").fetchone()
+        if row is None:
+            with self.db:
+                self.db.execute("INSERT INTO settings VALUES ('embedder', ?)", (embedder.name,))
+        elif row[0] != embedder.name:
+            raise ValueError(f"index was built with {row[0]!r}, not {embedder.name!r}; delete it to rebuild")
+
+    def add(self, records: Iterable[Record]) -> int:
+        """Store records, replacing any with the same id. Returns how many were stored."""
+        records = list(records)
+        keep = [r for r in records if not r.is_secret]
+        vectors = self.embedder.embed_documents([r.text for r in keep]) if self.embedder and keep else []
+        with self.db:
+            for record in records:
+                self._remove(record.id)
+            for n, record in enumerate(keep):
+                cur = self.db.execute(
+                    "INSERT INTO records (id, source, text, metadata) VALUES (?, ?, ?, ?)",
+                    (record.id, record.source, record.text, json.dumps(record.metadata)))
+                self.db.execute("INSERT INTO records_fts (rowid, text) VALUES (?, ?)", (cur.lastrowid, record.text))
+                if vectors:
+                    self.db.execute("INSERT INTO records_vec (rowid, embedding) VALUES (?, ?)",
+                                    (cur.lastrowid, json.dumps(vectors[n])))
+        return len(keep)
+
+    def remove(self, record_ids: Iterable[str]) -> None:
+        with self.db:
+            for record_id in record_ids:
+                self._remove(record_id)
+
+    def ids_for_path(self, path: str) -> list[str]:
+        return [r[0] for r in self.db.execute(
+            "SELECT id FROM records WHERE json_extract(metadata, '$.path') = ?", (path,))]
+
+    def _remove(self, record_id: str) -> None:
+        row = self.db.execute("SELECT rowid, text FROM records WHERE id = ?", (record_id,)).fetchone()
+        if row:
+            self.db.execute("INSERT INTO records_fts (records_fts, rowid, text) VALUES ('delete', ?, ?)", row)
+            if self.embedder:
+                self.db.execute("DELETE FROM records_vec WHERE rowid = ?", (row[0],))
+            self.db.execute("DELETE FROM records WHERE rowid = ?", (row[0],))
+
+    def search(self, query: str, sources: Optional[list[str]] = None,
+               filters: Optional[dict] = None, k: int = 10) -> list[Hit]:
+        filters = filters or {}
+        unknown = set(filters) - FILTERS
+        if unknown:
+            raise ValueError(f"unknown filters: {sorted(unknown)}; allowed: {sorted(FILTERS)}")
+        where, params = self._where(sources, filters)
+        keyword = self._keyword(query, where, params, k if not self.embedder else max(4 * k, 50))
+        if not self.embedder:
+            return [hit for hit, _ in keyword][:k]
+
+        vector = self._vector(query, where, params, max(4 * k, 50))
+        fused: dict[str, float] = {}
+        hits: dict[str, Hit] = {}
+        for ranking in (keyword, vector):
+            for rank, (hit, _) in enumerate(ranking, 1):
+                fused[hit.record_id] = fused.get(hit.record_id, 0.0) + 1.0 / (RRF_K + rank)
+                hits.setdefault(hit.record_id, hit)  # keyword hits come first and carry a snippet
+        best = sorted(fused, key=fused.get, reverse=True)[:k]
+        return [hits[rid].model_copy(update={"score": fused[rid]}) for rid in best]
+
+    @staticmethod
+    def _where(sources: Optional[list[str]], filters: dict) -> tuple[list[str], list]:
+        clauses, params = [], []
+        if sources:
+            clauses.append(f"r.source IN ({', '.join('?' * len(sources))})")
+            params += sources
+        if "session_id" in filters:
+            clauses.append("json_extract(r.metadata, '$.session_id') = ?")
+            params.append(filters["session_id"])
+        for tag in filters.get("tags", ()):
+            clauses.append("EXISTS (SELECT 1 FROM json_each(r.metadata, '$.tags') WHERE value = ?)")
+            params.append(tag)
+        if "path_prefix" in filters:
+            prefix = filters["path_prefix"]
+            clauses.append("substr(json_extract(r.metadata, '$.path'), 1, ?) = ?")
+            params += [len(prefix), prefix]
+        if "file_type" in filters:
+            clauses.append("json_extract(r.metadata, '$.file_type') = ?")
+            params.append(filters["file_type"].lower().lstrip("."))
+        return clauses, params
+
+    def _keyword(self, query: str, where: list[str], params: list, n: int) -> list[tuple[Hit, float]]:
+        fts_query = match_query(query)
+        if not fts_query:
+            return []
+        sql = ("SELECT r.id, r.source, r.text, r.metadata, bm25(records_fts),"
+               " snippet(records_fts, 0, '', '', ' ... ', 24)"
+               " FROM records_fts JOIN records r ON r.rowid = records_fts.rowid"
+               " WHERE records_fts MATCH ?" + "".join(f" AND {c}" for c in where) +
+               " ORDER BY bm25(records_fts) LIMIT ?")
+        rows = self.db.execute(sql, [fts_query, *params, n])
+        return [(self._hit(rid, src, text, meta, -rank, snip), -rank) for rid, src, text, meta, rank, snip in rows]
+
+    def _vector(self, query: str, where: list[str], params: list, n: int) -> list[tuple[Hit, float]]:
+        if not query.strip():
+            return []
+        vec = json.dumps(self.embedder.embed_query(query))
+        sql = ("WITH knn AS (SELECT rowid, distance FROM records_vec WHERE embedding MATCH ? AND k = ?)"
+               " SELECT r.id, r.source, r.text, r.metadata, knn.distance FROM knn JOIN records r ON r.rowid = knn.rowid"
+               + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY knn.distance")
+        rows = self.db.execute(sql, [vec, n, *params])
+        return [(self._hit(rid, src, text, meta, -dist, ""), -dist) for rid, src, text, meta, dist in rows]
+
+    @staticmethod
+    def _hit(rid: str, source: str, text: str, metadata: str, score: float, excerpt: str) -> Hit:
+        record = Record(id=rid, source=source, text=text, metadata=json.loads(metadata))
+        return Hit.from_record(record, score=score, excerpt=excerpt)
