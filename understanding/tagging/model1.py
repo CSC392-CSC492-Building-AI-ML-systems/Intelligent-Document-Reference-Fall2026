@@ -326,6 +326,7 @@ def load_vllm():
         enforce_eager=os.getenv("ENFORCE_EAGER", "0") == "1",
         max_num_seqs=int(os.getenv("MAX_NUM_SEQS", "256")),
         max_num_batched_tokens=int(os.getenv("MAX_NUM_BATCHED_TOKENS", "8192")),
+        cpu_offload_gb=float(os.getenv("CPU_OFFLOAD_GB", "0")),
     )
 
 
