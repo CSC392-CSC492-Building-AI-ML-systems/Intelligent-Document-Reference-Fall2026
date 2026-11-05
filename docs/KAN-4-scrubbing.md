@@ -50,7 +50,11 @@ Until this is in the capture path, we only use synthetic or already-sanitized re
 * The same original value gets the same placeholder everywhere in the recording (output, input, title, markers, and later its diffs).
 * The value→placeholder map exists **only in memory** while one recording is processed. It is never written, logged or returned by the CLI.
 * Numbering is **per recording**. The same IP in two recordings may get different numbers (see open question 7.3).
-* A secret split across events (keystrokes arrive one per event; output chunks break anywhere) is detected on the joined stream. The placeholder goes into the event where the secret started, and the rest is removed from the following events. **Event count and timestamps never change**, so playback timing, which the mentors care about, is preserved.
+* A secret split across events (keystrokes arrive one per event; output chunks break anywhere) is detected on the joined stream. The placeholder goes into the event where the secret started, and the rest is removed from the following events. **Timestamps never change**, so playback timing, which the mentors care about, is preserved.
+* **Hidden input is collapsed.** A secret typed at a no-echo prompt (password, passphrase, OTP) keeps only two input events: the placeholder, in the event of its first keystroke, and Enter. The emptied keystroke events are dropped, so the recording does not reveal how long the password is or how it was typed. For asciicast v3 (relative times) a dropped event's interval moves to the next event, so playback length is unchanged.
+* **Everything stored is scrubbed**, not only what is shown: every string in the header (title, command, `env`, theme, provenance, unknown keys), markers, and OSC payloads (window titles, hyperlinks, clipboard writes) inside the output. A header value under a secret-looking key (`env.DB_PASSWORD`) is replaced whole.
+* **Quoted values are taken whole**: `DB_PASSWORD="correct horse battery staple"` becomes `DB_PASSWORD="<PASSWORD_1>"`, never `<PASSWORD_1> horse battery staple`.
+* **Re-scrubbing is a no-op.** Placeholders already in a recording keep their numbers, a placeholder is never mistaken for a prompt or a secret, the `redaction` counts are kept, and anything new is numbered after the existing placeholders.
 
 ## 4. Metadata written into each recording
 
@@ -58,14 +62,14 @@ The scrubbed `.cast` header gets:
 
 ```json
 "provenance": {"source": "julia-laptop", "consent": "recorded-by-owner", "license": "CC-BY-SA-4.0"},
-"redaction": {"version": "scrub-0.2.0", "replaced": {"IP": 3, "PASSWORD": 1, "USER": 2}}
+"redaction": {"version": "scrub-0.3.0", "replaced": {"IP": 3, "PASSWORD": 1, "USER": 2}}
 ```
 
 `replaced` holds counts of distinct values only. A recording with no `redaction` block has **not** been scrubbed and must not be stored or used. Bump `REDACTION_VERSION` whenever detection changes, so we know which recordings to re-scrub.
 
 ## 5. Acceptance test: planted-secret test set
 
-[`tests/planted_set.py`](../planted_set.py) builds **10 synthetic recordings** that look like real sessions: coloured prompts with window titles, keystroke-by-keystroke input with echo, no-echo password prompts, and output split across events. **52 fake values** (secrets and identifiers) are planted in them. One recording, `hard_negatives`, contains only things that must **not** be scrubbed. The secrets are random values generated at test time from a fixed seed, so nothing secret-shaped is committed to the repo.
+[`capture/scrubbing/planted_set.py`](../capture/scrubbing/planted_set.py) builds **10 synthetic recordings** that look like real sessions: coloured prompts with window titles, keystroke-by-keystroke input with echo, no-echo password prompts, and output split across events. **52 fake values** (secrets and identifiers) are planted in them. One recording, `hard_negatives`, contains only things that must **not** be scrubbed. The secrets are random values generated at test time from a fixed seed, so nothing secret-shaped is committed to the repo.
 
 | Recording | What is planted |
 |---|---|
@@ -89,15 +93,15 @@ The scrubbed `.cast` header gets:
 | A3 | Each planted value maps to one placeholder of the expected kind, and that placeholder appears at least as many times as the value did. |
 | A4 | Every "keep" string is still there (no over-scrubbing of what learners need). |
 | A5 | The written metadata contains no original values, and provenance is recorded. |
-| A6 | Event count, codes and timestamps are unchanged. |
+| A6 | Codes and timestamps are unchanged; the only events removed are the keystrokes of a secret typed at a no-echo prompt (section 3). |
 | A7 | `hard_negatives` comes out byte-for-byte unchanged, with zero replacements. |
 
 **Current result:** all pass. Recall is 52/52 (100%) with 0 false positives on the hard-negative set. The same set was also regenerated with 300 different seeds (3,000 recordings): 0 leaks and 0 over-scrubbed strings.
 
 ```
 pip install pytest
-pytest                      # unit and acceptance tests
-python tests/planted_set.py /tmp/planted   # write the set to disk to inspect it or test another tool
+python -m pytest capture/scrubbing                     # unit, regression and acceptance tests
+python -m capture.scrubbing.planted_set /tmp/planted   # write the set to disk to inspect it or test another tool
 ```
 
 When we find a new kind of leak, we add it to the planted set first and then fix the detector.

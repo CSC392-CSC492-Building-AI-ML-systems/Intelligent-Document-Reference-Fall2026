@@ -8,9 +8,17 @@ from typing import Iterable, Sequence
 
 from .detect import HOST, IP, NAME, SECRET_KINDS, USER, Finding, detect_all, strip_controls
 
-REDACTION_VERSION = "scrub-0.2.0"  # 0.2: a shared PlaceholderMap spreads already-learned values
+REDACTION_VERSION = "scrub-0.3.0"
+# 0.2: a shared PlaceholderMap spreads already-learned values
+# 0.3: quoted values with spaces, OSC payloads, every header string, hidden-input
+#      keystrokes collapsed, idempotent re-scrub (placeholders and counts kept)
 
+PLACEHOLDER = re.compile(r"<[A-Z]+(?:_[A-Z]+)*_\d+>")
 _ONLY_PLACEHOLDERS = re.compile(r"\s*(?:<[A-Z]+(?:_[A-Z]+)*_\d+>[\s:@/.,;'\"]*)+")
+
+
+def only_placeholders(value: str) -> bool:
+    return bool(_ONLY_PLACEHOLDERS.fullmatch(value))
 
 # Kinds whose values, once learned anywhere, are replaced everywhere they occur.
 _PROPAGATE_MIN_LEN = 3
@@ -34,8 +42,15 @@ class PlaceholderMap:
         placeholders (from its redaction.replaced counts), so text scrubbed
         later never reuses <HOST_1> for a different host."""
         m = cls()
-        m._counts = {k: int(v) for k, v in (counts or {}).items() if isinstance(v, int)}
+        m.reserve(counts)
         return m
+
+    def reserve(self, counts: dict[str, int] | None) -> None:
+        """Never hand out numbers at or below ``counts`` (placeholders already
+        present in the text being scrubbed)."""
+        for k, v in (counts or {}).items():
+            if isinstance(v, int) and not isinstance(v, bool) and v > self._counts.get(k, 0):
+                self._counts[k] = v
 
     def get(self, kind: str, value: str) -> str:
         ph = self._by_value.get(value)
@@ -106,7 +121,10 @@ class Scrubber:
         out = []
         for value, f in learned.items():
             pat = re.escape(value)
-            if f.kind in _WORDY_KINDS:
+            if f.kind == USER:
+                # a learned username also hides inside alice-dev, alice-laptop
+                pat = r"(?<![A-Za-z0-9_.-])" + pat + r"(?![A-Za-z0-9_])"
+            elif f.kind in _WORDY_KINDS:
                 pat = r"(?<![A-Za-z0-9_.-])" + pat + r"(?![A-Za-z0-9_-])"
             prio = 0 if f.kind in SECRET_KINDS else f.priority
             for m in re.finditer(pat, raw):

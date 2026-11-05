@@ -66,7 +66,9 @@ def test_password_prompt_capture_and_reuse():
     joined = "".join(e[2] for e in rec.events)
     assert "s3cret9" not in joined
     assert s.map.lookup("s3cret9") == "<PASSWORD_1>"
-    assert [e[2] for e in rec.events[1:5]] == ["<PASSWORD_1>", "", "", "\r"]
+    # the emptied keystroke events are dropped: the password's length is not kept
+    assert [e[2] for e in rec.events[1:3]] == ["<PASSWORD_1>", "\r"]
+    assert len(rec.events) == len(read_cast(text).events) - 2
 
 
 def test_input_without_prompt_not_captured():
@@ -98,3 +100,79 @@ def test_entropy_heuristic():
 def test_v3_header_accepted():
     text = '{"version": 3, "term": {"cols": 80, "rows": 24}}\n[0.1, "o", "ip 10.4.4.4"]\n'
     assert "<IP_1>" in scrub_cast_text(text)
+
+
+# --- audit regressions (F01-F03, F13-F15) ------------------------------------
+
+
+def test_quoted_password_with_spaces_is_removed_whole():
+    for text in ('DB_PASSWORD="correct horse battery staple"', "export DB_PASSWORD='correct horse battery staple'",
+                 '{"password": "correct horse battery staple"}', 'mysql --password "correct horse battery staple"'):
+        out = Scrubber().scrub_text(text)
+        assert "<PASSWORD_1>" in out
+        for word in ("correct", "horse", "battery", "staple"):
+            assert word not in out, (text, out)
+
+
+def test_quoted_value_does_not_teach_its_first_word():
+    out = Scrubber().scrub_text('password="correct horse battery staple"\nthe correct answer')
+    assert out.endswith("the correct answer")
+
+
+def test_header_environment_and_provenance_are_scrubbed():
+    h = {"version": 2, "width": 80, "height": 24, "env": {"DB_PASSWORD": "audit-header-password", "SHELL": "/bin/bash"},
+         "provenance": {"note": "laptop of alice@corp-box.internal"}, "custom": ["ssh ops@10.9.9.9"]}
+    text = json.dumps(h) + "\n" + json.dumps([0.1, "o", "ok"]) + "\n"
+    out = scrub_cast_text(text, source="alice@corp-box.internal")
+    for leaked in ("audit-header-password", "10.9.9.9", "corp-box.internal", "alice"):
+        assert leaked not in out
+    assert '"SHELL": "/bin/bash"' in out
+
+
+def test_secret_only_in_osc_title_is_removed():
+    for osc in ("\x1b]0;DB_PASSWORD=audit-window-password\x07ok", "\x1b]2;token: ghp_" + "a" * 36 + "\x1b\\ok",
+                "\x1b]8;;https://user:audit-link-password@db.example.org/\x07link\x1b]8;;\x07"):
+        out = scrub_cast_text(_cast(("o", osc)))
+        assert "audit-" not in out and "ghp_aaaa" not in out, out
+
+
+def test_osc_split_across_events():
+    out = scrub_cast_text(_cast(("o", "\x1b]0;DB_PASS"), ("o", "WORD=audit-split-pw\x07"), ("o", "$ ")))
+    assert "audit-split" not in out and "split-pw" not in out
+
+
+def test_rescrub_is_a_no_op():
+    from capture.scrubbing.planted_set import build_cases
+
+    for case in build_cases():
+        once = scrub_cast_text(case.cast, extra_terms=case.extra_terms, source="t", consent="c", license="l")
+        twice = scrub_cast_text(once, extra_terms=case.extra_terms, source="t", consent="c", license="l")
+        a, b = read_cast(once), read_cast(twice)
+        assert b.events == a.events, case.name
+        assert b.header == a.header, case.name
+
+
+def test_scrubbing_later_text_continues_numbering():
+    once = scrub_cast_text(_cast(("o", "ping 10.1.1.1\r\n")))
+    again = scrub_cast_text(once + json.dumps([9, "o", "ping 10.2.2.2"]) + "\n")
+    assert "<IP_1>" in again and "<IP_2>" in again
+    assert read_cast(again).header["redaction"]["replaced"] == {"IP": 2}
+
+
+def test_hidden_password_does_not_reveal_character_count():
+    keys = [("i", ch) for ch in "correct horse battery"] + [("i", "\r")]
+    rec, _ = scrub_recording(read_cast(_cast(("o", "Password: "), *keys, ("o", "\r\nok\r\n"))))
+    assert [e[2] for e in rec.events if e[1] == "i"] == ["<PASSWORD_1>", "\r"]
+
+
+def test_hidden_password_v3_keeps_playback_length():
+    events = [[0.5, "o", "Password: "]] + [[0.1, "i", ch] for ch in "hunter22"] + [[0.1, "i", "\r"], [1.0, "o", "ok"]]
+    text = "\n".join(json.dumps(x) for x in [{"version": 3, "term": {"cols": 80, "rows": 24}}, *events]) + "\n"
+    rec = read_cast(scrub_cast_text(text))
+    assert round(sum(e[0] for e in rec.events), 6) == round(sum(e[0] for e in events), 6)
+    assert [e[2] for e in rec.events if e[1] == "i"] == ["<PASSWORD_1>", "\r"]
+
+
+def test_learned_username_inside_hyphenated_name():
+    out = Scrubber().scrub_texts(["alice@devbox:~$ curl api", '{"login": "alice-dev"}'])
+    assert "alice" not in "".join(out)
