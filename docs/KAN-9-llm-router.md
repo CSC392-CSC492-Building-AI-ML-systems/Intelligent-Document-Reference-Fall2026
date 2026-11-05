@@ -110,6 +110,32 @@ Each HTTP response also carries `x-route-target`, `x-route-rule`, `x-route-model
 
 AT-1 to AT-4 must fail if any single safety rule is removed. KAN-56 checks this by deleting each rule in turn.
 
+## Results (KAN-56, Nov 2)
+
+**Acceptance and deployment tests pass:** `runtime/tests/test_acceptance.py` and `test_deployment.py`. Each
+safety rule was then removed in turn, and AT-1 to AT-4 plus DT-1 were rerun:
+
+| Rule removed | Tests failing |
+|---|---|
+| cloud approval | 22 |
+| caller's local-only pin | 20 |
+| task scope | 12 |
+| sensitivity check | 4 |
+| classifier failure goes to cloud instead of local | 4 |
+
+DT-1 also fails without the scrubber's SQL rule (`PASSWORD '…'`). The routing test set holds the mock
+Postgres password in exactly that form.
+
+**Live routing with Laya** (CPU, about 1 s per request; details in `runtime/HANDOVER.md`, section 6):
+
+| Test set | Accuracy | Local-labeled sent to cloud | Planted secret in a cloud payload |
+|---|---|---|---|
+| `routing_test_set.jsonl` (69 requests from the mock sessions) | 63/69 (91%) | 1 (a simple tag rated complex; no secret) | 0 |
+| `handwritten_test_set.jsonl` (20 requests) | 15/20 (75%) | 0 | 0 |
+
+Laya caught the whole-session requests holding the password, but scored the single line that sets it only
+0.39. The scrubber is the backstop for what the classifier misses.
+
 ## Plan by sprint
 
 | Sprint | Story | Delivers |

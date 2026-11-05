@@ -27,11 +27,14 @@ _ASSIGNMENT = re.compile(
     r"(?i)\b([\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|credential)[\w.-]*)"
     r"(\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|\S+)"
 )
+# SQL forms with no = or : before the quoted value: PASSWORD 'x', WITH PASSWORD "x", IDENTIFIED BY 'x'.
+_KEYWORD_QUOTED = re.compile(r"""(?i)\b(password|passwd|passphrase|identified\s+by)(\s+)('[^']*'|"[^"]*")""")
 
 
 class RegexScrubber:
     def scrub(self, text: str) -> str:
         text = _ASSIGNMENT.sub(lambda m: f"{m[1]}{m[2]}[REDACTED:secret]", text)
+        text = _KEYWORD_QUOTED.sub(lambda m: f"{m[1]}{m[2]}[REDACTED:secret]", text)
         for kind, pattern in _PATTERNS:
             text = pattern.sub(f"[REDACTED:{kind}]", text)
         return text

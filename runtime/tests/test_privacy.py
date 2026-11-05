@@ -76,3 +76,13 @@ def test_decision_log_contains_no_prompt_text(tmp_path):
     log = path.read_text()
     assert_clean(log)
     assert "Dockerfile" not in log
+
+
+def test_sql_password_literals_are_scrubbed():
+    """The mock Postgres session sets its password this way (evt_pg_03)."""
+    scrub = RegexScrubber().scrub
+    assert scrub("""psql -c "ALTER ROLE app PASSWORD 'example-password';\"""") == \
+        """psql -c "ALTER ROLE app PASSWORD [REDACTED:secret];\""""
+    assert "s3cret" not in scrub('CREATE USER bob WITH PASSWORD "s3cret";')
+    assert "hunter2" not in scrub("CREATE USER 'u'@'%' IDENTIFIED BY 'hunter2';")
+    assert scrub("ALTER ROLE app PASSWORD NULL;") == "ALTER ROLE app PASSWORD NULL;"
