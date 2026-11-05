@@ -1,12 +1,14 @@
-"""One MCP endpoint over documents and terminal sessions (KAN-94).
+"""One MCP endpoint over documents and terminal sessions (KAN-94, KAN-95).
 
     python -m agent.server FOLDER [FOLDER ...]            # stdio, for Claude Code or Claude Desktop
     python -m agent.server FOLDER --http                  # streamable HTTP on 127.0.0.1:8765/mcp
     python -m agent.server FOLDER --once --ask "QUERY"    # index, search once and exit
+    python -m agent.server FOLDER --once --answer "QUESTION"   # index, answer once with citations and exit
     python -m agent.server                                # the folders in ~/.autodocs/zones.toml
 
 `search` ranks documents and terminal events together, and labels every hit with
-its source type, its path or session and timestamp, and an excerpt. The per-source
+its source type, its path or session and timestamp, and an excerpt. `ask` answers
+a question from those results through the local model, with citations. The per-source
 tools (search_documents, get_document, list_recent_changes, search_events,
 how_did_i_fix) stay available on the same server. Documents are indexed in the
 background, so tools answer from the start. Everything runs on this machine, and
@@ -22,6 +24,7 @@ from typing import Optional
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 
+from llm import router_complete
 from idr.server import index_and_watch
 from idr.server import register_tools as register_document_tools
 from idr.zones import DEFAULT_ZONES_FILE, Zones
@@ -30,6 +33,7 @@ from search.records import SourceHit
 from sessions.adapter import load_events
 from sessions.server import register_tools as register_session_tools
 
+from .ask import Answer, ask
 from .knowledge import Knowledge
 
 log = logging.getLogger("agent")
@@ -59,6 +63,13 @@ def build_server(knowledge: Knowledge) -> MCPServer:
                                     path_prefix=path_prefix, file_type=file_type)
         return [h.labeled() for h in hits]
 
+    @server.tool(name="ask", annotations=READ_ONLY)
+    def ask_tool(question: str) -> Answer:
+        """Answer a question from the user's documents and past terminal sessions through the local model. Every claim
+        cites a numbered source, listed in citations. If no model is available, or its answer cites nothing, the text is
+        what the search found and answered_by says "search"."""
+        return ask(knowledge, question, complete=router_complete("qa"), lock=lock)
+
     register_document_tools(server, knowledge.documents, lock)
     register_session_tools(server, knowledge.sessions, lock)
     return server
@@ -74,6 +85,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--once", action="store_true", help="index, then exit instead of serving")
     parser.add_argument("--ask", help="with --once: run one search and print the results")
+    parser.add_argument("--answer", help="with --once: answer one question with citations, through the router")
     parser.add_argument("--embedder", choices=[*MODELS, "hash"], default="bge-small",
                         help="embedding model; hash needs no download (testing only)")
     args = parser.parse_args(argv)
@@ -91,6 +103,11 @@ def main(argv: Optional[list[str]] = None) -> int:
             log.info("indexing %s: %s", folder, dict(knowledge.documents.scan(folder)))
         for n, hit in enumerate(knowledge.search(args.ask, k=5) if args.ask else [], 1):
             print(f"{n}. [{hit.source}] {hit.citation}\n   {' '.join(hit.excerpt.split())[:300]}")
+        if args.answer:
+            answer = ask(knowledge, args.answer, complete=router_complete("qa"))
+            print(f"{answer.text}\n\n(answered by: {answer.answered_by})")
+            for cited in answer.citations:
+                print(f"[{cited.number}] {cited.citation}" + (f"  (last changed in {cited.last_changed})" if cited.last_changed else ""))
         return 0
 
     if zones.include:

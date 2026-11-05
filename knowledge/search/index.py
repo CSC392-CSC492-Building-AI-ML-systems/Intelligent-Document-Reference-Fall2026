@@ -105,6 +105,10 @@ class Index:
         row = self.db.execute("SELECT text, metadata, label FROM records WHERE id = ?", (record.id,)).fetchone()
         return row == (record.text, json.dumps(record.metadata), record.label)
 
+    def text_of(self, record_id: str) -> Optional[str]:
+        row = self.db.execute("SELECT text FROM records WHERE id = ?", (record_id,)).fetchone()
+        return row[0] if row else None
+
     def ids_for_sources(self, sources: Iterable[str]) -> list[str]:
         sources = list(sources)
         sql = f"SELECT id FROM records WHERE source IN ({', '.join('?' * len(sources))})"

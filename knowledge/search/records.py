@@ -47,6 +47,7 @@ class SourceHit(BaseModel):
     command: Optional[str] = None
     exit_code: Optional[int] = None
     tags: list[str] = Field(default_factory=list)
+    last_changed: Optional[str] = None  # documents: the session that last changed this file, when one is recorded
 
 
 class Hit(BaseModel):
@@ -67,4 +68,5 @@ class Hit(BaseModel):
         m = self.metadata
         return SourceHit(record_id=self.record_id, source=self.source, citation=self.citation, excerpt=" ".join(self.excerpt.split()), score=round(self.score, 5),
                          path=m.get("path"), heading=m.get("heading"), chunk=m.get("chunk"), session_id=m.get("session_id"), timestamp=m.get("ts"),
-                         command=m.get("command"), exit_code=m.get("exit_code"), tags=m.get("tags", []))
+                         command=m.get("command"), exit_code=m.get("exit_code"), tags=m.get("tags", []),
+                         last_changed=m.get("last_changed", {}).get("citation"))

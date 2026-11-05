@@ -57,6 +57,7 @@ Documents and terminal events go into one SQLite file (`~/.autodocs/knowledge.db
 | Tool | Returns |
 |---|---|
 | `search(query, k, sources, session_id, tags, path_prefix, file_type)` | The best results from every source, or only from `sources` |
+| `ask(question)` | An answer from the local model where every claim cites a numbered source |
 | `search_documents`, `get_document`, `list_recent_changes` | Documents only (below) |
 | `search_events`, `how_did_i_fix`, `get_file_history`, `generate_runbook` | Terminal sessions only (below) |
 
@@ -67,6 +68,16 @@ claude mcp add autodocs --env PYTHONPATH="$PWD/knowledge" -- "$PWD/knowledge/.ve
 ```
 
 `python -m sessions.server` serves only the session tools, and `python -m idr.server` only the document tools.
+
+### Answers with citations (KAN-95)
+
+```sh
+python -m agent.server ~/notes --once --answer "how did we set up nginx?"
+```
+
+The model sees only the best search results, numbered, and has to cite them by number. A citation of a source that doesn't exist is removed, and an answer that cites nothing isn't shown as an answer. In that case, or with no model, the reply is what the search found, and `answered_by` says `search`. Models are called through the router and are local only (see Runbooks below).
+
+A document that sessions edited links to the session that last changed it: search hits carry `last_changed`, and the model is told about it. A path in a session may have a scrubbed folder name, such as `/home/<USER_1>/app.conf`, which matches any one folder name in that position.
 
 ## Document search over MCP (KAN-86)
 
