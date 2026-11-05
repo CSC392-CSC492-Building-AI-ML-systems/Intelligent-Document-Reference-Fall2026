@@ -5,11 +5,20 @@ that was actually run successfully in a recorded session, and is commented
 with the evidence ids it came from.
 
 Safety rules for generated code (see docs/KAN-14-automation.md):
-* scripts run with ``set -euo pipefail`` and support ``DRY_RUN=1``;
-* scrubbed values (``<HOST_1>``) become required variables, never guesses;
+* scripts run with ``set -euo pipefail`` and support ``DRY_RUN=1``, under
+  which nothing but ``echo`` runs;
+* recorded text never becomes code by accident: every comment line is
+  prefixed separately and stripped of control characters, and each command
+  is passed to ``eval`` as one single-quoted string;
+* scrubbed values (``<HOST_1>``) become required variables, never guesses.
+  They expand once, inside ``eval``, always double-quoted, so a value is data
+  (``$(...)`` in a password stays text) and is never printed: the step log
+  shows ``${PASSWORD_1}``, not the password;
 * interactive programs (editors, pagers, htop, ssh) are never executed:
   they become comments;
-* file edits are applied as patches that fail loudly if the file differs.
+* file edits are applied as patches that must apply exactly: every hunk at
+  its recorded line with identical context (no offset, no fuzz), or the
+  script stops before changing anything.
 """
 
 from __future__ import annotations
@@ -22,12 +31,24 @@ INTERACTIVE = frozenset({"vim", "vi", "nvim", "nano", "emacs", "less", "more", "
                          "screen", "watch", "python3 -i", "mysql", "psql"})
 NOT_IN_CONTAINERS = frozenset({"systemctl", "service", "reboot", "shutdown", "journalctl", "docker", "podman"})
 SAFE_HEREDOC = "CSC398_PATCH_EOF"
+_WRAPPERS = ("sudo", "doas", "env", "time", "nohup")
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\u0085  ]")
+
+
+def _words_after_wrappers(cmd: str) -> list[str]:
+    words = cmd.split()
+    while words and words[0] in _WRAPPERS:
+        words = words[1:]
+        # skip the wrapper's own options: sudo -u postgres psql -> psql
+        while words and words[0].startswith("-"):
+            opt = words.pop(0)
+            if opt in ("-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U") and words:
+                words.pop(0)
+    return words
 
 
 def _head(cmd: str) -> str:
-    words = cmd.split()
-    while words and words[0] in ("sudo", "doas", "env", "time", "nohup"):
-        words = words[1:]
+    words = _words_after_wrappers(cmd)
     return words[0] if words else ""
 
 
@@ -43,13 +64,54 @@ def variables(procedure: Sequence[dict]) -> list[str]:
     return seen
 
 
-def _vars_in_shell(cmd: str) -> str:
-    """<HOST_1> -> ${HOST_1}. Placeholders sit inside arguments; quoting is left as recorded."""
-    return _PLACEHOLDER.sub(lambda m: "${" + f"{m.group(1)}_{m.group(2)}" + "}", cmd)
+# -- quoting ---------------------------------------------------------------------
+
+
+def comment(text: str) -> list[str]:
+    """Recorded text as bash/Dockerfile comment lines: one ``#`` per line, no control characters."""
+    lines = str(text).replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return ["# " + _CONTROL.sub("?", ln) for ln in lines] or ["#"]
+
+
+def _one_line(text: str) -> str:
+    return _CONTROL.sub("?", str(text).replace("\r", " ").replace("\n", " "))
+
+
+def shell_vars(cmd: str) -> str:
+    """<HOST_1> -> a reference to ${HOST_1} that is always double-quoted.
+
+    Walks the recorded command's quoting: outside quotes the reference is
+    wrapped in double quotes, inside double quotes it is used as is, and
+    inside single quotes the single-quoted string is closed around it. The
+    result is still unexpanded text: it expands once, when the command runs."""
+    out: list[str] = []
+    i, quote = 0, None
+    while i < len(cmd):
+        m = _PLACEHOLDER.match(cmd, i)
+        if m:
+            ref = "${" + f"{m.group(1)}_{m.group(2)}" + "}"
+            out.append({None: f'"{ref}"', '"': ref, "'": f"'\"{ref}\"'"}[quote])
+            i = m.end()
+            continue
+        ch = cmd[i]
+        if ch == "\\" and quote != "'" and i + 1 < len(cmd):
+            out.append(cmd[i : i + 2])
+            i += 2
+            continue
+        if ch in "'\"" and quote in (None, ch):
+            quote = None if quote == ch else ch
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _sq(s: str) -> str:
+    """Single-quote for bash: nothing inside is expanded or parsed."""
+    return "'" + s.replace("'", "'\\''") + "'"
 
 
 def _cite(st: dict) -> str:
-    return " ".join(st.get("evidence", []))
+    return " ".join(_one_line(e) for e in st.get("evidence", []))
 
 
 def _patch_target(st: dict) -> tuple[str, str]:
@@ -68,73 +130,134 @@ def _diff_body(st: dict) -> str:
 
 
 def _vars_in_patch(diff: str) -> str:
-    # inside an unquoted heredoc ${VAR} expands; everything else must stay literal
+    # inside an unquoted heredoc ${VAR} expands (once, as data); everything else must stay literal
     escaped = diff.replace("\\", "\\\\").replace("$", "\\$").replace("`", "\\`")
     return _PLACEHOLDER.sub(lambda m: "${" + f"{m.group(1)}_{m.group(2)}" + "}", escaped)
 
 
+# -- bash script -------------------------------------------------------------------
+
+_PRELUDE = r"""# sh_run CMD: CMD is the step as recorded, still unexpanded. The log shows it
+# that way (scrubbed values stay ${NAME}); eval expands each value once, as data.
+# eval, not a subshell: `source`, `export` and `cd` in a step must affect the steps after it.
+sh_run() { printf '+ %s\n' "$1" >&2; if [ "${DRY_RUN:-0}" != 1 ]; then eval "$1"; fi; }
+# apply_patch DIR LEVEL NAME SUDO < diff: refuse unless every hunk applies exactly as recorded.
+apply_patch() {
+  local diff out
+  diff=$(cat)
+  printf '+ patch %s\n' "$3" >&2
+  if [ "${DRY_RUN:-0}" = 1 ]; then return 0; fi
+  if ! out=$(printf '%s\n' "$diff" | patch --dry-run --forward --fuzz=0 -p"$2" -d "$1" 2>&1); then
+    printf '%s\n' "$out" >&2; echo "patch for $3 does not apply: the file differs from the recording" >&2; return 1
+  fi
+  if printf '%s\n' "$out" | grep -qiE 'offset|fuzz'; then
+    printf '%s\n' "$out" >&2; echo "patch for $3 would land somewhere else than recorded: refusing" >&2; return 1
+  fi
+  if [ "$4" = 1 ]; then printf '%s\n' "$diff" | sudo patch --forward --fuzz=0 -p"$2" -d "$1"
+  else printf '%s\n' "$diff" | patch --forward --fuzz=0 -p"$2" -d "$1"; fi
+}"""
+
+
+def _interactive(cmd: str) -> bool:
+    words = _words_after_wrappers(cmd)
+    return bool(words) and (words[0] in INTERACTIVE or " ".join(words[:2]) in INTERACTIVE)
+
+
 def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> str:
     vs = variables(procedure)
-    out = [
-        "#!/usr/bin/env bash",
-        f"# {title}",
-        "# Generated from recorded terminal sessions (python -m artifacts.generate script). Review before running.",
-        "# Every step cites the events it came from. Run with DRY_RUN=1 to print the steps without running them.",
-        "set -euo pipefail",
-        "",
-    ]
+    out = ["#!/usr/bin/env bash", *comment(title),
+           "# Generated from recorded terminal sessions (python -m artifacts.generate script). Review before running.",
+           "# Every step cites the events it came from. Run with DRY_RUN=1 to print the steps without running them.",
+           "set -euo pipefail", ""]
     if vs:
         out.append("# Values that were scrubbed from the recording: you must provide them.")
         out += [f': "${{{v}:?set {v} (scrubbed from the recording)}}"' for v in vs]
         out.append("")
-    out += [
-        'run() { echo "+ $*" >&2; if [ "${DRY_RUN:-0}" != 1 ]; then "$@"; fi; }',
-        '# eval, not a subshell: `source`, `export` and `cd` in a step must affect the steps after it',
-        'sh_run() { echo "+ $1" >&2; if [ "${DRY_RUN:-0}" != 1 ]; then eval "$1"; fi; }',
-        "",
-    ]
+    out += [_PRELUDE, ""]
     cwd = None
     for st in procedure:
-        why = f": {st['why']}" if st.get("why") else ""
-        out.append(f"# Step {st['n']}{why}  [{_cite(st)}]")
-        if st.get("cwd") and st["cwd"] != cwd:
+        out += comment(f"Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]")
+        if st.get("cwd") and st["cwd"] != cwd and "command" in st:
             cwd = st["cwd"]
-            out.append(f"run cd {_dq(_vars_in_shell(cwd))}")
+            out.append("sh_run " + _sq("cd " + shell_vars(_shell_path(cwd))))
         if "command" in st:
             cmd = st["command"]
-            head = _head(cmd)
-            if head in INTERACTIVE or " ".join(cmd.split()[:2]) in INTERACTIVE:
-                out.append(f"# interactive, not automated: {cmd}")
+            if _interactive(cmd):
+                out += comment(f"interactive, not automated: {cmd}")
             else:
-                out.append(f"sh_run {_dq(_vars_in_shell(cmd))}")
+                out.append("sh_run " + _sq(shell_vars(cmd)))
         elif st.get("diff"):
             d, p = _patch_target(st)
-            sudo = "sudo " if d == "/" else ""
-            out.append(f'if [ "${{DRY_RUN:-0}}" = 1 ]; then echo "+ patch {st["path"]}" >&2; else')
-            out.append(f"{sudo}patch --forward -p{p} -d {_dq(_vars_in_shell(d))} <<{SAFE_HEREDOC}")
+            target = "/" if d == "/" else shell_vars(_shell_path(d))  # a shell word: ~ and ${VAR} expand, nothing else
+            out.append(f"apply_patch {target} {p} {_sq(_one_line(st['path']))} {1 if d == '/' else 0} <<{SAFE_HEREDOC}")
             out.append(_diff_body(st).rstrip("\n"))
             out.append(SAFE_HEREDOC)
-            out.append("fi")
         else:
-            out.append(f"# {st['path']} changed but no diff was recorded (binary or too large): do this by hand")
+            out += comment(f"{st['path']} changed but no diff was recorded (binary or too large): do this by hand")
         out.append("")
     out.append('echo "done" >&2')
     return "\n".join(out) + "\n"
 
 
-def _dq(s: str) -> str:
-    """Double-quote for bash, keeping ${VAR} expansion but nothing else."""
-    s = s.replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`")
-    s = re.sub(r"\$(?!\{[A-Z]+(?:_[A-Z]+)*_\d+\})", r"\\$", s)
-    return f'"{s}"'
+def _shell_path(path: str) -> str:
+    """A recorded directory as a shell word: ~ stays expandable, the rest is quoted."""
+    if path.startswith("~/"):
+        return '"$HOME"/' + _quote_literal(path[2:])
+    if path == "~":
+        return '"$HOME"'
+    return _quote_literal(path)
+
+
+def _quote_literal(s: str) -> str:
+    # placeholders are left in place for shell_vars; everything else is single-quoted
+    parts = _PLACEHOLDER.split(s)
+    out = []
+    for i in range(0, len(parts), 3):
+        if parts[i]:
+            out.append(_sq(parts[i]))
+        if i + 2 < len(parts):
+            out.append(f"<{parts[i + 1]}_{parts[i + 2]}>")
+    return "".join(out) or "''"
+
+
+# -- Dockerfile ----------------------------------------------------------------------
+
+
+def _docker_value(s: str) -> str:
+    """For ENV/WORKDIR: Docker substitutes ${ARG} itself (once, never re-parsed)."""
+    return _one_line(_PLACEHOLDER.sub(lambda m: "${" + f"{m.group(1)}_{m.group(2)}" + "}", s).replace("~", "/root"))
+
+
+def _privilege(cmd: str) -> tuple[str | None, str | None]:
+    """(user, command) for a command that starts with sudo/doas; (None, cmd) otherwise.
+
+    ``sudo -u postgres psql`` -> ("postgres", "psql"); ``sudo apt install x`` ->
+    (None, "apt install x"); an option we don't understand -> (None, None)."""
+    words = cmd.split()
+    if not words or words[0] not in ("sudo", "doas"):
+        return None, cmd
+    rest = cmd.split(None, 1)[1] if len(words) > 1 else ""
+    user = None
+    while True:
+        m = re.match(r"\s*(-u|--user)(?:=|\s+)(\S+)\s+", rest) or re.match(r"\s*(-[EHnSkiA]+)\s+", rest)
+        if not m:
+            break
+        if m.group(1) in ("-u", "--user"):
+            user = m.group(2)
+        elif re.search(r"[iA]", m.group(1)):
+            return None, None  # login shell / askpass: not reproducible in a build
+        rest = rest[m.end():]
+    if rest.lstrip().startswith("-"):
+        return None, None
+    return user, rest.strip()
 
 
 def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: str = "Recorded procedure") -> str:
     vs = variables(procedure)
     out = [
         "# syntax=docker/dockerfile:1",
-        f"# {title}: generated from recorded terminal sessions (python -m artifacts.generate dockerfile). Review before building.",
-        f"FROM {base}",
+        *comment(f"{title}: generated from recorded terminal sessions (python -m artifacts.generate dockerfile). Review before building."),
+        f"FROM {_one_line(base)}",
         "SHELL [\"/bin/bash\", \"-euo\", \"pipefail\", \"-c\"]",
     ]
     out += [f"ARG {v}" for v in vs]
@@ -144,40 +267,50 @@ def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: 
     if cwd:
         # the recorded steps ran inside a project directory: build with that project as the context,
         # copied before any step so the first patch already has its file
-        out.append(f"WORKDIR {_vars_in_shell(cwd).replace('~', '/root')}")
+        out.append(f"WORKDIR {_one_line(_docker_value(cwd))}")
         out.append("COPY . .")
     for st in procedure:
-        out.append(f"# Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]")
+        out += comment(f"Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]")
         if st.get("cwd") and st["cwd"] != cwd and "command" in st:
             cwd = st["cwd"]
-            out.append(f"WORKDIR {_vars_in_shell(cwd).replace('~', '/root')}")
+            out.append(f"WORKDIR {_one_line(_docker_value(cwd))}")
         if "command" in st:
-            cmd = re.sub(r"^\s*sudo\s+", "", st["command"])
-            head = _head(cmd)
-            if head in INTERACTIVE:
-                out.append(f"# interactive, not automated: {cmd}")
-            elif head in NOT_IN_CONTAINERS:
-                out.append(f"# not available in containers: {cmd}")
-            elif head in ("curl", "wget") and ("localhost" in cmd or "127.0.0.1" in cmd):
-                out.append(f"# verification against a running service, see HEALTHCHECK idea: {cmd}")
-            elif _activate(cmd):
-                venv = _activate(cmd)
-                venv = venv if venv.startswith("/") else f"{(cwd or '/').rstrip('/')}/{venv}"
-                venv = _vars_in_shell(venv).replace("~", "/root")
-                out.append(f"ENV VIRTUAL_ENV={venv} PATH={venv}/bin:$PATH")
-            elif re.match(r"^export\s+[A-Za-z_][A-Za-z0-9_]*=", cmd):
-                out.append("ENV " + _vars_in_shell(cmd.split(None, 1)[1]))
-            elif head == "cd":
-                out.append(f"WORKDIR {cmd.split(None, 1)[1] if ' ' in cmd else '/root'}")
-            else:
-                out.append(f"RUN {_vars_in_shell(cmd)}")
+            out += _docker_step(st["command"], cwd)
         elif st.get("diff"):
             d, p = _patch_target(st)
             body = _diff_body(st).rstrip("\n")
-            out.append(f"RUN <<{SAFE_HEREDOC} patch --forward -p{p} -d {_vars_in_shell(d) if d != '.' else '.'}")
+            # exact application, like the script: no offsets, no fuzz
+            out.append(f"RUN <<{SAFE_HEREDOC} patch --forward --fuzz=0 -p{p} -d {_docker_value(d) if d != '.' else '.'}")
             out.append(body)
             out.append(SAFE_HEREDOC)
     return "\n".join(out) + "\n"
+
+
+def _docker_step(recorded: str, cwd: str | None) -> list[str]:
+    if "\n" in recorded or _CONTROL.search(recorded):
+        return comment(f"multi-line command, not automated: {recorded}")
+    user, cmd = _privilege(recorded)
+    if cmd is None:
+        return comment(f"sudo with options that a build can't reproduce, not automated: {recorded}")
+    head = _head(cmd)
+    if head in INTERACTIVE or _interactive(cmd):
+        return comment(f"interactive, not automated: {cmd}")
+    if head in NOT_IN_CONTAINERS:
+        return comment(f"not available in containers: {cmd}")
+    if head in ("curl", "wget") and ("localhost" in cmd or "127.0.0.1" in cmd):
+        return comment(f"verification against a running service, see HEALTHCHECK idea: {cmd}")
+    venv = _activate(cmd)
+    if venv:
+        venv = venv if venv.startswith("/") else f"{(cwd or '/').rstrip('/')}/{venv}"
+        venv = _docker_value(venv)
+        return [f"ENV VIRTUAL_ENV={venv} PATH={venv}/bin:$PATH"]
+    if re.match(r"^export\s+[A-Za-z_][A-Za-z0-9_]*=", cmd):
+        return ["ENV " + _docker_value(cmd.split(None, 1)[1])]
+    if head == "cd":
+        return [f"WORKDIR {_docker_value(cmd.split(None, 1)[1]) if ' ' in cmd else '/root'}"]
+    if user:
+        return [f"USER {user}", f"RUN {shell_vars(cmd)}", "USER root"]
+    return [f"RUN {shell_vars(cmd)}"]
 
 
 _ACTIVATE = re.compile(r"^\s*(?:source|\.)\s+(\S+)/bin/activate\s*$")

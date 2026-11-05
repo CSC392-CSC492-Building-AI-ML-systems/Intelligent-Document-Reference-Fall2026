@@ -42,7 +42,7 @@ def test_nginx_script_contents():
     sh = to_script(proc_for("mock-nginx-port", "mock-nginx-port-rerun"))
     assert "set -euo pipefail" in sh
     assert "+\tlisten 8080 default_server;" in sh and "default_server\n" not in sh.split("listen 8080")[1][:20]
-    assert sh.index("patch --forward") < sh.index('"sudo nginx -t"') < sh.index("systemctl reload")
+    assert sh.index("apply_patch / 1") < sh.index("sh_run 'sudo nginx -t'") < sh.index("systemctl reload")
     assert "[mock-nginx-port-rerun#c7 mock-nginx-port#c12]" in sh  # evidence on every step
 
 
@@ -50,7 +50,7 @@ def test_variables_from_placeholders():
     p = proc_for("mock-git-conflict")
     assert sorted(variables(p)) == ["HOST_1", "USER_1"]
     sh = to_script(p)
-    assert ': "${HOST_1:?set HOST_1' in sh and "https://${HOST_1}/v2" in sh
+    assert ': "${HOST_1:?set HOST_1' in sh and "https://${HOST_1}/v2" in sh  # inside the recorded quotes
 
 
 def _sandbox_procedure(tmp: Path) -> list[dict]:
@@ -110,7 +110,7 @@ def test_dockerfile_rules():
     nginx = to_dockerfile(proc_for("mock-nginx-port", "mock-nginx-port-rerun"))
     assert "sudo" not in nginx.replace("# ", "")
     assert "# not available in containers: systemctl reload nginx" in nginx
-    assert "RUN nginx -t" in nginx and "RUN <<CSC398_PATCH_EOF patch --forward -p1 -d /" in nginx
+    assert "RUN nginx -t" in nginx and "RUN <<CSC398_PATCH_EOF patch --forward --fuzz=0 -p1 -d /" in nginx
     docker = to_dockerfile(proc_for("mock-docker-build"))
     assert "RUN docker" not in docker  # no docker-in-docker
 
@@ -123,3 +123,84 @@ def test_cli_refuses_unscrubbed(tmp_path):
     r = subprocess.run([sys.executable, "-m", "artifacts.generate", "script", str(f)], capture_output=True, text=True,
                        cwd=next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir()))
     assert r.returncode == 1 and "not scrubbed" in r.stderr
+
+
+# -- audit regressions (F04, F05, F06, F17) and the sudo -u report -------------------
+
+_STEP = {"cwd": None, "evidence": ["s#c1"], "support": 1.0}
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("where", ["why", "title", "evidence", "interactive"])
+def test_recorded_text_never_runs_under_dry_run(tmp_path, where):
+    """F04: a newline in a summary, title, evidence id or skipped command must stay a comment."""
+    evil = "Create file\nprintf proof > marker\n#"
+    st = {**_STEP, "n": 1, "command": "true", "cwd": tmp_path.as_posix()}
+    title = "Recorded procedure"
+    if where == "why":
+        st["why"] = evil
+    elif where == "title":
+        title = evil
+    elif where == "evidence":
+        st["evidence"] = [evil]
+    else:
+        st["command"] = "vim x\nprintf proof > marker"
+    for env in ({"DRY_RUN": "1"}, {}):
+        r = _bash(to_script([st], title=title), tmp_path, env)
+        assert r.returncode == 0, r.stderr
+        assert not (tmp_path / "marker").exists(), where
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("value", ["$(printf proof > marker)", "`printf proof > marker`", "x; printf proof > marker",
+                                   "a b\nprintf proof > marker", "it's \"quoted\""])
+@pytest.mark.parametrize("recorded", ['printf "%s" "<PASSWORD_1>" > value.txt', "printf %s <PASSWORD_1> > value.txt",
+                                      "printf '%s' '<PASSWORD_1>' > value.txt"])
+def test_supplied_values_are_data_not_code(tmp_path, value, recorded):
+    """F05: a value supplied for a scrubbed placeholder is never parsed as shell."""
+    st = {**_STEP, "n": 1, "command": recorded, "cwd": tmp_path.as_posix()}
+    r = _bash(to_script([st]), tmp_path, {"PASSWORD_1": value})
+    assert r.returncode == 0, r.stderr
+    assert not (tmp_path / "marker").exists()
+    assert (tmp_path / "value.txt").read_text() == value
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("dry", ["1", "0"])
+def test_supplied_secrets_are_not_logged(tmp_path, dry):
+    """F06: the step log shows ${PASSWORD_1}, never the value."""
+    st = {**_STEP, "n": 1, "command": 'printf "%s" "<PASSWORD_1>" > value.txt', "cwd": tmp_path.as_posix()}
+    r = _bash(to_script([st]), tmp_path, {"PASSWORD_1": "fakeSensitiveMarker948", "DRY_RUN": dry})
+    assert r.returncode == 0, r.stderr
+    assert "fakeSensitiveMarker948" not in r.stderr + r.stdout and "${PASSWORD_1}" in r.stderr
+
+
+@pytest.mark.skipif(not BASH or not shutil.which("patch"), reason="bash/patch not installed")
+def test_patch_refuses_near_miss_context(tmp_path):
+    """F17: a file that differs from the recording only in a context line is not patched."""
+    before, after = "first\nsecond\nport=80\nlast\n", "first\nsecond\nport=8080\nlast\n"
+    st = {**_STEP, "n": 1, "path": "app.cfg", "cwd": tmp_path.as_posix(), "diff": unified_diff("app.cfg", before, after)}
+    drifted = "CHANGED-CONTEXT\nsecond\nport=80\nlast\n"
+    (tmp_path / "app.cfg").write_text(drifted, newline="\n")
+    r = _bash(to_script([st]), tmp_path)
+    assert r.returncode != 0 and (tmp_path / "app.cfg").read_text() == drifted
+    shifted = "new header\n" + before  # same context, different line: also refused
+    (tmp_path / "app.cfg").write_text(shifted, newline="\n")
+    r = _bash(to_script([st]), tmp_path)
+    assert r.returncode != 0 and (tmp_path / "app.cfg").read_text() == shifted
+    (tmp_path / "app.cfg").write_text(before, newline="\n")
+    r = _bash(to_script([st]), tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "app.cfg").read_text() == after
+
+
+def test_dockerfile_keeps_sudo_user_and_comments_stay_comments():
+    steps = [{**_STEP, "n": 1, "command": 'sudo -u postgres createdb app', "cwd": "/srv"},
+             {**_STEP, "n": 2, "command": "sudo -E apt-get install -y curl", "cwd": "/srv"},
+             {**_STEP, "n": 3, "command": "sudo -i bash", "cwd": "/srv"},
+             {**_STEP, "n": 4, "command": "echo ok", "cwd": "/srv", "why": "line one\nRUN rm -rf /"}]
+    df = to_dockerfile(steps)
+    assert "RUN -u" not in df and "USER postgres\nRUN createdb app\nUSER root" in df
+    assert "RUN apt-get install -y curl" in df
+    assert "# sudo with options" in df
+    assert "\nRUN rm -rf /" not in df and "# RUN rm -rf /" in df
