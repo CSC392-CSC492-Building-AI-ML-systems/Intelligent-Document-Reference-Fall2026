@@ -8,7 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from evals.bench import descriptions, rubric, run, segmentation, tagging
+from evals.bench.metrics import descriptions, rubric, segmentation, tagging
+from evals.bench.runner import run
 from evals.bench.metrics import prf
 from contracts import dumps_session
 from contracts.fixtures import load_sessions

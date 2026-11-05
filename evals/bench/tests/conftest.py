@@ -1,15 +1,14 @@
-"""Lets pytest import the pipeline packages from the repo root, and keeps tests away from real settings."""
+"""Make ``evals/`` importable as the root of the ``bench`` package.
+
+``evals/conftest.py`` belongs to KAN-61; this one keeps the KAN-64 tests runnable
+on their own with ``cd evals && python -m pytest bench/tests -q``.
+"""
+
+from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-import pytest
-
-_ROOT = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
-
-
-@pytest.fixture(autouse=True)
-def _isolated_settings(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTODOCS_SETTINGS", str(tmp_path / "privacy-settings.json"))
+EVALS_ROOT = Path(__file__).resolve().parents[2]
+if str(EVALS_ROOT) not in sys.path:
+    sys.path.insert(0, str(EVALS_ROOT))

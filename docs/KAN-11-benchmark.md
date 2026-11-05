@@ -2,15 +2,15 @@
 
 Jira: epic [KAN-11](https://alexsworkspace-43428909.atlassian.net/browse/KAN-11) · benchmark suite + description rubric [KAN-62](https://alexsworkspace-43428909.atlassian.net/browse/KAN-62)
 Code: [`evals/bench/`](../evals/bench) · Tests: [`evals/bench/tests/test_bench.py`](../evals/bench/tests/test_bench.py)
-Status: **harness done and running on the fixtures.** Two things are still missing: the mentors' labelled test set, and the Model 0/1 baselines from KAN-61. Once they exist, point `--gold` at the labelled set and `--pred` at the model output.
+Status: **harness running on the six synthetic test sessions only.** KAN-62's acceptance (100-200 labelled events from 12-20 sessions, a 0-2 description rubric) is **not met yet**: the labelled set doesn't exist and the rubric below is pass/fail. Also missing: the Model 0/1 baselines from KAN-61. Once they exist, point `--gold` at the labelled set and `--pred` at the model output. The pass-rule loader and candidate comparison are KAN-64 (`bench/rules.py`, `bench/compare.py`, PR #41) in this same package.
 
 ## What it measures
 
 | Area | Metric | Notes |
 |---|---|---|
-| Model 0 (segmentation) | event-boundary precision / recall / F1 | Predicted command start times are matched one to one with gold within ±1 s. Two events merged into one shows up as a missed boundary. |
-| Model 1 (tagging) | `tool` and `result` accuracy, `result` macro F1, `mistake` precision/recall/F1, goal word overlap, coverage | Gold labels have **corrections applied** (latest per field), so reviewers' fixes count. |
-| Goal tree | parent-attachment accuracy | the share of events whose predicted parent is the same event as gold's parent |
+| Model 0 (segmentation) | event-boundary precision / recall / F1 | Predicted command start times are matched one to one with gold within ±1 s, using the largest possible matching (not nearest-first greedy, which undercounts). Two events merged into one shows up as a missed boundary. |
+| Model 1 (tagging) | `tool` and `result` accuracy, `result` macro F1, "is there a mistake" precision/recall/F1, mistake **category** accuracy (AnnotationStandard), goal word overlap, coverage | Gold labels have **corrections applied** (latest per field), so reviewers' fixes count. Missing or null labels score as wrong, never crash. |
+| Goal tree | node-attachment accuracy | the share of gold events placed in the same goal node as gold (same opening event, same parent node), with the tree built from AnnotationStandard `depth` |
 | Descriptions | rubric (below) | deterministic, with an optional LLM judge that can only make a check stricter |
 
 Session scores are averaged per session (macro), so one long session can't dominate.
@@ -35,11 +35,13 @@ python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/bas
 
 `run` prints a summary and exits **1 when a pass rule fails**, so CI can gate on it. CI runs it on every push and weekly: `.github/workflows/pipeline-tests.yml` (KAN-63).
 
-**Pass rules** (`bench.runner.DEFAULT_RULES`) are placeholders until the team freezes them on the dev set (KAN-64): segmentation F1 ≥ 0.80, result macro F1 ≥ 0.60, mistake F1 ≥ 0.50, tree attachment ≥ 0.60, description overall ≥ 0.70. A rule whose metric doesn't apply is skipped (for example, segmentation when the predictions only contain annotations). Missing predictions always fail the run.
+**What is evaluated is chosen up front** (`--tasks`, default `segmentation,tagging,descriptions`), never from what the predictions contain. A model that predicts nothing scores 0 and fails; a missing prediction file is scored as empty and fails the run; a run with no gold sessions, no applicable rule or a rule naming an unknown metric fails. To score Model 1 alone on gold events, use `--tasks tagging,descriptions`.
+
+**Pass rules** (`bench.runner.DEFAULT_RULES`) are placeholders until the team freezes them on the dev set (KAN-64): segmentation F1 ≥ 0.80, result macro F1 ≥ 0.60, mistake F1 ≥ 0.50, tagging coverage ≥ 0.90, tree attachment ≥ 0.60, description overall ≥ 0.70. Rules for a task that isn't evaluated are left out; rules for an evaluated task always apply.
 
 ## Current numbers on the fixtures
 
-The replay baseline matches the fixtures exactly, so segmentation and tagging are 1.0 by construction. The rubric scores the fixture summaries at **0.86**. It flags two unsupported claims ("PEP 668", "390% CPU") and a handful of vague summaries ("Config test passes."). That is useful feedback on the fixtures themselves.
+Both baselines copy the gold commands, so segmentation is 1.0 by construction: it is not measuring a Model 0 yet. The replay baseline matches the fixtures exactly, so tagging is 1.0 too. The rubric scores the fixture summaries at **0.86**. It flags two unsupported claims ("PEP 668", "390% CPU") and a handful of vague summaries ("Config test passes."). That is useful feedback on the fixtures themselves.
 
 ## The no-model floor (and what it says about the rules)
 

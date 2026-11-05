@@ -33,28 +33,31 @@ python -m capture.live record --dir runs/s1 --source … --consent … --license
 
 ### Where unscrubbed data lives (KAN-35)
 
-Hooks are separate processes, so raw state (commands, file snapshots, the raw cast) sits in `<dir>/.spool/` (mode 0700) between calls. Only `stop` reads it. `stop` scrubs **everything with one placeholder map**: the cast first, so passwords typed at prompts are learned, then commands, cwds, outputs and diffs. It writes the scrubbed files and **deletes the spool**. Nothing outside the spool is written before scrubbing. `session.cast` and `session.events.jsonl` carry `redaction` and `provenance`.
+**By default nothing raw is written between hooks:** `start` and `record` run the capture daemon (below), which keeps the state and the placeholder map in memory. The only raw file is asciinema's own `raw.cast`, which a recorder has to write and `stop` deletes. Without the daemon installed, or with `start --spool`, hooks are separate processes and raw state (commands, file snapshots) sits in `<dir>/.spool/` (mode 0700) between calls; `start` says so when it happens. Only `stop` reads it. `stop` scrubs **everything with one placeholder map**: the cast first, so passwords typed at prompts are learned, then commands, cwds, outputs and diffs. It writes the scrubbed files and **deletes the spool**. Nothing outside the spool is written before scrubbing. `session.cast` and `session.events.jsonl` carry `redaction` and `provenance`.
 
-**Open point (spool mode):** a crash leaves the spool behind until the next `stop`. Daemon mode, below, avoids this.
+**After a crash.** `stop` reads every complete record of a cast that was cut off mid-line (the count goes in `header.capture.cast_lines_skipped`), so a crash never blocks scrubbing. If raw files can't be deleted, `stop` names them and exits 1 instead of reporting success. `python -m capture.live purge --dir runs/s1` deletes a capture's raw data without writing a session.
+
+**Not covered:** a raw `.spool/` or `raw.cast` left by a crash stays on disk until `stop` or `purge`. The repo's `.gitignore` only ignores `*.cast` outside `data/samples/`; the team should add `runs/` (or `**/.spool/`) so a capture directory can't be committed by accident.
 
 ### Daemon mode: live streaming (KAN-27)
 
 ```bash
-eval "$(python -m capture.live start --daemon [--annotate rules] --dir runs/s1 --source … --consent … --license …)"
+eval "$(python -m capture.live start [--annotate rules] --dir runs/s1 --source … --consent … --license …)"
 ```
 
-`start --daemon` launches a detached `python -m capture.live daemon`, which holds the session state, file snapshots and **the placeholder map in memory**. The hooks don't change: `hook pre|post` sees `.spool/daemon.json` (port + random token, mode 0600) and sends the event to the daemon on 127.0.0.1 instead of writing a spool.
+`start` (the default; `--daemon` makes it required) launches a detached `python -m capture.live daemon`, which holds the session state, file snapshots and **the placeholder map in memory**. The hooks don't change: `hook pre|post` sees `.spool/daemon.json` (port + random token, mode 0600) and sends the event to the daemon on 127.0.0.1 instead of writing a spool.
 
-* **Streaming:** each closed command is scrubbed straight away with the session's map. Its output comes from the part of the raw cast recorded since the last command, scrubbed with the same map. The scrubbed event is appended to `live.events.jsonl` (schema v1; the header has `redaction.streaming: true`), which tagging and the goal tree can tail.
+* **Streaming:** each closed command is scrubbed straight away with the session's map. Its output comes from the raw cast, **re-scrubbed from the start every time** with the same map: a secret whose characters arrive across two hook calls is still seen whole, so the part that arrives later is removed rather than streamed. The scrubbed event is appended to `live.events.jsonl` (schema v1; the header has `redaction.streaming: true`), which tagging and the goal tree can tail.
 * **`--annotate rules`** also feeds every event to an in-process `StreamingAnnotator` (via `understanding.modelio.Guarded`), and the annotations go into the same live file. That is the "no manual steps" path into tagging and the goal tree. Swap in Model 1 once it exists.
 * **On disk while running:** only `daemon.json` and asciinema's own `raw.cast`. `stop` writes `session.events.jsonl` and `session.cast` with the same map, so placeholders match what was streamed, and then deletes the spool.
+* **The final file is the whole history.** Annotations, review corrections and interview answers written to `live.events.jsonl` while the capture ran are carried into `session.events.jsonl` at `stop`, so nothing reviewed live is lost. Placeholders a reviewer's scrubbed correction introduced are reserved, so the daemon never gives the same number to another value.
 * **Limit:** a value that is only recognised as secret *later* (for example typed in a command, then entered at a password prompt) can't be pulled back from events already streamed. The final files are re-scrubbed and don't have this problem. The prompt guard still applies to anything sent to a model.
 
 ## Importer
 
-1. Load leniently: bad JSON lines, wrong-shaped events and out-of-order times are skipped or clamped and counted in `header.import.skipped_lines`. Only a missing header is fatal.
+1. Load leniently: bad JSON lines, wrong-shaped events (including data that isn't text, like `[1.0, "o", 17]`), non-finite or absurd times, and out-of-order times are skipped or clamped and counted in `header.import.skipped_lines`. An out-of-range header timestamp gives `started: null`. Only a missing header is fatal.
 2. Convert asciicast v3 intervals to absolute times.
 3. **Scrub first** with `scrub_recording`. Segmentation only ever sees scrubbed text.
-4. Render the output (escape codes dropped, backspace and `\r` applied) and find prompt lines. Accepted shapes are `user@host:path$ `, `[user@host dir]$ `, `path$ `, `➜  dir`, and bare `$ `/`# `/`% `, each with an optional `(venv) ` prefix. `--prompt REGEX` handles anything unusual. The text after the prompt is the command, and output runs to the next prompt.
+4. Render the output (escape codes dropped, backspace and `\r` applied) and find prompt lines. **When input was recorded**, a prompt-looking line is a command only if the user pressed Enter on it, so `$ pip install demo` printed by `cat README.md` stays output. Without input, every prompt line counts, and the header says so (`import.commands: "from prompts on screen (no input recorded)"`). Accepted shapes are `user@host:path$ `, `[user@host dir]$ `, `path$ `, `➜  dir`, and bare `$ `/`# `/`% `, each with an optional `(venv) ` prefix. `--prompt REGEX` handles anything unusual. The text after the prompt is the command, and output runs to the next prompt.
 
 **Known limits:** prompts that don't match any of these shapes give no commands, so use `--prompt`. Full-screen programs (vim, htop) produce messy output text. Multi-line commands (`\` continuations, heredocs) appear as the first line only.

@@ -24,7 +24,7 @@ When something breaks in a session and then gets fixed, a learner should get a s
 
 A **step** is a command or a file edit. A command that only opened an editor is folded into its `file_edit`. Corrections are applied first: the latest `correction` per (annotation, field) overrides the model's value. Corrections never edit in place.
 
-* **Failed:** the annotation says `mistake: true` or `result: failure`. With no annotation, a command with a non-zero exit code counts as failed, except 130 (Ctrl-C).
+* **Failed:** the annotation has a mistake (any category but `none`) or `result: failure`. With no annotation, a command with a non-zero exit code counts as failed, except 130 (Ctrl-C).
 * **A chain starts** at a failed step that isn't already in a chain.
 * **It follows related steps:** same goal, same command head (`nginx -t` retried), or the same goal-tree root. The chain stops after 12 unrelated steps in a row, on the assumption that the user moved on.
 * **It ends** at the first successful command whose goal or head matches something that failed in the chain (*resolved*). If there is no such command but every step after the last failure succeeded, the last of them is taken as the resolution (*resolved (inferred)*, as when a `git pull` conflict ends in `git commit`). Otherwise the chain is *unresolved*.

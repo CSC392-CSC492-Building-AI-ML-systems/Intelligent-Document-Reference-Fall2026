@@ -20,18 +20,21 @@ python -m artifacts.generate dockerfile data/samples/schema_v1_sessions/mock-pyt
 |---|---|
 | Stop on the first error | `set -euo pipefail` (script) · `SHELL ["/bin/bash", "-euo", "pipefail", "-c"]` (Dockerfile) |
 | See before you run | `DRY_RUN=1 bash script.sh` prints every step, including patches and `cd`, and changes nothing |
-| Never guess scrubbed values | `<HOST_1>` becomes `${HOST_1}`. The script refuses to start until it is set, and the Dockerfile declares an `ARG`. |
+| Recorded text never becomes code | Titles, summaries, evidence ids and commented-out commands are written one `#` per line with control characters removed, so a newline in a summary can't start a command. Each command is passed to `eval` as one single-quoted string, exactly as recorded. |
+| Never guess scrubbed values | `<HOST_1>` becomes `${HOST_1}`. The script refuses to start until it is set, and the Dockerfile declares an `ARG`. The reference is always double-quoted (also inside the recorded `'...'` quotes) and expands once, inside `eval`, so a supplied value is data: `$(...)`, backticks or `;` in a password stay text. |
+| Secrets aren't logged | The step log prints the command as recorded, with `${PASSWORD_1}` unexpanded, in both normal and dry runs. |
 | Interactive programs aren't automated | `vim`, `less`, `htop`, `ssh`, … become `# interactive, not automated: …` |
-| Edits are patches, not overwrites | `patch --forward` with the recorded unified diff. It **fails** if the file has drifted from what was recorded, instead of clobbering it. `$` and backticks in the file stay literal. |
+| Edits are patches, not overwrites | The recorded unified diff is first applied with `patch --dry-run --fuzz=0`; if it doesn't apply, or patch reports an offset or fuzz (context lines differ, or the hunk would land on another line), the script stops **before changing anything**. Only then is it applied for real. This checks every hunk's context and position, not the whole file (we record diffs, not full files). `$` and backticks in the file stay literal. |
 | Steps share state like a terminal | Script steps run with `eval` in one shell, so `source .venv/bin/activate`, `export` and `cd` carry forward. In a Dockerfile, venv activation becomes `ENV VIRTUAL_ENV/PATH` and `export` becomes `ENV`. |
-| Containers aren't machines | `systemctl`, `service`, `docker`, … are commented out in Dockerfiles. Checks against `localhost` are left as comments. `sudo` is dropped. |
+| Containers aren't machines | `systemctl`, `service`, `docker`, … are commented out in Dockerfiles. Checks against `localhost` are left as comments. `sudo` is dropped together with its options; `sudo -u postgres cmd` becomes `USER postgres` / `RUN cmd` / `USER root`; sudo options a build can't reproduce (`-i`, `-A`, unknown ones) leave the step as a comment. A multi-line command becomes a comment. |
 | Refuse unscrubbed input | The CLI exits 1 for a session with no `redaction` block. |
 
 ## Tests
 
 * Scripts from every fixture pass `bash -n`.
 * **A real run in a sandbox directory:** a generated script patches a config file (with `$5` and backticks in it), exports a variable, `cd`s into a new directory and writes a file. All of these effects are checked.
-* `DRY_RUN=1` changes nothing. A missing variable stops the script with a clear message. A drifted file makes `patch` fail.
+* `DRY_RUN=1` changes nothing. A missing variable stops the script with a clear message. A drifted file, a file whose context differs by one line, or one where the hunk moved makes the script stop with the file unchanged.
+* **Hostile input, run in real bash:** a newline in a summary, title, evidence id or interactive command never executes (also under `DRY_RUN=1`); supplied values with `$(...)`, backticks, `;`, newlines and quotes are written as data in three quoting styles; a supplied password never appears in the log.
 * Dockerfile rules: venv → `ENV`, no `RUN source`, no docker-in-docker, systemctl commented out, `ARG` for placeholders.
 
 ### Sandbox (KAN-76, `artifacts/generate/tests/test_sandbox.py`, skipped without Docker)

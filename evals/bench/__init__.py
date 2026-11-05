@@ -1,6 +1,11 @@
-"""Benchmark and eval harness (1.1.7, KAN-62). See docs/KAN-11-benchmark.md."""
+"""evals/bench - the autodocs benchmark harness (epic KAN-11).
 
-from .metrics import RUBRIC, descriptions, rubric, segmentation, tagging
-from .runner import DEFAULT_RULES, run
+Modules land here ticket by ticket:
 
-__all__ = ["DEFAULT_RULES", "RUBRIC", "descriptions", "rubric", "run", "segmentation", "tagging"]
+* ``rules``   - pass-rule loading, freezing and evaluation (KAN-64, this ticket).
+* ``compare`` - candidate comparison on the dev split (KAN-64, this ticket).
+* ``metrics`` / ``runner`` / ``adapters`` - metrics and the directory runner (KAN-61).
+
+Nothing in this package imports the others at module level, so the KAN-64 half
+works before KAN-61 lands.
+"""

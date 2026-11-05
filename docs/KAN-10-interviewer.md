@@ -31,7 +31,7 @@ python -m understanding.interview answer session.events.jsonl --target f5 --ques
 
 An answer is an `explanation` event (schema v1): `target`, `question`, `answer`, `source` (`typed` now, `voice` for Whisper later, with `confidence`), `author` (a handle) and `t_created`.
 
-* **Scrubbed before it's stored.** The numbering continues after the recording's existing placeholders (`PlaceholderMap.continuing`), so a new host becomes `<HOST_3>`, not a second meaning of `<HOST_1>`.
+* **Scrubbed before it's stored.** The numbering continues after every placeholder already in the session, the recording's and earlier answers' (`PlaceholderMap.after`), so a new host becomes `<HOST_3>`, not a second meaning of `<HOST_1>`, and two answers with different passwords get different placeholders.
 * **Post-mortems quote it** under "In the author's words", cited (`[session#e1]`). It passes the same citation guard as everything else.
 
 ## Next (KAN-59)
