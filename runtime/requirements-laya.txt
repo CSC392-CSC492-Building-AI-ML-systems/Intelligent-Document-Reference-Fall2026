@@ -1,0 +1,6 @@
+# Laya: an open, Apache-2.0 classifier that speaks Jev's /v1/systemone format and runs on CPU.
+# It pulls in torch, so give it its own venv (from runtime/):
+#   python -m venv .venv-laya
+#   .venv-laya/bin/pip install -r requirements-laya.txt      # Windows: .venv-laya\Scripts\pip
+# scripts/start-demo.ps1 starts it on port 11436. The model downloads from Hugging Face on first start.
+laya[serve]>=0.4.13

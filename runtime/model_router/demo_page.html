@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Routing Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #F2F5F4; --surface: #FFFFFF; --ink: #15201D; --muted: #586662;
+    --rule: #CAD3D0; --rule-strong: #8E9C97; --track: #E3E9E7;
+    --local: #0B7A63; --local-tint: #E2F1EC; --cloud: #A9530A; --cloud-tint: #FBEBDD;
+    --mark: #FFE3B8; --mark-ink: #7A3A00; --error: #B42318; --error-tint: #FDECEA;
+    --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0F1513; --surface: #161E1B; --ink: #E2EAE7; --muted: #94A39E;
+      --rule: #2B3734; --rule-strong: #5D6C67; --track: #222C29;
+      --local: #45C3A4; --local-tint: #143029; --cloud: #F0A24E; --cloud-tint: #35240F;
+      --mark: #5A3A12; --mark-ink: #FFD8A6; --error: #F97066; --error-tint: #3A1714;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); padding-inline: 20px; }
+  main { max-width: 1120px; margin: 0 auto; padding-block: 32px 56px; display: grid; gap: 24px; }
+  header { display: grid; gap: 6px; }
+  .eyebrow { font: 500 0.72rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 0; font-size: 1.6rem; font-weight: 600; text-wrap: balance; }
+  h2 { margin: 0; font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .meta { color: var(--muted); font-size: 0.85rem; font-family: var(--mono); }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 20px; display: grid; gap: 16px; }
+
+  textarea { width: 100%; min-height: 190px; resize: vertical; font: 0.88rem/1.5 var(--mono); color: var(--ink);
+             background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 12px; }
+  textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--local); outline-offset: 2px; }
+  .samples { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font: 0.8rem var(--sans); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 999px;
+          padding: 4px 12px; cursor: pointer; }
+  .chip:hover { border-color: var(--rule-strong); }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  .primary { font: 600 0.92rem var(--sans); color: #FFFFFF; background: var(--local); border: 0; border-radius: 6px;
+             padding: 10px 18px; cursor: pointer; }
+  .primary[disabled] { opacity: 0.6; cursor: progress; }
+  label.check { display: flex; gap: 8px; align-items: center; font-size: 0.85rem; color: var(--muted); }
+  .hint { font-size: 0.82rem; color: var(--muted); }
+
+  .verdict { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+  .target { font: 600 1.9rem/1 var(--sans); letter-spacing: 0.02em; }
+  .target.local { color: var(--local); }
+  .target.cloud { color: var(--cloud); }
+  .rule { font: 500 0.85rem var(--mono); padding: 2px 10px; border-radius: 999px; }
+  .rule.local { background: var(--local-tint); color: var(--local); }
+  .rule.cloud { background: var(--cloud-tint); color: var(--cloud); }
+  .reason { width: 100%; color: var(--muted); font-size: 0.88rem; }
+
+  .meters { display: grid; gap: 16px; }
+  .meter { display: grid; gap: 6px; }
+  .meter-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .meter-name { font-weight: 600; }
+  .meter-value { font: 500 0.95rem var(--mono); font-variant-numeric: tabular-nums; }
+  .track { position: relative; height: 12px; background: var(--track); border-radius: 6px; }
+  .fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--rule-strong); transition: width 0.35s ease; }
+  .fill.hot { background: var(--cloud); }
+  .fill.ok { background: var(--local); }
+  .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+  .scale { display: flex; justify-content: space-between; font: 0.72rem var(--mono); color: var(--muted); position: relative; }
+  .tick-label { position: absolute; transform: translateX(-50%); font: 500 0.72rem var(--mono); color: var(--ink); white-space: nowrap; }
+  .sub { font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  ol.trace { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  ol.trace li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: baseline; font-size: 0.88rem; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--rule-strong); align-self: center; justify-self: center; }
+  .dot.pass { background: var(--local); }
+  .dot.local { background: var(--local); box-shadow: 0 0 0 3px var(--local-tint); }
+  .dot.cloud { background: var(--cloud); box-shadow: 0 0 0 3px var(--cloud-tint); }
+  .dot.skip { background: transparent; border: 1.5px solid var(--rule-strong); }
+  .trace .state { font: 0.78rem var(--mono); color: var(--muted); text-align: right; }
+  .trace li.skipped { color: var(--muted); }
+
+  pre.out { margin: 0; white-space: pre-wrap; word-break: break-word; font: 0.85rem/1.55 var(--mono); background: var(--bg);
+            border: 1px solid var(--rule); border-radius: 6px; padding: 12px; max-height: 320px; overflow: auto; }
+  mark { background: var(--mark); color: var(--mark-ink); border-radius: 3px; padding: 0 2px; }
+  .counts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .count { font: 0.78rem var(--mono); padding: 2px 8px; border-radius: 999px; background: var(--cloud-tint); color: var(--cloud); }
+  .calm { color: var(--muted); font-size: 0.9rem; }
+  .error { background: var(--error-tint); color: var(--error); border-radius: 6px; padding: 12px 14px; font-size: 0.9rem; }
+  .empty { color: var(--muted); }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="eyebrow">AutoDocs · Model router · Routing stage</span>
+    <h1>Where would this request go?</h1>
+    <span class="meta" id="meta">Loading settings…</span>
+  </header>
+
+  <div class="layout">
+    <section class="panel" aria-labelledby="in-h">
+      <h2 id="in-h">Request</h2>
+      <textarea id="text" spellcheck="false" aria-label="Request text"></textarea>
+      <div class="samples" id="samples" aria-label="Sample requests"></div>
+      <div class="actions">
+        <button class="primary" id="go" type="button">Grade request</button>
+        <label class="check" id="raw-wrap" hidden><input type="checkbox" id="raw"> Send raw text to hosted Jev (synthetic data only)</label>
+      </div>
+      <p class="hint">Ctrl+Enter grades the request. No chat model is called; only Jev sees the text.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="out-h" aria-live="polite">
+      <h2 id="out-h">Result</h2>
+      <div class="error" id="error" hidden></div>
+      <p class="empty" id="empty">Pick a sample or type a request, then grade it.</p>
+
+      <div id="result" hidden>
+        <div style="display:grid; gap:20px">
+          <div class="verdict">
+            <span class="target" id="target"></span>
+            <span class="rule" id="rule"></span>
+            <span class="reason" id="reason"></span>
+          </div>
+
+          <div class="meters">
+            <div class="meter">
+              <div class="meter-head"><span class="meter-name">Sensitivity</span><span class="meter-value" id="sens-v"></span></div>
+              <div class="track"><div class="fill" id="sens-f"></div><div class="tick" id="sens-t"></div></div>
+              <div class="scale"><span>0</span><span class="tick-label" id="sens-tl"></span><span>1</span></div>
+              <span class="sub" id="sens-s"></span>
+            </div>
+            <div class="meter">
+              <div class="meter-head"><span class="meter-name">Complexity</span><span class="meter-value" id="cplx-v"></span></div>
+              <div class="track"><div class="fill" id="cplx-f"></div><div class="tick" id="cplx-t"></div></div>
+              <div class="scale"><span>0 trivial</span><span class="tick-label" id="cplx-tl"></span><span>2 demanding</span></div>
+              <span class="sub" id="cplx-s"></span>
+            </div>
+          </div>
+
+          <div style="display:grid; gap:8px">
+            <h2>Decisions</h2>
+            <ol class="trace" id="trace"></ol>
+          </div>
+
+          <div style="display:grid; gap:8px">
+            <h2>Censored output</h2>
+            <div id="censored"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let cfg = null;
+
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pct = (v, max) => `${Math.max(0, Math.min(v / max, 1)) * 100}%`;
+  const SAMPLE_NAMES = ["Simple tag", "Dockerfile", "DB password", "Keys + post-mortem", "Cross-session question"];
+
+  async function loadConfig() {
+    const r = await fetch("/api/config");
+    cfg = await r.json();
+    $("meta").textContent = `Jev: ${cfg.jev_model} at ${cfg.jev_base_url} (${cfg.jev_hosted ? "hosted" : "on this machine"})`
+      + ` · sensitivity limit ${cfg.sensitive_gate} · complexity threshold ${cfg.complexity_threshold}`;
+    $("raw-wrap").hidden = !cfg.jev_hosted;
+    cfg.samples.forEach((text, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = SAMPLE_NAMES[i] || `Sample ${i + 1}`;
+      b.addEventListener("click", () => { $("text").value = text; grade(); });
+      $("samples").appendChild(b);
+    });
+    $("text").value = cfg.samples[3];
+  }
+
+  function showError(msg) {
+    $("error").textContent = msg; $("error").hidden = false;
+    $("result").hidden = true; $("empty").hidden = true;
+  }
+
+  async function grade() {
+    const text = $("text").value;
+    $("go").disabled = true; $("go").textContent = "Grading…";
+    try {
+      const r = await fetch("/api/grade", { method: "POST", headers: { "content-type": "application/json" },
+                                            body: JSON.stringify({ text, send_raw: $("raw").checked }) });
+      const d = await r.json();
+      if (!r.ok) { showError(d.error || `Request failed (${r.status}).`); return; }
+      render(d);
+    } catch (e) {
+      showError("The demo server isn't responding. Check that python -m model_router.demo_web is still running.");
+    } finally {
+      $("go").disabled = false; $("go").textContent = "Grade request";
+    }
+  }
+
+  function render(d) {
+    $("error").hidden = true; $("empty").hidden = true; $("result").hidden = false;
+    const t = d.target;
+    $("target").textContent = t.toUpperCase(); $("target").className = `target ${t}`;
+    $("rule").textContent = d.rule; $("rule").className = `rule ${t}`;
+    $("reason").textContent = d.reason;
+
+    const gate = cfg.sensitive_gate, thr = cfg.complexity_threshold;
+    $("sens-v").textContent = d.sensitive.toFixed(2);
+    $("sens-f").style.width = pct(d.sensitive, 1);
+    $("sens-f").className = `fill ${d.sensitive_over_limit ? "hot" : "ok"}`;
+    $("sens-t").style.left = pct(gate, 1); $("sens-tl").style.left = pct(gate, 1); $("sens-tl").textContent = `limit ${gate}`;
+    $("sens-s").textContent = d.sensitive_over_limit ? "Over the limit: stays on this machine, and the censored text is shown below."
+                                                     : "Under the limit.";
+
+    $("cplx-v").textContent = `${d.complexity.toFixed(2)} / 2 · ${d.complexity_level}`;
+    $("cplx-f").style.width = pct(d.complexity, 2);
+    $("cplx-f").className = `fill ${d.complexity >= thr ? "hot" : "ok"}`;
+    $("cplx-t").style.left = pct(thr, 2); $("cplx-tl").style.left = pct(thr, 2); $("cplx-tl").textContent = `cloud at ${thr}`;
+    const lowConf = d.complexity_confidence < cfg.confidence_floor;
+    $("cplx-s").textContent = `Confidence ${d.complexity_confidence.toFixed(2)}${lowConf ? ` (below ${cfg.confidence_floor}, so the router escalates to the cloud)` : ""}`
+      + ` · task looks like ${d.task_type} (${d.task_type_confidence.toFixed(2)}) · Jev ${d.latency_ms} ms`;
+
+    const sensFired = d.sensitive_over_limit;
+    const steps = [
+      ["Routing flag on?", "pass", "assumed on for the demo"],
+      ["Cloud approved for this task?", "pass", "assumed on for the demo"],
+      ["Looks sensitive?", sensFired ? "local" : "pass", sensFired ? "yes → local" : "no"],
+      ["Complex enough for cloud?", sensFired ? "skip" : t, sensFired ? "not reached"
+        : (t === "cloud" ? (d.rule === "low_confidence" ? "unsure → cloud" : "yes → cloud") : "no → local")],
+    ];
+    $("trace").innerHTML = steps.map(([q, s, note]) =>
+      `<li class="${s === "skip" ? "skipped" : ""}"><span class="dot ${s}"></span><span>${esc(q)}</span><span class="state">${esc(note)}</span></li>`).join("");
+
+    if (d.scrubbed !== null) {
+      const marked = esc(d.scrubbed).replace(/\[REDACTED:\w+\]/g, (m) => `<mark>${m}</mark>`);
+      const counts = Object.entries(d.redactions).map(([k, n]) => `<span class="count">${esc(k)} × ${n}</span>`).join("")
+        || `<span class="calm">The scrubber found nothing it recognizes, even though Jev flagged the text.</span>`;
+      $("censored").innerHTML = `<pre class="out">${marked}</pre><div class="counts">${counts}</div>`;
+    } else {
+      $("censored").innerHTML = `<p class="calm">Sensitivity is under the limit, so nothing is censored.</p>`;
+    }
+  }
+
+  $("go").addEventListener("click", grade);
+  $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) grade(); });
+  loadConfig().then(grade).catch(() => showError("Couldn't load the demo settings from the server."));
+</script>
+</body>
+</html>
