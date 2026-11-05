@@ -17,7 +17,7 @@ import pytest
 
 from capture.live import Session, import_cast
 from capture.live.daemon import CaptureDaemon, send, serve
-from contracts import dumps_session, loads_session, parse_evidence_id
+from contracts import validate_session, dumps_session, loads_session, parse_evidence_id
 from artifacts.postmortem import check_wording, postmortems, render_markdown
 from understanding.modelio import Guarded
 from understanding.modelio.rules import RuleAnnotator
@@ -69,10 +69,12 @@ def test_on_a_live_daemon_session(tmp_path):
         send(s.dir, {"op": "post", "exit": code, "t": i * 2.0 + 2})
     out = Path(send(s.dir, {"op": "stop"})["events"])
     final_text = out.read_text(encoding="utf-8")
-    # the streamed annotations are in live.events.jsonl; join them with the final session for analysis
-    h, final = loads_session(final_text)
+    # the final session alone is the authoritative history: annotations streamed live are in it
+    # (no joining with live.events.jsonl, which would hide a finalization bug, audit F20)
+    h, evs = loads_session(final_text)
+    assert validate_session(h, evs) == []
     _, live = loads_session((s.dir / "live.events.jsonl").read_text(encoding="utf-8"))
-    evs = final + [e for e in live if e["type"] == "annotation"]
+    assert {e["id"] for e in live if e["type"] == "annotation"} <= {e["id"] for e in evs if e["type"] == "annotation"}
     (r,) = postmortems(h, evs)
     assert r["status"] == "resolved" and any("app.cfg" in f["text"] for f in r["fix"])
     store = tmp_path / "store"
