@@ -8,7 +8,8 @@ Pass criteria (see docs/KAN-4-scrubbing.md, section 5):
       and the placeholder kind is the expected one;
   A4  every "keep" string is still present (we don't over-scrub);
   A5  the metadata written into the file (redaction counts) contains no originals;
-  A6  event count and timestamps are unchanged.
+  A6  timestamps are unchanged; the only events removed are keystrokes of a
+      secret typed at a no-echo prompt (so its length is not kept).
 """
 
 from __future__ import annotations
@@ -118,7 +119,19 @@ def test_a5_metadata_has_no_originals(scrubbed):
 
 def test_a6_timing_preserved(scrubbed):
     _, original, rec, _ = scrubbed
-    assert [(e[0], e[1]) for e in rec.events] == [(e[0], e[1]) for e in original.events]
+    kept = [(e[0], e[1]) for e in rec.events]
+    it = iter([(e[0], e[1]) for e in original.events])
+    dropped = []
+    for k in kept:  # kept events are the original ones, in order, with their times
+        for o in it:
+            if o == k:
+                break
+            dropped.append(o)
+        else:
+            raise AssertionError(f"event {k} not in the original")
+    dropped += list(it)
+    assert all(code == "i" for _, code in dropped), dropped
+    assert rec.events[-1][0] == original.events[-1][0]
 
 
 def test_hard_negatives_untouched():

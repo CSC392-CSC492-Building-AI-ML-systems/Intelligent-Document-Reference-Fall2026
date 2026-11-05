@@ -8,9 +8,38 @@ from typing import Iterable, Sequence
 
 from .detect import HOST, IP, NAME, SECRET_KINDS, USER, Finding, detect_all, strip_controls
 
-REDACTION_VERSION = "scrub-0.2.0"  # 0.2: a shared PlaceholderMap spreads already-learned values
+REDACTION_VERSION = "scrub-0.3.0"
+# 0.2: a shared PlaceholderMap spreads already-learned values
+# 0.3: quoted values with spaces, OSC payloads, every header string, hidden-input
+#      keystrokes collapsed, idempotent re-scrub (placeholders and counts kept)
 
+PLACEHOLDER = re.compile(r"<[A-Z]+(?:_[A-Z]+)*_\d+>")
 _ONLY_PLACEHOLDERS = re.compile(r"\s*(?:<[A-Z]+(?:_[A-Z]+)*_\d+>[\s:@/.,;'\"]*)+")
+
+
+def only_placeholders(value: str) -> bool:
+    return bool(_ONLY_PLACEHOLDERS.fullmatch(value))
+
+
+def placeholder_counts(*values) -> dict[str, int]:
+    """Highest placeholder number per kind in any string inside ``values`` (nested dicts/lists too)."""
+    out: dict[str, int] = {}
+
+    def walk(v) -> None:
+        if isinstance(v, str):
+            for m in PLACEHOLDER.finditer(v):
+                kind, n = m.group()[1:-1].rsplit("_", 1)
+                out[kind] = max(out.get(kind, 0), int(n))
+        elif isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, (list, tuple)):
+            for x in v:
+                walk(x)
+
+    for v in values:
+        walk(v)
+    return out
 
 # Kinds whose values, once learned anywhere, are replaced everywhere they occur.
 _PROPAGATE_MIN_LEN = 3
@@ -34,8 +63,25 @@ class PlaceholderMap:
         placeholders (from its redaction.replaced counts), so text scrubbed
         later never reuses <HOST_1> for a different host."""
         m = cls()
-        m._counts = {k: int(v) for k, v in (counts or {}).items() if isinstance(v, int)}
+        m.reserve(counts)
         return m
+
+    @classmethod
+    def after(cls, header: dict | None, *texts) -> "PlaceholderMap":
+        """A map for text added to an existing session (answers, corrections):
+        numbering continues after the header's counts **and** every placeholder
+        already in ``texts`` (events appended since the header was written), so
+        a new value never takes a number that already means something else."""
+        m = cls.continuing(((header or {}).get("redaction") or {}).get("replaced") or {})
+        m.reserve(placeholder_counts(*texts))
+        return m
+
+    def reserve(self, counts: dict[str, int] | None) -> None:
+        """Never hand out numbers at or below ``counts`` (placeholders already
+        present in the text being scrubbed)."""
+        for k, v in (counts or {}).items():
+            if isinstance(v, int) and not isinstance(v, bool) and v > self._counts.get(k, 0):
+                self._counts[k] = v
 
     def get(self, kind: str, value: str) -> str:
         ph = self._by_value.get(value)
@@ -65,9 +111,34 @@ def _to_raw(f: Finding, index: list[int]) -> Finding:
     return Finding(index[f.start], index[f.end - 1] + 1, f.kind, f.value, f.priority)
 
 
+def _drop_contained(findings: list[Finding]) -> list[Finding]:
+    """Drop a finding that lies strictly inside a longer secret finding.
+
+    A value learned earlier can be a prefix of the real secret (a token whose
+    first characters were scrubbed before the rest arrived). Spreading that
+    prefix must not win over the full secret, or the rest would stay raw."""
+    secrets = sorted((f for f in findings if f.kind in SECRET_KINDS), key=lambda f: (f.start, -f.end))
+    if not secrets:
+        return findings
+    covers: list[tuple[int, int]] = []
+    for f in secrets:
+        if not covers or f.end > covers[-1][1]:
+            covers.append((f.start, f.end))
+    starts = [a for a, _ in covers]
+
+    def inside(f: Finding) -> bool:
+        i = bisect_right(starts, f.start) - 1
+        if i < 0:
+            return False
+        a, b = covers[i]
+        return a <= f.start and f.end <= b and (f.end - f.start) < (b - a)
+
+    return [f for f in findings if not inside(f)]
+
+
 def _resolve(findings: Iterable[Finding]) -> list[Finding]:
     """Keep the best non-overlapping findings: lowest priority number, then longest."""
-    ranked = sorted(findings, key=lambda f: (f.priority, -(f.end - f.start), f.start))
+    ranked = sorted(_drop_contained(list(findings)), key=lambda f: (f.priority, -(f.end - f.start), f.start))
     starts: list[int] = []
     kept: dict[int, Finding] = {}
     for f in ranked:
@@ -106,7 +177,10 @@ class Scrubber:
         out = []
         for value, f in learned.items():
             pat = re.escape(value)
-            if f.kind in _WORDY_KINDS:
+            if f.kind == USER:
+                # a learned username also hides inside alice-dev, alice-laptop
+                pat = r"(?<![A-Za-z0-9_.-])" + pat + r"(?![A-Za-z0-9_])"
+            elif f.kind in _WORDY_KINDS:
                 pat = r"(?<![A-Za-z0-9_.-])" + pat + r"(?![A-Za-z0-9_-])"
             prio = 0 if f.kind in SECRET_KINDS else f.priority
             for m in re.finditer(pat, raw):
