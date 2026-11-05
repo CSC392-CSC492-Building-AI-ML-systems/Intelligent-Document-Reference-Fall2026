@@ -25,8 +25,8 @@ from understanding.modelio.rules import RuleAnnotator
 from understanding.streaming import annotate_session
 from artifacts.trainrec import export_preferences, export_sft, validate_record
 
-HERE = Path(__file__).resolve().parent
-EXPECTED = HERE / "expected"
+HERE = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir()) / "data" / "samples" / "golden"
+EXPECTED = HERE / "expected"  # recordings may only live under data/samples (.gitignore)
 UPDATE = os.environ.get("GOLDEN_UPDATE") == "1"
 PLANTED = ["dana", "web-01.corp.internal", "Zq8v!R2mLx7Tn"]  # values in the golden cast that must never come out
 
