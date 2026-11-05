@@ -1,0 +1,76 @@
+[
+  {
+    "n": 1,
+    "action": "Modified `app.cfg` with sed",
+    "support": 1.0,
+    "cwd": "/srv/app",
+    "path": "app.cfg",
+    "diff": "--- a/app.cfg\n+++ b/app.cfg\n@@ -1,3 +1,3 @@\n name = demo\n-price = $5 `not a command`\n-port = 80\n+price = $6 `not a command`\n+port = 8080\n",
+    "evidence": [
+      "s_acceptance_sandbox#f1"
+    ],
+    "why": "Move the service to port 8080."
+  },
+  {
+    "n": 2,
+    "action": "export",
+    "support": 1.0,
+    "cwd": "/srv/app",
+    "command": "export GREETING=hello",
+    "evidence": [
+      "s_acceptance_sandbox#c2"
+    ],
+    "why": "The start script reads GREETING."
+  },
+  {
+    "n": 3,
+    "action": "mkdir",
+    "support": 1.0,
+    "cwd": "/srv/app",
+    "command": "mkdir -p out && echo \"$GREETING from $(pwd)\" > out/msg.txt",
+    "evidence": [
+      "s_acceptance_sandbox#c3"
+    ]
+  },
+  {
+    "n": 4,
+    "action": "echo",
+    "support": 1.0,
+    "cwd": "/srv/app",
+    "command": "echo \"<HOST_1>\" > out/host.txt",
+    "evidence": [
+      "s_acceptance_sandbox#c4"
+    ],
+    "why": "Record the upstream host (scrubbed)."
+  },
+  {
+    "n": 5,
+    "action": "reload",
+    "support": 1.0,
+    "cwd": "/srv/app",
+    "command": "sudo systemctl reload app",
+    "evidence": [
+      "s_acceptance_sandbox#c5"
+    ]
+  },
+  {
+    "n": 6,
+    "action": "edit",
+    "support": 1.0,
+    "cwd": "/srv/app",
+    "command": "vim app.cfg",
+    "evidence": [
+      "s_acceptance_sandbox#c6"
+    ]
+  },
+  {
+    "n": 7,
+    "action": "check",
+    "support": 1.0,
+    "cwd": "/srv/app",
+    "command": "curl -sf http://localhost:8080/health",
+    "evidence": [
+      "s_acceptance_sandbox#c7"
+    ]
+  }
+]
