@@ -164,16 +164,15 @@ def test_stop_keeps_live_annotations_corrections_and_explanations(daemon):
     """F20: the final session is the authoritative history: nothing reviewed is lost at stop."""
     import json
 
-    from understanding.review.core import make_corrections
-
     d, work = daemon
     send(d, {"op": "pre", "cmd": "make test", "cwd": str(work), "t": 1.0})
     send(d, {"op": "post", "exit": 2, "t": 2.0})
     live = d / "live.events.jsonl"
     _, evs = _live(d)
     ann = next(e for e in evs if e["type"] == "annotation")
-    make_corrections(live, ann["id"], {"summary": "Tests failed: the fixture DB was not running."}, "rev-1")
-    with live.open("a", encoding="utf-8") as fh:
+    with live.open("a", encoding="utf-8") as fh:  # what the review CLI (KAN-39) and the interviewer (KAN-58) append
+        fh.write(json.dumps({"type": "correction", "id": "x1", "target": ann["id"], "field": "summary",
+                             "new": "Tests failed: the fixture DB was not running.", "author": "rev-1"}) + "\n")
         fh.write(json.dumps({"type": "explanation", "id": "q1", "target": ann["target"], "question": "why?",
                              "answer": "forgot to start the DB", "source": "typed", "author": "me"}) + "\n")
     reply = send(d, {"op": "stop"})

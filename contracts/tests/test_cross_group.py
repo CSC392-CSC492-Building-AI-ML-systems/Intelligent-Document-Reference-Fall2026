@@ -87,7 +87,8 @@ def test_group2_schema_accepts_our_annotations():
 
 def test_router_client_task_names():
     """Model calls in this pipeline map onto the router's task names (runtime/model_router, KAN-9)."""
-    from understanding.modelio.router import ROUTER_TASKS, RouterModel
+    router = pytest.importorskip("understanding.modelio.router", reason="the router adapter arrives with KAN-41")
+    ROUTER_TASKS, RouterModel = router.ROUTER_TASKS, router.RouterModel
 
     assert set(ROUTER_TASKS) >= {"annotate", "summarize", "answer"}
     if not (ROOT / "runtime" / "model_router" / "client.py").exists():

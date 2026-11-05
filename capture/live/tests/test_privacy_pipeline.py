@@ -121,3 +121,20 @@ def test_scrubbing_is_idempotent(case):
         for k in ("command", "output"):
             if e.get(k):
                 assert Scrubber().scrub_text(e[k]) == e[k], f"{case.name}: re-scrubbing changed {k}"
+
+
+
+@pytest.mark.parametrize("case", CASES[:3], ids=[c.name for c in CASES[:3]])
+def test_in_memory_capture_writes_nothing_raw_between_hooks(tmp_path, case):
+    """KAN-35 / audit F07: in the default (in-memory) mode, intermediate storage holds no planted value.
+    The spool exists only for asciinema's raw.cast; no state file, no snapshot copies."""
+    work = tmp_path / "w"
+    work.mkdir()
+    s = Session.start(tmp_path / "s", source="t", consent="synthetic", license="none", memory=True)
+    for k, p in enumerate(case.planted):
+        s.preexec(f"export V{k}={p.value} && echo {p.value} > f{k}.txt", str(work))
+        s.precmd(0)
+        on_disk = [f for f in (tmp_path / "s").rglob("*") if f.is_file()]
+        assert on_disk == [], on_disk
+    s.stop()  # what the final files contain is test_live_path_never_leaks (which also records the cast)
+    assert not (tmp_path / "s" / ".spool").exists()
