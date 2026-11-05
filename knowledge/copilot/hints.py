@@ -20,6 +20,7 @@ from sessions.tools import MIN_COVERAGE, Fix, SessionTools, describe, program
 
 MIN_CONFIDENCE = 0.6
 DIFFERENT_ERROR = 0.2  # with less of the error's words in common than this, it's a different failure
+MIN_ERROR_WORDS = 3  # fewer than this isn't an error message: captured output can be empty or just a prompt
 RECENT_S = 120  # a recorded failure older than this isn't the one that just happened
 ERROR_LINES = 5  # errors are at the end of the output
 CAPTURE_WAIT_S = 0.1  # capture's own hook runs at the same moment, so give it a chance to finish
@@ -45,8 +46,9 @@ def confidence(past: Event, command: str, exit_code: int, cwd: Optional[str], er
     overlap = len(now & then) / len(now | then) if now | then else 0.0
     score = 0.8 * overlap + 0.1 * (past.exit_code == exit_code) + 0.1 * (past.cwd == cwd)
     wanted = set(words(error))
-    if wanted:
-        coverage = len(wanted & set(words(past.output_tail))) / len(wanted)
+    seen = set(words(past.output_tail))
+    if len(wanted) >= MIN_ERROR_WORDS and seen:  # otherwise there's nothing to compare, so the command decides
+        coverage = len(wanted & seen) / len(wanted)
         if coverage >= MIN_COVERAGE:
             score = max(score, 0.7 + 0.3 * coverage)
         elif coverage < DIFFERENT_ERROR:

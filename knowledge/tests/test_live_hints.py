@@ -68,12 +68,24 @@ def test_a_different_error_from_the_same_command_does_not_count():
     assert confidence(past, "make deploy", 1, "/srv", error="ld: symbol not defined _main") < 0.6
 
 
+@pytest.mark.parametrize("captured", ["", "$ ", "mytool", "% \n"])
+def test_captured_output_that_is_not_an_error_message_changes_nothing(captured):
+    """Capture can record an empty output, a prompt or the next command's echo, and that must not cost a hint."""
+    past = event("p", "make deploy", 1, "make: *** No rule to make target", seconds_ago=9999)
+    assert confidence(past, "make deploy", 1, "/srv", error=captured) == confidence(past, "make deploy", 1, "/srv")
+
+
+def test_a_past_failure_with_no_recorded_output_is_judged_by_its_command():
+    past = event("p", "make deploy", 1, "", seconds_ago=9999)
+    assert confidence(past, "make deploy", 1, "/srv", error="ld: symbol not defined") == confidence(past, "make deploy", 1, "/srv")
+
+
 def test_a_hint_uses_the_error_it_is_given(tmp_path):
     write_session(tmp_path / "past.events.jsonl", *PAST_FAILURE)
     hinter = Hinter(SessionTools(load_event_sessions(tmp_path)))
     assert hinter.hint("pip install flask", 1, error="") is None
     assert hinter.hint("pip install flask", 1, error="error: externally-managed-environment") is not None
-    assert hinter.hint("pip install requests", 1, error="Could not resolve host: pypi.org") is None
+    assert hinter.hint("pip install requests", 1, error="Could not resolve the host named pypi.org") is None
 
 
 # -- what capture just recorded -----------------------------------------------
