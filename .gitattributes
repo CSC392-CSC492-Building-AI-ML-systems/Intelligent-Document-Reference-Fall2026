@@ -1,0 +1,8 @@
+# shell scripts must keep LF or bash/zsh break on Linux/macOS
+*.bash text eol=lf
+*.zsh text eol=lf
+*.sh text eol=lf
+capture/live/hooks/bashrc text eol=lf
+capture/live/hooks/zdotdir/.zshrc text eol=lf
+*.cast text eol=lf
+*.jsonl text eol=lf

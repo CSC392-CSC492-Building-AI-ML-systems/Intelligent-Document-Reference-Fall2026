@@ -1,0 +1,52 @@
+# Benchmark and eval harness (1.1.7)
+
+Jira: epic [KAN-11](https://alexsworkspace-43428909.atlassian.net/browse/KAN-11) · benchmark suite + description rubric [KAN-62](https://alexsworkspace-43428909.atlassian.net/browse/KAN-62)
+Code: [`evals/bench/`](../evals/bench) · Tests: [`evals/bench/tests/test_bench.py`](../evals/bench/tests/test_bench.py)
+Status: **harness done and running on the fixtures.** Two things are still missing: the mentors' labelled test set, and the Model 0/1 baselines from KAN-61. Once they exist, point `--gold` at the labelled set and `--pred` at the model output.
+
+## What it measures
+
+| Area | Metric | Notes |
+|---|---|---|
+| Model 0 (segmentation) | event-boundary precision / recall / F1 | Predicted command start times are matched one to one with gold within ±1 s. Two events merged into one shows up as a missed boundary. |
+| Model 1 (tagging) | `tool` and `result` accuracy, `result` macro F1, `mistake` precision/recall/F1, goal word overlap, coverage | Gold labels have **corrections applied** (latest per field), so reviewers' fixes count. |
+| Goal tree | parent-attachment accuracy | the share of events whose predicted parent is the same event as gold's parent |
+| Descriptions | rubric (below) | deterministic, with an optional LLM judge that can only make a check stricter |
+
+Session scores are averaged per session (macro), so one long session can't dominate.
+
+### Description rubric
+
+| Check | Passes when |
+|---|---|
+| **faithful** | every specific token in the summary (file names, flags, versions, numbers) appears in the event's command, output, diff, path or exit code. This catches invented details, e.g. "PEP 668" when the output never mentions it. |
+| **specific** | not a generic phrase ("ran a command"), and it names a concrete token or the tool, or is at least 5 words |
+| **concise** | 3–30 words |
+| **explains_outcome** | for failures and mistakes, the summary says what went wrong |
+
+A judge passed to `descriptions(..., judge=fn)` returns the same keys and can only turn a pass into a fail. Route it through `understanding.modelio.Guarded` like any other model call.
+
+## Running it
+
+```bash
+python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs/baseline          # reference predictions (streaming + replay)
+python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/baseline -o report.json [--rules rules.json]
+```
+
+`run` prints a summary and exits **1 when a pass rule fails**, so CI can gate on it. CI runs it on every push and weekly: `.github/workflows/pipeline-tests.yml` (KAN-63).
+
+**Pass rules** (`bench.runner.DEFAULT_RULES`) are placeholders until the team freezes them on the dev set (KAN-64): segmentation F1 ≥ 0.80, result macro F1 ≥ 0.60, mistake F1 ≥ 0.50, tree attachment ≥ 0.60, description overall ≥ 0.70. A rule whose metric doesn't apply is skipped (for example, segmentation when the predictions only contain annotations). Missing predictions always fail the run.
+
+## Current numbers on the fixtures
+
+The replay baseline matches the fixtures exactly, so segmentation and tagging are 1.0 by construction. The rubric scores the fixture summaries at **0.86**. It flags two unsupported claims ("PEP 668", "390% CPU") and a handful of vague summaries ("Config test passes."). That is useful feedback on the fixtures themselves.
+
+## The no-model floor (and what it says about the rules)
+
+`python -m evals.bench baseline --model rules` annotates with `understanding.modelio.rules.RuleAnnotator`, which uses no model: exit codes and error words decide the result, and template summaries quote the command. On the fixtures it gets **result macro F1 0.94, mistake F1 0.94 and description rubric 0.92**, and it passes every placeholder rule.
+
+Two takeaways for KAN-64:
+
+1. **Pass rules must be relative to the rule floor, measured on real data**, e.g. "beat `rules` by ≥ X on the dev set". Absolute thresholds set on the fixtures mean nothing, because exit codes give the answer away there. In imported DocStream recordings exit codes are unknown, so the floor will be much lower.
+2. **The description rubric can be gamed by templates.** Quoting the command is trivially faithful and specific. Before it gates anything, add a check for *teaching value* (does the summary say why, not just what?). That check needs either a judge model or human ratings on a sample.
+
