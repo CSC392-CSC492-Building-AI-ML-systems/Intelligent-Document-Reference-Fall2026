@@ -28,7 +28,7 @@ python -m understanding.review correct session.events.jsonl a6 --author rev-1 --
 python -m understanding.review accept  session.events.jsonl a7 a8 --author rev-1
 ```
 
-This also works on a capture daemon's `live.events.jsonl` while the session is running (KAN-39). Input is validated against AnnotationStandard (result and mistake categories, tool names, depth), the corrected annotation as a whole must stay valid, and a bad correction writes nothing.
+The review CLI is `understanding/review` (KAN-39, a later PR in this stack). It also works on a capture daemon's `live.events.jsonl` while the session is running. Input is validated against AnnotationStandard (result and mistake categories, tool names, depth), the corrected annotation as a whole must stay valid, and a bad correction writes nothing.
 
 ## 2. One training-record format (`trainrec-v1`)
 
@@ -86,6 +86,8 @@ python -m artifacts.trainrec export data/samples/schema_v1_sessions -o records.j
 3. Is 8 events of context right for Model 1's context window?
 
 ## 6. Packaging for the flywheel (KAN-83 → 2.1.27)
+
+The `dataset` command arrives with `artifacts/trainrec/dataset.py` (KAN-83, a later PR in this stack); before that, it says it isn't installed.
 
 ```bash
 python -m artifacts.trainrec dataset data/samples/schema_v1_sessions -o datasets/v1 [--tasks tasks.json] [--dev 0.1 --test 0.1 --salt v1]
