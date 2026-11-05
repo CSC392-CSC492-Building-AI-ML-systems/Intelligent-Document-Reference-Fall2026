@@ -1,0 +1,63 @@
+# Tests + benchmark gate for the capture -> annotation -> artifacts pipeline (KAN-63).
+# Quick checks on every push/PR; a weekly run uploads the benchmark reports.
+# Scoped to the pipeline's folders so other groups' tests (with their own
+# requirements) aren't run here. Repo-wide PR checks (Gitleaks etc.) are KAN-107.
+name: pipeline-tests
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PIPELINE_TESTS: >-
+    capture contracts
+    understanding/modelio understanding/streaming understanding/procedures
+    understanding/review understanding/interview
+    artifacts evals web
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Shells and patch for the hook and script tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh patch
+      - run: pip install pytest
+      - name: Unit, acceptance, privacy, integration and Docker sandbox tests
+        run: python -m pytest -q $PIPELINE_TESTS
+
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Benchmark gate (rule baseline must pass the pass rules)
+        run: |
+          python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs/pred-rules --model rules
+          python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/pred-rules -o runs/bench-rules.json
+      - name: Benchmark (replay upper bound)
+        run: |
+          python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs/pred-replay --model replay
+          python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/pred-replay -o runs/bench-replay.json
+      - name: Upload reports (weekly / manual runs)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-reports
+          path: runs/*.json
+          retention-days: 90
