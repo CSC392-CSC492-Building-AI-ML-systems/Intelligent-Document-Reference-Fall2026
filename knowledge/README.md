@@ -56,7 +56,7 @@ Documents and terminal events go into one SQLite file (`~/.autodocs/knowledge.db
 | Tool | Returns |
 |---|---|
 | `search(query, k, sources, session_id, tags, path_prefix, file_type)` | The best results from every source, or only from `sources` |
-| `search_documents`, `get_document` | Documents only (below) |
+| `search_documents`, `get_document`, `list_recent_changes` | Documents only (below) |
 | `search_events`, `how_did_i_fix` | Terminal sessions only (below) |
 
 To use it from Claude Code, run this from the repo root (on Windows, use `.venv\Scripts\python.exe`):
@@ -76,14 +76,30 @@ python -m idr.server ~/notes --http            # MCP over HTTP at http://127.0.0
 python -m idr.eval                             # retrieval check on the previous IDR team's corpus
 ```
 
-The server indexes the folders and then keeps them up to date: a watchdog watcher re-indexes a file once it has been quiet for 1.5 s, and skips files whose mtime, size or content hash haven't changed. Its two tools are read-only:
+The server indexes the folders in the background and then keeps them up to date: a watchdog watcher re-indexes a file once it has been quiet for 1.5 s, and skips files whose mtime, size or content hash haven't changed. Its tools are read-only:
 
 | Tool | Returns |
 |---|---|
 | `search_documents(query, k, path_prefix, file_type)` | The best excerpts, each with a citation (`path › heading`) |
-| `get_document(path, start_chunk, end_chunk)` | Indexed text of a file; nothing outside the watched folders |
+| `get_document(path, start_chunk, end_chunk)` | Indexed text of a file; nothing outside the zones |
+| `list_recent_changes(since, query, path_prefix, file_type, limit)` | Files added, changed or deleted, newest first; CSV and JSON include the previous version and a diff |
 
-Folders like `.git`, `node_modules` and `.ssh`, and files like `.env`, `*.pem` and `*.key`, are never indexed (KAN-87 makes this configurable). The index lives in `~/.autodocs/idr.db`. The first run downloads bge-small-en-v1.5 (about 130 MB); after that, everything is offline.
+The index lives in `~/.autodocs/idr.db`. The first run downloads bge-small-en-v1.5 (about 130 MB); after that, everything is offline.
+
+### Zones (KAN-87)
+
+One file, `~/.autodocs/zones.toml` (or `--zones FILE`), says what may be indexed. Folders given on the command line are added to `include`.
+
+```toml
+include = ["~/notes", "~/work/docs"]
+exclude = ["~/notes/private", "drafts", "*.tmp"]
+```
+
+Exclusion always wins. A pattern with no slash matches any file or folder name; one with a slash, or starting with `~`, matches a path and everything under it. These are always excluded: version control and dependency folders, `.ssh`, `.gnupg`, `.aws`, `.kube`, `.env*`, `.netrc`, `.pgpass`, `credentials`, `secrets.*`, key files such as `*.pem` and `*.key`, shell histories and database files (the full list is in `idr/zones.py`).
+
+Changes to the file apply while the server runs. Whatever is no longer covered leaves the index right away, with its saved versions and history, and new folders are scanned. A folder that goes missing, such as an unmounted disk, keeps its records. A link pointing out of a folder isn't followed.
+
+CSV and JSON files up to 1 MB keep their previous version and a diff in the index file, including after the file is deleted. Excluding a file removes them.
 
 To use it from Claude Code, run this from the repo root (on Windows, use `.venv\Scripts\python.exe`):
 

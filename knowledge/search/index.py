@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 
 def words(text: str) -> list[str]:
-    return re.findall(r"\w+", text.lower())
+    """Lowercase words, split the way FTS5 splits them: pg_hba.conf is pg, hba and conf."""
+    return re.findall(r"[^\W_]+", text.lower())
 
 
 def match_query(query: str) -> str:
@@ -149,9 +150,10 @@ class Index:
             clauses.append("EXISTS (SELECT 1 FROM json_each(r.metadata, '$.tags') WHERE value = ?)")
             params.append(tag)
         if "path_prefix" in filters:
-            prefix = filters["path_prefix"]
-            clauses.append("substr(json_extract(r.metadata, '$.path'), 1, ?) = ?")
-            params += [len(prefix), prefix]
+            prefix = filters["path_prefix"].rstrip("/")  # a folder, so "work" doesn't match "workshop"
+            clauses.append("(json_extract(r.metadata, '$.path') = ?"
+                           " OR substr(json_extract(r.metadata, '$.path'), 1, ?) = ?)")
+            params += [prefix, len(prefix) + 1, prefix + "/"]
         if "file_type" in filters:
             clauses.append("json_extract(r.metadata, '$.file_type') = ?")
             params.append(filters["file_type"].lower().lstrip("."))

@@ -5,9 +5,10 @@ against each other: keyword and vector rankings over everything, fused with RRF.
 The per-source tools keep working on the same index.
 """
 from pathlib import Path
-from typing import Iterable, Optional, get_args
+from typing import Optional, get_args
 
-from idr.indexer import DEFAULT_EXCLUDES, DocumentIndex
+from idr.indexer import DocumentIndex
+from idr.zones import Zones
 from search.embed import Embedder
 from search.records import Hit, Source
 from sessions.mock import Event
@@ -18,8 +19,8 @@ SOURCES = get_args(Source)
 
 class Knowledge:
     def __init__(self, db_path: str, embedder: Optional[Embedder], events: list[Event],
-                 excludes: Iterable[str] = DEFAULT_EXCLUDES):
-        self.documents = DocumentIndex(db_path, embedder, excludes)
+                 zones: Optional[Zones] = None):
+        self.documents = DocumentIndex(db_path, embedder, zones)
         self.sessions = SessionTools(events, index=self.documents.index)
 
     def search(self, query: str, k: int = 10, sources: Optional[list[str]] = None,

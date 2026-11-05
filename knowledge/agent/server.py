@@ -3,12 +3,14 @@
     python -m agent.server FOLDER [FOLDER ...]            # stdio, for Claude Code or Claude Desktop
     python -m agent.server FOLDER --http                  # streamable HTTP on 127.0.0.1:8765/mcp
     python -m agent.server FOLDER --once --ask "QUERY"    # index, search once and exit
+    python -m agent.server                                # the folders in ~/.autodocs/zones.toml
 
 `search` ranks documents and terminal events together, and labels every hit with
 its source type, its path or session and timestamp, and an excerpt. The per-source
-tools (search_documents, get_document, search_events, how_did_i_fix) stay available
-on the same server. Everything runs on this machine, and logs go to stderr because
-stdout carries the protocol.
+tools (search_documents, get_document, list_recent_changes, search_events,
+how_did_i_fix) stay available on the same server. Documents are indexed in the
+background, so tools answer from the start. Everything runs on this machine, and
+logs go to stderr because stdout carries the protocol.
 """
 import argparse
 import logging
@@ -20,8 +22,9 @@ from typing import Optional
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 
+from idr.server import index_and_watch
 from idr.server import register_tools as register_document_tools
-from idr.server import watch_in_background
+from idr.zones import DEFAULT_ZONES_FILE, Zones
 from search.embed import MODELS, FastEmbedder, HashEmbedder
 from search.records import SourceHit
 from sessions.mock import load_sessions
@@ -63,7 +66,8 @@ def build_server(knowledge: Knowledge) -> MCPServer:
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m agent.server", description=__doc__.split("\n")[0])
-    parser.add_argument("folders", nargs="*", type=Path, help="document folders to index and watch")
+    parser.add_argument("folders", nargs="*", type=Path, help="folders to index, on top of those in the zones file")
+    parser.add_argument("--zones", type=Path, default=DEFAULT_ZONES_FILE, help=f"zones file (default {DEFAULT_ZONES_FILE})")
     parser.add_argument("--db", default=str(DEFAULT_DB), help=f"index file (default {DEFAULT_DB})")
     parser.add_argument("--http", action="store_true", help="serve streamable HTTP on 127.0.0.1 instead of stdio")
     parser.add_argument("--port", type=int, default=8765)
@@ -77,17 +81,19 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     Path(args.db).parent.mkdir(parents=True, exist_ok=True)
     embedder = HashEmbedder() if args.embedder == "hash" else FastEmbedder(args.embedder)
-    knowledge = Knowledge(args.db, embedder, load_sessions())
-    for folder in args.folders:
-        log.info("indexing %s: %s", folder, dict(knowledge.documents.scan(folder)))
+    zones = Zones.load(args.zones, args.folders)
+    knowledge = Knowledge(args.db, embedder, load_sessions(), zones)
 
     if args.once:
+        knowledge.documents.apply_zones(zones)
+        for folder in zones.include:
+            log.info("indexing %s: %s", folder, dict(knowledge.documents.scan(folder)))
         for n, hit in enumerate(knowledge.search(args.ask, k=5) if args.ask else [], 1):
             print(f"{n}. [{hit.source}] {hit.citation}\n   {' '.join(hit.excerpt.split())[:300]}")
         return 0
 
-    if args.folders:
-        watch_in_background(args.db, embedder, args.folders)
+    if zones.include:
+        index_and_watch(args.db, embedder, zones, args.zones, args.folders)
     server = build_server(knowledge)
     if args.http:
         server.run("streamable-http", host="127.0.0.1", port=args.port)
