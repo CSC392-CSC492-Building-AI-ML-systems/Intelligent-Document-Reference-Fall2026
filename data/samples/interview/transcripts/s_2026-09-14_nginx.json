@@ -1,0 +1,118 @@
+{
+  "fixture_version": 1,
+  "synthetic": true,
+  "session_id": "s_2026-09-14_nginx",
+  "session_file": "data/samples/mock_events/sessions/nginx.json",
+  "provenance": {
+    "source": "synthetic",
+    "consent": "synthetic",
+    "license": "CC0-1.0",
+    "written_by": "jack",
+    "written_on": "2026-11-05"
+  },
+  "note": "Invented answers about an invented session. No audio exists for any entry; `clip` is null everywhere. KAN-57.",
+  "answers": [
+    {
+      "id": "a1",
+      "target": "evt_nginx_04",
+      "kind": "mistake",
+      "role": "mistake",
+      "question": "When you ran `sudo nginx -t`, what did you expect to happen, and why do you think it failed?",
+      "answer_text": "I expected it to just say the syntax was fine, because I had only pasted the two ssl lines in. It failed because I typed the certificate filename wrong, exmaple instead of example, and nginx checks that the file is really there, not only that the config parses.",
+      "speaker": "author_a",
+      "language": "en",
+      "duration_s": 14.8,
+      "source": "typed",
+      "clip": null,
+      "expect": {
+        "must_not_survive": [],
+        "known_gap": []
+      }
+    },
+    {
+      "id": "a2",
+      "target": "evt_nginx_05",
+      "kind": "discovery",
+      "role": "diagnostic",
+      "question": "After `sudo nginx -t` failed, you ran `ls /etc/ssl/certs | grep -i example`. What were you looking for?",
+      "answer_text": "The real filename. The error quoted the path I had written, so I wanted to see what was actually in the certs directory rather than trust what I had typed.",
+      "speaker": "author_a",
+      "language": "en",
+      "duration_s": 9.2,
+      "source": "typed",
+      "clip": null,
+      "expect": {
+        "must_not_survive": [],
+        "known_gap": []
+      }
+    },
+    {
+      "id": "a3",
+      "target": "evt_nginx_06",
+      "kind": "discovery",
+      "role": "fix",
+      "question": "How did you figure out that the edit to `default` was the fix?",
+      "answer_text": "The listing only had one matching file, so the path in the vhost was simply wrong and editing it back was the whole fix. I had originally copied the path out of a note about 203.0.113.47 and never checked it against this machine.",
+      "speaker": "author_a",
+      "language": "en",
+      "duration_s": 13.1,
+      "source": "typed",
+      "clip": null,
+      "expect": {
+        "must_not_survive": ["203.0.113.47"],
+        "known_gap": []
+      }
+    },
+    {
+      "id": "a4",
+      "target": "evt_nginx_08",
+      "kind": "mistake",
+      "role": "mistake",
+      "question": "When you ran `sudo systemctl restart nginx`, what did you expect to happen, and why do you think it failed?",
+      "answer_text": "I thought it would come straight back up, since the config test had passed a minute earlier. It failed because I had cleaned out the log directory by hand earlier in the week and left it owned by root, so the worker could not open its own error log.",
+      "speaker": "author_a",
+      "language": "en",
+      "duration_s": 16.4,
+      "source": "typed",
+      "clip": null,
+      "expect": {
+        "must_not_survive": [],
+        "known_gap": []
+      }
+    },
+    {
+      "id": "a5",
+      "target": "evt_nginx_09",
+      "kind": "discovery",
+      "role": "diagnostic",
+      "question": "After `sudo systemctl restart nginx` failed, you ran `sudo journalctl -u nginx -n 3 --no-pager`. What were you looking for?",
+      "answer_text": "The actual reason. systemctl only tells you the control process exited, so the journal is the only place that says which file it could not open.",
+      "speaker": "author_a",
+      "language": "en",
+      "duration_s": 10.6,
+      "source": "typed",
+      "clip": null,
+      "expect": {
+        "must_not_survive": [],
+        "known_gap": []
+      }
+    },
+    {
+      "id": "a6",
+      "target": "evt_nginx_10",
+      "kind": "discovery",
+      "role": "fix",
+      "question": "How did you figure out that `sudo chown -R www-data:adm /var/log/nginx` was the fix?",
+      "answer_text": "The journal line named the log file, and I remembered I had recreated that directory as root. I checked with a colleague on edge-01.internal who said their box had the same ownership, www-data and adm, and I copied it. I was logged in as deployer at the time, so I needed sudo.",
+      "speaker": "author_a",
+      "language": "en",
+      "duration_s": 21.7,
+      "source": "typed",
+      "clip": null,
+      "expect": {
+        "must_not_survive": [],
+        "known_gap": ["edge-01.internal", "deployer"]
+      }
+    }
+  ]
+}

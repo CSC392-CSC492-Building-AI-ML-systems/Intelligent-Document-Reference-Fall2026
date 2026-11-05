@@ -1,0 +1,86 @@
+{
+  "fixture_version": 1,
+  "synthetic": true,
+  "session_id": "s_2026-10-05_docs-build",
+  "session_file": "data/samples/mock_events/sessions/docs_build.json",
+  "provenance": {
+    "source": "synthetic",
+    "consent": "synthetic",
+    "license": "CC0-1.0",
+    "written_by": "jack",
+    "written_on": "2026-11-05"
+  },
+  "note": "Invented answers about an invented session. The second chain is never fixed (the session ends with the build still failing), so `a5` is the unresolved-chain answer. No audio exists for any entry. KAN-57.",
+  "answers": [
+    {
+      "id": "a1",
+      "target": "evt_build_02",
+      "kind": "mistake",
+      "role": "mistake",
+      "question": "When you ran `npm ci`, what did you expect to happen, and why do you think it failed?",
+      "answer_text": "I expected it to install from the lockfile and be done. It failed because the repository's engines field asks for Node 20 and the shell had Node 18 on the path, and npm ci refuses rather than installing something that will not run.",
+      "speaker": "author_d",
+      "language": "en",
+      "duration_s": 15.8,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    },
+    {
+      "id": "a2",
+      "target": "evt_build_03",
+      "kind": "discovery",
+      "role": "fix",
+      "question": "How did you figure out that `nvm install 20` was the fix?",
+      "answer_text": "The EBADENGINE line prints both the required range and what you have, so there was nothing to work out. I used nvm instead of changing the system Node because other projects on this machine still need 18.",
+      "speaker": "author_d",
+      "language": "en",
+      "duration_s": 13.4,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    },
+    {
+      "id": "a3",
+      "target": "evt_build_05",
+      "kind": "mistake",
+      "role": "mistake",
+      "question": "When you ran `npm run build`, what did you expect to happen, and why do you think it failed?",
+      "answer_text": "I thought the install was the only thing in the way. It failed on link checking: I renamed the intro page a while ago and the sidebar still points at the old path, and the build treats a broken internal link as an error.",
+      "speaker": "author_d",
+      "language": "en",
+      "duration_s": 16.2,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    },
+    {
+      "id": "a4",
+      "target": "evt_build_06",
+      "kind": "discovery",
+      "role": "diagnostic",
+      "question": "After `npm run build` failed, you ran `grep -rn \"/docs/intro\" docs/`. What were you looking for?",
+      "answer_text": "Every place the old path is still written down. The build only names the page that holds the bad link, not all of them, and I wanted the full list before editing anything so I did not fix one and leave three.",
+      "speaker": "author_d",
+      "language": "en",
+      "duration_s": 17.5,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    },
+    {
+      "id": "a5",
+      "target": "evt_build_07",
+      "kind": "mistake",
+      "role": "mistake",
+      "question": "When you ran `npm run build`, what did you expect to happen, and why do you think it failed?",
+      "answer_text": "Nothing, honestly. I re-ran it to confirm the failure was still the same one before I stopped for the day. The grep found the stale links but I never edited them, so this chain is unfinished rather than fixed, and whoever picks it up should start from that grep output.",
+      "speaker": "author_d",
+      "language": "en",
+      "duration_s": 20.3,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    }
+  ]
+}

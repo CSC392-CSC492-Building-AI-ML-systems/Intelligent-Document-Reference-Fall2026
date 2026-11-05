@@ -1,0 +1,24 @@
+{
+  "record_version": 1,
+  "clip_id": "clip_fake_nginx_01",
+  "session_id": "s_2026-09-14_nginx",
+  "speaker_handle": "author_a",
+  "recorded_at": null,
+  "recorded_by": "jack",
+  "consent": {
+    "term": "synthetic",
+    "vocabulary": null,
+    "vocabulary_version": null,
+    "scope": null,
+    "evidence": null
+  },
+  "license": "CC0-1.0",
+  "storage_path": null,
+  "audio_present": false,
+  "sha256": null,
+  "duration_s": null,
+  "language": "en",
+  "redaction_version": null,
+  "covers_answers": ["a1", "a2", "a3"],
+  "note": "There is no clip. This record exists only to pin the shape KAN-59's --consent-dir resolves. Every field a real record must carry is listed in docs/KAN-10-voice-interviewer.md; `consent.term` may only be \"synthetic\" until the consent and licence vocabulary is agreed (KAN-116 / KAN-28)."
+}
