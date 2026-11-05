@@ -138,12 +138,21 @@ Laya caught the whole-session requests holding the password, but scored the sing
 
 ## Plan by sprint
 
-| Sprint | Story | Delivers |
-|---|---|---|
-| 1 (Oct 2–15) | KAN-53 | This policy, the settings with their privacy checks, and the policy rules with their tests |
-| 2 (Oct 16–29) | KAN-54 | The router service, classifier, scrubbing, decision log, and a demo page |
-| 3 (Oct 30–Nov 12) | KAN-55 | A shared client, a check that flags model calls bypassing the router, and a router-backed call for Model 1 |
-| 4 (by Nov 19) | KAN-56 | The routing test set, AT-1 to AT-4, DT-1, live classifier results, and handover notes |
+| Sprint | Story | Delivers | Pull request |
+|---|---|---|---|
+| 1 (Oct 2–15) | KAN-53 | This policy, the settings with their privacy checks, and the policy rules with their tests | #9 |
+| 2 (Oct 16–29) | KAN-54 | The router service, classifier, scrubbing, decision log, and a demo page | #10 |
+| 3 (Oct 30–Nov 12) | KAN-55 | A shared client, a check that flags model calls bypassing the router, and a router-backed call for Model 1 | #11 |
+| 4 (by Nov 19) | KAN-56 | The routing test set, AT-1 to AT-4, DT-1, live classifier results, and handover notes | #12 |
+
+All four were in review on Nov 2. Each story PR is stacked on the one before it. The KAN-9 branch carries all four
+into `main` in one merge.
+
+**Still open after KAN-9 merges:**
+- Group 2 switches Model 1 to `router_complete`.
+- The router wraps KAN-34's scrubber once #3 merges.
+- The thresholds are set from the Evals benchmark.
+- CI runs the bypass check, if the team adds GitHub Actions.
 
 ## Open questions
 
