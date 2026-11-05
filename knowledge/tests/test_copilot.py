@@ -18,7 +18,7 @@ from urllib.parse import parse_qs
 import pytest
 
 import copilot
-from copilot.api import MAX_BODY, HintServer
+from copilot.api import MAX_BODY, HintServer, RateLimit
 from copilot.hints import Hinter, hint_line
 from sessions.mock import Event, load_answer_key, load_sessions
 from sessions.tools import SessionTools, program
@@ -99,7 +99,7 @@ def test_a_narrow_terminal_shortens_the_steps_first_then_drops_the_citation():
 
 @pytest.fixture
 def api():
-    with HintServer(hinter(), port=0) as server:
+    with HintServer(hinter(), port=0, rate=RateLimit(0, 0)) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         yield server
@@ -187,7 +187,9 @@ SHELLS = [
 def run_shell(shell, hook, lines, url, tty, timeout=30):
     """Feed lines to an interactive shell with the hook loaded. `fails` always exits 1."""
     script = "\n".join(["fails() { return 1; }", f"source '{hook.as_posix()}'", *lines, "exit 0", ""])
-    env = {**os.environ, "AUTODOCS_HINTS_URL": url, "AUTODOCS_HINTS_TTY": Path(tty).as_posix(), "HISTFILE": "/dev/null"}
+    settings = Path(tty).parent / "hints-settings"
+    env = {**os.environ, "AUTODOCS_HINTS_URL": url, "AUTODOCS_HINTS_TTY": Path(tty).as_posix(), "HISTFILE": "/dev/null",
+           "AUTODOCS_HINTS_DIR": settings.as_posix()}
     env.pop("HISTCONTROL", None)
     started = time.monotonic()
     # Its own session: from a terminal, an interactive zsh takes it over and is stopped for being in the background.
@@ -257,6 +259,68 @@ def test_the_prompt_is_unaffected_when_the_api_is_down(shell, hook, tmp_path):
     assert not tty.exists() or tty.read_bytes() == b""
 
 
+def sent(api):
+    return [parse_qs(r)["command"][0] for r in api.requests]
+
+
+@pytest.mark.parametrize("shell, hook", SHELLS)
+def test_hints_off_sends_nothing_and_on_turns_them_back_on(shell, hook, fake_api, tmp_path):
+    api, tty = fake_api(), tmp_path / "tty"
+    run_shell(shell, hook, ["hints off", "fails one", "hints on", "fails two"], api.url, tty)
+    assert read_when_written(tty)
+    assert sent(api) == ["fails two"]
+
+
+@pytest.mark.parametrize("shell, hook", SHELLS)
+def test_a_setting_applies_to_other_shells(shell, hook, fake_api, tmp_path):
+    api, tty = fake_api(), tmp_path / "tty"
+    run_shell(shell, hook, ["hints off"], api.url, tty)
+    run_shell(shell, hook, ["fails later"], api.url, tty)
+    time.sleep(0.5)
+    assert api.requests == []
+
+
+@pytest.mark.parametrize("shell, hook", SHELLS)
+def test_quiet_waits_for_the_same_command_to_fail_twice_in_a_row(shell, hook, fake_api, tmp_path):
+    api, tty = fake_api(), tmp_path / "tty"
+    lines = ["hints quiet", "fails a", "fails b", "fails b", "true", "fails b", "fails a", "fails a"]
+    run_shell(shell, hook, lines, api.url, tty)
+    assert read_when_written(tty)
+    time.sleep(0.5)
+    assert sent(api) == ["fails b", "fails a"]  # a once; b twice; a success resets; b once; a once; a twice
+
+
+@pytest.mark.parametrize("shell, hook", SHELLS)
+def test_a_muted_folder_and_its_subfolders_send_nothing(shell, hook, fake_api, tmp_path):
+    api, tty = fake_api(), tmp_path / "tty"
+    for name in ("work/deep", "workshop"):
+        (tmp_path / name).mkdir(parents=True)
+    root = tmp_path.as_posix()
+    lines = [f"cd '{root}/work'", "hints mute", "fails in-work", f"cd '{root}/work/deep'", "fails in-deep",
+             f"cd '{root}/workshop'", "fails in-workshop", f"cd '{root}/work'", "hints unmute", "fails after-unmute"]
+    run_shell(shell, hook, lines, api.url, tty)
+    assert read_when_written(tty)
+    time.sleep(0.5)
+    assert sorted(sent(api)) == ["fails after-unmute", "fails in-workshop"]
+
+
+@pytest.mark.parametrize("shell, hook", SHELLS)
+def test_mute_takes_a_folder_and_rejects_one_that_does_not_exist(shell, hook, fake_api, tmp_path):
+    api, tty = fake_api(), tmp_path / "tty"
+    (tmp_path / "other").mkdir()
+    lines = [f"hints mute '{tmp_path.as_posix()}/other'", f"hints mute '{tmp_path.as_posix()}/missing'", 'echo "code=$?"', "hints"]
+    _, done = run_shell(shell, hook, lines, api.url, tty)
+    assert "code=1" in done.stdout and "/other" in done.stdout and "muted: " in done.stdout and "/missing" not in done.stdout.replace("code=1", "")
+
+
+@pytest.mark.parametrize("shell, hook", SHELLS)
+def test_hints_shows_the_settings_and_rejects_nonsense(shell, hook, fake_api, tmp_path):
+    api, tty = fake_api(), tmp_path / "tty"
+    _, done = run_shell(shell, hook, ["hints", "hints quiet", "hints status", "hints banana", 'echo "code=$?"'], api.url, tty)
+    assert done.stdout.count("hints: on") == 1 and done.stdout.count("hints: quiet") == 2
+    assert "code=2" in done.stdout and "usage: hints" in done.stdout + done.stderr
+
+
 @pytest.mark.parametrize("shell, hook", SHELLS)
 def test_a_command_with_a_leading_space_is_never_sent(shell, hook, fake_api, tmp_path):
     api, tty = fake_api(), tmp_path / "tty"
@@ -286,13 +350,14 @@ def test_bash_hook_uses_bash_preexec_when_it_is_loaded(fake_api, tmp_path):
     pytest.param([ZSH, "-f", "-i"], HOOKS / "autodocs-hints.zsh", id="zsh",
                  marks=pytest.mark.skipif(not ZSH, reason="zsh is not installed")),
 ])
-def test_the_hint_reaches_a_real_terminal(shell, hook, fake_api):
+def test_the_hint_reaches_a_real_terminal(shell, hook, fake_api, tmp_path):
     import pty
     import select
     import signal
 
     api = fake_api()
-    env = {**os.environ, "AUTODOCS_HINTS_URL": api.url, "HISTFILE": "/dev/null", "TERM": "xterm"}
+    env = {**os.environ, "AUTODOCS_HINTS_URL": api.url, "HISTFILE": "/dev/null", "TERM": "xterm",
+           "AUTODOCS_HINTS_DIR": os.path.join(tmp_path, "hints-settings")}
     pid, fd = pty.fork()
     if pid == 0:
         os.execvpe(shell[0], shell, env)
@@ -309,6 +374,54 @@ def test_the_hint_reaches_a_real_terminal(shell, hook, fake_api):
         os.kill(pid, signal.SIGKILL)
         os.waitpid(pid, 0)
         os.close(fd)
+
+
+# -- rate limit -------------------------------------------------------------
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_rate_limit_spaces_out_hints_and_repeats_of_the_same_fix():
+    clock = Clock()
+    rate = RateLimit(min_gap_s=10, same_hint_gap_s=300, clock=clock)
+    assert rate.allows("a")
+    clock.now += 5
+    assert not rate.allows("b")  # too soon after any hint
+    clock.now += 6
+    assert rate.allows("b")
+    clock.now += 60
+    assert not rate.allows("a")  # the same fix again
+    clock.now += 300
+    assert rate.allows("a")
+
+
+def test_a_refused_hint_does_not_use_up_the_gap():
+    clock = Clock()
+    rate = RateLimit(min_gap_s=10, same_hint_gap_s=300, clock=clock)
+    assert rate.allows("a")
+    clock.now += 9
+    assert not rate.allows("b")
+    clock.now += 2
+    assert rate.allows("b")  # 11 s after the last hint shown
+
+
+def test_the_api_applies_the_rate_limit():
+    clock = Clock()
+    with HintServer(hinter(), port=0, rate=RateLimit(10, 300, clock)) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            assert post(server, "command=sudo+nginx+-t&exit_code=1")[0] == 200
+            assert post(server, "command=sudo+nginx+-t&exit_code=1")[0] == 204
+            clock.now += 400
+            assert post(server, "command=sudo+nginx+-t&exit_code=1")[0] == 200
+        finally:
+            server.shutdown()
 
 
 def test_hooks_keep_unix_line_endings():
