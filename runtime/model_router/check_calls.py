@@ -1,0 +1,69 @@
+"""Flag model calls that bypass the router. From runtime/, on the whole repo:
+
+    python -m model_router.check_calls .. --exclude .      # the router's own folder is skipped
+
+A line is allowed if it carries `# router-exempt: <reason>` (e.g. the Model 0 boundary
+classifier, which is a small in-process classifier rather than an LLM call).
+Exit code 1 when violations are found.
+"""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+RULES: list[tuple[str, re.Pattern[str]]] = [
+    ("hosted LLM endpoint", re.compile(
+        r"api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|openrouter\.ai"
+        r"|api\.together\.(?:ai|xyz)|api\.groq\.com|api\.mistral\.ai|api\.typesafe\.ai")),
+    ("tunnel / notebook endpoint", re.compile(r"ngrok(?:-free)?\.(?:io|app|dev)|\.trycloudflare\.com|colab\.research")),
+    ("direct local model port", re.compile(r"localhost:(?:8080|11434|11435)|127\.0\.0\.1:(?:8080|11434|11435)")),
+    ("LLM SDK client", re.compile(
+        r"\b(?:Async)?(?:OpenAI|AzureOpenAI|Anthropic|TypeSafeClient)\s*\(|\blitellm\.(?:a?completion)\b"
+        r"|\bollama\.(?:chat|generate)\b")),
+    ("in-process LLM", re.compile(
+        r"\bllama_cpp\b|\bfrom vllm(?:\.\w+)* import\b|^\s*import vllm\b|\bAutoModelFor(?:CausalLM|Seq2SeqLM)\b"
+        r"|pipeline\(\s*[\"'](?:text-generation|text2text-generation|summarization)")),
+]
+EXEMPT = re.compile(r"#\s*router-exempt:\s*\S")
+SUFFIXES = {".py", ".ipynb", ".js", ".ts", ".mjs", ".yaml", ".yml", ".toml", ".env", ".sh"}
+SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "site-packages"}
+
+
+def scan(root: Path, exclude: list[Path]) -> list[tuple[Path, int, str, str]]:
+    excluded = [p.resolve() for p in exclude]
+    files = [root] if root.is_file() else sorted(root.rglob("*"))
+    hits = []
+    for path in files:
+        if not path.is_file() or (path.suffix not in SUFFIXES and path.name != ".env"):
+            continue
+        if SKIP_DIRS.intersection(path.parts) or any(path.resolve().is_relative_to(e) for e in excluded):
+            continue
+        for lineno, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+            if EXEMPT.search(line):
+                continue
+            for label, pattern in RULES:
+                if pattern.search(line):
+                    hits.append((path, lineno, label, line.strip()[:120]))
+                    break
+    return hits
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("paths", nargs="+", type=Path)
+    parser.add_argument("--exclude", action="append", type=Path, default=[], help="path to skip (e.g. the router itself)")
+    args = parser.parse_args(argv)
+    hits = [hit for root in args.paths for hit in scan(root, args.exclude)]
+    for path, lineno, label, line in hits:
+        print(f"{path}:{lineno}: {label}: {line}")
+    if hits:
+        print(f"\n{len(hits)} model call(s) bypass the router. Use model_router.client.RouterClient, "
+              "or mark a deliberate exception with '# router-exempt: <reason>'.")
+        return 1
+    print("OK: no model calls bypass the router.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
