@@ -108,6 +108,14 @@ jobs:
     name: gitleaks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The action lists the PR's commits through the API on pull_request events, so the
+    # workflow-level `contents: read` is not enough: without pull-requests it exits 403
+    # "Resource not accessible by integration" before scanning anything -- a failure that
+    # looks exactly like a leak. Read is sufficient because comments are disabled below;
+    # the action's docs only need write when it posts them.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       # fetch-depth: 0 so a secret added and removed inside the same PR is still caught.
       - uses: actions/checkout@v4
