@@ -10,12 +10,56 @@ import json
 from typing import Any, Iterable, Sequence
 
 from contracts import evidence_id
-from artifacts.postmortem.core import apply_corrections
+from contracts.events import MISTAKES, RESULTS, SECRET_SIGNS, apply_corrections, normalize_tool, validate_session
 
 RECORD_SCHEMA = "trainrec-v1"
 TASK = "annotate"
-ANN_FIELDS = ("goal", "tool", "result", "mistake", "summary")
+# The answer Model 1 gives for one event: Group 2's AnnotationStandard v1.0 body.
+# Training answers and the serving parser (understanding.streaming) use exactly
+# these fields, always all of them, so the model is trained on what it is asked for.
+ANN_FIELDS = ("goal", "tool", "subtools", "result", "mistake", "mistake_note", "secrets", "summary", "depth")
 CONTEXT_EVENTS = 8
+
+
+def response_labels(obj: dict | None, fallback_goal: str = "Run a command") -> dict:
+    """Canonical AnnotationStandard answer: every field present and valid.
+
+    Used for training answers (from stored annotations) and for parsing model
+    replies, so both sides of training/serving have one shape. Bad values fall
+    back to a safe default instead of raising.
+    """
+    obj = obj if isinstance(obj, dict) else {}
+
+    def text(k: str, limit: int) -> str | None:
+        v = obj.get(k)
+        return v.strip()[:limit] if isinstance(v, str) and v.strip() else None
+
+    def names(k: str, allowed: frozenset | None = None) -> list:
+        v = obj.get(k)
+        out: list = []
+        for x in v if isinstance(v, list) else []:
+            if isinstance(x, str):
+                x = x if allowed is not None else normalize_tool(x)
+                if (allowed is None or x in allowed) and x != "none" and x not in out:
+                    out.append(x)
+        return out
+
+    goal = text("goal", 200) or fallback_goal
+    mistake = obj.get("mistake")
+    if mistake is True:
+        mistake = "other"
+    depth = obj.get("depth")
+    return {
+        "goal": goal,
+        "tool": normalize_tool(obj.get("tool")) if isinstance(obj.get("tool"), str) else "none",
+        "subtools": names("subtools"),
+        "result": obj["result"] if isinstance(obj.get("result"), str) and obj["result"] in RESULTS else "unknown",
+        "mistake": mistake if isinstance(mistake, str) and mistake in MISTAKES else "none",
+        "mistake_note": text("mistake_note", 300) or "",
+        "secrets": names("secrets", SECRET_SIGNS),
+        "summary": text("summary", 1000) or goal,
+        "depth": depth if isinstance(depth, int) and not isinstance(depth, bool) and depth >= -1 else 0,
+    }
 OUTPUT_CHARS = 1000
 DIFF_CHARS = 2000
 
@@ -58,20 +102,55 @@ def compact(ev: dict) -> dict:
 
 
 def _labels(ann: dict) -> dict:
-    return {k: ann.get(k) for k in ANN_FIELDS}
+    return response_labels(ann)
 
 
 def _record_id(*parts: Any) -> str:
     return hashlib.sha256(json.dumps(parts, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
 
 
+def time_order(events: Iterable[dict]) -> list[dict]:
+    """Commands and file edits in the order they happened.
+
+    Ties are broken so a file edit comes after the command that made it, then
+    by id: the order never depends on how the file happened to list events,
+    so "earlier events" really are earlier (no future leaks into context)."""
+    steps = [e for e in events if e.get("type") in ("command", "file_edit")]
+    return sorted(steps, key=lambda e: (e["t"], 0 if e["type"] == "command" else 1, e["id"]))
+
+
+def scrub_labels(header: dict, anns: list[dict]) -> list[dict]:
+    """Re-scrub every label string before it becomes training data.
+
+    Labels come from a model or from people (corrections, review notes): a
+    person can paste a token into a correction. Numbering continues after the
+    session's own placeholders, so no placeholder changes meaning."""
+    from capture.scrubbing import PlaceholderMap, Scrubber
+
+    counts = (header.get("redaction") or {}).get("replaced") or {}
+    scrubber = Scrubber(mapping=PlaceholderMap.continuing(counts if isinstance(counts, dict) else {}))
+    keys = ("goal", "summary", "mistake_note")
+    out = []
+    for a in anns:
+        fields = [k for k in keys if isinstance(a.get(k), str) and a[k]]
+        if fields:
+            clean = scrubber.scrub_texts([a[k] for k in fields])
+            a = {**a, **dict(zip(fields, clean))}
+        out.append(a)
+    return out
+
+
 def _prepare(header: dict, events: Sequence[dict]):
     if "version" not in (header.get("redaction") or {}):
         raise NotScrubbed(f"session {header.get('id')!r} has no redaction block; refusing to export")
+    errs = validate_session(header, events)
+    if errs:
+        raise ValueError(f"session {header.get('id')!r} is not valid events-v1: {errs[:3]}")
     corrected = apply_corrections(events)
-    steps = [e for e in corrected if e.get("type") in ("command", "file_edit")]
+    steps = time_order(corrected)
     order = {e["id"]: i for i, e in enumerate(steps)}
-    anns = [e for e in corrected if e.get("type") == "annotation" and e.get("target") in order]
+    anns = scrub_labels(header, [e for e in corrected if e.get("type") == "annotation" and e.get("target") in order])
+    anns.sort(key=lambda a: order[a["target"]])
     ann_by_target = {a["target"]: a for a in anns}
     by_id = {e["id"]: e for e in steps}
     return corrected, steps, order, anns, ann_by_target, by_id
@@ -130,7 +209,7 @@ def _authors(events: Sequence[dict]) -> dict[str, list[str]]:
 def export_preferences(header: dict, events: Sequence[dict], n_context: int = CONTEXT_EVENTS) -> list[dict]:
     """chosen = the human-corrected labels, rejected = what the model said. Only where a correction exists."""
     _, steps, order, anns, ann_by_target, by_id = _prepare(header, events)
-    originals = {e["id"]: e for e in events if e.get("type") == "annotation"}
+    originals = {e["id"]: e for e in scrub_labels(header, [e for e in events if e.get("type") == "annotation"])}
     authors = _authors(events)
     out = []
     for a in anns:

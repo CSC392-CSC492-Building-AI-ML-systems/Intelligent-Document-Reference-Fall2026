@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
 from contracts import evidence_id
+from contracts.annotation_v1 import goal_tree, root_of
+from contracts.events import is_mistake
 
 INTERRUPTED = 130  # Ctrl-C: the user stopped it, not a failure
 _WRAPPERS = {"sudo", "env", "time", "nohup", "command", "doas"}
@@ -25,26 +27,7 @@ _ERROR_LINE = re.compile(
 # -- inputs -------------------------------------------------------------------
 
 
-def apply_corrections(events: Sequence[dict]) -> list[dict]:
-    """Return events with the latest correction per (annotation, field) applied.
-    Corrections never edit in place; this builds corrected copies."""
-    latest: dict[tuple[str, str], tuple[str, int, Any]] = {}
-    for i, e in enumerate(events):
-        if e.get("type") == "correction":
-            key = (e["target"], e["field"])
-            stamp = (e.get("t_created") or "", i)
-            if key not in latest or stamp >= latest[key][:2]:
-                latest[key] = (*stamp, e["new"])
-    out = []
-    for e in events:
-        if e.get("type") == "annotation":
-            fixes = {f: v for (t, f), (_, _, v) in latest.items() if t == e["id"]}
-            if fixes:
-                changed = sorted(f for f, v in fixes.items() if f != "reviewed" and e.get(f) != v)
-                # a person looked at it; "changed_fields" are the ones they actually changed
-                e = {**e, **fixes, "corrected_fields": sorted(fixes), "changed_fields": changed, "reviewed": True}
-        out.append(e)
-    return out
+from contracts.events import apply_corrections  # noqa: E402  (re-exported; it moved to the contract)
 
 
 @dataclass
@@ -54,6 +37,7 @@ class Step:
     ev: dict
     ann: dict | None
     eid: str  # evidence id
+    root: str | None = None  # top-level goal-tree node (from the annotations' depth)
 
     @property
     def kind(self) -> str:
@@ -69,7 +53,7 @@ class Step:
 
     @property
     def failed(self) -> bool:
-        if self.ann is not None and (self.ann.get("mistake") or self.ann.get("result") == "failure"):
+        if self.ann is not None and (is_mistake(self.ann) or self.ann.get("result") == "failure"):
             return True
         if self.ann is None and self.kind == "command":
             code = self.ev.get("exit_code")
@@ -115,7 +99,11 @@ def build_steps(session_id: str, events: Sequence[dict]) -> list[Step]:
     for e in events:
         if e.get("type") == "file_edit" or (e.get("type") == "command" and e["id"] not in edit_cmds):
             steps.append(Step(e, anns.get(e["id"]), evidence_id(session_id, e["id"])))
-    steps.sort(key=lambda s: s.t)
+    steps.sort(key=lambda s: (s.t, 0 if s.kind == "command" else 1, s.ev["id"]))
+    nodes, node_of = goal_tree([s.ann for s in steps if s.ann is not None])
+    for st in steps:
+        if st.ann is not None:
+            st.root = root_of(nodes, node_of[st.ann["id"]])
     return steps
 
 
@@ -175,26 +163,29 @@ def find_chains(steps: Sequence[Step], max_gap: int = 12) -> list[Chain]:
                 goals |= {n.goal} - {None}
                 heads.add(n.head)
                 failing_keys |= {("g", n.goal), ("h", n.head)}
-            elif n.succeeded and (("g", n.goal) in failing_keys or ("h", n.head) in failing_keys) and n.kind == "command":
+            elif (n.succeeded and n.kind == "command" and not _read_only(n)
+                  and (("g", n.goal) in failing_keys or ("h", n.head) in failing_keys)):
+                # a successful retry or check of what failed; reading a file or listing
+                # a directory under the same goal is diagnosis, not a fix
                 ch.resolution = n
                 break
             j += 1
         if ch.resolution is None:
-            # everything after the last failure under the same goal tree succeeded
+            # everything after the last failure under the same goal tree succeeded, and
+            # something in it changed state (an edit or a non-diagnostic command)
             last_fail = max(k for k, st in enumerate(ch.steps) if st.failed)
             tail = ch.steps[last_fail + 1 :]
-            if tail and all(st.succeeded for st in tail):
-                ch.resolution, ch.inferred = tail[-1], True
+            acting = [st for st in tail if st.kind == "file_edit" or not _read_only(st)]
+            if tail and acting and all(st.succeeded for st in tail):
+                ch.resolution, ch.inferred = acting[-1], True
         chains.append(ch)
         i += 1
     return chains
 
 
 def _root(s: Step) -> str | None:
-    """The goal-tree root annotation this step belongs to (its parent, or itself)."""
-    if s.ann is None:
-        return None
-    return s.ann.get("parent") or s.ann["id"]
+    """The top-level goal this step belongs to (goal tree built from AnnotationStandard depth)."""
+    return s.root
 
 
 # -- report -------------------------------------------------------------------
@@ -286,8 +277,8 @@ def _cited(*groups) -> list[list[str]]:
 def postmortems(header: dict, events: Sequence[dict]) -> list[dict]:
     sid = header["id"]
     steps = build_steps(sid, events)
-    corrected = apply_corrections(events)
-    root_goals = {e["id"]: e.get("goal") for e in corrected if e.get("type") == "annotation" and e.get("parent") is None}
+    nodes, _ = goal_tree([s.ann for s in steps if s.ann is not None])
+    root_goals = {n["id"]: n["goal"] for n in nodes if n["parent"] is None}
     said: dict[str, list[dict]] = {}
     for e in events:  # the person's own answers to "why?" (KAN-58), quoted as they gave them
         if e.get("type") == "explanation":

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from contracts import dumps_session
 
-from .runner import DEFAULT_RULES, load_dir, run, write_report
+from .runner import DEFAULT_RULES, TASKS, load_dir, run, write_report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,6 +23,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--pred", type=Path, required=True)
     r.add_argument("-o", "--output", type=Path)
     r.add_argument("--rules", type=Path, help="JSON {metric: threshold}; default: bench.runner.DEFAULT_RULES")
+    r.add_argument("--tasks", default=",".join(TASKS),
+                   help="comma-separated subset of " + ",".join(TASKS) + " (default: all)")
     b = sub.add_parser("baseline")
     b.add_argument("--gold", type=Path, required=True)
     b.add_argument("--out", type=Path, required=True)
@@ -45,10 +47,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     rules = json.loads(a.rules.read_text()) if a.rules else DEFAULT_RULES
-    report = run(a.gold, a.pred, rules)
+    report = run(a.gold, a.pred, rules, tasks=tuple(t.strip() for t in a.tasks.split(",") if t.strip()))
     if a.output:
         write_report(report, a.output)
-    summary = {k: report[k] for k in ("sessions", "missing_predictions", "pass")}
+    summary = {k: report[k] for k in ("sessions", "tasks", "missing_predictions", "errors", "pass")}
     summary["checks"] = [f"{c['metric']}={c['value']} (>= {c['threshold']}) {'ok' if c['pass'] else 'FAIL'}" for c in report["checks"]]
     print(json.dumps(summary, indent=2))
     return 0 if report["pass"] else 1

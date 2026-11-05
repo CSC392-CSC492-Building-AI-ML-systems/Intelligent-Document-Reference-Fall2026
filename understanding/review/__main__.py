@@ -1,7 +1,7 @@
 """Human review of tags (KAN-39).
 
   python -m understanding.review list    SESSION.events.jsonl [--unreviewed] [--mistakes] [--json]
-  python -m understanding.review correct SESSION.events.jsonl ANNOTATION --author HANDLE --set summary="..." --set mistake=true
+  python -m understanding.review correct SESSION.events.jsonl ANNOTATION --author HANDLE --set summary="..." --set mistake=typo
   python -m understanding.review accept  SESSION.events.jsonl ANNOTATION [ANNOTATION ...] --author HANDLE
 """
 
@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 for r in items:
                     flag = "✓" if r["reviewed"] else " "
-                    mark = "MISTAKE " if r["mistake"] else ""
+                    mark = f"MISTAKE({r['mistake']}) " if r["mistake"] not in (None, "none") else ""
                     print(f"[{flag}] {r['id']:>5} on {r['target']:<5} {mark}{r['result'] or '?':<8} {r['event'] or ''}")
                     print(f"        goal: {r['goal']}  ·  {r['summary']}")
                 print(f"{len(items)} annotation(s)")

@@ -78,13 +78,15 @@ class S:
         self.events.append({"type": "resize", "id": eid, "t": self.t, "cols": cols, "rows": rows})
         return eid
 
-    def ann(self, target: str, goal: str, tool: str | None, result: str, summary: str,
-            mistake: bool = False, parent: str | None = None) -> str:
+    def ann(self, target: str, goal: str, tool: str, result: str, summary: str,
+            mistake: str = "none", note: str | None = None, depth: int = 0) -> str:
+        """An AnnotationStandard v1.0 label (mistake is a category, depth the goal-tree transition)."""
         eid = self._id("a")
-        self.events.append({
-            "type": "annotation", "id": eid, "target": target, "goal": goal, "tool": tool, "result": result,
-            "mistake": mistake, "summary": summary, "parent": parent, "model": "mock-model-1",
-        })
+        ev = {"type": "annotation", "id": eid, "target": target, "goal": goal, "tool": tool, "result": result,
+              "mistake": mistake, "summary": summary, "depth": depth, "schema_version": "1.0", "model": "mock-model-1"}
+        if note:
+            ev["mistake_note"] = note
+        self.events.append(ev)
         return eid
 
     def correct(self, target: str, fld: str, old: Any, new: Any, author: str = "reviewer-1") -> str:
@@ -116,30 +118,30 @@ NGINX_DEFAULT = """server {
 def nginx_port(sid: str, typo: bool) -> S:
     """Move nginx to port 8080: the classic config-test-reload loop."""
     s = S(sid)
-    root = None
     c = s.cmd("cd /etc/nginx/sites-available", "")
     s.files["/etc/nginx/sites-available/default"] = NGINX_DEFAULT
     c_cat = s.cmd("cat default", NGINX_DEFAULT.rstrip("\n"))
-    root = s.ann(c_cat, "Serve the site on port 8080 instead of 80", "cat", "success",
+    s.ann(c_cat, "Serve the site on port 8080 instead of 80", "cat", "success",
                  "Look at the current nginx site config.")
     if typo:
         f1 = s.edit("/etc/nginx/sites-available/default", NGINX_DEFAULT.replace("listen 80 default_server;", "listen 8080 default_server"))
-        a_edit = s.ann(f1, "Change the listen port", "vim", "partial", "Changed the port but dropped the semicolon.", True, root)
+        a_edit = s.ann(f1, "Change the listen port", "vim", "partial", "Changed the port but dropped the semicolon.", "typo",
+                       "Dropped the semicolon after listen 8080.")
         c_t1 = s.cmd("sudo nginx -t", "nginx: [emerg] invalid parameter \"root\" in /etc/nginx/sites-enabled/default:3\n"
                      "nginx: configuration file /etc/nginx/nginx.conf test failed", 1)
-        s.ann(c_t1, "Check the config before reloading", "nginx", "failure", "Config test fails: missing semicolon on the listen line.", True, root)
+        s.ann(c_t1, "Check the config before reloading", "nginx", "failure", "Config test fails: missing semicolon on the listen line.", "typo")
         f2 = s.edit("/etc/nginx/sites-available/default", NGINX_DEFAULT.replace("listen 80", "listen 8080"))
-        s.ann(f2, "Fix the syntax error", "vim", "success", "Added the missing semicolon.", False, root)
+        s.ann(f2, "Fix the syntax error", "vim", "success", "Added the missing semicolon.")
     else:
         f2 = s.edit("/etc/nginx/sites-available/default", NGINX_DEFAULT.replace("listen 80", "listen 8080"))
-        s.ann(f2, "Change the listen port", "vim", "success", "Changed listen 80 to listen 8080.", False, root)
+        s.ann(f2, "Change the listen port", "vim", "success", "Changed listen 80 to listen 8080.")
     c_t2 = s.cmd("sudo nginx -t", "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\n"
                  "nginx: configuration file /etc/nginx/nginx.conf test is successful")
-    s.ann(c_t2, "Check the config before reloading", "nginx", "success", "Config test passes.", False, root)
+    s.ann(c_t2, "Check the config before reloading", "nginx", "success", "Config test passes.")
     c_r = s.cmd("sudo systemctl reload nginx", "")
-    s.ann(c_r, "Apply the change", "systemctl", "success", "Reload nginx without dropping connections.", False, root)
+    s.ann(c_r, "Apply the change", "systemctl", "success", "Reload nginx without dropping connections.")
     c_curl = s.cmd("curl -sI http://localhost:8080 | head -1", "HTTP/1.1 200 OK")
-    a = s.ann(c_curl, "Verify the site answers on 8080", "curl", "success", "Site answers on the new port.", False, root)
+    a = s.ann(c_curl, "Verify the site answers on 8080", "curl", "success", "Site answers on the new port.")
     if typo:
         s.correct(a_edit, "summary", "Changed the port but dropped the semicolon.",
                   "Changed the port to 8080 but deleted the semicolon at the end of the listen line.")
@@ -152,16 +154,17 @@ def python_venv() -> S:
     c1 = s.cmd("pip install -r requirements.txt",
                "error: externally-managed-environment\n\n× This environment is externally managed\n"
                "╰─> To install Python packages system-wide, try apt install python3-xyz", 1, 2.0)
-    root = s.ann(c1, "Install the project's dependencies", "pip", "failure",
-                 "System Python refuses pip installs (PEP 668).", True)
+    s.ann(c1, "Install the project's dependencies", "pip", "failure",
+                 "System Python refuses pip installs (PEP 668).", "environment",
+                 "pip install into the system Python; fixed by using a venv.")
     c2 = s.cmd("python3 -m venv .venv", "", 0, 3.0)
-    s.ann(c2, "Create an isolated environment", "python3", "success", "Create a virtual environment in .venv.", False, root)
+    s.ann(c2, "Create an isolated environment", "python", "success", "Create a virtual environment in .venv.")
     c3 = s.cmd("source .venv/bin/activate", "")
-    s.ann(c3, "Use the environment", "source", "success", "Activate the venv.", False, root)
+    s.ann(c3, "Use the environment", "source", "success", "Activate the venv.")
     c4 = s.cmd("pip install -r requirements.txt", "Successfully installed jinja2-3.1.4 markupsafe-2.1.5 pandas-2.2.3", 0, 25.0)
-    s.ann(c4, "Install the project's dependencies", "pip", "success", "Dependencies install inside the venv.", False, root)
+    s.ann(c4, "Install the project's dependencies", "pip", "success", "Dependencies install inside the venv.")
     c5 = s.cmd("python report.py --month 2026-10", "Wrote report-2026-10.html (14 pages)")
-    s.ann(c5, "Run the report", "python", "success", "Report generated.", False, root)
+    s.ann(c5, "Run the report", "python", "success", "Report generated.")
     return s
 
 
@@ -172,16 +175,17 @@ def git_conflict() -> S:
     c1 = s.cmd("git pull origin main",
                "Auto-merging src/config.js\nCONFLICT (content): Merge conflict in src/config.js\n"
                "Automatic merge failed; fix conflicts and then commit the result.", 1)
-    root = s.ann(c1, "Update the branch with main", "git", "failure", "Pull hits a merge conflict in src/config.js.", True)
+    s.ann(c1, "Update the branch with main", "git", "failure", "Pull hits a merge conflict in src/config.js.", "other",
+                 "Local and main both changed API_URL.")
     c2 = s.cmd("git status --short", "UU src/config.js")
-    s.ann(c2, "See which files conflict", "git", "success", "One conflicted file.", False, root)
+    s.ann(c2, "See which files conflict", "git", "success", "One conflicted file.")
     conflicted = ("<<<<<<< HEAD\nexport const API_URL = 'https://<HOST_1>/v1';\nexport const TIMEOUT = 5000;\n=======\n"
                   "export const API_URL = 'https://<HOST_1>/v2';\nexport const TIMEOUT = 5000;\n>>>>>>> origin/main\n")
     s.files["src/config.js"] = conflicted
     f = s.edit("src/config.js", "export const API_URL = 'https://<HOST_1>/v2';\nexport const TIMEOUT = 5000;\n")
-    s.ann(f, "Resolve the conflict", "vim", "success", "Keep main's v2 API URL and remove the conflict markers.", False, root)
+    s.ann(f, "Resolve the conflict", "vim", "success", "Keep main's v2 API URL and remove the conflict markers.")
     c3 = s.cmd("git add src/config.js && git commit --no-edit", "[feature/login 3f2a91c] Merge branch 'main' of <HOST_2>:team/webapp")
-    s.ann(c3, "Finish the merge", "git", "success", "Merge committed.", False, root)
+    s.ann(c3, "Finish the merge", "git", "success", "Merge committed.")
     return s
 
 
@@ -193,28 +197,28 @@ def docker_build() -> S:
                "Step 4/5 : RUN pip install -r requirement.txt\n"
                "ERROR: Could not open requirements file: [Errno 2] No such file or directory: 'requirement.txt'\n"
                "The command '/bin/sh -c pip install -r requirement.txt' returned a non-zero code: 1", 1, 12.0)
-    root = s.ann(c1, "Build the API image", "docker", "failure", "Build fails: typo in the requirements file name.", True)
+    s.ann(c1, "Build the API image", "docker", "failure", "Build fails: typo in the requirements file name.", "typo")
     c2 = s.cmd("ls", "Dockerfile  app.py  requirements.txt")
-    s.ann(c2, "Find the right file name", "ls", "success", "The file is requirements.txt (plural).", False, root)
+    s.ann(c2, "Find the right file name", "ls", "success", "The file is requirements.txt (plural).")
     f = s.edit("Dockerfile", s.files["Dockerfile"].replace("requirement.txt", "requirements.txt"))
-    s.ann(f, "Fix the Dockerfile", "vim", "success", "Correct the file name in the RUN line.", False, root)
+    s.ann(f, "Fix the Dockerfile", "vim", "success", "Correct the file name in the RUN line.")
     c3 = s.cmd("docker build -t api:dev .", "Successfully built 9c1e2f7a0b3d\nSuccessfully tagged api:dev", 0, 40.0)
-    s.ann(c3, "Build the API image", "docker", "success", "Image builds.", False, root)
+    s.ann(c3, "Build the API image", "docker", "success", "Image builds.")
     c4 = s.cmd("docker run --rm -p 8000:8000 api:dev", "INFO:     Uvicorn running on http://0.0.0.0:8000", 130, 15.0)
-    s.ann(c4, "Run the image", "docker", "success", "Server starts; stopped with Ctrl-C (exit 130).", False, root)
+    s.ann(c4, "Run the image", "docker", "success", "Server starts; stopped with Ctrl-C (exit 130).")
     return s
 
 
 def resize_session() -> S:
     s = S("mock-resize-htop")
     c1 = s.cmd("uptime", " 15:02:11 up 12 days,  3:41,  1 user,  load average: 3.92, 3.80, 3.71")
-    root = s.ann(c1, "Find out why the machine is slow", "uptime", "success", "Load is high (~3.9).")
+    s.ann(c1, "Find out why the machine is slow", "uptime", "success", "Load is high (~3.9).")
     s.resize(200, 50)
     c2 = s.cmd("htop", "", 0, 30.0)
-    s.ann(c2, "Find the busy process", "htop", "success", "A runaway python worker uses 390% CPU.", False, root)
+    s.ann(c2, "Find the busy process", "htop", "success", "A runaway python worker uses 390% CPU.")
     s.resize(120, 32)
     c3 = s.cmd("systemctl restart report-worker", "", 0)
-    s.ann(c3, "Stop the runaway process", "systemctl", "success", "Restart the worker service.", False, root)
+    s.ann(c3, "Stop the runaway process", "systemctl", "success", "Restart the worker service.")
     return s
 
 
@@ -244,10 +248,10 @@ def build_replies(sessions: dict[str, S]) -> list[dict]:
         anns = [e for e in s.events if e["type"] == "annotation"]
         for a in anns:
             ids = [evidence_id(sid, a["target"])]
-            reply = {k: a[k] for k in ("goal", "tool", "result", "mistake", "summary")}
+            reply = {k: a[k] for k in ("goal", "tool", "result", "mistake", "mistake_note", "summary", "depth") if k in a}
             out.append({"task": "annotate", "key": request_key("annotate", ids), "evidence_ids": ids,
                         "reply": json.dumps(reply, ensure_ascii=False)})
-        roots = [a for a in anns if a["parent"] is None]
+        roots = anns[:1]  # the first annotation opens the session's top-level goal
         ids = [evidence_id(sid, e["id"]) for e in s.events if e["type"] == "command"]
         summary = " ".join(a["summary"] for a in anns if a["result"] in ("success", "failure"))
         out.append({"task": "summarize", "key": request_key("summarize", ids), "evidence_ids": ids,

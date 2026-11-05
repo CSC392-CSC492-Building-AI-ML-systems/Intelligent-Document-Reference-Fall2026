@@ -41,10 +41,16 @@ def test_tagging_perfect_and_degraded():
     bad = copy.deepcopy(evs)
     for e in bad:
         if e["type"] == "annotation":
-            e["mistake"] = False
-            e["parent"] = None
+            e["mistake"] = "none"
+            e["depth"] = -1  # every event opens its own subgoal
     t = tagging(evs, bad)
     assert t["mistake"]["recall"] == 0.0 and t["tree_attachment"] < 1.0
+    wrong_kind = copy.deepcopy(evs)
+    for e in wrong_kind:
+        if e["type"] == "annotation" and e["mistake"] != "none":
+            e["mistake"] = "permission"
+    t = tagging(evs, wrong_kind)
+    assert t["mistake"]["f1"] == 1.0 and t["mistake_category_accuracy"] == 0.0
 
 
 def test_tagging_uses_corrected_gold():
@@ -56,7 +62,7 @@ def test_tagging_uses_corrected_gold():
 
 def test_rubric():
     ev = {"command": "sudo nginx -t", "output": "nginx: [emerg] unexpected \";\" in /etc/nginx/nginx.conf:12", "exit_code": 1}
-    ann = {"tool": "nginx", "result": "failure", "mistake": True}
+    ann = {"tool": "nginx", "result": "failure", "mistake": "typo"}
     good = rubric("nginx -t fails: stray semicolon in nginx.conf line 12.", ev, ann)
     assert all(good.values()), good
     assert not rubric("nginx -t fails because of /etc/ssl/cert.pem.", ev, ann)["faithful"]  # invented file
@@ -96,7 +102,7 @@ def test_runner_passes_on_baseline_and_fails_on_noise(tmp_path):
         for e in evs:
             if e["type"] == "annotation":
                 e["result"] = rng.choice(["success", "failure", "partial"])
-                e["mistake"] = rng.random() < 0.5
+                e["mistake"] = rng.choice(["none", "typo", "other"])
             if e["type"] == "command":
                 e["t"] += rng.choice([0, 3.0])
                 e["t_end"] = max(e["t_end"], e["t"])
@@ -116,3 +122,51 @@ def test_runner_reports_missing_predictions(tmp_path):
     _write(tmp_path / "partial", {k: v for k, v in list(S.items())[:2]})
     report = run(GOLD, tmp_path / "partial")
     assert len(report["missing_predictions"]) == len(S) - 2 and not report["pass"]
+
+
+# -- audit regressions (F10, F26, F27) -------------------------------------------
+
+
+def test_empty_predictions_fail(tmp_path):
+    """F10: a model that predicts nothing must not pass the gate."""
+    empty = {sid: (h, []) for sid, (h, _) in S.items()}
+    _write(tmp_path / "empty", empty)
+    report = run(GOLD, tmp_path / "empty")
+    assert not report["pass"] and report["checks"]
+    cli = subprocess.run([sys.executable, "-m", "evals.bench", "run", "--gold", str(GOLD), "--pred", str(tmp_path / "empty")],
+                         capture_output=True, text=True, cwd=REPO)
+    assert cli.returncode == 1
+
+
+def test_annotations_only_scored_as_zero_segmentation_unless_asked(tmp_path):
+    only_anns = {sid: (h, [e for e in evs if e["type"] == "annotation"]) for sid, (h, evs) in S.items()}
+    _write(tmp_path / "anns", only_anns)
+    assert run(GOLD, tmp_path / "anns")["segmentation"]["f1"] == 0.0
+    model1 = run(GOLD, tmp_path / "anns", tasks=("tagging", "descriptions"))
+    assert "segmentation" not in model1 and all(c["metric"].split(".")[0] != "segmentation" for c in model1["checks"])
+
+
+def test_no_gold_or_no_rules_fail(tmp_path):
+    (tmp_path / "g").mkdir()
+    (tmp_path / "p").mkdir()
+    assert not run(tmp_path / "g", tmp_path / "p")["pass"]
+    assert not run(GOLD, GOLD, rules={})["pass"]
+    assert not run(GOLD, GOLD, rules={"tagging.no_such_metric": 0.1})["pass"]
+
+
+def test_boundary_matching_is_maximal():
+    """F26: nearest-first greedy found 1 match here; 2 are possible."""
+    gold = [{"type": "command", "t": 0.0}, {"type": "command", "t": 1.5}]
+    pred = [{"type": "command", "t": 1.0}, {"type": "command", "t": 2.5}]
+    assert segmentation(gold, pred, tol=1.0)["f1"] == 1.0
+
+
+def test_null_result_labels_do_not_crash():
+    """F27: a schema-valid prediction with no usable result label is scored, not a TypeError."""
+    _, evs = S["mock-nginx-port"]
+    pred = copy.deepcopy(evs)
+    for e in pred:
+        if e["type"] == "annotation":
+            e["result"] = None
+    t = tagging(evs, pred)
+    assert 0.0 <= t["result_macro_f1"] < 1.0

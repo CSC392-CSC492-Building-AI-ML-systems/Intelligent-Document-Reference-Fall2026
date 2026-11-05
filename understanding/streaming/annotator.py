@@ -2,13 +2,16 @@
 
     ann = StreamingAnnotator(model, header)
     for ev in live_events:            # command / file_edit / resize, in time order
-        for out in ann.feed(ev):      # annotation events, emitted immediately
-            ...                       # out["parent"] is the live goal-tree node
-    ann.tree.to_dict()                # current goal/subgoal tree
+        for out in ann.feed(ev):      # annotation events (AnnotationStandard v1.0), emitted immediately
+            ...
+    ann.tree.to_dict()                # current goal/subgoal tree, built from each label's depth
 
 The prompt is built from ``self.history`` (events already seen) only, so the
 model cannot see the future: the same input format as training records
-(trainrec.compact), which keeps training and serving consistent.
+(trainrec.compact), which keeps training and serving consistent. The reply is
+Group 2's AnnotationStandard v1.0 body (understanding/tagging/schema/
+annotation_v1.schema.json); ``parse_labels`` and the training answers both go
+through ``trainrec.response_labels``, so they always have the same fields.
 """
 
 from __future__ import annotations
@@ -18,14 +21,18 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable, Sequence
 
 from contracts import evidence_id
-from artifacts.trainrec.core import ANN_FIELDS, CONTEXT_EVENTS, compact
+from contracts.events import ANNOTATION_STANDARD, MISTAKES
+from artifacts.trainrec.core import ANN_FIELDS, CONTEXT_EVENTS, compact, response_labels
 
 INSTRUCTIONS = (
-    "You annotate one terminal event for a learner. Using only the events shown, reply with JSON: "
-    '{"goal": str, "tool": str|null, "result": "success"|"failure"|"partial"|"unknown", '
-    '"mistake": bool, "summary": str, "new_goal": bool}. new_goal=true when the event starts a new top-level task.'
+    "You annotate one terminal event for a learner (AnnotationStandard v1.0). Using only the events shown, "
+    "reply with one JSON object with exactly these keys: "
+    '{"goal": str (imperative phrase, max 200 chars), "tool": str (lowercase program name, "none" if no command), '
+    '"subtools": [str], "result": "success"|"failure"|"partial"|"unknown", '
+    '"mistake": ' + "|".join(f'"{m}"' for m in MISTAKES) + ', "mistake_note": str, '
+    '"secrets": ["password_prompt"|"credential_in_output"], "summary": str, '
+    '"depth": int (-1 starts a subtask, 0 continues the current goal, N finishes N levels)}.'
 )
-RESULTS = {"success", "failure", "partial", "unknown"}
 
 
 def build_prompt(history: Sequence[dict], labels: dict[str, dict], target: dict, n_context: int = CONTEXT_EVENTS) -> str:
@@ -39,62 +46,64 @@ def build_prompt(history: Sequence[dict], labels: dict[str, dict], target: dict,
     return "\n".join(lines)
 
 
-def parse_labels(reply: str) -> dict[str, Any]:
-    """Tolerant: extracts the first JSON object; bad or missing fields become unknown."""
-    start, end = reply.find("{"), reply.rfind("}")
-    try:
-        obj = json.loads(reply[start : end + 1]) if start != -1 and end > start else {}
-    except json.JSONDecodeError:
-        obj = {}
-    if not isinstance(obj, dict):
-        obj = {}
-    out = {
-        "goal": obj.get("goal") if isinstance(obj.get("goal"), str) else None,
-        "tool": obj.get("tool") if isinstance(obj.get("tool"), str) else None,
-        "result": obj.get("result") if obj.get("result") in RESULTS else "unknown",
-        "mistake": obj.get("mistake") if isinstance(obj.get("mistake"), bool) else None,
-        "summary": obj.get("summary") if isinstance(obj.get("summary"), str) else None,
-        "new_goal": obj.get("new_goal") is True,
-    }
-    return out
+def parse_labels(reply: Any, fallback_goal: str = "Run a command") -> dict[str, Any]:
+    """Total: never raises. Extracts the first JSON object; every field is
+    type-checked, and bad or missing values become safe defaults."""
+    obj: Any = {}
+    if isinstance(reply, str):
+        start, end = reply.find("{"), reply.rfind("}")
+        if start != -1 and end > start:
+            try:
+                obj = json.loads(reply[start : end + 1])
+            except (json.JSONDecodeError, RecursionError, ValueError):
+                obj = {}
+    return response_labels(obj if isinstance(obj, dict) else {}, fallback_goal)
 
 
 @dataclass
 class Node:
-    id: str  # annotation id
-    target: str
+    id: str  # goal node id (g1, g2, ...)
     goal: str | None
+    opened_by: str  # annotation id
+    annotations: list[str] = field(default_factory=list)
     children: list["Node"] = field(default_factory=list)
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "target": self.target, "goal": self.goal, "children": [c.to_dict() for c in self.children]}
+        return {"id": self.id, "goal": self.goal, "opened_by": self.opened_by, "annotations": list(self.annotations),
+                "children": [c.to_dict() for c in self.children]}
 
 
 class GoalTree:
-    """Roots are top-level goals; every other annotation hangs under the current root.
+    """The live goal/subgoal tree, from AnnotationStandard ``depth`` transitions.
 
-    A new root starts when the model says new_goal, when there is no root
-    yet, or when the goal matches an earlier root (returning to an old task)."""
+    Same rule as ``contracts.annotation_v1.goal_tree`` (which builds it from a
+    finished session): -1 opens a subgoal (this event is its first step), 0
+    continues the current goal, N >= 1 means this event finishes N levels.
+    Closing the top-level goal ends the task; the next event starts a new one."""
 
     def __init__(self) -> None:
         self.roots: list[Node] = []
-        self.current: Node | None = None
         self.nodes: dict[str, Node] = {}
+        self.node_of: dict[str, str] = {}
+        self._stack: list[Node] = []
 
-    def add(self, ann_id: str, target: str, goal: str | None, new_goal: bool) -> str | None:
-        node = Node(ann_id, target, goal)
-        self.nodes[ann_id] = node
-        earlier = next((r for r in self.roots if goal and r.goal == goal), None)
-        if earlier is not None and earlier is not self.current:
-            self.current = earlier
-            earlier.children.append(node)
-            return earlier.id
-        if self.current is None or new_goal:
-            self.roots.append(node)
-            self.current = node
-            return None
-        self.current.children.append(node)
-        return self.current.id
+    def add(self, ann_id: str, goal: str | None, depth: int) -> str:
+        if not self._stack or depth == -1:
+            node = Node(f"g{len(self.nodes) + 1}", goal, ann_id)
+            self.nodes[node.id] = node
+            (self._stack[-1].children if self._stack else self.roots).append(node)
+            self._stack.append(node)
+        node = self._stack[-1]
+        node.annotations.append(ann_id)
+        self.node_of[ann_id] = node.id
+        for _ in range(max(depth, 0)):
+            if self._stack:
+                self._stack.pop()
+        return node.id
+
+    @property
+    def current(self) -> Node | None:
+        return self._stack[-1] if self._stack else None
 
     def to_dict(self) -> list[dict]:
         return [r.to_dict() for r in self.roots]
@@ -155,21 +164,30 @@ class StreamingAnnotator:
             self.refused += 1
             self.history.append(ev)
             return []
-        labels = parse_labels(reply)
+        labels = parse_labels(reply, _fallback_goal(ev))
         self._n += 1
         ann_id = f"sa{self._n}"
-        parent = self.tree.add(ann_id, ev["id"], labels["goal"], labels["new_goal"])
-        self.labels[ev["id"]] = {k: labels[k] for k in ANN_FIELDS}
+        self.tree.add(ann_id, labels["goal"], labels["depth"])
+        self.labels[ev["id"]] = labels
         self.history.append(ev)
-        return [{"type": "annotation", "id": ann_id, "target": ev["id"],
-                 **{k: labels[k] for k in ANN_FIELDS}, "parent": parent, "model": self.model_name}]
+        body = {k: labels[k] for k in ANN_FIELDS if labels[k] not in ("", [])}
+        return [{"type": "annotation", "id": ann_id, "target": ev["id"], **body,
+                 "schema_version": ANNOTATION_STANDARD, "model": self.model_name}]
+
+
+def _fallback_goal(ev: dict) -> str:
+    if ev.get("type") == "file_edit":
+        return f"Edit {str(ev.get('path', 'a file')).replace(chr(92), '/').rsplit('/', 1)[-1]}"
+    return "Run a command"
 
 
 def annotate_session(model, header: dict, events: Iterable[dict], **kw) -> tuple[list[dict], StreamingAnnotator]:
     """Batch helper: stream a finished session through the annotator."""
+    from artifacts.trainrec.core import time_order
+
     sa = StreamingAnnotator(model, header, **kw)
     out = []
-    for ev in sorted((e for e in events if e.get("type") in ("command", "file_edit", "resize")), key=lambda e: e["t"]):
+    for ev in time_order(events):
         out += sa.feed(ev)
     out += sa.flush()
     return out, sa

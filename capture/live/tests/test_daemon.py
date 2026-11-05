@@ -63,7 +63,11 @@ def test_events_stream_scrubbed_and_annotated_as_they_close(daemon):
     edit = next(e for e in evs if e["type"] == "file_edit")
     assert "<TOKEN_1>" in edit["diff"]  # same placeholder as the earlier command: one map
     anns = [e for e in evs if e["type"] == "annotation"]
-    assert anns[-1]["result"] == "failure" and anns[-1]["parent"] == anns[0]["id"]  # live goal tree
+    assert anns[-1]["result"] == "failure" and anns[-1]["mistake"] != "none"
+    from contracts.annotation_v1 import goal_tree
+
+    nodes, node_of = goal_tree(anns)  # live goal tree: one task so far
+    assert len({node_of[a["id"]] for a in anns}) == 1 and len(nodes) == 1
     # nothing raw on disk while running: the spool holds only the daemon's port file
     assert sorted(p.name for p in (d / ".spool").iterdir()) == ["daemon.json"]
 

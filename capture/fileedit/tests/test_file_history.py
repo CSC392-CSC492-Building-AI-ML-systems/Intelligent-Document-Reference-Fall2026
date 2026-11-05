@@ -18,8 +18,8 @@ def test_normalize_path():
 def test_history_across_sessions_oldest_first_with_why():
     h = file_history(S, "/etc/nginx/sites-available/default")
     assert [x["evidence"] for x in h] == ["mock-nginx-port#f5", "mock-nginx-port#f10", "mock-nginx-port-rerun#f5"]
-    assert h[0]["mistake"] is True and "semicolon" in h[0]["why"]  # corrected annotation text
-    assert h[1]["mistake"] is False and h[0]["is_config"]
+    assert h[0]["mistake"] == "typo" and "semicolon" in h[0]["why"]  # corrected annotation text
+    assert h[1]["mistake"] == "none" and h[0]["is_config"]
     assert all(x["diff"].startswith("--- a/") for x in h)
     for x in h:
         sid, eid = parse_evidence_id(x["evidence"])

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import shutil
 import subprocess
 import sys
@@ -73,9 +75,13 @@ def test_accept_marks_reviewed_without_changing_labels(docker_session):
 
 @pytest.mark.parametrize("changes,msg", [
     ({"result": "great"}, "result must be"),
-    ({"mistake": "maybe"}, "true or false"),
+    ({"mistake": "maybe"}, "mistake must be one of"),
+    ({"mistake": "false"}, "mistake must be one of"),
+    ({"reviewed": "maybe"}, "true or false"),
+    ({"tool": "Python 3"}, "normalized"),
+    ({"depth": "deep"}, "depth must be an integer"),
     ({"colour": "x"}, "field must be"),
-    ({"parent": "a999"}, "not an annotation"),
+    ({"parent": "a999"}, "field must be"),
     ({"summary": "  "}, "can't be empty"),
 ])
 def test_bad_corrections_rejected_and_nothing_written(docker_session, changes, msg):
@@ -100,8 +106,10 @@ def test_cli(docker_session):
     r = run("list", str(docker_session), "--mistakes")
     assert r.returncode == 0 and "MISTAKE" in r.stdout
     ann = rows(_load(docker_session)[1], mistakes=True)[0]["id"]
-    r = run("correct", str(docker_session), ann, "--author", "rev-1", "--set", "mistake=false")
+    r = run("correct", str(docker_session), ann, "--author", "rev-1", "--set", "mistake=none")
     assert r.returncode == 0 and "1 correction" in r.stdout
+    r = run("correct", str(docker_session), ann, "--author", "rev-1", "--set", "mistake=false")
+    assert r.returncode == 2 and "mistake must be one of" in r.stderr
     r = run("correct", str(docker_session), ann, "--author", "rev-1", "--set", "result=meh")
     assert r.returncode == 2 and "result must be" in r.stderr
 
@@ -126,3 +134,48 @@ def test_review_on_a_live_daemon_session(tmp_path):
     assert "fixture DB" in next(x for x in rows(evs) if x["id"] == ann)["summary"]
     send(s.dir, {"op": "stop"})
     t.join(5)
+
+
+# -- audit regressions ---------------------------------------------------------
+
+
+def test_mistake_category_can_be_corrected_and_stays_valid(docker_session):
+    """Jack's report: the mistake cause could not be corrected, and a correction could
+    leave an annotation that only became invalid after apply_corrections."""
+    from contracts.events import annotation_errors, apply_corrections
+
+    ann = rows(_load(docker_session)[1], mistakes=True)[0]["id"]
+    make_corrections(docker_session, ann, {"mistake": "missing_dependency", "mistake_note": "requirement.txt vs requirements.txt"},
+                     "rev-1")
+    h, evs = _load(docker_session)
+    assert validate_session(h, evs) == []
+    fixed = next(a for a in apply_corrections(evs) if a.get("id") == ann)
+    assert fixed["mistake"] == "missing_dependency" and annotation_errors(fixed) == []
+    assert rows(evs, mistakes=True)[0]["mistake"] == "missing_dependency"
+
+
+def test_corrections_are_scrubbed_before_they_are_stored(docker_session):
+    """F09: a token pasted into a correction never reaches the file or training data."""
+    token = "ghp_" + "Q7x" * 12
+    ann = rows(_load(docker_session)[1])[0]["id"]
+    written = make_corrections(docker_session, ann, {"summary": f"Use token={token} to authenticate"}, "rev-1")
+    assert token not in json.dumps(written)
+    text = docker_session.read_text(encoding="utf-8")
+    assert token not in text and "<TOKEN_" in text
+    h, evs = _load(docker_session)
+    assert validate_session(h, evs) == []
+    blob = json.dumps(export_sft(h, evs)) + json.dumps(export_preferences(h, evs))
+    assert token not in blob and token[:12] not in blob
+
+
+def test_exports_rescrub_labels_written_by_older_tools(docker_session):
+    """A correction appended without scrubbing (an older tool, a hand edit) is still caught at export."""
+    token = "ghp_" + "Z9k" * 12
+    h, evs = _load(docker_session)
+    ann = next(e for e in evs if e["type"] == "annotation")
+    with docker_session.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"type": "correction", "id": "x99", "target": ann["id"], "field": "summary",
+                             "new": f"password: {token}", "author": "old-tool"}) + "\n")
+    h, evs = _load(docker_session)
+    blob = json.dumps(export_sft(h, evs)) + json.dumps(export_preferences(h, evs))
+    assert token not in blob

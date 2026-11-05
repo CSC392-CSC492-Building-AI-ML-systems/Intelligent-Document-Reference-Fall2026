@@ -21,6 +21,8 @@ are what the contract tests (KAN-108) call. Unknown extra fields are allowed
 from __future__ import annotations
 
 import json
+import math
+import re
 from typing import Any, Iterable, Iterator
 
 SCHEMA_VERSION = "events-v1"
@@ -76,16 +78,24 @@ EVENT_FIELDS: dict[str, dict[str, tuple[tuple[type, ...], bool]]] = {
         "truncated": ((bool,), True),
         "redaction": ((str,), True),
     },
-    # Model 1 / tagging output for one event (Group 2 writes these).
+    # Model 1 / tagging output for one event (Group 2 writes these). The body is
+    # Group 2's AnnotationStandard v1.0 record (understanding/tagging/schema/
+    # annotation_v1.schema.json); only its (recording_id, idx) pair is replaced
+    # by `target`, an event id. contracts/annotation_v1.py converts both ways.
     "annotation": {
         "target": ((str,), True),  # event id being annotated
-        "goal": (_OPT_STR, False),
-        "tool": (_OPT_STR, False),
-        "result": (_OPT_STR, False),  # success | failure | partial | unknown
-        "mistake": ((bool, type(None)), False),
-        "summary": (_OPT_STR, False),
-        "parent": (_OPT_STR, False),  # goal-tree parent annotation id
+        "goal": ((str,), True),  # imperative phrase, 1-200 chars
+        "tool": ((str,), True),  # normalized executable name, "none" if no command
+        "subtools": ((list,), False),
+        "result": ((str,), True),  # success | failure | partial | unknown
+        "mistake": ((str,), True),  # MISTAKES category, "none" when there is no mistake
+        "mistake_note": ((str,), False),
+        "secrets": ((list,), False),  # password_prompt | credential_in_output
+        "summary": ((str,), False),
+        "depth": ((int,), False),  # goal-tree transition: -1 start subtask, 0 continue, N close N levels
+        "schema_version": ((str,), False),
         "model": (_OPT_STR, False),
+        "meta": ((dict,), False),
     },
     # The person's own answer to "why?" about an event (KAN-58/59): typed now, Whisper transcripts later.
     "explanation": {
@@ -110,8 +120,28 @@ EVENT_FIELDS: dict[str, dict[str, tuple[tuple[type, ...], bool]]] = {
 
 EVENT_TYPES = frozenset(EVENT_FIELDS)
 CHANGES = frozenset({"created", "modified", "deleted"})
-RESULTS = frozenset({"success", "failure", "partial", "unknown"})
 ORIGINS = frozenset({"live", "import", "mock"})
+
+# AnnotationStandard v1.0 (Group 2, KAN-37). Change only with a new schema_version.
+ANNOTATION_STANDARD = "1.0"
+RESULTS = frozenset({"success", "failure", "partial", "unknown"})
+MISTAKES = ("none", "typo", "wrong_usage", "permission", "missing_dependency", "version_mismatch",
+            "environment", "other")
+SECRET_SIGNS = frozenset({"password_prompt", "credential_in_output"})
+TOOL_PATTERN = r"^[a-z0-9][a-z0-9._+-]{0,39}$"
+_TOOL_RE = re.compile(TOOL_PATTERN)
+
+
+def is_mistake(annotation: dict | None) -> bool:
+    """True when an annotation records a mistake (any category but "none")."""
+    return bool(annotation) and annotation.get("mistake") not in (None, "none")
+
+
+def normalize_tool(name: Any) -> str:
+    """A command word as an AnnotationStandard tool name ("Python3.11" -> "python3.11")."""
+    s = re.sub(r"[^a-z0-9._+-]", "", str(name or "").strip().lower().rsplit("/", 1)[-1])
+    s = s.lstrip("._+-")[:40]
+    return s or "none"
 
 
 def evidence_id(session_id: str, event_id: str) -> str:
@@ -146,7 +176,12 @@ def _check(obj: dict, fields: dict[str, tuple[tuple[type, ...], bool]], where: s
 def _check_term(term: Any, where: str) -> list[str]:
     if term is None:
         return []
-    return _check(term, _TERM, where + ".term")
+    if not isinstance(term, dict):
+        return [f"{where}: 'term' must be an object"]
+    errs = _check(term, _TERM, where + ".term")
+    if not errs and (term["cols"] <= 0 or term["rows"] <= 0):
+        errs.append(f"{where}.term: size must be positive")
+    return errs
 
 
 def validate_session_header(h: Any) -> list[str]:
@@ -167,6 +202,84 @@ def validate_session_header(h: Any) -> list[str]:
     return errs
 
 
+def _number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _check_times(ev: dict, where: str) -> list[str]:
+    """Time rules for any event, including extension fields on types that do not declare them."""
+    errs = []
+    for k in ("t", "t_end", "duration"):
+        v = ev.get(k)
+        if v is None:
+            continue
+        if not _number(v):
+            errs.append(f"{where}: {k!r} must be a number")
+        elif not math.isfinite(v):
+            errs.append(f"{where}: {k!r} is not finite")
+        elif v < 0:
+            errs.append(f"{where}: {k} is negative")
+    if errs:
+        return errs
+    if ev.get("t_end") is not None:
+        if ev.get("t") is None:
+            errs.append(f"{where}: t_end without t")
+        elif ev["t_end"] < ev["t"]:
+            errs.append(f"{where}: t_end before t")
+    return errs
+
+
+def annotation_errors(ann: dict, where: str = "annotation") -> list[str]:
+    """AnnotationStandard v1.0 value rules (types are checked by the field table)."""
+    errs = []
+    goal = ann.get("goal")
+    if isinstance(goal, str) and not (1 <= len(goal.strip()) and len(goal) <= 200):
+        errs.append(f"{where}: goal must be 1-200 characters")
+    tool = ann.get("tool")
+    if isinstance(tool, str) and not _TOOL_RE.match(tool):
+        errs.append(f"{where}: tool {tool!r} is not a normalized executable name")
+    subtools = ann.get("subtools")
+    if isinstance(subtools, list):
+        if not all(isinstance(s, str) and _TOOL_RE.match(s) for s in subtools) or len(set(map(str, subtools))) != len(subtools):
+            errs.append(f"{where}: subtools must be unique normalized tool names")
+    if isinstance(ann.get("result"), str) and ann["result"] not in RESULTS:
+        errs.append(f"{where}: result {ann['result']!r} not in {sorted(RESULTS)}")
+    if isinstance(ann.get("mistake"), str) and ann["mistake"] not in MISTAKES:
+        errs.append(f"{where}: mistake {ann['mistake']!r} not in {list(MISTAKES)}")
+    note = ann.get("mistake_note")
+    if isinstance(note, str) and len(note) > 300:
+        errs.append(f"{where}: mistake_note longer than 300 characters")
+    secrets = ann.get("secrets")
+    if isinstance(secrets, list) and (not set(map(str, secrets)) <= SECRET_SIGNS or len(set(map(str, secrets))) != len(secrets)):
+        errs.append(f"{where}: secrets must be unique values from {sorted(SECRET_SIGNS)}")
+    depth = ann.get("depth")
+    if isinstance(depth, int) and not isinstance(depth, bool) and depth < -1:
+        errs.append(f"{where}: depth must be -1 or more")
+    if isinstance(ann.get("summary"), str) and not ann["summary"].strip():
+        errs.append(f"{where}: summary is empty")
+    if "schema_version" in ann and ann["schema_version"] != ANNOTATION_STANDARD:
+        errs.append(f"{where}: schema_version {ann['schema_version']!r} != {ANNOTATION_STANDARD!r}")
+    return errs
+
+
+# Annotation fields a correction may change, and `reviewed` (a human accepting the labels).
+CORRECTABLE = ("goal", "tool", "subtools", "result", "mistake", "mistake_note", "secrets", "summary", "depth", "reviewed")
+
+
+def correction_errors(field: Any, new: Any, where: str = "correction") -> list[str]:
+    """Whether ``new`` is a valid value for ``field`` once applied to an annotation."""
+    if field not in CORRECTABLE:
+        return [f"{where}: field {field!r} cannot be corrected (one of {list(CORRECTABLE)})"]
+    if field == "reviewed":
+        return [] if isinstance(new, bool) else [f"{where}: reviewed must be true or false"]
+    types, _ = EVENT_FIELDS["annotation"][field]
+    if new is None and field in ("goal", "tool", "result", "mistake"):
+        return [f"{where}: {field} cannot be removed"]
+    if new is not None and (not isinstance(new, types) or isinstance(new, bool)):
+        return [f"{where}: {field} has type {type(new).__name__}"]
+    return annotation_errors({field: new}, where) if new is not None else []
+
+
 def validate_event(ev: Any) -> list[str]:
     if not isinstance(ev, dict):
         return ["event: not an object"]
@@ -175,45 +288,92 @@ def validate_event(ev: Any) -> list[str]:
         return [f"event: unknown type {kind!r}"]
     where = f"{kind} {ev.get('id', '?')}"
     errs = _check(ev, {"id": ((str,), True)}, where) + _check(ev, EVENT_FIELDS[kind], where)
+    errs += _check_times(ev, where)
+    if "term" in ev:
+        errs += _check_term(ev["term"], where)
     if errs:
         return errs
-    if "t" in ev and ev["t"] < 0:
-        errs.append(f"{where}: t is negative")
-    if ev.get("t_end") is not None and ev["t_end"] < ev["t"]:
-        errs.append(f"{where}: t_end before t")
+    if kind == "command" and ev.get("duration") is not None and ev.get("t_end") is not None:
+        if abs(ev["duration"] - (ev["t_end"] - ev["t"])) > 1.0:
+            errs.append(f"{where}: duration does not match t_end - t")
     if kind == "file_edit":
         if ev["change"] not in CHANGES:
             errs.append(f"{where}: change {ev['change']!r} not in {sorted(CHANGES)}")
         if ev["diff"] is None and not (ev["binary"] or ev["truncated"]):
             errs.append(f"{where}: diff is null but file is neither binary nor truncated")
-    if kind == "annotation" and ev.get("result") is not None and ev["result"] not in RESULTS:
-        errs.append(f"{where}: result {ev['result']!r} not in {sorted(RESULTS)}")
+    if kind == "annotation":
+        errs += annotation_errors(ev, where)
+    if kind == "correction":
+        errs += correction_errors(ev["field"], ev["new"], where)
     if kind == "resize" and (ev["cols"] <= 0 or ev["rows"] <= 0):
         errs.append(f"{where}: terminal size must be positive")
-    errs += _check_term(ev.get("term"), where)
     return errs
 
 
+# Which event types each reference may point at.
+_REF_TARGETS = {
+    ("annotation", "target"): {"command", "file_edit"},
+    ("explanation", "target"): {"command", "file_edit"},
+    ("correction", "target"): {"annotation"},
+    ("file_edit", "command_id"): {"command"},
+}
+
+
 def validate_session(header: Any, events: Iterable[Any]) -> list[str]:
-    """Header + events, plus cross-event rules (unique ids, valid references)."""
+    """Header + events, plus cross-event rules (unique ids, references to the right event types)."""
     errs = validate_session_header(header)
     events = list(events)
-    seen: set[str] = set()
+    by_id: dict[str, str] = {}
     for ev in events:
         errs += validate_event(ev)
         eid = ev.get("id") if isinstance(ev, dict) else None
         if isinstance(eid, str):
-            if eid in seen:
+            if eid in by_id:
                 errs.append(f"duplicate event id {eid!r}")
-            seen.add(eid)
+            by_id[eid] = ev.get("type")
     for ev in events:
         if not isinstance(ev, dict):
             continue
-        for ref in ("target", "command_id", "parent"):
+        for (kind, ref), allowed in _REF_TARGETS.items():
             r = ev.get(ref)
-            if isinstance(r, str) and r not in seen:
-                errs.append(f"{ev.get('type')} {ev.get('id')}: {ref} {r!r} does not exist")
+            if ev.get("type") != kind or not isinstance(r, str):
+                continue
+            if r == ev.get("id"):
+                errs.append(f"{kind} {ev.get('id')}: {ref} points at itself")
+            elif r not in by_id:
+                errs.append(f"{kind} {ev.get('id')}: {ref} {r!r} does not exist")
+            elif by_id[r] not in allowed:
+                errs.append(f"{kind} {ev.get('id')}: {ref} {r!r} is a {by_id[r]}, expected {'/'.join(sorted(allowed))}")
     return errs
+
+
+def apply_corrections(events: Iterable[dict]) -> list[dict]:
+    """Events with the latest valid correction per (annotation, field) applied.
+
+    Corrections never edit in place; this builds corrected copies. A correction
+    whose value would make the annotation invalid is ignored, so the result
+    always satisfies ``annotation_errors``. ``new: null`` removes an optional field.
+    """
+    events = list(events)
+    latest: dict[tuple[str, str], tuple[str, int, Any]] = {}
+    for i, e in enumerate(events):
+        if e.get("type") == "correction" and isinstance(e.get("target"), str) and "new" in e:
+            if correction_errors(e.get("field"), e["new"]):
+                continue
+            key = (e["target"], e["field"])
+            stamp = (str(e.get("t_created") or ""), i)
+            if key not in latest or stamp >= latest[key][:2]:
+                latest[key] = (*stamp, e["new"])
+    out = []
+    for e in events:
+        if e.get("type") == "annotation":
+            fixes = {f: v for (t, f), (_, _, v) in latest.items() if t == e["id"]}
+            if fixes:
+                changed = sorted(f for f, v in fixes.items() if f != "reviewed" and e.get(f) != v)
+                e = {**e, **fixes, "corrected_fields": sorted(fixes), "changed_fields": changed, "reviewed": True}
+                e = {k: v for k, v in e.items() if v is not None or k in ("model",)}
+        out.append(e)
+    return out
 
 
 # -- reading and writing ----------------------------------------------------

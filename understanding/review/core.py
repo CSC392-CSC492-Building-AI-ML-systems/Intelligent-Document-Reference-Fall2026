@@ -14,10 +14,11 @@ from pathlib import Path
 from typing import Any
 
 from contracts import loads_session, validate_event
-from artifacts.postmortem.core import apply_corrections
+from contracts.events import CORRECTABLE, MISTAKES, RESULTS, annotation_errors, apply_corrections, is_mistake
 
-FIELDS = ("goal", "tool", "result", "mistake", "summary", "parent", "reviewed")
-RESULTS = ("success", "failure", "partial", "unknown")
+FIELDS = CORRECTABLE  # every AnnotationStandard field, plus `reviewed`
+_LISTS = ("subtools", "secrets")
+_TEXT = ("goal", "summary", "mistake_note")
 _AUTHOR = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
 
 
@@ -29,11 +30,11 @@ def load(path: Path) -> tuple[dict, list[dict]]:
     return loads_session(Path(path).read_text(encoding="utf-8"), strict=False)
 
 
-def coerce(field: str, value: Any, events: list[dict]) -> Any:
+def coerce(field: str, value: Any, events: list[dict] | None = None) -> Any:
     """Turn CLI text into the right type for the field, or raise ReviewError."""
     if field not in FIELDS:
         raise ReviewError(f"field must be one of {', '.join(FIELDS)}")
-    if field in ("mistake", "reviewed"):
+    if field == "reviewed":
         if isinstance(value, bool):
             return value
         v = str(value).strip().lower()
@@ -41,21 +42,28 @@ def coerce(field: str, value: Any, events: list[dict]) -> Any:
             return True
         if v in ("false", "no", "n", "0"):
             return False
-        raise ReviewError(f"{field} must be true or false")
-    if field == "result":
-        if value not in RESULTS:
-            raise ReviewError(f"result must be one of {', '.join(RESULTS)}")
-        return value
-    if field == "parent":
-        if value in (None, "", "none", "null"):
-            return None
-        if value not in {e["id"] for e in events if e.get("type") == "annotation"}:
-            raise ReviewError(f"parent {value!r} is not an annotation in this session")
-        return value
-    v = str(value).strip()
-    if not v:
+        raise ReviewError("reviewed must be true or false")
+    if field == "result" and value not in RESULTS:
+        raise ReviewError(f"result must be one of {', '.join(sorted(RESULTS))}")
+    if field == "mistake" and value not in MISTAKES:
+        raise ReviewError(f"mistake must be one of {', '.join(MISTAKES)} (AnnotationStandard v1.0)")
+    if field == "depth":
+        try:
+            value = int(str(value).strip())
+        except ValueError:
+            raise ReviewError("depth must be an integer: -1 starts a subtask, 0 continues, N finishes N levels") from None
+    elif field in _LISTS:
+        value = value if isinstance(value, list) else [s.strip() for s in str(value).split(",") if s.strip()]
+    elif field == "mistake_note" and str(value).strip() == "":
+        return None  # removes the note
+    elif not isinstance(value, str) or not value.strip():
         raise ReviewError(f"{field} can't be empty")
-    return v
+    else:
+        value = value.strip()
+    errs = annotation_errors({field: value}, field)
+    if errs:
+        raise ReviewError("; ".join(errs))
+    return value
 
 
 def rows(events: list[dict], *, unreviewed: bool = False, mistakes: bool = False) -> list[dict]:
@@ -68,15 +76,30 @@ def rows(events: list[dict], *, unreviewed: bool = False, mistakes: bool = False
             continue
         if unreviewed and a.get("reviewed"):
             continue
-        if mistakes and not (a.get("mistake") or a.get("result") == "failure"):
+        if mistakes and not (is_mistake(a) or a.get("result") == "failure"):
             continue
         tgt = by_id.get(a["target"], {})
         what = tgt.get("command") if tgt.get("type") == "command" else f"{tgt.get('change', '')} {tgt.get('path', '')}".strip()
         out.append({"id": a["id"], "target": a["target"], "event": what, "goal": a.get("goal"), "tool": a.get("tool"),
-                    "result": a.get("result"), "mistake": a.get("mistake"), "summary": a.get("summary"),
-                    "parent": a.get("parent"), "reviewed": bool(a.get("reviewed")),
+                    "subtools": a.get("subtools", []), "result": a.get("result"), "mistake": a.get("mistake"),
+                    "mistake_note": a.get("mistake_note"), "secrets": a.get("secrets", []),
+                    "summary": a.get("summary"), "depth": a.get("depth", 0), "reviewed": bool(a.get("reviewed")),
                     "changed": a.get("changed_fields", [])})
     return out
+
+
+def _scrubber(header: dict, events: list[dict]):
+    """A scrubber that continues the session's placeholder numbering (in memory only)."""
+    from capture.scrubbing import PlaceholderMap, Scrubber
+    from capture.scrubbing.core import PLACEHOLDER
+
+    counts = dict((header.get("redaction") or {}).get("replaced") or {})
+    for e in events:  # placeholders added after the header was written (answers, earlier corrections)
+        for v in e.values():
+            for m in PLACEHOLDER.finditer(v if isinstance(v, str) else ""):
+                kind, n = m.group()[1:-1].rsplit("_", 1)
+                counts[kind] = max(int(counts.get(kind, 0) or 0), int(n))
+    return Scrubber(mapping=PlaceholderMap.continuing(counts))
 
 
 def _next_id(events: list[dict]) -> str:
@@ -92,17 +115,30 @@ def make_corrections(path: Path, annotation_id: str, changes: dict[str, Any], au
     """Append one correction per field. Returns the events written."""
     if not _AUTHOR.match(author or ""):
         raise ReviewError("author must be a short handle (letters, digits, _ . -), not a full name")
-    _, events = load(path)
+    header, events = load(path)
     current = {a["id"]: a for a in apply_corrections(events) if a.get("type") == "annotation"}
     if annotation_id not in current:
         raise ReviewError(f"{annotation_id!r} is not an annotation in this session")
     stamp = now or dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    # Free text from a person is scrubbed before it is stored: a pasted token
+    # must not reach the session file, the dashboard or training data.
+    scrubber = _scrubber(header, events)
+    new_values = {f: coerce(f, raw, events) for f, raw in changes.items()}
+    text = [f for f in new_values if f in _TEXT and isinstance(new_values[f], str)]
+    for f, clean in zip(text, scrubber.scrub_texts([new_values[f] for f in text]) if text else []):
+        new_values[f] = clean
+    after = {**current[annotation_id], **new_values}
+    errs = annotation_errors({k: v for k, v in after.items() if v is not None}, annotation_id)
+    if errs:  # the corrected annotation as a whole must still be valid
+        raise ReviewError("; ".join(errs))
     written = []
     all_events = list(events)
-    for field, raw in changes.items():
-        new = coerce(field, raw, events)
+    for field, new in new_values.items():
+        old = current[annotation_id].get(field)
+        if isinstance(old, str) and field in _TEXT:
+            old = scrubber.scrub_text(old)
         ev = {"type": "correction", "id": _next_id(all_events), "target": annotation_id, "field": field,
-              "old": current[annotation_id].get(field), "new": new, "author": author, "t_created": stamp}
+              "old": old, "new": new, "author": author, "t_created": stamp}
         errs = validate_event(ev)
         if errs:
             raise ReviewError("; ".join(errs))

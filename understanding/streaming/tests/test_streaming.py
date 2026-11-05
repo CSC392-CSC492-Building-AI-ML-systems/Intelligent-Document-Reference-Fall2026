@@ -16,27 +16,53 @@ from capture.scrubbing.planted_set import build_cases
 SESSIONS = load_sessions()
 
 
+_VISIBLE = ("command", "output", "diff", "cwd", "path")
+
+
 def _texts(ev):
-    return [v for k, v in ev.items() if k in ("command", "output", "diff") and isinstance(v, str) and len(v) > 12]
+    return [v for k, v in ev.items() if k in _VISIBLE and isinstance(v, str) and v]
+
+
+def _prompt_events(prompt):
+    """(context events, target event) parsed back out of a prompt."""
+    lines = prompt.splitlines()
+    assert "Event to annotate:" in lines, "prompt has no target section"
+    cut = lines.index("Event to annotate:")
+    context = [json.loads(ln) for ln in lines[:cut] if ln.startswith("{")]
+    target = [json.loads(ln) for ln in lines[cut + 1 :] if ln.startswith("{")]
+    assert len(target) == 1, "prompt must contain exactly one target event"
+    return context, target[0]
 
 
 class Spy:
-    """Fails if a prompt contains text that only appears in events after the target."""
+    """Checks the model's actual input (F38): the target is the event being
+    annotated, every context event is strictly earlier, and no text from a
+    later event appears anywhere in the prompt (ids, cwd, paths included)."""
 
     def __init__(self, events):
-        self.steps = sorted((e for e in events if e["type"] in ("command", "file_edit")), key=lambda e: e["t"])
+        from artifacts.trainrec.core import compact, time_order
+
+        self.steps = time_order(events)
+        self.compact = compact
         self.calls = 0
 
     def complete(self, task, evidence_ids, prompt):
         self.calls += 1
         target = evidence_ids[0].split("#")[1]
         idx = next(i for i, e in enumerate(self.steps) if e["id"] == target)
+        context, tgt = _prompt_events(prompt)
+        assert tgt == self.compact(self.steps[idx]), "target in the prompt is not the annotated event"
+        earlier = {e["id"] for e in self.steps[:idx]}
+        assert {c["id"] for c in context} <= earlier, f"context for {target} includes a later event"
+        if idx:
+            assert context, "an event with earlier events must be annotated with context"
         seen = json.dumps(self.steps[: idx + 1])
         for later in self.steps[idx + 1 :]:
+            assert f'"id": "{later["id"]}"' not in prompt
             for text in _texts(later):
-                if text not in seen:
+                if text not in seen and len(text) >= 4:
                     assert json.dumps(text)[1:-1] not in prompt, f"future text leaked into prompt for {target}"
-        return json.dumps({"goal": "g", "result": "success", "summary": "s"})
+        return json.dumps({"goal": "g", "tool": "x", "result": "success", "mistake": "none", "summary": "s"})
 
 
 @pytest.mark.parametrize("sid", sorted(SESSIONS))
@@ -48,8 +74,14 @@ def test_s1_no_future_access(sid):
 
 
 def _tree_by_target(anns):
-    by_id = {a["id"]: a for a in anns}
-    return {a["target"]: by_id[a["parent"]]["target"] if a["parent"] else None for a in anns}
+    """target -> (target that opened its goal node, target that opened the parent node)."""
+    from contracts.annotation_v1 import goal_tree
+
+    nodes, node_of = goal_tree(anns)
+    by = {n["id"]: n for n in nodes}
+    tgt = {a["id"]: a["target"] for a in anns}
+    opener = lambda nid: tgt[by[nid]["opened_by"]] if nid else None  # noqa: E731
+    return {a["target"]: (opener(node_of[a["id"]]), opener(by[node_of[a["id"]]]["parent"])) for a in anns}
 
 
 @pytest.mark.parametrize("sid", sorted(SESSIONS))
@@ -58,7 +90,8 @@ def test_s2_matches_fixture_labels_and_tree(sid):
     out, sa = annotate_session(ReplayModel(), h, evs)
     fixture = [e for e in evs if e["type"] == "annotation"]
     assert {a["target"]: a["goal"] for a in out} == {a["target"]: a["goal"] for a in fixture}
-    assert {a["target"]: a["mistake"] for a in out} == {a["target"]: a["mistake"] for a in fixture}
+    for f in ("tool", "result", "mistake", "summary", "depth"):
+        assert {a["target"]: a.get(f) for a in out} == {a["target"]: a.get(f) for a in fixture}, f
     assert _tree_by_target(out) == _tree_by_target(fixture)
     assert len(sa.tree.roots) == 1
 
@@ -76,20 +109,30 @@ def test_s3_edits_annotated_instead_of_editor_command():
 
 
 def test_s4_goal_tree_rules():
+    """AnnotationStandard depth: -1 opens a subgoal, 0 continues, N finishes N levels."""
     t = GoalTree()
-    assert t.add("a1", "c1", "deploy", False) is None
-    assert t.add("a2", "c2", "build", False) == "a1"
-    assert t.add("a3", "c3", "fix dns", True) is None  # new_goal: new root
-    assert t.add("a4", "c4", "x", False) == "a3"
-    assert t.add("a5", "c5", "deploy", False) == "a1"  # back to the first task
-    assert t.add("a6", "c6", "y", False) == "a1"
-    assert [r["id"] for r in t.to_dict()] == ["a1", "a3"]
+    g1 = t.add("a1", "deploy", 0)
+    g2 = t.add("a2", "fix the build", -1)
+    assert t.nodes[g1].children[0].id == g2
+    assert t.add("a3", "rebuild", 1) == g2  # finishes the subgoal: still part of it
+    assert t.add("a4", "ship", 1) == g1  # back in deploy, which it finishes
+    g3 = t.add("a5", "fix dns", 0)  # the previous task closed: a new top-level goal
+    assert g3 not in (g1, g2)
+    assert [r["id"] for r in t.to_dict()] == [g1, g3]
+    assert t.add("a6", "x", 7) == g3 and t.current is None  # closing past the root is safe
 
 
 def test_s5_bad_replies_and_misses():
     assert parse_labels("not json at all")["result"] == "unknown"
     got = parse_labels('Sure! {"goal": "g", "result": "great", "mistake": "yes", "summary": 3} hope that helps')
-    assert got == {"goal": "g", "tool": None, "result": "unknown", "mistake": None, "summary": None, "new_goal": False}
+    assert got == {"goal": "g", "tool": "none", "subtools": [], "result": "unknown", "mistake": "none",
+                   "mistake_note": "", "secrets": [], "summary": "g", "depth": 0}
+    # F24: valid JSON with the wrong types never raises (containers, numbers, null, bool)
+    for bad in ("[]", "{}", "null", "true", "3", '"x"'):
+        for key in ("goal", "tool", "subtools", "result", "mistake", "mistake_note", "secrets", "summary", "depth"):
+            labels = parse_labels(json.dumps({key: json.loads(bad)}))
+            assert labels["result"] in ("success", "failure", "partial", "unknown") and labels["goal"]
+    assert parse_labels(None)["result"] == "unknown" and parse_labels("{" * 5000)["result"] == "unknown"
     h, evs = SESSIONS["mock-python-venv"]
 
     class Flaky:
@@ -144,3 +187,33 @@ def test_guard_reads_json_escapes():
     hidden = json.dumps({"output": json.dumps({"access_token": secret})})  # double-escaped
     with pytest.raises(UnscrubbedPrompt):
         m.complete("annotate", ["x#c1"], hidden)
+
+
+def test_stream_continues_after_wrongly_typed_replies():
+    h, evs = SESSIONS["mock-python-venv"]
+
+    class Typed:
+        replies = ['{"result": []}', '{"result": {}}', '{"mistake": [1]}', '{"depth": "deep"}', '{"tool": {}}']
+        n = 0
+
+        def complete(self, task, ids, prompt):
+            self.n += 1
+            return self.replies[(self.n - 1) % len(self.replies)]
+
+    out, sa = annotate_session(Typed(), h, evs)
+    assert len(out) == len([e for e in evs if e["type"] == "command"])
+    base = [e for e in evs if e["type"] not in ("annotation", "correction")]
+    assert validate_session(h, base + out) == []
+
+
+def test_output_matches_group2_standard():
+    from contracts.annotation_v1 import to_standard
+
+    h, evs = SESSIONS["mock-docker-build"]
+    base = [e for e in evs if e["type"] not in ("annotation", "correction")]
+    out, _ = annotate_session(ReplayModel(), h, base)
+    cmds = {e["id"] for e in base if e["type"] == "command"}
+    for a in out:
+        if a["target"] in cmds:
+            rec = to_standard(h["id"], a, base)
+            assert {"idx", "goal", "tool", "result", "mistake"} <= set(rec)

@@ -23,14 +23,16 @@ def test_fixture_coverage():
     events = [e for _, evs in sessions.values() for e in evs]
     types = {e["type"] for e in events}
     assert {"command", "file_edit", "resize", "annotation", "correction"} <= types
-    assert any(e.get("mistake") for e in events)
+    assert any(e["type"] == "annotation" and e["mistake"] not in ("none",) for e in events)
     assert any(e["type"] == "file_edit" and e["is_config"] for e in events)
     assert any(e["type"] == "command" and e["exit_code"] not in (0, None) for e in events)
     assert "mock-nginx-port" in sessions and "mock-nginx-port-rerun" in sessions  # same task twice (KAN-45)
-    # every annotation tree has exactly one root per session
+    # every session's goal tree (from AnnotationStandard depth) has exactly one top-level goal
+    from contracts.annotation_v1 import goal_tree
+
     for sid, (_, evs) in sessions.items():
-        roots = [e for e in evs if e["type"] == "annotation" and e["parent"] is None]
-        assert len(roots) == 1, sid
+        nodes, _ = goal_tree([e for e in evs if e["type"] == "annotation"])
+        assert len([n for n in nodes if n["parent"] is None]) == 1, sid
 
 
 def test_replay_hits_and_misses():
@@ -39,7 +41,7 @@ def test_replay_hits_and_misses():
     _, evs = sessions["mock-docker-build"]
     first = next(e for e in evs if e["type"] == "annotation")
     reply = json.loads(m.complete("annotate", [f"mock-docker-build#{first['target']}"]))
-    assert reply["mistake"] is True and reply["result"] == "failure"
+    assert reply["mistake"] == "typo" and reply["result"] == "failure"
     with pytest.raises(KeyError):
         m.complete("annotate", ["mock-docker-build#c999"])
     assert len(m.calls) == 2

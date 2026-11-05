@@ -24,7 +24,8 @@ CMD = {"type": "command", "id": "c1", "t": 1.0, "t_end": 2.0, "duration": 1.0, "
 EDIT = {"type": "file_edit", "id": "f1", "t": 1.0, "t_end": 2.0, "path": "/a", "tool": "vim", "command": "vim /a",
         "change": "modified", "is_config": False, "diff": "--- a/a\n+++ b/a\n", "binary": False, "truncated": False,
         "redaction": "scrub-0.2.0"}
-ANN = {"type": "annotation", "id": "a1", "target": "c1", "goal": "g", "result": "success"}
+ANN = {"type": "annotation", "id": "a1", "target": "c1", "goal": "List the files", "tool": "ls", "result": "success",
+       "mistake": "none"}
 
 
 # -- the validator --------------------------------------------------------------
@@ -48,6 +49,19 @@ def test_missing_required_command_field(field):
     ({**EDIT, "change": "renamed"}, "change"),
     ({**EDIT, "diff": None}, "neither binary"),
     ({**ANN, "result": "maybe"}, "result"),
+    ({**ANN, "mistake": True}, "mistake"),
+    ({**ANN, "mistake": "careless"}, "mistake"),
+    ({**ANN, "tool": "Python3 "}, "tool"),
+    ({**ANN, "goal": ""}, "goal"),
+    ({**ANN, "depth": -2}, "depth"),
+    ({**ANN, "secrets": ["the-password"]}, "secrets"),
+    ({**ANN, "t": "x"}, "number"),
+    ({**ANN, "t_end": 2}, "t_end without t"),
+    ({**ANN, "term": 5}, "term"),
+    ({**CMD, "t": float("nan"), "t_end": None}, "finite"),
+    ({**CMD, "duration": -3}, "negative"),
+    ({"type": "correction", "id": "x1", "target": "a1", "field": "mistake", "new": True, "author": "r"}, "mistake"),
+    ({"type": "correction", "id": "x1", "target": "a1", "field": "parent", "new": "a2", "author": "r"}, "cannot be corrected"),
     ({"type": "resize", "id": "r", "t": 1, "cols": 0, "rows": 5}, "positive"),
     ({**CMD, "term": {"cols": 80}}, "rows"),
     ({"type": "nope", "id": "x"}, "unknown type"),
@@ -119,3 +133,39 @@ def test_validator_never_crashes_on_mutations():
             else:
                 ev[k] = rng.choice(values)
         assert isinstance(validate_event(ev), list)
+
+
+
+# -- audit regressions (F33): bad extension fields give errors, not exceptions --
+
+
+def test_extension_fields_never_raise():
+    import itertools
+
+    junk = ["x", 5, -1, None, [], {}, float("inf"), True]
+    for base, key, val in itertools.product([CMD, EDIT, ANN], ["t", "t_end", "duration", "term", "cols"], junk):
+        assert isinstance(validate_event({**base, key: val}), list)
+
+
+@pytest.mark.parametrize("extra,needle", [
+    ([{**ANN, "id": "a2", "target": "a2"}], "itself"),
+    ([{**ANN, "id": "a2", "target": "a1"}], "is a annotation"),
+    ([{"type": "correction", "id": "x1", "target": "c1", "field": "goal", "new": "g", "author": "r"}], "is a command"),
+    ([{**EDIT, "id": "f2", "command_id": "f1"}], "is a file_edit"),
+])
+def test_references_point_at_the_right_event_types(extra, needle):
+    errs = validate_session(HEADER, [CMD, EDIT, ANN, *extra])
+    assert any(needle in e for e in errs), errs
+
+
+def test_corrections_keep_annotations_valid():
+    from contracts.events import annotation_errors, apply_corrections
+
+    bad = {"type": "correction", "id": "x1", "target": "a1", "field": "mistake", "new": False, "author": "r"}
+    good = {"type": "correction", "id": "x2", "target": "a1", "field": "mistake", "new": "typo", "author": "r"}
+    note = {"type": "correction", "id": "x3", "target": "a1", "field": "mistake_note", "new": "lsx for ls", "author": "r"}
+    out = {e["id"]: e for e in apply_corrections([CMD, ANN, bad])}
+    assert out["a1"]["mistake"] == "none"  # the invalid correction is ignored, not applied
+    out = {e["id"]: e for e in apply_corrections([CMD, ANN, good, note])}
+    assert out["a1"]["mistake"] == "typo" and out["a1"]["mistake_note"] == "lsx for ls"
+    assert annotation_errors(out["a1"]) == []

@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import re
 
+from contracts.events import normalize_tool
+
 _ERR = re.compile(r"(?i)\b(error|failed|failure|fatal|emerg|denied|not found|no such|conflict|traceback|refused|invalid|cannot)\b")
 _WRAP = {"sudo", "env", "time", "nohup", "doas"}
 _NAVIGATION = {"cd", "pwd", "clear", "exit", "history"}
@@ -24,15 +26,38 @@ def _target(prompt: str) -> dict:
     raise ValueError("no target event in prompt")
 
 
-def _tool(cmd: str) -> str | None:
+def _words(cmd: str) -> list[str]:
     words = [w for w in cmd.split() if "=" not in w or w.startswith("-")]
+    wrappers = []
     while words and words[0] in _WRAP:
+        wrappers.append(words[0])
         words = words[1:]
-    return words[0] if words else None
+    return wrappers + words[:1]
+
+
+def _tool_name(word: str | None) -> str:
+    # AnnotationStandard: lowercase executable, no path or version (python3 -> python, pip3 -> pip)
+    name = normalize_tool(word)
+    return re.sub(r"^(python|pip|node|ruby|perl|php)[0-9][0-9.]*$", r"\1", name)
+
+
+# AnnotationStandard mistake categories, from the first error line.
+_CAUSES = (
+    ("permission", re.compile(r"(?i)permission denied|operation not permitted|must be run as root|are you root")),
+    ("missing_dependency", re.compile(r"(?i)command not found|no module named|no such file|not installed|cannot find|could not open requirements")),
+    ("version_mismatch", re.compile(r"(?i)unsupported (engine|version)|requires (python|node)|incompatible|version mismatch")),
+    ("environment", re.compile(r"(?i)externally-managed|environment variable|\.env\b|not set|connection refused")),
+    ("wrong_usage", re.compile(r"(?i)usage:|invalid (option|argument|parameter)|unrecognized option|unknown option")),
+)
+
+
+def _mistake(errors: list[str]) -> str:
+    text = "\n".join(errors)
+    return next((cat for cat, rx in _CAUSES if rx.search(text)), "other")
 
 
 class RuleAnnotator:
-    name = "rules-v1"
+    name = "rules-v2"
 
     def complete(self, task: str, evidence_ids: list[str], prompt: str) -> str:
         if task != "annotate":
@@ -40,8 +65,10 @@ class RuleAnnotator:
         ev = _target(prompt)
         if ev["type"] == "file_edit":
             name = ev["path"].replace("\\", "/").rsplit("/", 1)[-1]
-            return json.dumps({"goal": f"Edit {name}", "tool": ev.get("tool"), "result": "success", "mistake": False,
-                               "summary": f"{ev['change'].capitalize()} {name}" + (" (config file)." if ev.get("is_config") else ".")})
+            return json.dumps({"goal": f"Edit {name}", "tool": _tool_name(ev.get("tool")), "subtools": [],
+                               "result": "success", "mistake": "none",
+                               "summary": f"{ev['change'].capitalize()} {name}" + (" (config file)." if ev.get("is_config") else "."),
+                               "depth": 0})
         cmd = ev.get("command") or ""
         if (cmd.split() or [""])[0] in _NAVIGATION:
             raise KeyError("navigation only")  # nothing to teach; don't let `cd` become a goal-tree root
@@ -49,9 +76,13 @@ class RuleAnnotator:
         code = ev.get("exit_code")
         errors = [ln.strip() for ln in out.splitlines() if _ERR.search(ln)]
         failed = (code not in (None, 0, 130)) or (code is None and bool(errors))
-        tool = _tool(cmd)
+        words = _words(cmd)
+        tool = _tool_name(words[-1]) if words else "none"
+        subtools = [_tool_name(w) for w in words[:-1]]
         summary = f"`{cmd}` failed: {errors[0][:120]}" if failed and errors else (
             f"`{cmd}` failed with exit {code}." if failed else f"Ran `{cmd}`.")
-        return json.dumps({"goal": f"Use {tool}" if tool else "Run a command", "tool": tool,
-                           "result": "failure" if failed else ("success" if code is not None or out or not errors else "unknown"),
-                           "mistake": failed, "summary": summary})
+        result = "failure" if failed else ("success" if code is not None or out or not errors else "unknown")
+        return json.dumps({"goal": f"Use {tool}" if tool != "none" else "Run a command", "tool": tool,
+                           "subtools": subtools, "result": result,
+                           "mistake": _mistake(errors) if failed else "none",
+                           "summary": summary, "depth": 0})
