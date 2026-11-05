@@ -160,3 +160,13 @@ def test_raw_mode_marks_pending(d):
 def test_snapshot_round_trips_through_json(d):
     s = Snapshot.take(targets_for_command("vim notes.txt", str(d)))
     assert Snapshot.from_json(s.to_json()).to_json() == s.to_json()
+
+
+@pytest.mark.parametrize("cmd", ["sed -i -e's/old/new/' nested/config", "sed -i.bak -es/old/new/ nested/config",
+                                 "sed -ni -e 's/old/new/p' nested/config", "sed -E -i -f script.sed nested/config",
+                                 "perl -pi -e's/old/new/' nested/config", "perl -pie 's/old/new/' nested/config",
+                                 "perl -i.bak -pe 's/old/new/' nested/config", "perl -Mstrict -pi -e 1 nested/config"])
+def test_attached_and_clustered_script_options_keep_the_target(cmd, tmp_path):
+    """F21: an attached -e'...' is the script, not a generic option, so the file is still captured."""
+    targets = [t for t, _ in targets_for_command(cmd, str(tmp_path))]
+    assert any(str(t).replace("\\", "/").endswith("nested/config") for t in targets), targets

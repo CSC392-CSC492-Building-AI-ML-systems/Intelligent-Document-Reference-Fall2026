@@ -35,6 +35,7 @@ class S:
     files: dict = field(default_factory=dict)
     last_cmd: str | None = None
     cwd: str = f"/home/{PROMPT_USER}"
+    started: str = "2026-10-20T15:00:00+00:00"
 
     def _id(self, p: str) -> str:
         self.n += 1
@@ -97,7 +98,7 @@ class S:
 
     def header(self) -> dict:
         return {"type": "session", "schema": SCHEMA_VERSION, "id": self.id, "origin": "mock",
-                "started": "2026-10-20T15:00:00+00:00", "shell": "bash", "term": {"cols": 120, "rows": 32},
+                "started": self.started, "shell": "bash", "term": {"cols": 120, "rows": 32},
                 "provenance": PROVENANCE, "redaction": REDACTION}
 
     def dumps(self) -> str:
@@ -231,6 +232,8 @@ def build_all() -> dict[str, S]:
         docker_build(),
         resize_session(),
     ]
+    for day, sess in enumerate(sessions):  # one session a day: histories have a real order
+        sess.started = f"2026-10-{20 + day:02d}T15:00:00+00:00"
     return {s.id: s for s in sessions}
 
 

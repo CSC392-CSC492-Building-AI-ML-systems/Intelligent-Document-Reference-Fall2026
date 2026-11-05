@@ -12,11 +12,13 @@ matches any recorded path ending with it.
 
 from __future__ import annotations
 
+import datetime as dt
+import math
 import re
 from typing import Iterable
 
 from contracts import evidence_id
-from artifacts.postmortem.core import apply_corrections
+from contracts.events import apply_corrections
 
 _PH = re.compile(r"<([A-Z_]+)_\d+>")
 
@@ -33,8 +35,30 @@ def _matches(recorded: str, query: str) -> bool:
     return r == q if q.startswith("/") else (r == q or r.endswith("/" + q))
 
 
+def _epoch(started) -> float | None:
+    """A session's start as seconds since the epoch; None if unknown or unparsable (no timezone = UTC)."""
+    if not isinstance(started, str):
+        return None
+    try:
+        d = dt.datetime.fromisoformat(started.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d.timestamp()
+
+
+def _when(item: dict) -> tuple:
+    """Order by the absolute time of the edit itself. Edits from sessions with no
+    known start come after all dated ones, in session-time order."""
+    base = _epoch(item.get("started"))
+    t = item["t"] if isinstance(item.get("t"), (int, float)) and math.isfinite(item["t"]) else 0.0
+    return (0, base + t, item["session"], t, item["evidence"]) if base is not None else (1, 0.0, item["session"], t, item["evidence"])
+
+
 def file_history(sessions: dict[str, tuple[dict, list[dict]]], path: str, limit: int | None = None) -> list[dict]:
-    """Every recorded change to ``path``, oldest first, each with its evidence id and why (if annotated)."""
+    """Every recorded change to ``path``, oldest first by the time of the edit
+    (session start + offset, any timezone), each with its evidence id and why (if annotated)."""
     out = []
     for sid, (header, events) in sessions.items():
         evs = apply_corrections(events)
@@ -59,7 +83,7 @@ def file_history(sessions: dict[str, tuple[dict, list[dict]]], path: str, limit:
                 "why": a.get("summary"),
                 "mistake": a.get("mistake"),
             })
-    out.sort(key=lambda x: (x["started"] or "", x["session"], x["t"]))  # ties: keep each session together
+    out.sort(key=_when)
     return out[-limit:] if limit else out
 
 

@@ -118,14 +118,26 @@ def _sed_files(args: list[str]) -> list[str]:
     i = 0
     while i < len(args):
         a = args[i]
-        if a in ("-e", "--expression", "-f", "--file", "-l", "--line-length"):
-            have_script = have_script or a in ("-e", "--expression", "-f", "--file")
+        if a in ("--expression", "--file", "--line-length"):
+            have_script = have_script or a != "--line-length"
             i += 2
             continue
         if a.startswith(("--expression=", "--file=")):
             have_script = True
-        elif a.startswith("-") and a != "-":
+        elif a.startswith("--"):
             pass
+        elif a.startswith("-") and a != "-":
+            # a short-option cluster: -n, -E, -i[SUFFIX], -e SCRIPT / -eSCRIPT, -f FILE / -fFILE, -l N / -lN
+            chars = a[1:]
+            for k, ch in enumerate(chars):
+                rest = chars[k + 1 :]
+                if ch == "i":
+                    break  # everything after i is the backup suffix
+                if ch in "efl":
+                    have_script = have_script or ch in "ef"
+                    if not rest:
+                        i += 1  # the value is the next argument
+                    break
         elif not have_script:
             have_script = True  # first non-option is the script
         else:
@@ -142,13 +154,25 @@ def _perl_files(args: list[str]) -> list[str]:
     i = 0
     while i < len(args):
         a = args[i]
+        if a == "--":
+            files += args[i + 1 :] if have_script else args[i + 2 :]
+            break
         if a.startswith("-") and a != "-":
-            cluster = a[1:].split(".")[0]
-            # -e takes the next argument (also when it ends a cluster like -pie)
-            if cluster.endswith("e") or cluster.endswith("E"):
-                have_script = True
-                i += 2
-                continue
+            # a cluster like -pi, -pie, -p -i.bak, -e'CODE', -0777, -Mstrict, -I dir
+            chars = a[1:]
+            for k, ch in enumerate(chars):
+                rest = chars[k + 1 :]
+                if ch in "eE":
+                    have_script = True
+                    if not rest:
+                        i += 1  # the code is the next argument
+                    break
+                if ch == "i":
+                    break  # the rest is the backup extension
+                if ch in "MmIdDxC0":
+                    if ch in "MmI" and not rest:
+                        i += 1  # module / include dir is the next argument
+                    break
         elif not have_script:
             have_script = True
         else:

@@ -45,3 +45,18 @@ def test_edited_files_index():
     idx = edited_files(S)
     top = idx[0]
     assert top["path"] == "/etc/nginx/sites-available/default" and top["edits"] == 3 and len(top["sessions"]) == 2
+
+
+def test_history_is_ordered_by_edit_time_across_overlapping_sessions():
+    """F30: session A starts first but edits later than session B; timezones differ."""
+    def sess(sid, started, t):
+        h = {"type": "session", "id": sid, "started": started}
+        e = {"type": "file_edit", "id": "f1", "t": t, "path": "/etc/app.conf", "change": "modified", "tool": "vim",
+             "command": "vim /etc/app.conf", "is_config": True, "diff": "", "binary": False, "truncated": False}
+        return h, [e]
+
+    sessions = {"A": sess("A", "2026-11-01T10:00:00+00:00", 100.0),  # edit at 10:01:40 UTC
+                "B": sess("B", "2026-11-01T06:01:00-04:00", 0.0),  # 10:01:00 UTC
+                "C": sess("C", None, 5.0)}  # unknown start: after all dated edits
+    assert [h["session"] for h in file_history(sessions, "/etc/app.conf")] == ["B", "A", "C"]
+    assert [h["session"] for h in file_history(sessions, "/etc/app.conf", limit=1)] == ["C"]
