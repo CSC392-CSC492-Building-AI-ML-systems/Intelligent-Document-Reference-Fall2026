@@ -5,8 +5,9 @@ leaves the machine and is never committed.
 
     {"extra_terms": ["AcmeCorp"]}   # always scrubbed (customer / project names)
 
-What may be sent to a cloud model is not set here: that is the model
-router's policy (runtime/model_router, CLOUD_ALLOWED / CLOUD_TASKS, KAN-9).
+What may be sent to a cloud model is not stored here: the Privacy page reads
+and changes it through the model router's own API (router_policy.py), so the
+router (runtime/model_router, KAN-9) stays the only place it is decided.
 """
 
 from __future__ import annotations

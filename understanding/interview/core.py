@@ -105,10 +105,14 @@ def answer(path: Path, target: str, question: str, text: str, author: str, sourc
         raise ValueError(f"{target!r} is not a command or file edit in this session")
     if not text.strip():
         raise ValueError("answer is empty")
-    # numbering continues after the recording's placeholders, so <HOST_1> keeps its meaning
-    scrub = Scrubber(mapping=PlaceholderMap.continuing((header.get("redaction") or {}).get("replaced", {})))
+    # numbering continues after every placeholder already in the session (the recording's and
+    # earlier answers'), so <PASSWORD_1> keeps its meaning and a new value gets a new number
+    scrub = Scrubber(mapping=PlaceholderMap.after(header, events))
     q_clean, a_clean = scrub.scrub_texts([question, text.strip()])
+    used = {e.get("id") for e in events}
     n = sum(1 for e in events if e.get("type") == "explanation") + 1
+    while f"e{n}" in used:
+        n += 1
     ev = {"type": "explanation", "id": f"e{n}", "target": target, "question": q_clean, "answer": a_clean,
           "source": source, "author": author,
           "t_created": now or dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}

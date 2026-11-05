@@ -103,3 +103,21 @@ def test_model_rephrasing_is_guarded():
     assert questions(h, evs, model=Nice())[0]["question"].startswith("What did you expect")
     base = questions(h, evs)[0]["question"]
     assert questions(h, evs, model=Rambling())[0]["question"] == base
+
+
+def test_each_new_secret_gets_its_own_placeholder(tmp_path):
+    """F31: two answers with different passwords never share <PASSWORD_1>."""
+    import shutil
+
+    from contracts import loads_session as _ls
+
+    src = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
+    f = tmp_path / "s.events.jsonl"
+    shutil.copy(src / "data/samples/schema_v1_sessions/mock-python-venv.events.jsonl", f)
+    _, evs = _ls(f.read_text(encoding="utf-8"))
+    target = next(e["id"] for e in evs if e["type"] == "command")
+    one = answer(f, target, "why?", "DB_PASSWORD=FirstPlanted9Value", "me")
+    two = answer(f, target, "why?", "DB_PASSWORD=SecondPlanted8Value", "me")
+    assert one["answer"] != two["answer"]
+    assert "Planted" not in f.read_text(encoding="utf-8")
+    assert one["id"] != two["id"]

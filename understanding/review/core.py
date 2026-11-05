@@ -91,15 +91,8 @@ def rows(events: list[dict], *, unreviewed: bool = False, mistakes: bool = False
 def _scrubber(header: dict, events: list[dict]):
     """A scrubber that continues the session's placeholder numbering (in memory only)."""
     from capture.scrubbing import PlaceholderMap, Scrubber
-    from capture.scrubbing.core import PLACEHOLDER
 
-    counts = dict((header.get("redaction") or {}).get("replaced") or {})
-    for e in events:  # placeholders added after the header was written (answers, earlier corrections)
-        for v in e.values():
-            for m in PLACEHOLDER.finditer(v if isinstance(v, str) else ""):
-                kind, n = m.group()[1:-1].rsplit("_", 1)
-                counts[kind] = max(int(counts.get(kind, 0) or 0), int(n))
-    return Scrubber(mapping=PlaceholderMap.continuing(counts))
+    return Scrubber(mapping=PlaceholderMap.after(header, events))
 
 
 def _next_id(events: list[dict]) -> str:

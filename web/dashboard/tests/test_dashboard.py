@@ -59,12 +59,56 @@ def test_session_summary_counts():
 def test_privacy_form_round_trip():
     s = settings.normalize(settings_from_form({"extra_terms": ["Acme Corp\nInitech\n\n"]}))
     assert s == {"extra_terms": ["Acme Corp", "Initech"]}
-    html = render_privacy(s, Path("x.json"))
-    assert "Acme Corp" in html and "model_router" in html  # cloud policy lives in the router
+    html = render_privacy(s, Path("x.json"), problem="not running")
+    assert "Acme Corp" in html and "model_router" in html and "reachable" in html  # cloud policy lives in the router
+
+
+class FakeRouter:
+    """Stands in for runtime/model_router's GET/PUT /routing (same fields)."""
+
+    def __init__(self):
+        from http.server import BaseHTTPRequestHandler
+
+        self.state = {"routing_enabled": True, "cloud_allowed": False, "cloud_tasks": "*", "cloud_configured": True,
+                      "local_model": "qwen-local", "cloud_model": "big-cloud"}
+        outer = self
+
+        class H(BaseHTTPRequestHandler):
+            def _json(self, code, obj):
+                data = json.dumps(obj).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):  # noqa: N802
+                self._json(200, outer.state)
+
+            def do_PUT(self):  # noqa: N802
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                outer.state.update({k: v for k, v in body.items() if v is not None})
+                self._json(200, outer.state)
+
+            def log_message(self, *a):
+                pass
+
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
 
 
 @pytest.fixture
-def server(tmp_path):
+def router(monkeypatch):
+    r = FakeRouter()
+    monkeypatch.setenv("ROUTER_URL", r.url)
+    yield r
+    r.srv.shutdown()
+
+
+@pytest.fixture
+def server(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROUTER_URL", "http://127.0.0.1:9")  # nothing listens there unless a test brings a router
     spath = tmp_path / "privacy.json"
     srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(FIX, spath))
     t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -88,12 +132,18 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def _csrf(base):
+    import re
+
+    return re.search(r'name=csrf value="([^"]+)"', _req(base + "/privacy")[1]).group(1)
+
+
 def test_server_pages_and_save(server):
     base, spath = server
     code, html, headers = _req(base + "/")
     assert code == 200 and "mock-nginx-port" in html and "default-src 'none'" in headers["Content-Security-Policy"]
     assert _req(base + "/session/mock-nginx-port.events.jsonl")[0] == 200
-    code, _, headers = _req(base + "/privacy", b"extra_terms=Acme",
+    code, _, headers = _req(base + "/privacy", f"extra_terms=Acme&csrf={_csrf(base)}".encode(),
                             {"Content-Type": "application/x-www-form-urlencoded"})
     assert code == 303 and headers["Location"] == "/privacy?saved=1"
     assert json.loads(spath.read_text()) == {"extra_terms": ["Acme"]}
@@ -124,3 +174,67 @@ def test_capture_uses_settings_terms(tmp_path, monkeypatch):
     assert r.returncode == 0, r.stderr
     text = out.read_text()
     assert "initech" not in text.lower() and "<NAME_1>" in text
+
+
+
+# -- audit regressions (F18, F19, F36) -------------------------------------------------
+
+
+def test_session_date_markup_is_never_rendered(tmp_path):
+    """F18: a header date that is really HTML shows as 'invalid date', on both pages."""
+    from web.dashboard.pages import render_session
+
+    evil = '<form action="/privacy" method="post"><button>Injected</button></form>'
+    f = tmp_path / "x.events.jsonl"
+    f.write_text(json.dumps({"type": "session", "schema": "events-v1", "id": "x", "origin": "mock", "started": evil,
+                             "provenance": {}, "redaction": {"version": "v"}}) + "\n")
+    for html in (render_home(tmp_path), render_session(f)):
+        assert "<form action" not in html and "Injected" not in html and "invalid date" in html
+
+
+def test_host_and_origin_must_be_this_loopback_server(server):
+    """F19: a rebound name (evil.example -> 127.0.0.1) is refused, with or without a matching Origin."""
+    base, spath = server
+    token = _csrf(base)
+    form = f"extra_terms=x&csrf={token}".encode()
+    assert _req(base + "/", headers={"Host": "evil.example"})[0] == 421
+    assert _req(base + "/privacy", form, {"Host": "evil.example", "Origin": "http://evil.example"})[0] == 403
+    assert _req(base + "/privacy", form, {"Sec-Fetch-Site": "cross-site"})[0] == 403
+    assert _req(base + "/privacy", b"extra_terms=x", {})[0] == 403  # no token
+    assert _req(base + "/privacy", b"extra_terms=x&csrf=guess", {})[0] == 403
+    assert not spath.exists()
+    port = base.rsplit(":", 1)[1]
+    assert _req(base + "/privacy", form, {"Origin": f"http://localhost:{port}", "Host": f"localhost:{port}"})[0] == 303
+
+
+def test_cloud_policy_is_changed_through_the_router(server, router):
+    """F36: the Privacy page shows the router's policy and changes it via PUT /routing, with read-back."""
+    base, _ = server
+    html = _req(base + "/privacy")[1]
+    assert "not allowed" in html and "qwen-local" in html
+    form = f"extra_terms=&csrf={_csrf(base)}&cloud_form=1&cloud_allowed=1&cloud_tasks=summarize,%20answer".encode()
+    code, _, headers = _req(base + "/privacy", form)
+    assert code == 303 and "router=" not in headers["Location"]
+    assert router.state["cloud_allowed"] is True and router.state["cloud_tasks"] == "summarize,answer"
+    html = _req(base + headers["Location"])[1]
+    assert "<b>allowed</b>" in html and "summarize,answer" in html
+    form = f"extra_terms=&csrf={_csrf(base)}&cloud_form=1&cloud_tasks=*".encode()  # unticked: back to local only
+    _req(base + "/privacy", form)
+    assert router.state["cloud_allowed"] is False
+
+
+def test_router_down_is_shown_and_nothing_is_sent(server):
+    base, _ = server
+    html = _req(base + "/privacy")[1]
+    assert "not reachable" in html and "name=cloud_allowed" not in html
+    form = f"extra_terms=&csrf={_csrf(base)}&cloud_form=1&cloud_allowed=1&cloud_tasks=*".encode()
+    code, _, headers = _req(base + "/privacy", form)
+    assert code == 303 and "router=" in headers["Location"]
+
+
+def test_router_url_must_be_loopback(monkeypatch):
+    from web.dashboard import router_policy
+
+    monkeypatch.setenv("ROUTER_URL", "http://router.example.com:8000")
+    with pytest.raises(router_policy.RouterUnavailable):
+        router_policy.get_policy()

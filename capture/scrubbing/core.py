@@ -20,6 +20,27 @@ _ONLY_PLACEHOLDERS = re.compile(r"\s*(?:<[A-Z]+(?:_[A-Z]+)*_\d+>[\s:@/.,;'\"]*)+
 def only_placeholders(value: str) -> bool:
     return bool(_ONLY_PLACEHOLDERS.fullmatch(value))
 
+
+def placeholder_counts(*values) -> dict[str, int]:
+    """Highest placeholder number per kind in any string inside ``values`` (nested dicts/lists too)."""
+    out: dict[str, int] = {}
+
+    def walk(v) -> None:
+        if isinstance(v, str):
+            for m in PLACEHOLDER.finditer(v):
+                kind, n = m.group()[1:-1].rsplit("_", 1)
+                out[kind] = max(out.get(kind, 0), int(n))
+        elif isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, (list, tuple)):
+            for x in v:
+                walk(x)
+
+    for v in values:
+        walk(v)
+    return out
+
 # Kinds whose values, once learned anywhere, are replaced everywhere they occur.
 _PROPAGATE_MIN_LEN = 3
 _WORDY_KINDS = frozenset({USER, HOST, NAME, IP})
@@ -43,6 +64,16 @@ class PlaceholderMap:
         later never reuses <HOST_1> for a different host."""
         m = cls()
         m.reserve(counts)
+        return m
+
+    @classmethod
+    def after(cls, header: dict | None, *texts) -> "PlaceholderMap":
+        """A map for text added to an existing session (answers, corrections):
+        numbering continues after the header's counts **and** every placeholder
+        already in ``texts`` (events appended since the header was written), so
+        a new value never takes a number that already means something else."""
+        m = cls.continuing(((header or {}).get("redaction") or {}).get("replaced") or {})
+        m.reserve(placeholder_counts(*texts))
         return m
 
     def reserve(self, counts: dict[str, int] | None) -> None:

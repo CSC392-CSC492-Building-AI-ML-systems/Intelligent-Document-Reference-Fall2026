@@ -71,13 +71,14 @@ def session_summary(path: Path) -> dict:
     }
 
 
-def _date(iso: str | None) -> str:
-    if not iso:
+def _date(iso) -> str:
+    """A session date for HTML: formatted, or a dash. Never the raw header text (it could be markup)."""
+    if not isinstance(iso, str) or not iso:
         return "—"
     try:
-        return dt.datetime.fromisoformat(iso).strftime("%Y-%m-%d %H:%M")
+        return escape(dt.datetime.fromisoformat(iso.replace("Z", "+00:00")).strftime("%Y-%m-%d %H:%M"))
     except ValueError:
-        return iso
+        return "invalid date"
 
 
 def _dur(sec: float) -> str:
@@ -173,21 +174,47 @@ SCRUB_RULES = [
 ]
 
 
-def render_privacy(settings: dict, settings_path: Path, saved: bool = False) -> str:
+def _cloud_section(policy: dict | None, problem: str | None) -> str:
+    head = "<section><h2>What may leave this machine</h2>"
+    if policy is None:
+        return (head + "<p class=muted>The model router decides this (<code>runtime/model_router</code>). "
+                f"It isn't reachable right now: {escape(problem or 'not running')}. Start it, then reload this page. "
+                "Until then, nothing goes to a cloud model through it.</p></section>")
+    allowed = bool(policy.get("cloud_allowed"))
+    tasks = str(policy.get("cloud_tasks") or "*")
+    configured = bool(policy.get("cloud_configured"))
+    state = ("Cloud models <b>allowed</b> for tasks <code>" + escape(tasks) + "</code>" if allowed
+             else "Cloud models <b>not allowed</b>: everything runs locally")
+    return (head + "<p class=muted>Set in the model router, which every model call goes through; "
+            "this page changes it through the router and shows the router's answer.</p>"
+            f"<p>Now: {state}. Local model: <code>{escape(str(policy.get('local_model') or '?'))}</code>"
+            + (f", cloud model: <code>{escape(str(policy.get('cloud_model')))}</code>" if configured else ", no cloud model configured")
+            + ".</p>"
+            "<input type=hidden name=cloud_form value=1>"
+            f"<label><input type=checkbox name=cloud_allowed value=1{' checked' if allowed else ''}> "
+            "Allow scrubbed events to be sent to a cloud model</label>"
+            "<p class=muted style='margin-top:8px'>Only for these tasks (comma-separated, <code>*</code> = all):</p>"
+            f"<input name=cloud_tasks value=\"{escape(tasks)}\" autocomplete=off spellcheck=false>"
+            "</section>")
+
+
+def render_privacy(settings: dict, settings_path: Path, saved: bool = False, *, csrf: str = "",
+                   policy: dict | None = None, problem: str | None = None) -> str:
     from capture.scrubbing import REDACTION_VERSION
 
     rules = "".join(f"<tr><td>{escape(a)}</td><td class=muted>{escape(b)}</td></tr>" for a, b in SCRUB_RULES)
     body = (
         ("<div class=note>Saved.</div>" if saved else "")
         + f"<h1>Privacy</h1><p class=sub>Stored only on this machine in <code>{escape(str(settings_path))}</code>.</p>"
+        + (f"<div class=note>Model router: {escape(problem)}</div>" if saved and problem else "")
         + "<form method=post action=/privacy>"
+        + f"<input type=hidden name=csrf value=\"{escape(csrf)}\">"
         + f"<section><h2>Scrubbing</h2><p class=muted>Runs at capture time, before anything is stored or sent to a model. Version <code>{escape(REDACTION_VERSION)}</code>.</p>"
         + f"<div class=wrap><table>{rules}</table></div>"
         + "<h2 style='margin-top:16px'>Extra terms to always scrub</h2><p class=muted>Customer or project names, one per line. They're replaced with &lt;NAME_n&gt; in every new recording.</p>"
         + f"<textarea name=extra_terms autocomplete=off spellcheck=false>{escape(chr(10).join(settings['extra_terms']))}</textarea>"
         + "</section>"
-        + "<section><h2>What may leave this machine</h2><p class=muted>Set by the model router's policy "
-        + "(<code>runtime/model_router</code>: <code>CLOUD_ALLOWED</code>, <code>CLOUD_TASKS</code> in its <code>.env</code>).</p></section>"
+        + _cloud_section(policy, problem)
         + "<button type=submit>Save</button></form>"
     )
     return page("Privacy", "privacy", body)
@@ -196,3 +223,10 @@ def render_privacy(settings: dict, settings_path: Path, saved: bool = False) -> 
 def settings_from_form(form: dict[str, list[str]]) -> dict:
     terms = [t for line in form.get("extra_terms", [""]) for t in line.splitlines()]
     return {"extra_terms": terms}
+
+
+def cloud_from_form(form: dict[str, list[str]]) -> tuple[bool, str] | None:
+    """(cloud_allowed, cloud_tasks) when the form had the router section, else None."""
+    if not form.get("cloud_form"):
+        return None
+    return bool(form.get("cloud_allowed")), (form.get("cloud_tasks") or ["*"])[0]
