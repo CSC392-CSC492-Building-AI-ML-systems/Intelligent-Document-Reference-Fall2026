@@ -224,6 +224,12 @@ def test_load_finds_sessions_in_subfolders(tmp_path):
     assert {e.session_id for e in load_event_sessions(tmp_path)} == {"test-imported"}
 
 
+def test_a_runbook_from_a_real_session_drops_mistakes_and_secrets(tools):
+    runbook = tools.generate_runbook("Serve the site on port 8080")
+    assert runbook.sources == ["test-deploy#c1", "test-deploy#f10", "test-deploy#c12"]
+    assert "planted-secret-value" not in runbook.text
+
+
 def test_labels_make_annotations_searchable_without_changing_the_text(events):
     record: Record = by_id(events, "test-deploy#c6").to_record()
     assert "missing semicolon" in record.label and "missing semicolon" not in record.text

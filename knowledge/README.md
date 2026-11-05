@@ -21,7 +21,8 @@ python -m pytest tests                         # with the venv active
 |---|---|---|
 | `search/` | Shared `Record` and `Hit` types; hybrid index: SQLite FTS5 (BM25) + sqlite-vec vectors, fused with RRF ([design](../docs/KAN-17-idr.md)) | KAN-17 |
 | `idr/` | Document index: extract (Docling for PDFs and images), chunk, watch folders, MCP server | KAN-17 |
-| `sessions/` | AutoDocs tools over terminal sessions: `search_events`, `how_did_i_fix`, `get_file_history`, their MCP server, and the adapter that reads real sessions | KAN-18 |
+| `sessions/` | AutoDocs tools over terminal sessions: `search_events`, `how_did_i_fix`, `get_file_history`, `generate_runbook`, their MCP server, and the adapter that reads real sessions | KAN-18 |
+| `llm.py` | Model calls, through the router and local only by default | KAN-92 |
 | `agent/` | One index and one MCP server over documents and terminal sessions | KAN-19 |
 | `copilot/` | Shell hooks and a local API: one hint line after a failure that was fixed before | KAN-20 |
 
@@ -57,7 +58,7 @@ Documents and terminal events go into one SQLite file (`~/.autodocs/knowledge.db
 |---|---|
 | `search(query, k, sources, session_id, tags, path_prefix, file_type)` | The best results from every source, or only from `sources` |
 | `search_documents`, `get_document`, `list_recent_changes` | Documents only (below) |
-| `search_events`, `how_did_i_fix`, `get_file_history` | Terminal sessions only (below) |
+| `search_events`, `how_did_i_fix`, `get_file_history`, `generate_runbook` | Terminal sessions only (below) |
 
 To use it from Claude Code, run this from the repo root (on Windows, use `.venv\Scripts\python.exe`):
 
@@ -123,6 +124,17 @@ python -m sessions.tools --sessions runs/ history /etc/nginx/sites-available/def
 python -m sessions.tools --sessions runs/ history default                               # a bare name matches the end of a path
 ```
 
+## Runbooks (KAN-92)
+
+```sh
+python -m sessions.tools runbook "Deploy nginx with TLS"             # through the router, if one is running
+python -m sessions.tools runbook "Deploy nginx with TLS" --no-model  # the recorded commands, no model
+```
+
+`generate_runbook(goal)` takes a goal or subgoal by name, or by most of its words, and uses its most recent session. Mistakes, `discovery` events and anything secret-tagged are dropped before a model sees them. The result lists the events it came from, and `written_by` says whether a model wrote the steps. If no model is available, or its reply isn't a numbered list, the steps are the recorded commands.
+
+Model calls go through the router and are `local_only` by default. To use one, run `pip install -e ../runtime` from this folder and start the router (see [`runtime/`](../runtime)); `ROUTER_URL` says where it listens.
+
 ## Try it (KAN-90)
 
 On the mock sessions:
@@ -145,4 +157,4 @@ Four fake sessions with mistake-then-fix pairs and one secret-tagged event live 
 python -m sessions.mock                        # one line per session
 ```
 
-`tests/test_mock_events.py` checks the sessions and the answer key. `tests/test_session_tools.py` holds the acceptance tests for `search_events`, `how_did_i_fix`, `get_file_history` and `generate_runbook`. The `generate_runbook` tests are marked as expected failures until KAN-92 builds it; remove the mark when it lands.
+`tests/test_mock_events.py` checks the sessions and the answer key. `tests/test_session_tools.py` holds the acceptance tests for `search_events`, `how_did_i_fix`, `get_file_history` and `generate_runbook`. `tests/test_integration.py` runs every tool together over MCP, including a real server process, and checks that nothing secret-tagged comes back from any of them.

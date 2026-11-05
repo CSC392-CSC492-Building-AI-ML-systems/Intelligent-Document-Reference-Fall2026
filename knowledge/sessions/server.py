@@ -1,4 +1,4 @@
-"""MCP server for past terminal sessions (KAN-18): search_events, how_did_i_fix and get_file_history.
+"""MCP server for past terminal sessions (KAN-18): search_events, how_did_i_fix, get_file_history and generate_runbook.
 
     python -m sessions.server --sessions runs/        # stdio, for Claude Code or Claude Desktop
     python -m sessions.server --sessions runs/ --http # streamable HTTP on 127.0.0.1:8767/mcp
@@ -18,10 +18,11 @@ from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel
 
+from llm import router_complete
 from search.records import SourceHit
 
 from .adapter import load_events
-from .tools import Fix, SessionTools
+from .tools import Fix, Runbook, SessionTools
 
 INSTRUCTIONS = (
     "Searches the user's past terminal sessions. Each result has a session and timestamp; cite them when you use it. "
@@ -71,6 +72,14 @@ def register_tools(server: MCPServer, tools: SessionTools, lock: threading.Lock)
                          diff=h.excerpt if not h.excerpt.startswith("edit ") else None,
                          why=h.metadata.get("notes", {}).get("summary"))
                 for h in hits]
+
+    @server.tool(annotations=READ_ONLY)
+    def generate_runbook(goal: str) -> Optional[Runbook]:
+        """Numbered steps for a goal or subgoal, from its most recent session, with the events they came from. Mistakes
+        and secret-tagged events are dropped. The local model writes the steps; if it isn't available they are the
+        recorded commands, and written_by says "events". Returns null if no recorded goal matches."""
+        # No lock: this reads events already in memory, and a model can take minutes.
+        return tools.generate_runbook(goal, complete=router_complete("generate_artifact"))
 
 
 def build_server(tools: SessionTools) -> MCPServer:
