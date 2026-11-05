@@ -70,3 +70,34 @@ def test_cli():
                        cwd=REPO, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     assert "1. Modified `/etc/nginx/sites-available/default`" in r.stdout and "[mock-nginx-port#f10]" in r.stdout
+
+
+
+def _run_of(sid, cmds):
+    """A synthetic successful run: one command event per string, all annotated as successes."""
+    header = {"type": "session", "id": sid}
+    events = []
+    for k, c in enumerate(cmds, 1):
+        events.append({"type": "command", "id": f"c{k}", "t": float(k), "t_end": k + 0.5, "command": c, "cwd": "/w",
+                       "exit_code": 0, "output": ""})
+        events.append({"type": "annotation", "id": f"a{k}", "target": f"c{k}", "goal": "Build and test",
+                       "tool": c.split()[0], "result": "success", "mistake": "none", "summary": f"Ran {c}."})
+    return make_run(header, events)
+
+
+def test_majority_step_missing_from_the_reference_is_kept():
+    """F25: 2 of 3 runs install requirements between mkdir and pytest; the shortest run doesn't."""
+    runs = [_run_of("r1", ["mkdir -p build", "python -m pytest"]),
+            _run_of("r2", ["mkdir -p build", "pip install -r requirements.txt", "python -m pytest"]),
+            _run_of("r3", ["mkdir -p build", "pip install -r requirements.txt", "python -m pytest"])]
+    proc = canonical_procedure(runs)
+    assert [p["command"] for p in proc] == ["mkdir -p build", "pip install -r requirements.txt", "python -m pytest"]
+    assert next(p for p in proc if p["command"].startswith("pip"))["support"] == round(2 / 3, 2)
+    assert canonical_procedure(list(reversed(runs))) == proc  # order of the input doesn't matter
+
+
+def test_minority_step_is_dropped():
+    runs = [_run_of("r1", ["mkdir -p build", "python -m pytest"]),
+            _run_of("r2", ["mkdir -p build", "python -m pytest"]),
+            _run_of("r3", ["mkdir -p build", "make lint", "python -m pytest"])]
+    assert [p["command"] for p in canonical_procedure(runs)] == ["mkdir -p build", "python -m pytest"]

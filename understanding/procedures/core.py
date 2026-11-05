@@ -142,26 +142,40 @@ def _good(s: Step) -> bool:
 def canonical_procedure(runs: Sequence[Run], min_support: float = 0.5) -> list[dict]:
     """Merge runs of the same task into one clean procedure.
 
-    The reference is the run with the fewest failures. Every step that is
-    good (no failure/mistake, not just looking around) and appears in at
-    least ``min_support`` of the runs is kept, in reference order, with
-    evidence from every run where it appears. Steps that only some runs
-    needed are kept with their support so a reader can see they're optional.
+    Runs are merged one by one into a growing sequence of slots, starting
+    from the run with the fewest failures (ties: fewer steps, then session id).
+    Each run is aligned against all slots so far: matched steps add support
+    and evidence to their slot, and steps no earlier run had become new slots
+    at their aligned position. So a step present in a majority of runs is kept
+    even when the reference run skipped it. Every slot that is good (no
+    failure/mistake, not just looking around) and appears in at least
+    ``min_support`` of the runs is kept, in merged order; steps only some runs
+    needed carry their support so a reader can see they're optional.
     """
     if not runs:
         return []
-    ref = min(runs, key=lambda r: (sum(s.failed for s in r.steps), len(r.steps)))
-    slots: list[dict] = [{"step": s, "evidence": [s.eid], "runs": {ref.session}} for s in ref.steps]
-    for run in runs:
-        if run is ref:
-            continue
+    ordered = sorted(runs, key=lambda r: (sum(s.failed for s in r.steps), len(r.steps), r.session))
+    ref = ordered[0]
+    slots: list[dict] = [{"step": s, "vector": v, "evidence": [s.eid], "runs": {ref.session}}
+                         for s, v in zip(ref.steps, ref.vectors)]
+    for run in ordered[1:]:
         # failed steps never join a procedure: drop them so the fix aligns, not the mistake
         keep = [k for k, s in enumerate(run.steps) if _good(s)]
         run = Run(run.session, [run.steps[k] for k in keep], [run.vectors[k] for k in keep])
-        for i, j, _ in align(ref, run):
+        merged = Run("slots", [sl["step"] for sl in slots], [sl["vector"] for sl in slots])
+        new_slots: list[dict] = []
+        for i, j, _ in align(merged, run):
             if i is not None and j is not None:
                 slots[i]["evidence"].append(run.steps[j].eid)
                 slots[i]["runs"].add(run.session)
+                new_slots.append(slots[i])
+            elif i is not None:
+                new_slots.append(slots[i])
+            else:
+                st = run.steps[j]
+                new_slots.append({"step": st, "vector": run.vectors[j], "evidence": [st.eid], "runs": {run.session},
+                                  "from": run})
+        slots = new_slots
     out = []
     for n, slot in enumerate(slots):
         s: Step = slot["step"]
@@ -169,7 +183,7 @@ def canonical_procedure(runs: Sequence[Run], min_support: float = 0.5) -> list[d
         if not _good(s) or support < min_support:
             continue
         item = {"n": len(out) + 1, "action": s.label(), "support": round(support, 2), "evidence": slot["evidence"]}
-        item["cwd"] = s.ev.get("cwd") if s.kind == "command" else _cwd_of_edit(s, ref)
+        item["cwd"] = s.ev.get("cwd") if s.kind == "command" else _cwd_of_edit(s, slot.get("from", ref))
         if s.kind == "command":
             item["command"] = s.ev["command"]
         else:

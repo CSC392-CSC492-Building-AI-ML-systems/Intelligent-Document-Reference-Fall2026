@@ -38,13 +38,14 @@ def test_t2_no_future_leakage():
         tgt = r["input"]["target"]["id"]
         assert all(pos[c["id"]] < pos[tgt] for c in r["input"]["context"])
         later = steps[pos[tgt] + 1 :]
-        blob = json.dumps(r["input"])
+        leaves = _strings(r["input"])  # decoded strings: multi-line values compare as they are (F39)
+        earlier = _strings(steps[: pos[tgt] + 1])
         for e in later:
-            # text unique to a later event must not appear in the input
-            for key in ("output", "diff"):
+            # text unique to a later event must not appear anywhere in the input, even inside another field
+            for key in ("output", "diff", "command", "path"):
                 val = e.get(key)
-                if val and len(val) > 30 and all(val not in json.dumps(s) for s in steps[: pos[tgt] + 1]):
-                    assert val not in blob
+                if val and len(val) > 12 and not any(val in s for s in earlier):
+                    assert not any(val in s for s in leaves), (sid, tgt, key)
 
 
 def test_t3_corrections():
@@ -125,3 +126,45 @@ def test_validate_record_catches_problems():
     assert "missing 'input'" in validate_record({"schema": "trainrec-v1", "kind": "sft", "task": "a", "id": "x", "provenance": {}})
     base = next(r for _, _, r in all_records() if r["kind"] == "preference")
     assert "chosen == rejected" in validate_record({**base, "rejected": base["chosen"]})
+
+
+
+def _strings(obj) -> list[str]:
+    if isinstance(obj, str):
+        return [obj]
+    if isinstance(obj, dict):
+        return [s for v in obj.values() for s in _strings(v)]
+    if isinstance(obj, list):
+        return [s for v in obj for s in _strings(v)]
+    return []
+
+
+def test_t2_catches_injected_multiline_future_text(monkeypatch):
+    """Negative control for F39: if the exporter leaked a later multi-line output, T2's check must see it."""
+    import artifacts.trainrec.core as core
+
+    real = core._input
+
+    def leaky(header, steps, order, ann_by_target, target, n_context):
+        inp = real(header, steps, order, ann_by_target, target, n_context)
+        later = steps[order[target["id"]] + 1 :]
+        if later and later[-1].get("output"):
+            inp["target"] = {**inp["target"], "output": (inp["target"].get("output") or "") + "\n" + later[-1]["output"]}
+        return inp
+
+    monkeypatch.setattr(core, "_input", leaky)
+    with pytest.raises(AssertionError):
+        test_t2_no_future_leakage()
+
+
+def test_context_follows_time_not_file_order():
+    """F23: an event listed first but recorded later is never context for an earlier one."""
+    h, evs = SESSIONS["mock-python-venv"]
+    cmds = [e for e in evs if e["type"] == "command"]
+    shuffled = list(reversed(cmds)) + [e for e in evs if e["type"] != "command"]
+    recs = export_sft(h, shuffled)
+    t_of = {e["id"]: e["t"] for e in cmds}
+    for r in recs:
+        tgt = r["input"]["target"]["id"]
+        assert all(t_of[c["id"]] < t_of[tgt] for c in r["input"]["context"])
+    assert [r["output"] for r in recs] == [r["output"] for r in export_sft(h, evs)]

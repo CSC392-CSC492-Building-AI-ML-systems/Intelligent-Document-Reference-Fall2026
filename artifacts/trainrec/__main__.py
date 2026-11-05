@@ -30,13 +30,19 @@ def main(argv: list[str] | None = None) -> int:
     ds.add_argument("--dev", type=float, default=0.1)
     ds.add_argument("--test", type=float, default=0.1)
     ds.add_argument("--salt", default="v1", help="change only to reshuffle every split on purpose")
+    ds.add_argument("--tasks", type=Path, help='curated task ids: JSON {"session id": "task id"}')
     a = p.parse_args(argv)
 
     if a.cmd == "dataset":
-        from .dataset import build
+        try:
+            from .dataset import build
+        except ImportError:
+            print("the dataset builder (artifacts/trainrec/dataset.py, KAN-83) is not installed", file=sys.stderr)
+            return 2
 
-        m = build(a.sessions.glob("*.events.jsonl"), a.output, a.dev, a.test, a.salt)
-        print(json.dumps({k: m[k] for k in ("splits", "skipped", "duplicates_dropped")}), file=sys.stderr)
+        tasks = json.loads(a.tasks.read_text(encoding="utf-8")) if a.tasks else None
+        m = build(a.sessions.glob("*.events.jsonl"), a.output, a.dev, a.test, a.salt, tasks=tasks)
+        print(json.dumps({k: m[k] for k in ("splits", "skipped", "duplicates_dropped", "conflicts")}), file=sys.stderr)
         return 0
 
     records, skipped = [], []
