@@ -11,7 +11,13 @@ scrubbed immediately with the session's map and:
   are appended to the same file.
 
 At ``stop`` the whole session is written again (``session.events.jsonl`` and
-``session.cast``) with the same map, so placeholders match the live stream.
+``session.cast``) with the same map, so placeholders match the live stream,
+and every annotation, correction and explanation in the live file (from the
+annotator, a reviewer or the interviewer) is carried into the final file.
+
+The cast is re-scrubbed **from the start** each time, never batch by batch: a
+secret whose characters arrive across two hook calls is still seen whole, so
+the part that arrives later is removed, not streamed raw.
 
 Protocol: the hooks connect to 127.0.0.1:<port> and send one JSON line
 ``{"token": ..., "op": "pre"|"post"|"stop"|"ping", ...}``; the reply is one
@@ -30,12 +36,16 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from contracts import SCHEMA_VERSION
+from contracts import SCHEMA_VERSION, loads_session
 from capture.fileedit.snapshot import scrub_edits
-from capture.scrubbing import REDACTION_VERSION, Recording, Scrubber, read_cast, scrub_recording
+from capture.scrubbing import REDACTION_VERSION, Recording, Scrubber, scrub_recording
+from capture.scrubbing.core import PLACEHOLDER
 
-from .session import SPOOL, Session
+from .session import SPOOL, Session, read_cast_lenient
 from .text import absolute_times, output_between
+
+# Events other tools append to the live file while the capture runs; kept at stop.
+CARRIED = ("annotation", "correction", "explanation")
 
 DAEMON_FILE = "daemon.json"
 LIVE_FILE = "live.events.jsonl"
@@ -67,24 +77,44 @@ class CaptureDaemon:
     # -- cast tailing -------------------------------------------------------------
 
     def _tail_cast(self) -> None:
-        """Scrub cast events recorded since the last call (same map) and keep them."""
+        """Re-scrub the whole cast so far (same map) and keep the scrubbed events.
+
+        Scrubbing only the new part would lose the context of a secret that
+        started in the previous part; the rescan costs a little time, never a leak."""
         raw = self.session.raw_cast_path
         if not raw.exists():
             return
         try:
-            rec = read_cast(raw.read_text(encoding="utf-8"))
+            rec, _ = read_cast_lenient(raw.read_text(encoding="utf-8", errors="replace"))
         except (ValueError, OSError):
-            return  # asciinema mid-write; try again next time
+            return  # no header yet: asciinema is starting
         events = absolute_times(rec.header, rec.events)
-        new = [e for e in events if e[0] > self.cast_seen_t]
-        if not new:
+        if not events:
             return
-        clean, _ = scrub_recording(Recording({**rec.header, "version": 2}, new),
+        clean, _ = scrub_recording(Recording({**rec.header, "version": 2}, events),
                                    extra_terms=self.session.state["extra_terms"], mapping=self.scrubber.map)
-        self.cast_events += clean.events
-        self.cast_seen_t = new[-1][0]
+        self.cast_events = clean.events
+        self.cast_seen_t = events[-1][0]
         ts = rec.header.get("timestamp")
         self.offset = self.session.state["started_epoch"] - ts if isinstance(ts, (int, float)) else 0.0
+
+    def _live_extras(self) -> list[dict]:
+        """Annotations, corrections and explanations in the live file (any writer)."""
+        try:
+            _, events = loads_session(self.live_path.read_text(encoding="utf-8"), strict=False)
+        except (OSError, ValueError):
+            return []
+        return [e for e in events if e.get("type") in CARRIED]
+
+    def _reserve_external_placeholders(self) -> None:
+        """A reviewer's scrubbed correction may already use <TOKEN_3>: never give that number to another value."""
+        counts: dict[str, int] = {}
+        for e in self._live_extras():
+            for v in e.values():
+                for m in PLACEHOLDER.finditer(v if isinstance(v, str) else ""):
+                    kind, n = m.group()[1:-1].rsplit("_", 1)
+                    counts[kind] = max(counts.get(kind, 0), int(n))
+        self.scrubber.map.reserve(counts)
 
     # -- streaming --------------------------------------------------------------------
 
@@ -93,6 +123,7 @@ class CaptureDaemon:
         self.emitted = len(self.session.state["events"])
         if not raw:
             return []
+        self._reserve_external_placeholders()
         self._tail_cast()
         offset = getattr(self, "offset", 0.0)
         out = []
@@ -114,10 +145,15 @@ class CaptureDaemon:
             for ev in out:
                 anns += self.annotator.feed(ev)
             anns += self.annotator.flush()
-        with self.live_path.open("a", encoding="utf-8") as fh:
-            for ev in out + anns:
-                fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
+        self._append(out + anns)
         return out + anns
+
+    def _append(self, events: list[dict]) -> None:
+        if not events:
+            return
+        with self.live_path.open("a", encoding="utf-8") as fh:
+            for ev in events:
+                fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
 
     # -- operations ---------------------------------------------------------------------
 
@@ -137,7 +173,10 @@ class CaptureDaemon:
                 return {"ok": True, "streamed": len(self._emit_new())}
             if op == "stop":
                 self._emit_new()
-                out = self.session.stop(t=msg.get("t"), scrubber=self.scrubber)
+                if self.annotator is not None:
+                    self._append(self.annotator.flush())
+                self._reserve_external_placeholders()
+                out = self.session.stop(t=msg.get("t"), scrubber=self.scrubber, carry=self._live_extras())
                 self.stopped = out
                 return {"ok": True, "events": str(out), "replaced": self.scrubber.map.counts()}
         return {"ok": False, "error": "unknown op"}

@@ -1,16 +1,22 @@
 """Live capture session (KAN-26) with scrubbing at stop time (KAN-35).
 
 The shell hooks call ``preexec`` before each command and ``precmd`` after
-it. Each hook is a separate short-lived process, so state lives in a
-private spool directory (``<dir>/.spool``, mode 0700) between calls. The
-spool holds raw, unscrubbed data (commands, file snapshots, the raw .cast),
-so:
+it. By default a capture daemon (capture/live/daemon.py, KAN-27) holds this
+state **in memory** (``memory=True``), so nothing raw is written between
+hooks except asciinema's own raw.cast. Without the daemon (``start --spool``,
+or before KAN-27 is installed) each hook is a separate short-lived process
+and state lives in a private spool directory (``<dir>/.spool``, mode 0700).
+That spool holds raw, unscrubbed data (commands, file snapshots, the raw
+.cast), so:
 
 * it is never read by anything except ``stop``;
 * ``stop`` scrubs everything with **one** placeholder map (cast, commands,
   outputs, diffs agree on ``<HOST_1>``), writes the scrubbed files, and
   deletes the spool;
-* nothing outside the spool is written before scrubbing.
+* nothing outside the spool is written before scrubbing;
+* if ``stop`` cannot finish (a crash left a damaged cast), it still reads
+  every complete record; if raw files cannot be deleted it says so and
+  exits non-zero instead of pretending; ``purge`` deletes them.
 
 Files written by ``stop``:  ``session.events.jsonl`` (schema v1) and, when a
 .cast was recorded, ``session.cast`` (scrubbed).
@@ -31,7 +37,7 @@ from typing import Any, Sequence
 from contracts import SCHEMA_VERSION, dumps_session
 from capture.fileedit import Snapshot, targets_for_command
 from capture.fileedit.snapshot import scrub_edits
-from capture.scrubbing import Scrubber, read_cast, scrub_recording, write_cast
+from capture.scrubbing import Recording, Scrubber, read_cast, scrub_recording, write_cast
 
 from .text import output_between, parse_resize, term_size
 
@@ -41,6 +47,34 @@ STATE = "state.json"
 RAW_CAST = "raw.cast"
 EVENTS_FILE = "session.events.jsonl"
 CAST_FILE = "session.cast"
+
+
+class RawDataLeft(RuntimeError):
+    """Raw capture files could not be deleted. The message names the paths, never contents."""
+
+
+def read_cast_lenient(text: str) -> tuple[Recording, int]:
+    """Every complete record of a cast; a line cut off by a crash or a broken
+    writer is skipped and counted. Raises only when there is no header."""
+    try:
+        return read_cast(text), 0
+    except (ValueError, json.JSONDecodeError):
+        pass
+    from .importer import load_cast_tolerant  # imported here: importer needs this module's siblings
+
+    header, events, skipped = load_cast_tolerant(text)
+    # load_cast_tolerant returns absolute times; mark the header so callers don't convert twice
+    return Recording({**header, "version": 2}, events), skipped
+
+
+def remove_raw(spool: Path) -> None:
+    """Delete the spool; raise RawDataLeft if anything raw is still there."""
+    errors: list[str] = []
+    shutil.rmtree(spool, onerror=lambda fn, path, exc: errors.append(path))
+    if spool.exists():
+        left = sorted(str(p) for p in spool.rglob("*")) or [str(spool)]
+        raise RawDataLeft(f"could not delete raw capture data: {', '.join(left[:5])}; "
+                          f"delete it by hand or run `python -m capture.live purge --dir {spool.parent}`")
 
 
 def _private_dir(p: Path) -> None:
@@ -209,7 +243,12 @@ class Session:
 
     # -- stop: scrub everything, write, delete the spool ------------------------
 
-    def stop(self, cast_path: str | os.PathLike | None = None, t: float | None = None, scrubber: Scrubber | None = None) -> Path:
+    def stop(self, cast_path: str | os.PathLike | None = None, t: float | None = None, scrubber: Scrubber | None = None,
+             carry: Sequence[dict] = ()) -> Path:
+        """Scrub everything, write the session, delete the spool.
+
+        ``carry``: annotation / correction / explanation events already
+        written (scrubbed) to the live file; kept when their target exists."""
         now = self._now(t)
         for s in self.state["suspended"]:
             self._finish_edits(s["pending"], now)
@@ -229,11 +268,13 @@ class Session:
         events = [dict(e) for e in self.state["events"]]
         start_term = None
 
+        skipped = 0
         if cast is not None:
-            rec = read_cast(cast.read_text(encoding="utf-8"))
+            rec, skipped = read_cast_lenient(cast.read_text(encoding="utf-8", errors="replace"))
             from .text import absolute_times
 
-            rec.events = absolute_times(rec.header, rec.events)
+            if not skipped:  # the lenient path already returns absolute times
+                rec.events = absolute_times(rec.header, rec.events)
             version = rec.header.get("version", 2)
             rec.header = {**rec.header, "version": 2}
             clean, scrubber = scrub_recording(
@@ -278,6 +319,15 @@ class Session:
         edit_by_id = {e["id"]: e for e in edits}
         events = [edit_by_id.get(e["id"], e) if e["type"] == "file_edit" else e for e in events]
         events.sort(key=lambda e: (e["t"], {"resize": 0, "command": 1, "file_edit": 2}.get(e["type"], 3)))
+        ids = {e["id"] for e in events}
+        for e in carry:  # annotations first, then what refers to them
+            if e.get("type") in ("annotation", "explanation") and e.get("target") in ids and e.get("id") not in ids:
+                events.append(e)
+                ids.add(e["id"])
+        for e in carry:
+            if e.get("type") == "correction" and e.get("target") in ids and e.get("id") not in ids:
+                events.append(e)
+                ids.add(e["id"])
 
         header = {
             "type": "session",
@@ -290,9 +340,13 @@ class Session:
             "provenance": prov,
             "redaction": {"version": _version(), "replaced": scrubber.map.counts()},
         }
+        if skipped:
+            header["capture"] = {"cast_lines_skipped": skipped}
         out = self.dir / EVENTS_FILE
-        out.write_text(dumps_session(header, events), encoding="utf-8")
-        shutil.rmtree(self.spool, ignore_errors=True)
+        tmp = out.with_suffix(".tmp")
+        tmp.write_text(dumps_session(header, events), encoding="utf-8")
+        os.replace(tmp, out)  # atomic: a reader never sees half a session
+        remove_raw(self.spool)
         return out
 
 

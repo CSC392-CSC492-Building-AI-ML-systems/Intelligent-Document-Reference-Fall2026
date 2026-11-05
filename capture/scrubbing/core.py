@@ -80,9 +80,34 @@ def _to_raw(f: Finding, index: list[int]) -> Finding:
     return Finding(index[f.start], index[f.end - 1] + 1, f.kind, f.value, f.priority)
 
 
+def _drop_contained(findings: list[Finding]) -> list[Finding]:
+    """Drop a finding that lies strictly inside a longer secret finding.
+
+    A value learned earlier can be a prefix of the real secret (a token whose
+    first characters were scrubbed before the rest arrived). Spreading that
+    prefix must not win over the full secret, or the rest would stay raw."""
+    secrets = sorted((f for f in findings if f.kind in SECRET_KINDS), key=lambda f: (f.start, -f.end))
+    if not secrets:
+        return findings
+    covers: list[tuple[int, int]] = []
+    for f in secrets:
+        if not covers or f.end > covers[-1][1]:
+            covers.append((f.start, f.end))
+    starts = [a for a, _ in covers]
+
+    def inside(f: Finding) -> bool:
+        i = bisect_right(starts, f.start) - 1
+        if i < 0:
+            return False
+        a, b = covers[i]
+        return a <= f.start and f.end <= b and (f.end - f.start) < (b - a)
+
+    return [f for f in findings if not inside(f)]
+
+
 def _resolve(findings: Iterable[Finding]) -> list[Finding]:
     """Keep the best non-overlapping findings: lowest priority number, then longest."""
-    ranked = sorted(findings, key=lambda f: (f.priority, -(f.end - f.start), f.start))
+    ranked = sorted(_drop_contained(list(findings)), key=lambda f: (f.priority, -(f.end - f.start), f.start))
     starts: list[int] = []
     kept: dict[int, Finding] = {}
     for f in ranked:

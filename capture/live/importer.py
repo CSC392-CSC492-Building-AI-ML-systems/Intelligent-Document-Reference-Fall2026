@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from typing import Any, Sequence
 
@@ -41,6 +42,30 @@ def _match_prompt(line: str, custom: re.Pattern | None) -> re.Match | None:
     return None
 
 
+MAX_EVENT_TIME = 30 * 24 * 3600.0  # a month: anything later is a broken recorder, not a session
+
+
+def started_iso(header: dict) -> str | None:
+    """The header timestamp as ISO 8601, or None when it is missing or out of range."""
+    import datetime as _dt
+
+    ts = header.get("timestamp")
+    if not isinstance(ts, (int, float)) or isinstance(ts, bool) or not math.isfinite(ts) or not 0 < ts < 4_102_444_800:
+        return None
+    try:
+        return _dt.datetime.fromtimestamp(ts, _dt.timezone.utc).isoformat()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def enter_times(events: Sequence[Sequence[Any]]) -> list[float] | None:
+    """Times the user pressed Enter, from the input stream; None when input was not recorded."""
+    inputs = [ev for ev in events if len(ev) >= 3 and ev[1] == "i" and isinstance(ev[2], str)]
+    if not inputs:
+        return None
+    return [float(ev[0]) for ev in inputs if "\r" in ev[2] or "\n" in ev[2]]
+
+
 def load_cast_tolerant(text: str) -> tuple[dict, list[list[Any]], int]:
     """(header, absolute-time events, skipped line count). Raises only if no header."""
     header: dict | None = None
@@ -66,7 +91,10 @@ def load_cast_tolerant(text: str) -> tuple[dict, list[list[Any]], int]:
             and len(obj) >= 3
             and isinstance(obj[0], (int, float))
             and not isinstance(obj[0], bool)
+            and math.isfinite(obj[0])
+            and 0 <= obj[0] <= MAX_EVENT_TIME
             and isinstance(obj[1], str)
+            and isinstance(obj[2], str)  # [1.0, "o", 17] would be copied into the clean cast unscrubbed
         )
         if ok:
             events.append(obj)
@@ -93,6 +121,7 @@ def segment(
 ) -> list[dict[str, Any]]:
     """Recover command and resize events from (already scrubbed) output."""
     custom = re.compile(prompt_regex) if prompt_regex else None
+    enters = enter_times(events)
     text, times = render(events)
     end_time = float(events[-1][0]) if events else 0.0
 
@@ -123,6 +152,25 @@ def segment(
         if m:
             found.append((pos, pos + len(line), m, line))
         pos += len(line) + 1
+
+    if enters is not None:
+        # With the input stream recorded, a prompt-looking line is a command only if the
+        # user pressed Enter on it. `$ pip install demo` printed by `cat README.md` is
+        # output: nobody typed it, so it stays in the cat's output.
+        kept, k_enter, last = [], 0, -1.0
+        for item in found:
+            start, nl, m, line = item
+            if not line[m.end("p") :].strip():
+                kept.append(item)  # an empty prompt still ends the previous output
+                continue
+            t_line = times[nl] if nl < len(times) else (times[-1] if times else 0.0)
+            while k_enter < len(enters) and enters[k_enter] <= last:
+                k_enter += 1
+            if k_enter < len(enters) and enters[k_enter] <= t_line + 0.5:
+                kept.append(item)
+                last = enters[k_enter]
+                k_enter += 1
+        found = kept
 
     n_cmd = 0
     for k, (start, nl, m, line) in enumerate(found):
@@ -202,10 +250,9 @@ def import_cast(
         "provenance": rec.header.get("provenance", {}),
         "redaction": rec.header["redaction"],
     }
-    if isinstance(header.get("timestamp"), (int, float)):
-        import datetime as _dt
-
-        sess["started"] = _dt.datetime.fromtimestamp(header["timestamp"], _dt.timezone.utc).isoformat()
+    sess["started"] = started_iso(header)
+    if enter_times(rec.events) is None:
+        sess.setdefault("import", {})["commands"] = "from prompts on screen (no input recorded)"
     if skipped:
-        sess["import"] = {"skipped_lines": skipped}
+        sess.setdefault("import", {})["skipped_lines"] = skipped
     return sess, evs, cast_text, scrubber

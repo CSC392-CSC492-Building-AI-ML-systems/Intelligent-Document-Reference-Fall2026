@@ -127,3 +127,97 @@ def test_cli_daemon_with_real_bash_hooks(tmp_path):
     assert r.returncode == 0, r.stderr
     assert not running(d) and (d / "session.events.jsonl").exists()
     assert SECRET not in (d / "session.events.jsonl").read_text()
+
+
+# -- audit regressions (F07, F08, F16, F20) --------------------------------------------
+
+
+def _write_cast(path: Path, events, header=None):
+    import json
+
+    lines = [json.dumps(header or {"version": 2, "width": 80, "height": 24, "timestamp": 1000})]
+    lines += [json.dumps(e) for e in events]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_secret_split_across_hook_calls_is_never_streamed_raw(daemon):
+    """F08: the cast is re-scrubbed whole, so the tail of a split token is removed, not streamed."""
+    d, work = daemon
+    tail = "hijklmnopqrstuvw"
+    raw = d / ".spool" / "raw.cast"
+    _write_cast(raw, [[0.5, "o", "$ cat creds\r\n"], [0.6, "o", "token: abcdefg"]])
+    send(d, {"op": "pre", "cmd": "cat creds", "cwd": str(work), "t": 0.5})
+    send(d, {"op": "post", "exit": 0, "t": 0.7})
+    _write_cast(raw, [[0.5, "o", "$ cat creds\r\n"], [0.6, "o", "token: abcdefg"], [0.8, "o", tail + "\r\n$ "],
+                      [1.0, "o", "$ ls\r\nok\r\n"]])
+    send(d, {"op": "pre", "cmd": "ls", "cwd": str(work), "t": 0.75})
+    send(d, {"op": "post", "exit": 0, "t": 1.2})
+    live = (d / "live.events.jsonl").read_text(encoding="utf-8")
+    for i in range(len(tail) - 7):
+        assert tail[i:i + 8] not in live
+    reply = send(d, {"op": "stop"})
+    assert "abcdefg" not in Path(reply["events"]).read_text(encoding="utf-8")
+    assert tail not in Path(reply["events"]).read_text(encoding="utf-8")
+
+
+def test_stop_keeps_live_annotations_corrections_and_explanations(daemon):
+    """F20: the final session is the authoritative history: nothing reviewed is lost at stop."""
+    import json
+
+    from understanding.review.core import make_corrections
+
+    d, work = daemon
+    send(d, {"op": "pre", "cmd": "make test", "cwd": str(work), "t": 1.0})
+    send(d, {"op": "post", "exit": 2, "t": 2.0})
+    live = d / "live.events.jsonl"
+    _, evs = _live(d)
+    ann = next(e for e in evs if e["type"] == "annotation")
+    make_corrections(live, ann["id"], {"summary": "Tests failed: the fixture DB was not running."}, "rev-1")
+    with live.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"type": "explanation", "id": "q1", "target": ann["target"], "question": "why?",
+                             "answer": "forgot to start the DB", "source": "typed", "author": "me"}) + "\n")
+    reply = send(d, {"op": "stop"})
+    h, final = loads_session(Path(reply["events"]).read_text(encoding="utf-8"))
+    assert validate_session(h, final) == []
+    types = [e["type"] for e in final]
+    assert types.count("annotation") >= 1 and "correction" in types and "explanation" in types
+    from contracts.events import apply_corrections
+
+    fixed = next(e for e in apply_corrections(final) if e.get("id") == ann["id"])
+    assert "fixture DB" in fixed["summary"]
+
+
+@pytest.mark.parametrize("memory", [False, True])
+def test_stop_survives_a_cast_cut_off_by_a_crash(tmp_path, memory):
+    """F16: a half-written last line doesn't block stop, and the raw files are deleted."""
+    s = Session.start(tmp_path / "s", source="t", consent="synthetic", license="none", now=1000.0, memory=memory)
+    s.preexec("export GITHUB_TOKEN=" + SECRET, str(tmp_path), t=0.5)
+    s.precmd(0, t=1.0)
+    raw = s.raw_cast_path
+    raw.write_text('{"version": 2, "width": 80, "height": 24}\n[0.5, "o", "ok\\r\\n"]\n[0.9, "o", "incomple', encoding="utf-8")
+    out = s.stop()
+    assert not (tmp_path / "s" / ".spool").exists()
+    text = out.read_text(encoding="utf-8")
+    assert SECRET not in text
+    h, evs = loads_session(text)
+    assert validate_session(h, evs) == [] and h["capture"]["cast_lines_skipped"] == 1
+
+
+def test_purge_deletes_raw_data(tmp_path):
+    env = {**os.environ, "PYTHONPATH": str(REPO)}
+    s = Session.start(tmp_path / "s", source="t", consent="synthetic", license="none")
+    s.preexec("export GITHUB_TOKEN=" + SECRET, str(tmp_path))
+    r = subprocess.run([sys.executable, "-m", "capture.live", "purge", "--dir", str(s.dir)], capture_output=True,
+                       text=True, env=env, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert not (s.dir / ".spool").exists()
+
+
+def test_start_uses_the_in_memory_daemon_by_default():
+    """F07: the default capture keeps nothing raw on disk between hooks."""
+    import argparse
+
+    from capture.live.__main__ import _use_daemon
+
+    assert _use_daemon(argparse.Namespace(spool=False, daemon=False)) is True
+    assert _use_daemon(argparse.Namespace(spool=True, daemon=False)) is False

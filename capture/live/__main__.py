@@ -1,8 +1,13 @@
-"""python -m capture.live <start|hook|stop|record|import|validate> ...
+"""python -m capture.live <start|hook|stop|record|import|validate|purge> ...
 
   eval "$(python -m capture.live start --dir runs/s1 --source laptop --consent recorded-by-owner --license CC-BY-SA-4.0)"
   ... work in this shell ...
   python -m capture.live stop --dir runs/s1
+
+``start`` uses the in-memory capture daemon when it is installed (KAN-27), so
+nothing raw is written between hooks. ``--spool`` (or no daemon) keeps raw
+state in <dir>/.spool (mode 0700) until ``stop`` scrubs it; ``purge`` deletes
+raw capture data if a capture can't be stopped.
 
   python -m capture.live record --dir runs/s1 --source ... --consent ... --license ...   # asciinema + hooks, then stop
   python -m capture.live import old.cast -o old.events.jsonl --source ... --consent ... --license ... [--cast-out old.clean.cast]
@@ -47,6 +52,12 @@ def _terms(a: argparse.Namespace) -> list[str]:
     return list(dict.fromkeys(a.term + settings.load()["extra_terms"]))
 
 
+def daemon_available() -> bool:
+    import importlib.util
+
+    return importlib.util.find_spec("capture.live.daemon") is not None
+
+
 def _daemon_client():
     """(running, send) from the capture daemon (KAN-27), or a stub when it isn't installed."""
     try:
@@ -81,10 +92,22 @@ def _spawn_daemon(a: argparse.Namespace, shell: str, cols: int, rows: int) -> No
         raise SystemExit("capture daemon did not start")
 
 
+def _use_daemon(a: argparse.Namespace) -> bool:
+    if a.spool:
+        print("# capture: --spool keeps raw commands and file contents in .spool until stop", file=sys.stderr)
+        return False
+    if daemon_available():
+        return True
+    if a.daemon:
+        raise SystemExit("the capture daemon (capture/live/daemon.py, KAN-27) is not installed")
+    print("# capture: no capture daemon installed; raw state is kept in .spool (0700) until stop", file=sys.stderr)
+    return False
+
+
 def cmd_start(a: argparse.Namespace) -> int:
     shell = _shell_name(a.shell)
     cols, rows = shutil.get_terminal_size((0, 0))
-    if a.daemon:
+    if _use_daemon(a):
         _spawn_daemon(a, shell, cols, rows)
         sid = "(daemon)"
         raw_cast = Path(a.dir) / ".spool" / "raw.cast"
@@ -125,15 +148,22 @@ def cmd_hook(a: argparse.Namespace) -> int:
 
 
 def cmd_stop(a: argparse.Namespace) -> int:
+    from .session import RawDataLeft
+
     running, send = _daemon_client()
-    if running(a.dir):
-        reply = send(a.dir, {"op": "stop"}, timeout=120)
-        if not reply.get("ok"):
-            print(f"stop failed: {reply.get('error')}", file=sys.stderr)
-            return 1
-        out = Path(reply["events"])
-    else:
-        out = Session.load(a.dir).stop(cast_path=a.cast)
+    try:
+        if running(a.dir):
+            reply = send(a.dir, {"op": "stop"}, timeout=120)
+            if not reply.get("ok"):
+                print(f"stop failed: {reply.get('error')}; raw data is still in {Path(a.dir) / '.spool'} "
+                      f"(`python -m capture.live purge --dir {a.dir}` deletes it)", file=sys.stderr)
+                return 1
+            out = Path(reply["events"])
+        else:
+            out = Session.load(a.dir).stop(cast_path=a.cast)
+    except RawDataLeft as e:
+        print(f"stop: {e}", file=sys.stderr)
+        return 1
     header, events = loads_session(out.read_text(encoding="utf-8"))
     print(json.dumps({"events": str(out), "count": len(events), "replaced": header["redaction"]["replaced"]}))
     return 0
@@ -156,13 +186,44 @@ def cmd_daemon(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_purge(a: argparse.Namespace) -> int:
+    """Delete raw capture data (the spool) without writing a session."""
+    from .session import RawDataLeft, remove_raw
+
+    spool = Path(a.dir) / ".spool"
+    running, send = _daemon_client()
+    if running(a.dir):
+        print("a capture daemon is running here; `stop` it first", file=sys.stderr)
+        return 1
+    if not spool.exists():
+        print("nothing to purge")
+        return 0
+    try:
+        remove_raw(spool)
+    except RawDataLeft as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    print(f"deleted {spool}")
+    return 0
+
+
 def cmd_record(a: argparse.Namespace) -> int:
     asciinema = shutil.which("asciinema")
     if not asciinema:
         print("asciinema not found; use `start` + `stop` instead", file=sys.stderr)
         return 2
     shell = _shell_name(a.shell)
+    if _use_daemon(a):
+        cols, rows = shutil.get_terminal_size((0, 0))
+        a.annotate = None
+        _spawn_daemon(a, shell, cols, rows)
+        raw_cast = Path(a.dir) / ".spool" / "raw.cast"
+        return _record(a, asciinema, shell, raw_cast)
     s = Session.start(a.dir, source=a.source, consent=a.consent, license=a.license, extra_terms=_terms(a), shell=shell)
+    return _record(a, asciinema, shell, s.raw_cast_path)
+
+
+def _record(a: argparse.Namespace, asciinema: str, shell: str, raw_cast: Path) -> int:
     env = {
         **os.environ,
         "CAPTURE_DIR": str(Path(a.dir).resolve()),
@@ -175,11 +236,11 @@ def cmd_record(a: argparse.Namespace) -> int:
     else:
         child = f"bash --rcfile {shlex.quote(str(HOOKS / 'bashrc'))} -i"
     try:
-        subprocess.run([asciinema, "rec", "--stdin", "-q", "-c", child, str(s.raw_cast_path)], env=env, check=False)
+        subprocess.run([asciinema, "rec", "--stdin", "-q", "-c", child, str(raw_cast)], env=env, check=False)
     finally:
-        out = Session.load(a.dir).stop()
-    print(json.dumps({"events": str(out)}))
-    return 0
+        stop_args = argparse.Namespace(dir=a.dir, cast=None)
+        rc = cmd_stop(stop_args)
+    return rc
 
 
 def cmd_import(a: argparse.Namespace) -> int:
@@ -219,8 +280,9 @@ def main(argv: list[str] | None = None) -> int:
     st = sub.add_parser("start", help="start a capture; prints shell lines to eval")
     st.add_argument("--dir", required=True)
     st.add_argument("--shell", choices=["bash", "zsh"])
-    st.add_argument("--daemon", action="store_true", help="keep state in memory and stream scrubbed events live (KAN-27)")
-    st.add_argument("--annotate", choices=["rules"], help="with --daemon: annotate events as they stream")
+    st.add_argument("--daemon", action="store_true", help="require the in-memory capture daemon (the default when installed)")
+    st.add_argument("--spool", action="store_true", help="keep raw state in <dir>/.spool between hooks instead (no daemon)")
+    st.add_argument("--annotate", choices=["rules"], help="with the daemon: annotate events as they stream")
     _prov(st)
     st.set_defaults(fn=cmd_start)
 
@@ -252,6 +314,8 @@ def main(argv: list[str] | None = None) -> int:
     rc = sub.add_parser("record", help="run asciinema with the hooks, then stop")
     rc.add_argument("--dir", required=True)
     rc.add_argument("--shell", choices=["bash", "zsh"])
+    rc.add_argument("--daemon", action="store_true", help="require the in-memory capture daemon")
+    rc.add_argument("--spool", action="store_true", help="keep raw state in <dir>/.spool between hooks")
     _prov(rc)
     rc.set_defaults(fn=cmd_record)
 
@@ -262,6 +326,10 @@ def main(argv: list[str] | None = None) -> int:
     im.add_argument("--prompt", help="regex for an unusual shell prompt; must define a group named p")
     _prov(im)
     im.set_defaults(fn=cmd_import)
+
+    pg = sub.add_parser("purge", help="delete raw capture data (.spool) without writing a session")
+    pg.add_argument("--dir", required=True)
+    pg.set_defaults(fn=cmd_purge)
 
     va = sub.add_parser("validate", help="check session files against schema v1")
     va.add_argument("files", nargs="+")
