@@ -80,7 +80,7 @@ through the Group 4 benchmark. Here is what is still missing, in order:
 | 2 | Choose test sessions against the coverage floor in System Card 4.3: at least 4 sessions per user, and no task, host or operator over half. The draft `split_v2.json` (old repo, `tagging/data/`) breaks this rule, because 10 of its 14 sessions are one operator's FAI work | Group 2 | 3 |
 | 3 | Label until test has ≥12 sessions. A second labeller should label part of it independently, aiming for kappa ≥ 0.6 per field (KAN-105) | Group 2 | 4 |
 | 4 | Run Model 1 at prompt `642b542` on the new test split once, then `compare` into `results/kan40_v2.json` | Group 2 | 5 |
-| 5 | Rerun through the benchmark (KAN-62). If KAN-62 still doesn't exist, ask Jack whether `compare.py` counts as the check | Group 4 | 6 |
+| 5 | Rerun through the benchmark (KAN-62, in review as pyturtle/autodocs#23, `evals/bench/`). Its Model 1 pass rules are placeholders (KAN-64); set them from `pass_rule_v1.json` or have it call `compare()` | Group 4 | 6 |
 | 6 | Record the verdict on KAN-40. Close it only on **pass** | Group 2 | — |
 
 If steps 2–4 aren't finished by Nov 19, the honest status is "provisional +0.352 on 2 sessions; rule
@@ -99,7 +99,12 @@ report = compare(gold, model_preds, baseline_preds, load_rule())
 report["verdict"]   # "pass" | "fail" | "inconclusive" | "provisional"
 ```
 
-Records are matched on `(recording_id, idx)` until KAN-102 publishes `event_id`. A gold event with no
+The benchmark in `evals/bench/` (pyturtle/autodocs#23) already scores Model 1 tags, but its pass rules are
+placeholders (KAN-64) that a no-model baseline passes. For tags, use the margin and verdict in
+`data/pass_rule_v1.json` once it is agreed, so the benchmark and this check can't disagree.
+
+Records are matched on `(recording_id, idx)` until the event schema from KAN-102 (pyturtle/autodocs#14,
+in review) is agreed and gives each event an id. A gold event with no
 prediction counts as wrong. `tagging.baseline.rule_predictions(recording_ids)` produces the baseline from
 the event XML. The report's `per_event` rows hold only the three scored tags, so the report is safe to log.
 

@@ -74,6 +74,10 @@ interval says little, so the verdict is **provisional**. Model 1 got 9, 8 and 8 
   Decide at sign-off whether to add the correction or to amend the card.
 - **Slices.** System Card 4.3 says a pooled score is reported only beside a score for each of the three
   users. Sessions don't carry a user-slice field yet, so `compare.py` can't report slices.
-- **Benchmark.** KAN-62 (Group 4) doesn't exist yet. `compare()` is written so that it can call it.
+- **Benchmark.** KAN-62 (Group 4) is in review (pyturtle/autodocs#23, `evals/bench/`). Its Model 1 pass
+  rules are placeholders (KAN-64); they should take the agreed margin from `pass_rule_v1.json`, or call
+  `compare()`.
+- **Event schema.** KAN-102 (pyturtle/autodocs#14) proposes event schema v1, and its annotation fields
+  still need reconciling with AnnotationStandard v1.0. That needs Group 2's sign-off.
 - **Test set size.** 12–20 sessions and 100–200 events are needed, chosen against the coverage floor in
   System Card 4.3 before labelling starts.
