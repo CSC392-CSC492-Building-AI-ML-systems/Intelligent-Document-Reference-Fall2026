@@ -10,7 +10,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from search.index import words
-from sessions.mock import Event
+from sessions.events import Event
 from sessions.tools import Fix, SessionTools, describe, program
 
 MIN_CONFIDENCE = 0.6
@@ -44,7 +44,7 @@ def clean(text: str) -> str:
 def hint_line(reason: Optional[str], steps: list[str], citation: str, columns: int) -> str:
     """Fits the terminal: the steps give way first, then the citation."""
     columns = max(columns, 20) - 1  # a full-width line can wrap
-    head = f"autodocs: {clean(reason)}. " if reason else "autodocs: this failed before. "
+    head = f"autodocs: {clean(reason).rstrip('.')}. " if reason else "autodocs: this failed before. "
     head += "What worked: "
     tail = f"  [{clean(citation)}]"
     body = clean("; ".join(steps))

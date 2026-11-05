@@ -1,0 +1,2 @@
+{"type": "session", "schema": "events-v1", "id": "test-not-scrubbed", "origin": "live", "started": "2026-10-20T15:00:00+00:00", "provenance": {"source": "tests", "consent": "synthetic", "license": "CC0-1.0"}}
+{"type": "command", "id": "c1", "t": 1.0, "t_end": 2.0, "duration": 1.0, "command": "echo must-never-be-indexed", "cwd": "/", "exit_code": 0, "output": "must-never-be-indexed", "output_truncated": false}

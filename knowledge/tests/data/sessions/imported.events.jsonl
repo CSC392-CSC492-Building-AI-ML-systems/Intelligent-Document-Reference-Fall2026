@@ -1,0 +1,7 @@
+{"type": "session", "schema": "events-v1", "id": "test-imported", "origin": "import", "started": "2025-10-09T08:53:20+00:00", "shell": null, "term": {"cols": 120, "rows": 32}, "provenance": {"source": "tests", "consent": "synthetic", "license": "CC0-1.0"}, "redaction": {"version": "scrub-0.2.0", "replaced": {"USER": 1}}}
+{"type": "command", "id": "c1", "t": 3.7, "t_end": 5.1, "duration": 1.4, "command": "make deploy", "cwd": "/srv/app", "exit_code": null, "output": "make: *** No rule to make target 'deploy'.  Stop.", "output_truncated": false}
+{"type": "command", "id": "c2", "t": 11.7, "t_end": 11.8, "duration": 0.1, "command": "git pull", "cwd": "/srv/app", "exit_code": null, "output": "Already up to date.", "output_truncated": false}
+{"type": "command", "id": "c3", "t": 13.0, "t_end": 13.2, "duration": 0.2, "command": "make deploy", "cwd": "/srv/app", "exit_code": null, "output": "deployed", "output_truncated": false}
+{"type": "annotation", "id": "sa1", "target": "c1", "goal": "Use make", "tool": "make", "result": "failure", "mistake": true, "summary": "`make deploy` failed: no rule.", "parent": null, "model": "streaming"}
+{"type": "annotation", "id": "sa2", "target": "c2", "goal": "Use git", "tool": "git", "result": "success", "mistake": false, "summary": "Ran `git pull`.", "parent": "sa1", "model": "streaming"}
+{"type": "annotation", "id": "sa3", "target": "c3", "goal": "Use make", "tool": "make", "result": "success", "mistake": false, "summary": "Ran `make deploy`.", "parent": "sa1", "model": "streaming"}

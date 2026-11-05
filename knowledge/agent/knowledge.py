@@ -11,7 +11,7 @@ from idr.indexer import DocumentIndex
 from idr.zones import Zones
 from search.embed import Embedder
 from search.records import Hit, Source
-from sessions.mock import Event
+from sessions.events import Event
 from sessions.tools import SessionTools
 
 SOURCES = get_args(Source)

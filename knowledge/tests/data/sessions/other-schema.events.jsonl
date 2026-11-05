@@ -1,0 +1,2 @@
+{"type": "session", "schema": "events-v9", "id": "test-other-schema", "origin": "live", "provenance": {}, "redaction": {"version": "x"}}
+{"type": "command", "id": "c1", "t": 1.0, "command": "echo from-the-future", "cwd": "/", "exit_code": 0, "output": ""}

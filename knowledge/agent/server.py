@@ -27,7 +27,7 @@ from idr.server import register_tools as register_document_tools
 from idr.zones import DEFAULT_ZONES_FILE, Zones
 from search.embed import MODELS, FastEmbedder, HashEmbedder
 from search.records import SourceHit
-from sessions.mock import load_sessions
+from sessions.adapter import load_events
 from sessions.server import register_tools as register_session_tools
 
 from .knowledge import Knowledge
@@ -68,6 +68,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m agent.server", description=__doc__.split("\n")[0])
     parser.add_argument("folders", nargs="*", type=Path, help="folders to index, on top of those in the zones file")
     parser.add_argument("--zones", type=Path, default=DEFAULT_ZONES_FILE, help=f"zones file (default {DEFAULT_ZONES_FILE})")
+    parser.add_argument("--sessions", type=Path, help="folder of *.events.jsonl files (default: the mock sessions)")
     parser.add_argument("--db", default=str(DEFAULT_DB), help=f"index file (default {DEFAULT_DB})")
     parser.add_argument("--http", action="store_true", help="serve streamable HTTP on 127.0.0.1 instead of stdio")
     parser.add_argument("--port", type=int, default=8765)
@@ -82,7 +83,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     Path(args.db).parent.mkdir(parents=True, exist_ok=True)
     embedder = HashEmbedder() if args.embedder == "hash" else FastEmbedder(args.embedder)
     zones = Zones.load(args.zones, args.folders)
-    knowledge = Knowledge(args.db, embedder, load_sessions(), zones)
+    knowledge = Knowledge(args.db, embedder, load_events(args.sessions), zones)
 
     if args.once:
         knowledge.documents.apply_zones(zones)

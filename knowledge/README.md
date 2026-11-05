@@ -21,7 +21,7 @@ python -m pytest tests                         # with the venv active
 |---|---|---|
 | `search/` | Shared `Record` and `Hit` types; hybrid index: SQLite FTS5 (BM25) + sqlite-vec vectors, fused with RRF ([design](../docs/KAN-17-idr.md)) | KAN-17 |
 | `idr/` | Document index: extract (Docling for PDFs and images), chunk, watch folders, MCP server | KAN-17 |
-| `sessions/` | AutoDocs tools over terminal sessions: `search_events`, `how_did_i_fix`, and their MCP server | KAN-18 |
+| `sessions/` | AutoDocs tools over terminal sessions: `search_events`, `how_did_i_fix`, `get_file_history`, their MCP server, and the adapter that reads real sessions | KAN-18 |
 | `agent/` | One index and one MCP server over documents and terminal sessions | KAN-19 |
 | `copilot/` | Shell hooks and a local API: one hint line after a failure that was fixed before | KAN-20 |
 
@@ -41,7 +41,7 @@ autodocs: typo in the certificate path (exmaple). What worked: ls /etc/ssl/certs
 %
 ```
 
-Hooks never see a command's output, so the match uses the command, exit code and directory. There is no hint unless a past mistake is close enough (`MIN_CONFIDENCE`) and a later step fixed it. The hook never runs anything, and a command typed with a leading space is never sent. The API listens on 127.0.0.1 only, refuses anything a browser could send, and logs nothing, because commands can contain secrets. Bash sees every command with [bash-preexec](https://github.com/rcaloras/bash-preexec); without it, a command that history skips gets no hint. Hints use the mock sessions until KAN-99.
+Hooks never see a command's output, so the match uses the command, exit code and directory. There is no hint unless a past mistake is close enough (`MIN_CONFIDENCE`) and a later step fixed it. The hook never runs anything, and a command typed with a leading space is never sent. The API listens on 127.0.0.1 only, refuses anything a browser could send, and logs nothing, because commands can contain secrets. Bash sees every command with [bash-preexec](https://github.com/rcaloras/bash-preexec); without it, a command that history skips gets no hint. `python -m copilot --sessions FOLDER serve` uses real sessions.
 
 ## One endpoint over documents and sessions (KAN-94)
 
@@ -51,13 +51,13 @@ python -m agent.server ~/notes                 # MCP over stdio; keeps watching 
 python -m agent.server ~/notes --http          # MCP over HTTP at http://127.0.0.1:8765/mcp
 ```
 
-Documents and terminal events go into one SQLite file (`~/.autodocs/knowledge.db`), so `search` ranks them against each other. Every hit carries its source type (`document`, `terminal_event` or `file_edit`), its path or its session and timestamp, a citation and an excerpt. Secret-tagged events are never indexed. Terminal events are the mock sessions until KAN-91.
+Documents and terminal events go into one SQLite file (`~/.autodocs/knowledge.db`), so `search` ranks them against each other. Every hit carries its source type (`document`, `terminal_event` or `file_edit`), its path or its session and timestamp, a citation and an excerpt. Secret-tagged events are never indexed. Terminal events come from `--sessions FOLDER`, or from the mock sessions if you don't give one.
 
 | Tool | Returns |
 |---|---|
 | `search(query, k, sources, session_id, tags, path_prefix, file_type)` | The best results from every source, or only from `sources` |
 | `search_documents`, `get_document`, `list_recent_changes` | Documents only (below) |
-| `search_events`, `how_did_i_fix` | Terminal sessions only (below) |
+| `search_events`, `how_did_i_fix`, `get_file_history` | Terminal sessions only (below) |
 
 To use it from Claude Code, run this from the repo root (on Windows, use `.venv\Scripts\python.exe`):
 
@@ -107,6 +107,22 @@ To use it from Claude Code, run this from the repo root (on Windows, use `.venv\
 claude mcp add autodocs-idr --env PYTHONPATH="$PWD/knowledge" -- "$PWD/knowledge/.venv/bin/python" -m idr.server ~/notes
 ```
 
+## Real sessions (KAN-91)
+
+`--sessions FOLDER` on `sessions.tools`, `sessions.server`, `agent.server` and `copilot` reads every `*.events.jsonl` under a folder, in the shared format ([`contracts/`](../contracts)). The adapter (`sessions/adapter.py`) is the only code that knows that format:
+
+- An event's id is its evidence id, `<session_id>#<event_id>`.
+- A human `correction` overrides the annotation it corrects. An `explanation` is searchable.
+- `mistake` and `result` become AnnotationStandard tags. Without annotations, a non-zero exit code counts as a mistake. Imported recordings have no exit codes, so they rely on annotations.
+- A session with no `redaction` record was never scrubbed, so it is skipped with a warning.
+
+`how_did_i_fix` looks later in the same subgoal: the same command working is the best evidence, then the next tagged success, then in untagged sessions the same program exiting 0.
+
+```sh
+python -m sessions.tools --sessions runs/ history /etc/nginx/sites-available/default   # edits to a file, newest first
+python -m sessions.tools --sessions runs/ history default                               # a bare name matches the end of a path
+```
+
 ## Try it (KAN-90)
 
 On the mock sessions:
@@ -129,4 +145,4 @@ Four fake sessions with mistake-then-fix pairs and one secret-tagged event live 
 python -m sessions.mock                        # one line per session
 ```
 
-`tests/test_mock_events.py` checks the sessions and the answer key. `tests/test_session_tools.py` holds the acceptance tests for `search_events`, `how_did_i_fix`, `get_file_history` and `generate_runbook`. The `search_events` and `how_did_i_fix` tests pass (KAN-90). The rest are marked as expected failures until KAN-91 and KAN-92 build their tools; remove each mark when its tool lands.
+`tests/test_mock_events.py` checks the sessions and the answer key. `tests/test_session_tools.py` holds the acceptance tests for `search_events`, `how_did_i_fix`, `get_file_history` and `generate_runbook`. The `generate_runbook` tests are marked as expected failures until KAN-92 builds it; remove the mark when it lands.
