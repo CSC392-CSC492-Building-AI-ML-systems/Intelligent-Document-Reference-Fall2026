@@ -16,9 +16,9 @@ python -m venv .venv
 python -m pytest tagging                       # with the venv active
 ```
 
-## Tagging (KAN-37, KAN-38)
+## Tagging (KAN-37, KAN-38, KAN-40)
 
-`tagging/` holds AnnotationStandard v1.0: the schema each event's tags must match, 19 hand-checked labels, the scorer, the rule baseline, and the Model 1 runner.
+`tagging/` holds AnnotationStandard v1.0: the schema each event's tags must match, 19 hand-checked labels, the scorer, the rule baseline, the Model 1 runner, and the comparison against the baseline. Start with [`tagging/HANDOVER.md`](tagging/HANDOVER.md).
 
 | Path | What it is | Jira |
 |---|---|---|
@@ -28,12 +28,15 @@ python -m pytest tagging                       # with the venv active
 | `tagging/score.py` | Macro-F1 per scored field and Cohen's kappa | KAN-37 |
 | `tagging/baseline.py` | Rule and majority baselines; the result is in `tagging/results/baseline_v1.json` | KAN-37 |
 | `tagging/model1.py` | Asks Model 1 for tags with constrained decoding; needs vLLM and a GPU | KAN-38 |
+| `tagging/data/pass_rule_v1.json` | Margin and verdict rules for beating the baseline (proposed, not signed off) | KAN-40 |
+| `tagging/compare.py` | Scores two taggers on the same events, with an interval from resampling whole sessions | KAN-40 |
 
-Rule baseline on the test split: mean macro-F1 0.390 (majority baseline 0.173). Model 1 has not been scored yet.
+On the test split, Model 1 scores mean macro-F1 0.742 and the rule baseline 0.390 (majority baseline 0.173). That is +0.352, but the test split has only 2 sessions, so the verdict stays provisional until it has at least 12.
 
 ```sh
 python -m tagging.baseline                     # rebuild tagging/results/baseline_v1.json
 python -m tagging.score --gold tagging/data/labels_v1.jsonl --pred <predictions.jsonl> --split test
+python -m tagging.compare --pred <predictions.jsonl> --split test
 ```
 
 ### Event XML stays out of git

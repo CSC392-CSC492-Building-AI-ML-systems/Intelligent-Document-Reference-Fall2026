@@ -9,6 +9,8 @@ Usage, from understanding/:
     python -m tagging.compare --pred ../data/private/tagging/model1_preds_test_00d5038.jsonl --split test
     python -m tagging.compare --pred model.jsonl --baseline other.jsonl --split test --out tagging/results/x.json
 
+For a split other than data/split_v1.json, set AUTODOCS_TAG_SPLIT (see score.py).
+
 The default baseline is the rule tagger, run fresh on the event XML. The
 written report holds scores and the three scored tags per event, never goal or
 mistake_note text, so nothing typed in a recording is copied into it.
@@ -22,7 +24,7 @@ import json
 import random
 from pathlib import Path
 
-from tagging.score import MISSING, SCORED_FIELDS, filter_split, key, load_jsonl, macro_f1, score
+from tagging.score import DEFAULT_SPLIT, MISSING, SCORED_FIELDS, filter_split, key, load_jsonl, macro_f1, score
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
@@ -133,6 +135,7 @@ def main() -> None:
     report = {
         "labels": _name(args.gold),
         "split": args.split,
+        "split_file": _name(DEFAULT_SPLIT),
         "pass_rule": _name(args.rule),
         "model_preds": Path(args.pred).name,
         "baseline_name": args.baseline if args.baseline == "rule" else Path(args.baseline).name,

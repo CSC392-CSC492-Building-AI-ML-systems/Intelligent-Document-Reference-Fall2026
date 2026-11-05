@@ -1,5 +1,8 @@
 """KAN-40: paired, session-resampled comparison against the baseline."""
 import json
+import os
+import subprocess
+import sys
 
 import pytest
 
@@ -86,6 +89,26 @@ def test_report_never_copies_free_text():
     report = compare(gold, gold, wrong(gold), RULE)
     for row in report["per_event"]:
         assert set(row) == {"recording_id", "idx", "tool", "result", "mistake"}
+
+
+def test_one_setting_moves_the_split_for_runner_guard_and_scorer(tmp_path):
+    split = tmp_path / "split_new.json"
+    split.write_text(json.dumps({"dev": ["d1"], "test": ["t1", "t2"]}), encoding="utf-8")
+    check = (
+        "from tagging.model1 import recordings_for\n"
+        "from tagging.model1_prompt import check_examples\n"
+        "from tagging.score import filter_split\n"
+        "assert recordings_for('test') == ['t1', 't2']\n"
+        "assert [r['recording_id'] for r in filter_split([{'recording_id': 't2'}, {'recording_id': 'd1'}], 'test')] == ['t2']\n"
+        "try:\n"
+        "    check_examples([{'recording_id': 't1'}], 'other')\n"
+        "except ValueError:\n"
+        "    pass\n"
+        "else:\n"
+        "    raise AssertionError('test session accepted as a shot')\n"
+    )
+    env = {**os.environ, "AUTODOCS_TAG_SPLIT": str(split)}
+    subprocess.run([sys.executable, "-c", check], cwd=REPO, env=env, check=True)
 
 
 @pytest.mark.skipif(
