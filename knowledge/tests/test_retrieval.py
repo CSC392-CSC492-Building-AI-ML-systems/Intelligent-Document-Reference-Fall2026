@@ -61,6 +61,59 @@ def test_a_file_can_be_found_by_its_name_or_type(tmp_path, query, expected):
     assert top(doc_index, query)[0] == expected
 
 
+def test_a_file_named_in_the_query_beats_files_that_are_merely_fine_on_both_rankings(tmp_path, doc_index):
+    """fr-011 in the benchmark: first on keywords, past 100th on vectors, and it used to lose."""
+    root = tmp_path / "docs"
+    write(root, "app_config.toml", "[server]\nport = 8080\nworkers = 4\n")
+    for n in range(40):
+        write(root, f"guide{n}.md", f"# Guide {n}\n\nShow the application configuration file for service {n}.\n")
+    doc_index.scan(root)
+    assert top(doc_index, "Show me the TOML application configuration file")[0] == "app_config.toml"
+
+
+def test_events_have_names_too_so_documents_do_not_outvote_them():
+    """Before events were named, one retrieval benchmark's find_command queries fell from 0.83 to 0.22."""
+    from sessions.mock import load_sessions
+
+    record = next(e for e in load_sessions() if e.id == "evt_nginx_04").to_record()
+    assert "sudo nginx -t" in record.label and "Configure TLS" in record.label
+    edit = next(e for e in load_sessions() if e.id == "evt_nginx_03").to_record()
+    assert "/etc/nginx/sites-available/default" in edit.label
+
+
+def test_labels_do_not_change_scores_for_records_without_them():
+    from search.records import Record
+
+    index = Index(embedder=HashEmbedder())
+    index.add([Record(id="a", source="document", text="reload nginx"), Record(id="b", source="document", text="postgres database")])
+    assert index.search("reload nginx", k=1)[0].score == pytest.approx(2 / 61)
+
+
+def test_an_image_with_no_text_can_be_found_by_name(tmp_path, doc_index, monkeypatch):
+    monkeypatch.setattr(indexer_mod, "extract", lambda path: "")
+    monkeypatch.setattr(indexer_mod, "docling_available", lambda: True)
+    root = tmp_path / "docs"
+    root.mkdir()
+    (root / "document_scan.jpg").write_bytes(b"\xff\xd8 pretend image")
+    (root / "notes.txt").write_bytes(b"")
+    outcomes = doc_index.scan(root)
+    assert outcomes["indexed"] == 1 and outcomes["unsupported"] == 1  # an empty text file has nothing to find
+    hit = doc_index.search_documents("document scan image", k=1)[0]
+    assert hit.metadata["path"].endswith("document_scan.jpg") and "no text could be read" in hit.excerpt
+
+
+def test_without_docling_an_image_is_skipped_and_retried_later(tmp_path, doc_index, monkeypatch):
+    monkeypatch.setattr(indexer_mod, "extract", lambda path: None)
+    monkeypatch.setattr(indexer_mod, "docling_available", lambda: False)
+    root = tmp_path / "docs"
+    root.mkdir()
+    (root / "scan.jpg").write_bytes(b"\xff\xd8 pretend image")
+    assert doc_index.scan(root)["unsupported"] == 1
+    assert doc_index.scan(root)["unsupported"] == 1  # not remembered, so installing Docling will read it
+    monkeypatch.setattr(indexer_mod, "docling_available", lambda: True)
+    assert doc_index.scan(root)["indexed"] == 1
+
+
 def test_a_long_file_does_not_fill_the_results_when_its_name_matches(tmp_path, doc_index):
     root = tmp_path / "docs"
     write(root, "deployment.md", "\n\n".join(f"Paragraph {n}. " + "text " * 300 for n in range(20)))

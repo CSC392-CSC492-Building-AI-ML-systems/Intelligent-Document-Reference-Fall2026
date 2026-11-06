@@ -158,10 +158,12 @@ class DocumentIndex:
 
         text = self._extract(path, sha)
         file_type = file_type_of(path)
+        if (text is None or not text.strip()) and path.suffix.lower() in DOCLING_SUFFIXES and docling_available():
+            text = f"{path.name} (no text could be read from this file)"  # a photo with no text can still be found by name
         if text is None or not text.strip():
             self.remove_file(path)
             # Remember it so it isn't read again until it changes, unless installing Docling would let us read it.
-            if path.suffix.lower() not in DOCLING_SUFFIXES or docling_available():
+            if path.suffix.lower() not in DOCLING_SUFFIXES:
                 self._save_state(key, stat, sha, 0)
             return "unsupported"
         doc_id = "doc_" + hashlib.sha1(doc_key(key).encode()).hexdigest()[:12]

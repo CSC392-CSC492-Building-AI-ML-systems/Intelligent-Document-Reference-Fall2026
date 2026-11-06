@@ -5,6 +5,12 @@ only (the copilot and the session tools need nothing more). With one, every
 record is also embedded, and the keyword and vector rankings are combined with
 Reciprocal Rank Fusion (Cormack, Clarke and Büttcher, SIGIR 2009; k = 60).
 
+Labels, such as a file's name or a command, also get a small vote of their own. A
+query that names a file can rank it first on keywords and past 100th on vectors, and
+without this that average loses to files that are merely fine on both. Only the few
+best matches count, at half weight: on the retrieval benchmarks more than that made
+results worse, because many records share a word with a query's label.
+
 Secret-tagged records are never stored, so no query or filter can return them.
 """
 import json
@@ -18,6 +24,8 @@ from .records import Hit, Record
 FILTERS = {"session_id", "tags", "path_prefix", "file_type"}
 RRF_K = 60
 LABEL_WEIGHT = 4.0  # a word in a record's label counts this many times a word in its text
+LABEL_VOTE_TOP = 5  # how many of the best label matches get a vote
+LABEL_VOTE = 0.5  # how much that vote counts, against 1.0 for the keyword and vector rankings
 
 # Words that match almost everything. Keyword search leaves them out; the vector half still sees the whole query.
 STOPWORDS = frozenset("""
@@ -138,11 +146,12 @@ class Index:
             return [hit for hit, _ in keyword][:k]
 
         vector = self._vector(query, where, params, max(4 * k, 50))
+        named = self._keyword(query, where, params, LABEL_VOTE_TOP, in_label=True)
         fused: dict[str, float] = {}
         hits: dict[str, Hit] = {}
-        for ranking in (keyword, vector):
+        for ranking, vote in ((keyword, 1.0), (vector, 1.0), (named, LABEL_VOTE)):
             for rank, (hit, _) in enumerate(ranking, 1):
-                fused[hit.record_id] = fused.get(hit.record_id, 0.0) + 1.0 / (RRF_K + rank)
+                fused[hit.record_id] = fused.get(hit.record_id, 0.0) + vote / (RRF_K + rank)
                 hits.setdefault(hit.record_id, hit)  # keyword hits come first and carry a snippet
         best = sorted(fused, key=fused.get, reverse=True)[:k]
         return [hits[rid].model_copy(update={"score": fused[rid]}) for rid in best]
@@ -169,10 +178,12 @@ class Index:
             params.append(filters["file_type"].lower().lstrip("."))
         return clauses, params
 
-    def _keyword(self, query: str, where: list[str], params: list, n: int) -> list[tuple[Hit, float]]:
+    def _keyword(self, query: str, where: list[str], params: list, n: int, in_label: bool = False) -> list[tuple[Hit, float]]:
         fts_query = match_query(query)
         if not fts_query:
             return []
+        if in_label:
+            fts_query = f"label : ({fts_query})"
         rank = f"bm25(records_fts, 1.0, {LABEL_WEIGHT})"
         sql = (f"SELECT r.id, r.source, r.text, r.metadata, {rank},"
                " snippet(records_fts, 0, '', '', ' ... ', 24)"
