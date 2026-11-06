@@ -26,13 +26,18 @@ python -m pytest tests                         # with the venv active
 | `agent/` | One index and one MCP server over documents and terminal sessions | KAN-19 |
 | `copilot/` | Shell hooks and a local API: one hint line after a failure that was fixed before | KAN-20 |
 
-## Terminal hints (KAN-98, KAN-99)
+## Terminal hints (KAN-98, KAN-99, KAN-100)
+
+To install, on Linux or macOS with `curl`, from this folder and with the venv active:
 
 ```sh
 python -m copilot --sessions runs/ serve &                 # the local API the hooks call, on 127.0.0.1:8768
-source "$PWD/copilot/hooks/autodocs-hints.zsh"             # or autodocs-hints.bash; put this in your shell's rc file
+echo "source '$PWD/copilot/hooks/autodocs-hints.zsh'" >> ~/.zshrc       # or autodocs-hints.bash and ~/.bashrc
+exec "$SHELL"                                              # a new shell, with the hook loaded
 python -m copilot check "sudo nginx -t" --exit 1           # what hint would this failure get?
 ```
+
+For bash, source [bash-preexec](https://github.com/rcaloras/bash-preexec) first if you can, or a command that history skips gets no hint. To remove the hook, delete that line and open a new shell. The API isn't started for you, and without it a failed command simply gets no hint.
 
 When a command fails, the hook asks the API for a hint in the background, so the prompt never waits, and prints at most one line above the prompt:
 
@@ -54,6 +59,16 @@ When hints are off or a folder is muted, nothing is sent at all. Settings are in
 Hooks never see a command's output, so the match starts from the command, exit code and directory. With `--sessions`, the API picks up session files as capture writes them, without a restart, and if capture has just recorded this failure, its trimmed error output sharpens the match: the same error from a different command line counts, and a different error from the same command doesn't. Without `--sessions` it uses the mock sessions.
 
 There is no hint unless a past mistake is close enough (`MIN_CONFIDENCE`) and a later step fixed it. The hook never runs anything, and a command typed with a leading space is never sent. The API listens on 127.0.0.1 only, refuses anything a browser could send, and logs nothing, because commands can contain secrets. It reads only scrubbed session files, never capture's spool. Bash sees every command with [bash-preexec](https://github.com/rcaloras/bash-preexec); without it, a command that history skips gets no hint.
+
+### Checking hints on your machine
+
+```sh
+python -m copilot.checks usefulness                     # labeled failures: the right hint, or the right silence?
+python -m copilot.checks latency                        # time from request to hint; exits 1 over the 200 ms target
+python -m copilot.checks latency --events 10000 --live  # a big store, with capture appending as it does live
+```
+
+`usefulness_cases.json` lists the failures and what each should do. They were labeled by the person who wrote the matching code, so they catch regressions but don't show that hints help anyone. That needs people using them.
 
 ## One endpoint over documents and sessions (KAN-94)
 
