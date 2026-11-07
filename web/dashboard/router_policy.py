@@ -27,6 +27,17 @@ class RouterUnavailable(RuntimeError):
     pass
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect could send the request off the machine: refuse it instead of following."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+        raise urllib.error.HTTPError(req.full_url, code, "router redirected (refused: loopback only)", headers, fp)
+
+
+# no redirects, and no proxy from the environment (HTTP_PROXY would also take the call off the machine)
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+
 def router_url() -> str:
     url = (os.environ.get("ROUTER_URL") or DEFAULT_URL).rstrip("/")
     u = urlparse(url)
@@ -46,10 +57,10 @@ def _call(method: str, body: dict | None = None) -> dict:
     req = urllib.request.Request(router_url() + "/routing", data=data, method=method,
                                  headers={"Content-Type": "application/json"} if data else {})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:  # noqa: S310 (loopback only, checked above)
+        with _OPENER.open(req, timeout=TIMEOUT) as r:  # noqa: S310 (loopback only, checked above, no redirects)
             out = json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        detail = e.read().decode("utf-8", "replace")[:300]
+        detail = (e.read() if e.fp else b"").decode("utf-8", "replace")[:300] or str(e.msg)
         raise RouterUnavailable(f"router refused the change ({e.code}): {detail}") from None
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise RouterUnavailable(f"model router not reachable at {router_url()} ({type(e).__name__})") from None

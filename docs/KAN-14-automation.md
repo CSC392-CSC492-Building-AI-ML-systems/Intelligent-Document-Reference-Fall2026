@@ -35,7 +35,7 @@ python -m artifacts.generate dockerfile data/samples/schema_v1_sessions/mock-pyt
 * **A real run in a sandbox directory:** a generated script patches a config file (with `$5` and backticks in it), exports a variable, `cd`s into a new directory and writes a file. All of these effects are checked.
 * `DRY_RUN=1` changes nothing. A missing variable stops the script with a clear message. A drifted file, a file whose context differs by one line, or one where the hunk moved makes the script stop with the file unchanged.
 * **Hostile input, run in real bash:** a newline in a summary, title, evidence id or interactive command never executes (also under `DRY_RUN=1`); supplied values with `$(...)`, backticks, `;`, newlines and quotes are written as data in three quoting styles; a supplied password never appears in the log.
-* Dockerfile rules: venv → `ENV`, no `RUN source`, no docker-in-docker, systemctl commented out, `ARG` for placeholders.
+* Dockerfile rules: venv → `ENV`, no `RUN source`, no docker-in-docker, systemctl commented out, `ARG` for placeholders. A file edit becomes two `RUN` steps: the diff is written to a file, then applied with the same dry-run / no-offset / no-fuzz check as the script, with the directory as a quoted shell word (a recorded folder name can't add commands).
 
 ### Sandbox (KAN-76, `artifacts/generate/tests/test_sandbox.py`, skipped without Docker)
 

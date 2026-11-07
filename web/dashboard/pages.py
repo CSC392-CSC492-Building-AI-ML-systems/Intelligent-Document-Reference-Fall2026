@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from contracts import loads_session, validate_session
+from contracts.events import finite
 
 
 CSS = """
@@ -52,7 +53,8 @@ def session_summary(path: Path) -> dict:
     except (OSError, ValueError) as e:
         return {"file": path.name, "broken": type(e).__name__}
     cmds = [e for e in evs if e.get("type") == "command"]
-    end = max((e.get("t_end") or e.get("t") or 0 for e in cmds), default=0)
+    # any field can be the wrong type in a damaged file: only real, finite numbers count
+    end = max((v for e in cmds for v in (e.get("t_end"), e.get("t")) if finite(v)), default=0)
     from artifacts.postmortem import postmortems
 
     try:

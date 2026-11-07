@@ -119,31 +119,42 @@ def to_dpo(record: dict) -> dict:
 
 def assign_splits(session_ids: list[str], curated: dict[str, str], proposed: dict[str, str], lock: dict[str, str],
                   dev: float, test: float, salt: str) -> tuple[dict[str, str], dict[str, str], list[dict]]:
-    """(split per session, task key per session, conflicts). Locked sessions never move."""
-    key = {sid: ("task:" + curated[sid]) if sid in curated else ("auto:" + proposed[sid]) for sid in session_ids}
-    # sessions sharing a curated task, or a proposed group, belong together
-    members: dict[str, set[str]] = {}
-    for sid in session_ids:
-        members.setdefault(key[sid], set()).add(sid)
-    for sid in session_ids:  # a curated task and the heuristic group it sits in are one task
-        if sid in curated:
-            members[key[sid]] |= {s for s in session_ids if proposed[s] == proposed[sid] and s not in curated}
-    split: dict[str, str] = {}
+    """(split per session, task key per session, conflicts). Locked sessions never move.
+
+    Every session gets exactly one task key before any split is chosen, so
+    groups never overlap: a curated session's key is its task; an uncurated
+    one joins the curated task its proposed group contains, or the proposed
+    group itself when it contains none. An uncurated session whose group
+    holds two different curated tasks, or whose task is locked into two
+    splits, is held out (a conflict) instead of guessed."""
     conflicts: list[dict] = []
-    for sid in sorted(session_ids):
-        if sid in lock:
-            split[sid] = lock[sid]
+    key: dict[str, str] = {}
+    for sid in session_ids:
+        if sid in curated:
+            key[sid] = "task:" + curated[sid]
+            continue
+        tasks = sorted({curated[s] for s in session_ids if s in curated and proposed.get(s) == proposed.get(sid)})
+        if len(tasks) > 1 and sid not in lock:
+            conflicts.append({"session": sid, "task": "auto:" + str(proposed.get(sid)),
+                              "reason": "its proposed group holds curated tasks " + ", ".join(tasks)})
+            continue
+        key[sid] = ("task:" + tasks[0]) if len(tasks) == 1 else ("auto:" + str(proposed.get(sid)))
+    members: dict[str, list[str]] = {}
+    for sid in sorted(key):
+        members.setdefault(key[sid], []).append(sid)
+    split: dict[str, str] = {}
     for k in sorted(members):
         group = members[k]
-        known = {lock[s] for s in group if s in lock}
+        known = sorted({lock[s] for s in group if s in lock})
+        for s in group:
+            if s in lock:
+                split[s] = lock[s]
         if len(known) > 1:
-            for s in sorted(group - set(lock)):
-                conflicts.append({"session": s, "task": k, "splits": sorted(known)})
+            conflicts += [{"session": s, "task": k, "splits": known} for s in group if s not in lock]
             continue
-        target = known.pop() if known else split_of(k.split(":", 1)[1], dev, test, salt)
-        for s in sorted(group):
-            if s not in split and not any(c["session"] == s for c in conflicts):
-                split[s] = target
+        target = known[0] if known else split_of(k.split(":", 1)[1], dev, test, salt)
+        for s in group:
+            split.setdefault(s, target)
     return split, key, conflicts
 
 

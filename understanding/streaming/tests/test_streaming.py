@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -58,7 +59,8 @@ class Spy:
             assert context, "an event with earlier events must be annotated with context"
         seen = json.dumps(self.steps[: idx + 1])
         for later in self.steps[idx + 1 :]:
-            assert f'"id": "{later["id"]}"' not in prompt
+            # a later id anywhere, in any spelling (JSON field, plain text, list), not just as "id": "c7"
+            assert not re.search(rf"(?<![A-Za-z0-9_]){re.escape(later['id'])}(?![A-Za-z0-9_])", prompt),                 f"later id {later['id']} in the prompt for {target}"
             for text in _texts(later):
                 if text not in seen and len(text) >= 4:
                     assert json.dumps(text)[1:-1] not in prompt, f"future text leaked into prompt for {target}"

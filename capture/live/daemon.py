@@ -17,7 +17,11 @@ annotator, a reviewer or the interviewer) is carried into the final file.
 
 The cast is re-scrubbed **from the start** each time, never batch by batch: a
 secret whose characters arrive across two hook calls is still seen whole, so
-the part that arrives later is removed, not streamed raw.
+the part that arrives later is removed, not streamed raw. Events already in
+the live file are scrubbed again too; if one changes (the first half of a
+token that only became recognisable later), the live file is rewritten in
+place, keeping every line other writers added, so no earlier fragment stays
+on disk and live and final placeholders agree.
 
 Protocol: the hooks connect to 127.0.0.1:<port> and send one JSON line
 ``{"token": ..., "op": "pre"|"post"|"stop"|"ping", ...}``; the reply is one
@@ -42,7 +46,7 @@ from capture.scrubbing import REDACTION_VERSION, Recording, Scrubber, scrub_reco
 from capture.scrubbing.core import PLACEHOLDER
 
 from .session import SPOOL, Session, read_cast_lenient
-from .text import absolute_times, output_between
+from .text import output_between
 
 # Events other tools append to the live file while the capture runs; kept at stop.
 CARRIED = ("annotation", "correction", "explanation")
@@ -64,6 +68,8 @@ class CaptureDaemon:
         self.live_path.write_text(json.dumps(self.header) + "\n", encoding="utf-8")
         self.annotator = annotator_factory(self.header) if annotator_factory else None
         self.stopped: Path | None = None
+        self.streamed: list[dict] = []  # session events streamed so far, time-shifted, unscrubbed (memory only)
+        self.written: dict[str, dict] = {}  # id -> the scrubbed version currently in the live file
 
     def _header(self) -> dict:
         import datetime as dt
@@ -88,7 +94,7 @@ class CaptureDaemon:
             rec, _ = read_cast_lenient(raw.read_text(encoding="utf-8", errors="replace"))
         except (ValueError, OSError):
             return  # no header yet: asciinema is starting
-        events = absolute_times(rec.header, rec.events)
+        events = rec.events  # already absolute
         if not events:
             return
         clean, _ = scrub_recording(Recording({**rec.header, "version": 2}, events),
@@ -118,6 +124,17 @@ class CaptureDaemon:
 
     # -- streaming --------------------------------------------------------------------
 
+    def _scrub(self, ev: dict) -> dict:
+        ev = dict(ev)
+        if ev["type"] == "command":
+            c, w = self.scrubber.scrub_texts([ev["command"], ev["cwd"] or ""])
+            ev["command"], ev["cwd"] = c, (w if ev["cwd"] is not None else None)
+            if self.cast_events:
+                ev["output"], ev["output_truncated"] = output_between(self.cast_events, ev["t"], ev["t_end"])
+        elif ev["type"] == "file_edit":
+            ev = scrub_edits([ev], self.scrubber)[0]
+        return ev
+
     def _emit_new(self) -> list[dict]:
         raw = self.session.state["events"][self.emitted :]
         self.emitted = len(self.session.state["events"])
@@ -126,20 +143,19 @@ class CaptureDaemon:
         self._reserve_external_placeholders()
         self._tail_cast()
         offset = getattr(self, "offset", 0.0)
-        out = []
         for ev in raw:
             ev = dict(ev)
             ev["t"] = round(ev["t"] + offset, 6)
             if ev.get("t_end") is not None:
                 ev["t_end"] = round(ev["t_end"] + offset, 6)
-            if ev["type"] == "command":
-                c, w = self.scrubber.scrub_texts([ev["command"], ev["cwd"] or ""])
-                ev["command"], ev["cwd"] = c, (w if ev["cwd"] is not None else None)
-                if self.cast_events:
-                    ev["output"], ev["output_truncated"] = output_between(self.cast_events, ev["t"], ev["t_end"])
-            elif ev["type"] == "file_edit":
-                ev = scrub_edits([ev], self.scrubber)[0]
-            out.append(ev)
+            self.streamed.append(ev)
+        # everything streamed so far, scrubbed with what is known now
+        now = [self._scrub(ev) for ev in self.streamed]
+        changed = {e["id"]: e for e in now[: len(now) - len(raw)] if self.written.get(e["id"]) != e}
+        out = now[len(now) - len(raw):]
+        if changed:
+            self._rewrite(changed)
+        self.written.update({e["id"]: e for e in now})
         anns = []
         if self.annotator is not None:
             for ev in out:
@@ -147,6 +163,27 @@ class CaptureDaemon:
             anns += self.annotator.flush()
         self._append(out + anns)
         return out + anns
+
+    def _rewrite(self, changed: dict[str, dict]) -> None:
+        """Replace earlier streamed events whose scrubbed form changed; keep every other line."""
+        for _ in range(5):
+            before = self.live_path.read_bytes()
+            lines = []
+            for line in before.decode("utf-8").splitlines():
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    obj = None
+                if isinstance(obj, dict) and obj.get("type") in ("command", "file_edit") and obj.get("id") in changed:
+                    line = json.dumps(changed[obj["id"]], ensure_ascii=False)
+                lines.append(line)
+            tmp = self.live_path.with_suffix(".tmp")
+            tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            if self.live_path.read_bytes() == before:  # nobody appended meanwhile
+                os.replace(tmp, self.live_path)
+                return
+            tmp.unlink(missing_ok=True)
+        raise RuntimeError("live file kept changing while it was being rewritten")
 
     def _append(self, events: list[dict]) -> None:
         if not events:

@@ -120,6 +120,11 @@ def make_corrections(path: Path, annotation_id: str, changes: dict[str, Any], au
     text = [f for f in new_values if f in _TEXT and isinstance(new_values[f], str)]
     for f, clean in zip(text, scrubber.scrub_texts([new_values[f] for f in text]) if text else []):
         new_values[f] = clean
+    # tool names can't hold a placeholder (lowercase names only): a secret there is refused, not stored
+    names = [new_values["tool"]] if isinstance(new_values.get("tool"), str) else []
+    names += [s for s in new_values.get("subtools") or [] if isinstance(s, str)]
+    if names and scrubber.scrub_texts(names) != names:
+        raise ReviewError("tool/subtools look like they contain a secret; not stored")
     after = {**current[annotation_id], **new_values}
     errs = annotation_errors({k: v for k, v in after.items() if v is not None}, annotation_id)
     if errs:  # the corrected annotation as a whole must still be valid

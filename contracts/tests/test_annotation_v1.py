@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from contracts.annotation_v1 import from_standard, goal_tree, to_standard
+from contracts.annotation_v1 import command_order, from_standard, goal_tree, to_standard
 from contracts.events import MISTAKES, RESULTS, validate_session
 from contracts.fixtures import load_sessions
 
@@ -46,14 +46,31 @@ def test_group2_examples_round_trip(record):
 
 
 def test_every_fixture_annotation_converts_both_ways():
+    n_edits = 0
     for sid, (header, evs) in load_sessions().items():
-        cmds = [e for e in evs if e["type"] == "command"]
+        edits = {e["id"]: e for e in evs if e["type"] == "file_edit"}
         for a in (e for e in evs if e["type"] == "annotation"):
-            if a["target"] not in {c["id"] for c in cmds}:
-                continue  # file-edit labels: Group 2 labels the command that made the edit
             rec = to_standard(sid, a, evs)
+            if a["target"] in edits:  # labelled by the command that made the edit; event_id keeps the edit
+                n_edits += 1
+                assert command_order(evs)[rec["idx"]] == edits[a["target"]]["command_id"]
+                assert rec["event_id"] == f"{sid}#{a['target']}"
             again = from_standard(rec, evs, ann_id=a["id"], model=a.get("model"))
             assert {k: again[k] for k in again} == {k: a[k] for k in again}, (sid, a["id"])
+    assert n_edits >= 5  # mock-nginx-port#a6 -> f5 and the others the second review found
+
+
+def test_wrong_types_are_rejected_not_returned():
+    """N3: from_standard validates the whole annotation, types included."""
+    _, cmds = _session(1)
+    bad = {"idx": 0, "goal": 17, "tool": [], "result": {}, "mistake": False, "depth": "bad"}
+    with pytest.raises(ValueError):
+        from_standard(bad, cmds, ann_id="a1")
+    with pytest.raises(ValueError, match="idx"):
+        from_standard({"idx": "0", "goal": "g", "tool": "ls", "result": "success", "mistake": "none"}, cmds, ann_id="a1")
+    with pytest.raises(ValueError, match="event_id"):
+        from_standard({"idx": 0, "event_id": 5, "goal": "g", "tool": "ls", "result": "success", "mistake": "none"},
+                      cmds, ann_id="a1")
 
 
 def test_bad_records_are_rejected():

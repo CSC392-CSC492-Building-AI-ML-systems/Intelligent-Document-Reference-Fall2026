@@ -220,3 +220,44 @@ def test_start_uses_the_in_memory_daemon_by_default():
 
     assert _use_daemon(argparse.Namespace(spool=False, daemon=False)) is True
     assert _use_daemon(argparse.Namespace(spool=True, daemon=False)) is False
+
+
+def test_prefix_streamed_before_the_secret_was_recognisable_is_removed(daemon):
+    """F08 (second review): a token whose first part was streamed alone is cleaned in the live file too,
+    and live and final placeholders agree."""
+    d, work = daemon
+    raw = d / ".spool" / "raw.cast"
+    first, rest = SECRET[:12], SECRET[12:]
+    _write_cast(raw, [[0.5, "o", "$ cat creds\r\n"], [0.6, "o", first]])
+    send(d, {"op": "pre", "cmd": "cat creds", "cwd": str(work), "t": 0.5})
+    send(d, {"op": "post", "exit": 0, "t": 0.7})
+    with (d / "live.events.jsonl").open("a", encoding="utf-8") as fh:  # another writer's line survives the rewrite
+        fh.write('{"type": "explanation", "id": "x1", "target": "c1", "text": "kept", "source": "typed"}\n')
+    _write_cast(raw, [[0.5, "o", "$ cat creds\r\n"], [0.6, "o", first], [0.8, "o", rest + "\r\n$ "],
+                      [1.0, "o", "$ ls\r\nok\r\n"]])
+    send(d, {"op": "pre", "cmd": "ls", "cwd": str(work), "t": 0.75})
+    send(d, {"op": "post", "exit": 0, "t": 1.2})
+    live = (d / "live.events.jsonl").read_text(encoding="utf-8")
+    assert first not in live and rest not in live and '"text": "kept"' in live
+    _, live_events = _live(d)
+    reply = send(d, {"op": "stop"})
+    _, final = loads_session(Path(reply["events"]).read_text(encoding="utf-8"))
+    out = lambda evs: next(e["output"] for e in evs if e.get("id") == "c1")  # noqa: E731
+    assert out(live_events) == out(final) and "<TOKEN_" in out(final)
+
+
+@pytest.mark.parametrize("memory", [True, False])
+@pytest.mark.parametrize("cast", ['{"version": 2}\n[0.5, "o", 17]\n[0.6, "o", "ok\\r\\n"]\n',
+                                  '{"version": 2, "wid\n[0.5, "o", "ok\\r\\n"]\n'])
+def test_stop_survives_malformed_records_and_a_lost_header(tmp_path, memory, cast):
+    """F16 (second review): valid JSON that isn't a record, or a header cut off, doesn't block stop."""
+    s = Session.start(tmp_path / "s", source="t", consent="synthetic", license="none", now=1000.0, memory=memory)
+    s.preexec("export GITHUB_TOKEN=" + SECRET, str(tmp_path), t=0.5)
+    s.precmd(0, t=1.0)
+    s.raw_cast_path.write_text(cast, encoding="utf-8")
+    out = s.stop()
+    assert not (tmp_path / "s" / ".spool").exists()
+    text = out.read_text(encoding="utf-8")
+    h, evs = loads_session(text)
+    assert SECRET not in text and validate_session(h, evs) == [] and h["capture"]["cast_lines_skipped"] == 1
+    assert "ok" in (tmp_path / "s" / "session.cast").read_text(encoding="utf-8")

@@ -110,7 +110,8 @@ def test_dockerfile_rules():
     nginx = to_dockerfile(proc_for("mock-nginx-port", "mock-nginx-port-rerun"))
     assert "sudo" not in nginx.replace("# ", "")
     assert "# not available in containers: systemctl reload nginx" in nginx
-    assert "RUN nginx -t" in nginx and "RUN <<CSC398_PATCH_EOF patch --forward --fuzz=0 -p1 -d /" in nginx
+    assert "RUN nginx -t" in nginx and "RUN <<CSC398_PATCH_EOF cat > /tmp/csc398-step-" in nginx
+    assert "RUN d=/; out=$(patch --dry-run --forward --fuzz=0 -p1" in nginx
     docker = to_dockerfile(proc_for("mock-docker-build"))
     assert "RUN docker" not in docker  # no docker-in-docker
 
@@ -204,3 +205,49 @@ def test_dockerfile_keeps_sudo_user_and_comments_stay_comments():
     assert "RUN apt-get install -y curl" in df
     assert "# sudo with options" in df
     assert "\nRUN rm -rf /" not in df and "# RUN rm -rf /" in df
+
+
+# -- second review (N1, F17 for Dockerfiles) ---------------------------------------
+
+
+def _dockerfile_as_bash(df: str) -> str:
+    """The RUN instructions of a generated Dockerfile as one bash script (what the build's shell runs)."""
+    out, in_doc = ["set -euo pipefail"], False
+    for line in df.splitlines():
+        if in_doc:
+            out.append(line)
+            in_doc = line != "CSC398_PATCH_EOF"
+        elif line.startswith("RUN "):
+            out.append(line[4:])
+            in_doc = line.startswith("RUN <<CSC398_PATCH_EOF")
+    return "\n".join(out) + "\n"
+
+
+@pytest.mark.skipif(not BASH or not shutil.which("patch"), reason="bash/patch not installed")
+def test_dockerfile_patch_directory_is_data_not_code(tmp_path):
+    """N1: a recorded directory name can't add commands to the RUN line."""
+    work = tmp_path / "work; touch marker; #"  # (no > in names on Windows)
+    work.mkdir()
+    before, after = "port=80\n", "port=8080\n"
+    (work / "app.cfg").write_text(before, newline="\n")
+    st = {**_STEP, "n": 1, "path": "app.cfg", "cwd": work.as_posix(), "diff": unified_diff("app.cfg", before, after)}
+    df = to_dockerfile([st])
+    assert "-d work;" not in df
+    r = _bash(_dockerfile_as_bash(df), tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert not (tmp_path / "marker").exists() and (work / "app.cfg").read_text() == after
+
+
+@pytest.mark.skipif(not BASH or not shutil.which("patch"), reason="bash/patch not installed")
+def test_dockerfile_patch_refuses_offset(tmp_path):
+    """F17: the Dockerfile refuses a patch that would land on another line, like the script does."""
+    before, after = "first\nport=80\nlast\n", "first\nport=8080\nlast\n"
+    st = {**_STEP, "n": 1, "path": "app.cfg", "cwd": tmp_path.as_posix(), "diff": unified_diff("app.cfg", before, after)}
+    shifted = "new header\n" + before
+    (tmp_path / "app.cfg").write_text(shifted, newline="\n")
+    r = _bash(_dockerfile_as_bash(to_dockerfile([st])), tmp_path)
+    assert r.returncode != 0 and (tmp_path / "app.cfg").read_text() == shifted
+    (tmp_path / "app.cfg").write_text(before, newline="\n")
+    r = _bash(_dockerfile_as_bash(to_dockerfile([st])), tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "app.cfg").read_text() == after

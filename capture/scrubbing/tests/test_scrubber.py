@@ -176,3 +176,25 @@ def test_hidden_password_v3_keeps_playback_length():
 def test_learned_username_inside_hyphenated_name():
     out = Scrubber().scrub_texts(["alice@devbox:~$ curl api", '{"login": "alice-dev"}'])
     assert "alice" not in "".join(out)
+
+
+# -- second review (F01, F02) --------------------------------------------------------
+
+
+def test_quoted_secret_with_a_line_break_is_replaced_whole():
+    out = scrub_cast_text(_cast(("o", 'DB_PASSWORD="fakeFirstWord\nfakeSecretSuffix" ok\r\n')))
+    assert "fakeFirstWord" not in out and "fakeSecretSuffix" not in out and "<PASSWORD_1>" in out
+
+
+def test_unclosed_quote_does_not_swallow_the_rest():
+    out = scrub_cast_text(_cast(("o", 'DB_PASSWORD="fakeOpenValue\r\n' + "plain line\r\n" * 200)))
+    assert "fakeOpenValue" not in out and out.count("plain line") == 200
+
+
+def test_secrets_in_header_lists_are_replaced():
+    header = {"version": 2, "provenance": {"password": ["fakeSensitiveMarker123", "fakeOther456"]},
+              "env": {"TOKENS": [{"note": "x"}]}, "tags": ["demo"]}
+    text = json.dumps(header) + "\n" + json.dumps([0.1, "o", "ok"]) + "\n"
+    rec = read_cast(scrub_cast_text(text))
+    assert "fakeSensitive" not in json.dumps(rec.header) and "fakeOther" not in json.dumps(rec.header)
+    assert rec.header["tags"] == ["demo"] and rec.header["version"] == 2

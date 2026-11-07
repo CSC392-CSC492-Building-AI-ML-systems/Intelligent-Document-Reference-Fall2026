@@ -8,7 +8,7 @@ from typing import Iterable, Sequence
 
 from .detect import HOST, IP, NAME, SECRET_KINDS, USER, Finding, detect_all, strip_controls
 
-REDACTION_VERSION = "scrub-0.3.0"
+REDACTION_VERSION = "scrub-0.3.1"
 # 0.2: a shared PlaceholderMap spreads already-learned values
 # 0.3: quoted values with spaces, OSC payloads, every header string, hidden-input
 #      keystrokes collapsed, idempotent re-scrub (placeholders and counts kept)

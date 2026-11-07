@@ -179,3 +179,27 @@ def test_exports_rescrub_labels_written_by_older_tools(docker_session):
     h, evs = _load(docker_session)
     blob = json.dumps(export_sft(h, evs)) + json.dumps(export_preferences(h, evs))
     assert token not in blob
+
+
+@pytest.mark.parametrize("field", ["tool", "subtools"])
+def test_secret_shaped_tool_names_are_refused(docker_session, field):
+    """F09 (second review): a lowercase token is a valid tool name, so it must be caught by the scrubber."""
+    token = "ghp_" + "q7x" * 12
+    ann = rows(_load(docker_session)[1])[0]["id"]
+    before = docker_session.read_text(encoding="utf-8")
+    with pytest.raises(ReviewError, match="secret"):
+        make_corrections(docker_session, ann, {field: token if field == "tool" else f"git,{token}"}, "rev-1")
+    assert docker_session.read_text(encoding="utf-8") == before
+
+
+def test_exports_drop_labels_with_secret_tool_names(docker_session):
+    token = "ghp_" + "k3m" * 12
+    h, evs = _load(docker_session)
+    ann = next(e for e in evs if e["type"] == "annotation")
+    with docker_session.open("a", encoding="utf-8") as fh:  # written by an older tool, not through review
+        fh.write(json.dumps({"type": "correction", "id": "x98", "target": ann["id"], "field": "subtools",
+                             "new": ["git", token], "author": "old-tool"}) + "\n")
+    h, evs = _load(docker_session)
+    assert validate_session(h, evs) == []
+    blob = json.dumps(export_sft(h, evs)) + json.dumps(export_preferences(h, evs))
+    assert token not in blob

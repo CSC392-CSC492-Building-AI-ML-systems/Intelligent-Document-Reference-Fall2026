@@ -43,7 +43,7 @@ def test_importer_output_is_valid_even_when_broken(name, text):
 
 
 def test_live_session_output_is_valid(tmp_path):
-    s = Session.start(tmp_path / "s", source="t", consent="c", license="l", cols=80, rows=24, now=0.0)
+    s = Session.start(tmp_path / "s", source="t", consent="c", license="l", cols=80, rows=24, now=0.0, memory=False)
     (tmp_path / "x.txt").write_text("a\n")
     for i, (cmd, code) in enumerate([("vim x.txt", 0), ("make", 2), ("", 0)]):
         Session.load(s.dir).preexec(cmd, str(tmp_path), t=i + 0.1)

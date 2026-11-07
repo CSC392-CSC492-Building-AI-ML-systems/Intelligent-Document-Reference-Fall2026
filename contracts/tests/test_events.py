@@ -169,3 +169,12 @@ def test_corrections_keep_annotations_valid():
     out = {e["id"]: e for e in apply_corrections([CMD, ANN, good, note])}
     assert out["a1"]["mistake"] == "typo" and out["a1"]["mistake_note"] == "lsx for ls"
     assert annotation_errors(out["a1"]) == []
+
+
+def test_huge_numbers_are_errors_not_exceptions():
+    """F33 (second review): validate never raises on a legal JSON integer too large for a float."""
+    from contracts import validate_event
+
+    ev = {"type": "command", "id": "c1", "t": 10 ** 1000, "t_end": None, "duration": None, "command": "ls",
+          "cwd": "/", "exit_code": 0, "output": "", "output_truncated": False}
+    assert any("finite" in e for e in validate_event(ev))

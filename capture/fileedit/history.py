@@ -13,12 +13,11 @@ matches any recorded path ending with it.
 from __future__ import annotations
 
 import datetime as dt
-import math
 import re
 from typing import Iterable
 
 from contracts import evidence_id
-from contracts.events import apply_corrections
+from contracts.events import apply_corrections, finite
 
 _PH = re.compile(r"<([A-Z_]+)_\d+>")
 
@@ -52,7 +51,7 @@ def _when(item: dict) -> tuple:
     """Order by the absolute time of the edit itself. Edits from sessions with no
     known start come after all dated ones, in session-time order."""
     base = _epoch(item.get("started"))
-    t = item["t"] if isinstance(item.get("t"), (int, float)) and math.isfinite(item["t"]) else 0.0
+    t = item["t"] if finite(item.get("t")) else 0.0
     return (0, base + t, item["session"], t, item["evidence"]) if base is not None else (1, 0.0, item["session"], t, item["evidence"])
 
 

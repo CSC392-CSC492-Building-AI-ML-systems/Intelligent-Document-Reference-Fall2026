@@ -184,6 +184,24 @@ def test_a_session_joining_two_splits_is_held_out(tmp_path):
     assert "d" not in _where(m) and m["conflicts"][0]["session"] == "d"
 
 
+def test_curated_and_uncurated_runs_of_one_task_share_a_split(tmp_path):
+    """N2: a labelled run and an identical unlabelled one are one task, never train and dev at once."""
+    for salt in ("v1", "v2", "v3", "v4", "v5"):
+        a = _session("a", ["python -m pytest"], task="curated-task")
+        b = _session("b", ["python -m pytest"])
+        m = build(_write(tmp_path / f"in-{salt}", [a, b]), tmp_path / f"out-{salt}", dev=0.3, test=0.3, salt=salt)
+        w = _where(m)
+        assert w["a"] == w["b"] and m["tasks"]["b"] == "task:curated-task" and m["conflicts"] == [], salt
+
+
+def test_unlabelled_run_between_two_curated_tasks_is_held_out(tmp_path):
+    a = _session("a", ["python -m pytest"], task="t1")
+    b = _session("b", ["python -m pytest"], task="t2")
+    c = _session("c", ["python -m pytest"])
+    m = build(_write(tmp_path / "in", [a, b, c]), tmp_path / "out", dev=0.3, test=0.3)
+    assert "c" not in _where(m) and m["conflicts"][0]["session"] == "c"
+
+
 def test_training_answer_has_every_field_the_server_reads():
     """F29: the assistant answer parses back to exactly the training labels (incl. depth)."""
     from understanding.streaming import parse_labels

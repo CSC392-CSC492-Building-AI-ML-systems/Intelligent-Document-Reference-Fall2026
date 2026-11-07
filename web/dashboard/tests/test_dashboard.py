@@ -238,3 +238,62 @@ def test_router_url_must_be_loopback(monkeypatch):
     monkeypatch.setenv("ROUTER_URL", "http://router.example.com:8000")
     with pytest.raises(router_policy.RouterUnavailable):
         router_policy.get_policy()
+
+
+def test_router_redirects_are_refused_not_followed(monkeypatch):
+    """N5: only the checked loopback URL is ever called; a redirect (which could point off the machine) is refused."""
+    from http.server import BaseHTTPRequestHandler
+
+    from web.dashboard import router_policy
+
+    hits = []
+
+    class Target(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            hits.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, *a):
+            pass
+
+    target = ThreadingHTTPServer(("127.0.0.1", 0), Target)
+    threading.Thread(target=target.serve_forever, daemon=True).start()
+
+    class Redirect(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{target.server_address[1]}/routing")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    redir = ThreadingHTTPServer(("127.0.0.1", 0), Redirect)
+    threading.Thread(target=redir.serve_forever, daemon=True).start()
+    monkeypatch.setenv("ROUTER_URL", f"http://127.0.0.1:{redir.server_address[1]}")
+    monkeypatch.setenv("HTTP_PROXY", "http://192.0.2.1:9")  # a proxy from the environment is ignored too
+    try:
+        with pytest.raises(router_policy.RouterUnavailable, match="redirect"):
+            router_policy.get_policy()
+        assert hits == []
+    finally:
+        redir.shutdown()
+        target.shutdown()
+
+
+def test_session_summary_survives_mixed_time_types(tmp_path):
+    """F33 (second review): one string t_end next to a numeric one doesn't crash the page; the file shows as invalid."""
+    from web.dashboard.pages import session_summary
+
+    lines = [{"type": "session", "schema": "events-v1", "id": "s", "origin": "mock", "provenance": {},
+              "redaction": {"version": "scrub-0.3.1", "replaced": {}}},
+             {"type": "command", "id": "c1", "t": 0, "t_end": "soon", "command": "ls", "cwd": "/", "exit_code": 0},
+             {"type": "command", "id": "c2", "t": 1, "t_end": 10 ** 1000, "command": "ls", "cwd": "/", "exit_code": 0},
+             {"type": "command", "id": "c3", "t": 2, "t_end": 3.5, "command": "ls", "cwd": "/", "exit_code": 0}]
+    p = tmp_path / "s.events.jsonl"
+    p.write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
+    s = session_summary(p)
+    assert s["valid"] is False and s["duration"] == 3.5

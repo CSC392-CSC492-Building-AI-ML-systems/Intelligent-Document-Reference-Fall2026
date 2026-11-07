@@ -206,6 +206,17 @@ def _number(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+def finite(v: Any) -> bool:
+    """A real, finite number. Never raises: ``10**1000`` is a legal JSON integer
+    that ``math.isfinite`` can't convert (OverflowError)."""
+    if not _number(v):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:
+        return False
+
+
 def _check_times(ev: dict, where: str) -> list[str]:
     """Time rules for any event, including extension fields on types that do not declare them."""
     errs = []
@@ -215,7 +226,7 @@ def _check_times(ev: dict, where: str) -> list[str]:
             continue
         if not _number(v):
             errs.append(f"{where}: {k!r} must be a number")
-        elif not math.isfinite(v):
+        elif not finite(v):
             errs.append(f"{where}: {k!r} is not finite")
         elif v < 0:
             errs.append(f"{where}: {k} is negative")

@@ -277,13 +277,23 @@ def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: 
         if "command" in st:
             out += _docker_step(st["command"], cwd)
         elif st.get("diff"):
-            d, p = _patch_target(st)
-            body = _diff_body(st).rstrip("\n")
-            # exact application, like the script: no offsets, no fuzz
-            out.append(f"RUN <<{SAFE_HEREDOC} patch --forward --fuzz=0 -p{p} -d {_docker_value(d) if d != '.' else '.'}")
-            out.append(body)
-            out.append(SAFE_HEREDOC)
+            out += _docker_patch(st)
     return "\n".join(out) + "\n"
+
+
+def _docker_patch(st: dict) -> list[str]:
+    """A file edit as two RUN steps, with the same rule as the script's apply_patch:
+    a dry run first, refused on any offset or fuzz, before the file is touched.
+    The directory is a quoted shell word (never raw text in the RUN line)."""
+    d, p = _patch_target(st)
+    target = "/" if d == "/" else shell_vars(_shell_path(d))
+    f = f"/tmp/csc398-step-{int(st['n'])}.patch"
+    check = (f"d={target}; out=$(patch --dry-run --forward --fuzz=0 -p{p} -d \"$d\" < {f} 2>&1) "
+             f"|| {{ printf '%s\\n' \"$out\" >&2; echo 'patch does not apply: the file differs from the recording' >&2; exit 1; }}; "
+             f"if printf '%s\\n' \"$out\" | grep -qiE 'offset|fuzz'; then printf '%s\\n' \"$out\" >&2; "
+             f"echo 'patch would land somewhere else than recorded: refusing' >&2; exit 1; fi; "
+             f"patch --forward --fuzz=0 -p{p} -d \"$d\" < {f} && rm -f {f}")
+    return [f"RUN <<{SAFE_HEREDOC} cat > {f}", _diff_body(st).rstrip("\n"), SAFE_HEREDOC, f"RUN {check}"]
 
 
 def _docker_step(recorded: str, cwd: str | None) -> list[str]:

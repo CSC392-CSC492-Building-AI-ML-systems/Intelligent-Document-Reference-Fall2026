@@ -150,3 +150,24 @@ def test_cli(tmp_path):
     unscrubbed.write_text('{"type": "session", "id": "x", "redaction": {}}\n', encoding="utf-8")
     r = subprocess.run([sys.executable, "-m", "artifacts.postmortem", str(unscrubbed)], capture_output=True, text=True, cwd=REPO)
     assert r.returncode == 1 and "not scrubbed" in r.stderr
+
+
+@pytest.mark.parametrize("probe", ["nginx -V", "true", "nginx --version", "echo checking"])
+def test_f22_queries_and_no_ops_are_not_the_fix(probe):
+    """F22 (second review): a version query or no-op after the failure, same goal, doesn't resolve it."""
+    ann = lambda i, tgt, result: {"type": "annotation", "id": f"a{i}", "target": tgt, "goal": "Fix the nginx config",  # noqa: E731
+                                  "tool": "nginx", "result": result, "mistake": "none", "depth": 0}
+    evs = [_cmd(1, "nginx -t", 1, 0, "nginx: [emerg] unexpected end of file"), _cmd(2, probe, 0, 5),
+           ann(1, "c1", "failure"), ann(2, "c2", "success")]
+    (r,) = postmortems(HDR, evs)
+    assert r["status"] == "unresolved", probe
+
+
+def test_f22_a_real_change_still_resolves():
+    ann = lambda i, tgt, result: {"type": "annotation", "id": f"a{i}", "target": tgt, "goal": "Fix the nginx config",  # noqa: E731
+                                  "tool": "nginx", "result": result, "mistake": "none", "depth": 0}
+    evs = [_cmd(1, "nginx -t", 1, 0, "nginx: [emerg] unexpected end of file"), _cmd(2, "nginx -V", 0, 3),
+           _cmd(3, "sed -i 's/listen 80$/listen 80;/' /etc/nginx/nginx.conf", 0, 5), _cmd(4, "nginx -t", 0, 8),
+           *[ann(i, f"c{i}", "failure" if i == 1 else "success") for i in range(1, 5)]]
+    (r,) = postmortems(HDR, evs)
+    assert r["status"] == "resolved" and "nginx -V" not in str(r.get("fix"))

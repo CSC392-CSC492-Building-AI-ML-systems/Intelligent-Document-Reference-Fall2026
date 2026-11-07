@@ -47,3 +47,46 @@ def test_without_input_commands_are_marked_as_inferred():
     header, evs, _, _ = import_cast(_cast([[0.1, "o", "$ ls\r\nfile\r\n$ "]]), source="t", consent="c", license="l")
     assert [e["command"] for e in evs if e["type"] == "command"] == ["ls"]
     assert "no input recorded" in header["import"]["commands"]
+
+
+def test_huge_integer_times_are_skipped_not_raised():
+    """T16 (second review): 10**1000 is legal JSON that math.isfinite can't convert."""
+    big = "1" + "0" * 1000
+    text = ('{"version": 2, "width": 80, "height": 24, "timestamp": ' + big + '}\n'
+            '[' + big + ', "o", "x"]\n[0.5, "o", "$ ls\\r\\n"]\n')
+    header, evs, _, _ = import_cast(text, source="t", consent="synthetic", license="none")
+    assert header["started"] is None and validate_session(header, evs) == []
+    _, events, skipped = load_cast_tolerant(text)
+    assert skipped == 1 and len(events) == 1
+    _, _, skipped = load_cast_tolerant('{"version": 2}\n[' + "9" * 5000 + ', "o", "x"]\n')  # too long to parse
+    assert skipped == 1
+
+
+def _typed(t, text):
+    return [[t + i * 0.001, "i", ch] for i, ch in enumerate(text)]
+
+
+def _commands(events):
+    _, evs, _, _ = import_cast(_cast(events), source="t", consent="synthetic", license="none")
+    return [e["command"] for e in evs if e["type"] == "command"]
+
+
+def test_documentation_followed_by_a_quick_command():
+    """F32 (second review): the next real Enter is matched by what was typed, not just by time."""
+    events = [[0.1, "o", "$ "], *_typed(0.11, "cat README.md"), [0.2, "i", "\r"], [0.21, "o", "cat README.md\r\n"],
+              [0.3, "o", "# Install\r\n$ pip install demo\r\n"], [0.35, "o", "$ "], *_typed(0.36, "pwd"),
+              [0.5, "i", "\r"], [0.51, "o", "pwd\r\n/home\r\n"], [0.6, "o", "$ "]]
+    assert _commands(events) == ["cat README.md", "pwd"]
+
+
+def test_password_enter_is_not_matched_to_the_next_command():
+    events = [[0.1, "o", "$ "], *_typed(0.11, "sudo ls"), [0.2, "i", "\r"], [0.21, "o", "sudo ls\r\n[sudo] password: "],
+              *_typed(0.3, "hunter22"), [0.4, "i", "\r"], [0.45, "o", "\r\nfile\r\n$ "], *_typed(0.5, "whoami"),
+              [0.6, "i", "\r"], [0.61, "o", "whoami\r\nroot\r\n$ "]]
+    assert _commands(events) == ["sudo ls", "whoami"]
+
+
+def test_history_recall_falls_back_to_timing():
+    events = [[0.1, "o", "$ "], [0.2, "i", "\x1b[A"], [0.21, "o", "make test"], [0.3, "i", "\r"],
+              [0.31, "o", "\r\nok\r\n$ "]]
+    assert _commands(events) == ["make test"]

@@ -10,6 +10,11 @@ difference is how the labelled event is named:
   time order) and optionally ``event_id`` (an evidence id);
 * events-v1: ``target`` (an event id inside the session file).
 
+A label on a ``file_edit`` (the annotator labels ``vim app.py``'s edit
+rather than the editor command) has the ``idx`` of the command that made the
+edit (its ``command_id``), and its ``event_id`` names the file_edit itself,
+so converting back restores the exact target.
+
 ``to_standard`` and ``from_standard`` convert one record each way without
 losing a field. ``goal_tree`` turns the ``depth`` transitions into the
 goal/subgoal tree (KAN-6 / KAN-43).
@@ -19,7 +24,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Sequence
 
-from .events import ANNOTATION_STANDARD, annotation_errors, evidence_id, parse_evidence_id
+from .events import ANNOTATION_STANDARD, evidence_id, parse_evidence_id, validate_event
 
 # AnnotationStandard body fields, in schema order.
 STANDARD_FIELDS = ("goal", "tool", "subtools", "result", "mistake", "mistake_note", "secrets", "summary", "depth", "meta")
@@ -32,16 +37,30 @@ def command_order(events: Iterable[dict]) -> list[str]:
     return [e["id"] for e in sorted(cmds, key=lambda e: (e.get("t", 0), e["id"]))]
 
 
+def _command_of(target: str, events: Sequence[dict]) -> str | None:
+    """The command event a target stands for: itself, or the command that made a file edit."""
+    ev = next((e for e in events if e.get("id") == target), None)
+    if ev is None:
+        return None
+    if ev.get("type") == "command":
+        return target
+    if ev.get("type") == "file_edit":
+        return ev.get("command_id")
+    return None
+
+
 def to_standard(session_id: str, annotation: dict, events: Sequence[dict]) -> dict:
     """An events-v1 annotation as an AnnotationStandard record."""
     order = command_order(events)
-    if annotation["target"] not in order:
-        raise ValueError(f"annotation {annotation.get('id')}: target {annotation['target']!r} is not a command event")
+    cmd = _command_of(annotation["target"], events)
+    if cmd not in order:
+        raise ValueError(f"annotation {annotation.get('id')}: target {annotation['target']!r} is neither a command "
+                         "nor a file edit made by one")
     rec: dict[str, Any] = {
         "schema_version": ANNOTATION_STANDARD,
         "recording_id": session_id,
         "event_id": evidence_id(session_id, annotation["target"]),
-        "idx": order.index(annotation["target"]),
+        "idx": order.index(cmd),
     }
     rec.update({k: annotation[k] for k in STANDARD_FIELDS if k in annotation})
     return rec
@@ -52,22 +71,28 @@ def from_standard(record: dict, events: Sequence[dict], *, ann_id: str, model: s
     missing = [k for k in ("idx", *REQUIRED) if k not in record]
     if missing:
         raise ValueError(f"AnnotationStandard record is missing {missing}")
+    idx = record["idx"]
+    if not isinstance(idx, int) or isinstance(idx, bool):
+        raise ValueError(f"idx must be an integer, got {type(idx).__name__}")
     order = command_order(events)
+    if not 0 <= idx < len(order):
+        raise ValueError(f"idx {idx} out of range: session has {len(order)} commands")
     target = None
-    if record.get("event_id"):
+    if record.get("event_id") is not None:
+        if not isinstance(record["event_id"], str):
+            raise ValueError("event_id must be a string")
         _, target = parse_evidence_id(record["event_id"])
     if target is None:
-        if not 0 <= record["idx"] < len(order):
-            raise ValueError(f"idx {record['idx']} out of range: session has {len(order)} commands")
-        target = order[record["idx"]]
-    elif target not in order or order.index(target) != record["idx"]:
-        raise ValueError(f"event_id {record['event_id']!r} does not match idx {record['idx']}")
+        target = order[idx]
+    elif _command_of(target, events) != order[idx]:
+        raise ValueError(f"event_id {record['event_id']!r} does not match idx {idx}")
     ann: dict[str, Any] = {"type": "annotation", "id": ann_id, "target": target}
     ann.update({k: record[k] for k in STANDARD_FIELDS if k in record})
     ann["schema_version"] = record.get("schema_version", ANNOTATION_STANDARD)
     if model is not None:
         ann["model"] = model
-    errs = annotation_errors(ann, f"annotation {ann_id}")
+    # the whole event, types included: never return what validate_event would reject
+    errs = validate_event(ann)
     if errs:
         raise ValueError("; ".join(errs))
     return ann

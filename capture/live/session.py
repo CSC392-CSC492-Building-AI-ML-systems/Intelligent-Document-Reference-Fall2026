@@ -3,8 +3,9 @@
 The shell hooks call ``preexec`` before each command and ``precmd`` after
 it. By default a capture daemon (capture/live/daemon.py, KAN-27) holds this
 state **in memory** (``memory=True``), so nothing raw is written between
-hooks except asciinema's own raw.cast. Without the daemon (``start --spool``,
-or before KAN-27 is installed) each hook is a separate short-lived process
+hooks except asciinema's own raw.cast; ``Session.start`` also defaults to
+memory. Without the daemon (``start --spool``,
+or before KAN-27 is installed, ``memory=False``) each hook is a separate short-lived process
 and state lives in a private spool directory (``<dir>/.spool``, mode 0700).
 That spool holds raw, unscrubbed data (commands, file snapshots, the raw
 .cast), so:
@@ -37,7 +38,7 @@ from typing import Any, Sequence
 from contracts import SCHEMA_VERSION, dumps_session
 from capture.fileedit import Snapshot, targets_for_command
 from capture.fileedit.snapshot import scrub_edits
-from capture.scrubbing import Recording, Scrubber, read_cast, scrub_recording, write_cast
+from capture.scrubbing import Recording, Scrubber, scrub_recording, write_cast
 
 from .text import output_between, parse_resize, term_size
 
@@ -53,18 +54,16 @@ class RawDataLeft(RuntimeError):
     """Raw capture files could not be deleted. The message names the paths, never contents."""
 
 
-def read_cast_lenient(text: str) -> tuple[Recording, int]:
-    """Every complete record of a cast; a line cut off by a crash or a broken
-    writer is skipped and counted. Raises only when there is no header."""
-    try:
-        return read_cast(text), 0
-    except (ValueError, json.JSONDecodeError):
-        pass
+def read_cast_lenient(text: str, fallback_header: dict | None = None) -> tuple[Recording, int]:
+    """Every valid record of a cast, with **absolute** times; the header keeps
+    its original ``version``. A line cut off by a crash, or a well-formed line
+    that isn't a record (``[0.5, "o", 17]``, a time of 10**1000), is skipped
+    and counted. A lost header line is replaced by ``fallback_header``; without
+    one, a cast with no header raises ValueError."""
     from .importer import load_cast_tolerant  # imported here: importer needs this module's siblings
 
-    header, events, skipped = load_cast_tolerant(text)
-    # load_cast_tolerant returns absolute times; mark the header so callers don't convert twice
-    return Recording({**header, "version": 2}, events), skipped
+    header, events, skipped = load_cast_tolerant(text, fallback_header)
+    return Recording(header, events), skipped
 
 
 def remove_raw(spool: Path) -> None:
@@ -114,8 +113,11 @@ class Session:
         cols: int | None = None,
         rows: int | None = None,
         now: float | None = None,
-        memory: bool = False,
+        memory: bool = True,
     ) -> "Session":
+        """Start a capture. ``memory=True`` (the default) keeps all state in this
+        process; ``memory=False`` is the spool mode for separate hook processes
+        and writes raw state to ``<dir>/.spool`` until ``stop``."""
         d = Path(directory)
         if (d / SPOOL / STATE).exists() or (d / SPOOL / "daemon.json").exists():
             raise FileExistsError(f"a capture is already running in {d}")
@@ -270,11 +272,10 @@ class Session:
 
         skipped = 0
         if cast is not None:
-            rec, skipped = read_cast_lenient(cast.read_text(encoding="utf-8", errors="replace"))
-            from .text import absolute_times
-
-            if not skipped:  # the lenient path already returns absolute times
-                rec.events = absolute_times(rec.header, rec.events)
+            term = self.state.get("start_term") or {}
+            fallback = {"version": 2, "timestamp": self.state["started_epoch"],
+                        "width": term.get("cols") or 80, "height": term.get("rows") or 24}
+            rec, skipped = read_cast_lenient(cast.read_text(encoding="utf-8", errors="replace"), fallback)
             version = rec.header.get("version", 2)
             rec.header = {**rec.header, "version": 2}
             clean, scrubber = scrub_recording(
