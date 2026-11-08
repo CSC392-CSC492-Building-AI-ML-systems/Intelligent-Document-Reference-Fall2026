@@ -117,7 +117,7 @@ class Router:
 def build_router(settings: Settings | None = None) -> Router:
     """Wire up a Router from settings."""
     from model_router.classifier import JevClassifier
-    from model_router.scrub import RegexScrubber
+    from model_router.scrub import CaptureScrubber
 
     settings = settings or Settings()
     local = ChatBackend("local", settings.local_base_url, settings.local_model, settings.local_api_key, settings.local_timeout_s)
@@ -126,4 +126,4 @@ def build_router(settings: Settings | None = None) -> Router:
         if settings.cloud_configured
         else None
     )
-    return Router(settings, local, cloud, JevClassifier(settings), RegexScrubber(), DecisionLogger(settings.decision_log_path))
+    return Router(settings, local, cloud, JevClassifier(settings), CaptureScrubber(settings.scrub_terms), DecisionLogger(settings.decision_log_path))
