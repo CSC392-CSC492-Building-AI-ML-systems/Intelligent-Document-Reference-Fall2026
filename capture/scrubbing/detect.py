@@ -50,20 +50,32 @@ def _f(m: re.Match, group: int, kind: str, priority: int) -> Finding:
 
 _CONTROL = re.compile(
     r"\x1b\[[0-?]*[ -/]*[@-~]"  # CSI: colours, cursor movement
-    r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?"  # OSC: window title etc.
+    r"|\x1b\](?P<osc>[^\x07\x1b]*)(?:\x07|\x1b\\)?"  # OSC: window title, hyperlink, clipboard
     r"|\x1b[@-Z\\-_]"  # two-byte escapes
     r"|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]"  # other control chars (keep \t \n \r)
 )
 
 
 def strip_controls(raw: str) -> tuple[str, list[int]]:
-    """Return (clean, index) where index[i] is the raw offset of clean[i]."""
+    """Return (clean, index) where index[i] is the raw offset of clean[i].
+
+    OSC payloads (window titles, hyperlinks, clipboard writes) are not shown
+    as text but are stored in the recording, so the clean view keeps them on a
+    line of their own: a secret that only appears in a title is still detected
+    and replaced in place. The separating newlines map to the escape's bytes.
+    """
     clean: list[str] = []
     index: list[int] = []
     pos = 0
     for m in _CONTROL.finditer(raw):
         clean.append(raw[pos : m.start()])
         index.extend(range(pos, m.start()))
+        if m.group("osc"):
+            a, b = m.start("osc"), m.end("osc")
+            clean.append("\n" + raw[a:b] + "\n")
+            index.append(m.start())
+            index.extend(range(a, b))
+            index.append(m.end() - 1)
         pos = m.end()
     clean.append(raw[pos:])
     index.extend(range(pos, len(raw)))
@@ -193,6 +205,15 @@ _KEY_VALUE = re.compile(
 _FLAG_VALUE = re.compile(
     r"(?i)(?<![\w-])--?([a-z-]*(?:password|passwd|token|secret|api-key))[= ]([^\s\"'-][^\s\"']{3,})"
 )
+# Quoted values may contain spaces and line breaks: DB_PASSWORD="correct horse
+# battery staple" is replaced whole (bounded, so an unclosed quote can't swallow a page).
+_QUOTED = r"""(?P<q>["'])((?:\\[\s\S]|(?!(?P=q))[^\\]){1,512})(?P=q)"""
+_KEY_QUOTED = re.compile(
+    r"(?i)(?<![A-Za-z0-9])([A-Za-z0-9_.-]*" + _KEYWORD + r"""[A-Za-z0-9_.-]*)["']?[ \t]*[=:][ \t]*""" + _QUOTED
+)
+_FLAG_QUOTED = re.compile(
+    r"(?i)(?<![\w-])--?([a-z-]*(?:password|passwd|token|secret|api-key))[= ][ \t]*" + _QUOTED
+)
 _MYSQL_P = re.compile(r"(?<=\s)-p([^\s]{4,})")
 _MYSQL_LINE = re.compile(r"\b(?:mysql|mariadb|mysqldump|mysqladmin)\b")
 _NOT_A_VALUE = re.compile(r"(?i)^(?:true|false|null|none|yes|no|required|optional|\*+|x+)$")
@@ -209,12 +230,23 @@ def _real_value(v: str) -> bool:
 
 def detect_assignments(text: str) -> list[Finding]:
     out = []
-    for m in _KEY_VALUE.finditer(text):
-        if _real_value(m.group(2)):
-            out.append(_f(m, 2, _value_kind(m.group(1)), 1))
-    for m in _FLAG_VALUE.finditer(text):
-        if _real_value(m.group(2)):
-            out.append(_f(m, 2, _value_kind(m.group(1)), 1))
+    quoted: list[tuple[int, int]] = []
+    for r in (_KEY_QUOTED, _FLAG_QUOTED):
+        for m in r.finditer(text):
+            quoted.append((m.start(3), m.end(3)))
+            v = m.group(3)
+            if len(v.strip()) >= 4 and _real_value(v.strip()):
+                out.append(_f(m, 3, _value_kind(m.group(1)), 1))
+
+    def in_quotes(pos: int) -> bool:
+        # the unquoted patterns stop at the first space: inside a quoted value
+        # they would learn (and then spread) only the first word
+        return any(a <= pos < b for a, b in quoted)
+
+    for r in (_KEY_VALUE, _FLAG_VALUE):
+        for m in r.finditer(text):
+            if _real_value(m.group(2)) and not in_quotes(m.start(2)):
+                out.append(_f(m, 2, _value_kind(m.group(1)), 1))
     for line in re.finditer(r"[^\n]+", text):
         if _MYSQL_LINE.search(line.group()):
             for m in _MYSQL_P.finditer(line.group()):
