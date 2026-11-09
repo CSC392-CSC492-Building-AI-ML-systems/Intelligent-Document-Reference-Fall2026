@@ -1,0 +1,43 @@
+{
+  "mock-docker-build": {
+    "incidents": [
+      {
+        "status": "resolved",
+        "title": "Incident: Use docker",
+        "evidence": [
+          "mock-docker-build#c2",
+          "mock-docker-build#c4",
+          "mock-docker-build#c9",
+          "mock-docker-build#f7"
+        ]
+      }
+    ],
+    "procedure": [
+      "edit Dockerfile",
+      "docker build -t api:dev .",
+      "docker run --rm -p 8000:8000 api:dev"
+    ],
+    "records": 5
+  },
+  "mock-python-venv": {
+    "incidents": [
+      {
+        "status": "resolved",
+        "title": "Incident: Use pip",
+        "evidence": [
+          "mock-python-venv#c2",
+          "mock-python-venv#c4",
+          "mock-python-venv#c6",
+          "mock-python-venv#c8"
+        ]
+      }
+    ],
+    "procedure": [
+      "python3 -m venv .venv",
+      "source .venv/bin/activate",
+      "pip install -r requirements.txt",
+      "python report.py --month 2026-10"
+    ],
+    "records": 5
+  }
+}
