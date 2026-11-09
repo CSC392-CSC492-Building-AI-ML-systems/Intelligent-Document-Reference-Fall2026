@@ -107,3 +107,14 @@ def test_enums_match_group2_schema_when_present():
         rec = to_standard("rec1", ann, cmds)
         rec.pop("event_id")  # optional in Group 2's schema, fine either way
         jsonschema.validate(rec, schema)
+
+
+def test_huge_depth_closes_only_what_is_open():
+    """N6: depth 10**12 is valid; closing it costs no more than the tree is deep."""
+    import time
+
+    t0 = time.perf_counter()
+    nodes, node_of = goal_tree([{"id": "a1", "goal": "g", "depth": -1}, {"id": "a2", "goal": "h", "depth": 10 ** 12},
+                                {"id": "a3", "goal": "next", "depth": 0}])
+    assert time.perf_counter() - t0 < 1.0
+    assert len(nodes) == 2 and node_of["a3"] == "g2" and nodes[1]["parent"] is None

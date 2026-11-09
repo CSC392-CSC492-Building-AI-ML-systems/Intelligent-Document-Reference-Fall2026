@@ -33,7 +33,7 @@ sa.flush()                               # at each precmd / at the end
 
 | # | Check |
 |---|---|
-| S1 | **No future access:** a spy model parses every prompt: the target must be exactly the event being annotated, every context event must be strictly earlier, and no id (in any spelling: JSON field, plain text, a list), command, path, cwd, output or diff of a later event may appear. Run over every fixture session. An empty or malformed prompt fails it. |
+| S1 | **No future access:** a spy model parses every prompt: the target must be exactly the event being annotated, every context event must be strictly earlier, and no id (in any spelling: JSON field, plain text, a list), command, path, cwd, output or diff of a later event may appear, either JSON-escaped inside an event or as raw (multi-line) text anywhere after the instructions. Run over every fixture session. An empty or malformed prompt fails it. |
 | S2 | Streaming the fixtures with recorded replies gives the same labels and the **same goal tree** as the batch-annotated fixture. |
 | S3 | Edits are annotated instead of the editor command that made them. A plain command is annotated after `flush()`. |
 | S4 | Goal tree from `depth`: `-1` opens a subgoal, `N` finishes N levels, closing the top level starts a new task, and closing past the root is safe. |

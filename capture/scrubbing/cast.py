@@ -197,11 +197,13 @@ _NUMERIC_HEADER_KEYS = frozenset({"version"})
 def _string_leaves(obj: Any, name: Any = None):
     """(container, key, string, name) for every string value in a header, at any depth.
 
-    ``name`` is the nearest dict key: list items inherit it, so every item of
-    ``{"password": ["a", "b"]}`` is known to sit under ``password``."""
+    ``name`` is the nearest dict key, except that a secret-looking key is
+    inherited by everything below it: every string in
+    ``{"password": ["a", {"value": "b"}]}`` is known to sit under ``password``."""
     items = obj.items() if isinstance(obj, dict) else enumerate(obj) if isinstance(obj, list) else ()
+    secret_above = isinstance(name, str) and bool(_SECRET_KEY.search(name))
     for k, v in items:
-        here = k if isinstance(obj, dict) else name
+        here = k if isinstance(obj, dict) and not secret_above else name
         if isinstance(v, str):
             if not (isinstance(obj, dict) and k in _NUMERIC_HEADER_KEYS):
                 yield obj, k, v, here

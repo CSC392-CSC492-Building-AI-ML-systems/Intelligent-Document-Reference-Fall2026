@@ -111,12 +111,15 @@ def _record_id(*parts: Any) -> str:
 
 def closed_at(ev: dict, command_close: dict[str, float] | None = None) -> float:
     """When an event was complete, i.e. when a live annotator could first see all of it:
-    a command at its end (output included), a file edit when it was recorded, and
-    never before the command that made it finished."""
+    a command at its end (output included), a file edit at its own end (``t_end``,
+    later than ``t`` for a suspended editor), never before the command that made it."""
     if ev["type"] == "command":
         end = ev.get("t_end")
         return float(end) if isinstance(end, (int, float)) and not isinstance(end, bool) else float(ev["t"])
     t = float(ev["t"])
+    end = ev.get("t_end")
+    if isinstance(end, (int, float)) and not isinstance(end, bool):
+        t = max(t, float(end))  # an edit in a suspended editor is only finished when it is saved
     return max(t, (command_close or {}).get(ev.get("command_id"), t))
 
 

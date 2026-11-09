@@ -251,3 +251,31 @@ def test_dockerfile_patch_refuses_offset(tmp_path):
     r = _bash(_dockerfile_as_bash(to_dockerfile([st])), tmp_path)
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "app.cfg").read_text() == after
+
+
+# -- round 3 (F05: arithmetic contexts) ----------------------------------------------
+
+_ARITH_CMDS = ['a=(0); declare -i x="<PASSWORD_1>"; touch done', 'echo "$((<PASSWORD_1>))" > done',
+               'arr=(0); echo "${arr[<PASSWORD_1>]}" > done', 'let "y=<PASSWORD_1>"; touch done',
+               '[[ "<PASSWORD_1>" -eq 0 ]]; touch done', 'v=abc; echo "${v:<PASSWORD_1>}" > done',
+               'local -i n="<PASSWORD_1>"; touch done']
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("recorded", _ARITH_CMDS)
+def test_supplied_values_never_reach_arithmetic(tmp_path, recorded):
+    """F05 (round 3): bash evaluates arithmetic again whatever the quoting, so such steps are not run."""
+    st = {**_STEP, "n": 1, "command": recorded, "cwd": tmp_path.as_posix()}
+    sh = to_script([st])
+    assert not any(ln.startswith("sh_run") and "PASSWORD_1" in ln for ln in sh.splitlines())
+    assert "bash evaluates arithmetic" in sh
+    r = _bash(sh, tmp_path, {"PASSWORD_1": "a[$(touch marker)]"})
+    assert r.returncode == 0, r.stderr
+    assert not (tmp_path / "marker").exists() and not (tmp_path / "done").exists()
+    assert "bash evaluates arithmetic" in to_dockerfile([st]) and "RUN " + recorded[:6] not in to_dockerfile([st])
+
+
+def test_plain_uses_of_values_are_still_automated():
+    for cmd in ('printf "%s" "<PASSWORD_1>" > v', "curl https://<HOST_1>/v2", "[ -n \"<HOST_1>\" ] && echo ok"):
+        assert "sh_run" in to_script([{**_STEP, "n": 1, "command": cmd}]).split("# Step 1", 1)[1], cmd
+    assert "sh_run" in to_script([{**_STEP, "n": 1, "command": "echo $((1+2))"}]).split("# Step 1", 1)[1]  # no value

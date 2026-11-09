@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from contracts import parse_evidence_id
+from contracts import parse_evidence_id, validate_session
 from contracts.fixtures import load_sessions
 from artifacts.trainrec import NotScrubbed, allowed, export_preferences, export_sft, validate_record
 from artifacts.trainrec.core import time_order
@@ -207,3 +207,17 @@ def test_export_numbering_continues_after_placeholders_in_events():
     recs = {r["input"]["target"]["id"]: r for r in export_sft(HDR, evs)}
     assert recs["c1"]["output"]["summary"] == "DB_PASSWORD=<PASSWORD_1>"
     assert recs["c2"]["output"]["summary"] == "DB_PASSWORD=<PASSWORD_2>"
+
+
+def test_suspended_edit_saved_later_is_not_context_for_what_ran_meanwhile():
+    """F23 (round 3): vim suspended at 0.5 (exit 148), the edit saved at 100; c2 at 1-1.5 can't see its diff."""
+    c1 = {**_cmd(1, 0, 0.5, "vim app.cfg"), "exit_code": 148}
+    f1 = {"type": "file_edit", "id": "f1", "t": 0, "t_end": 100, "command_id": "c1", "path": "/srv/app.cfg",
+          "tool": "vim", "change": "modified", "is_config": True, "binary": False, "command": "vim app.cfg",
+          "redaction": "scrub-0.3.1", "truncated": False,
+          "diff": "--- a/srv/app.cfg\n+++ b/srv/app.cfg\n@@ -1 +1 @@\n-x\n+fakeFutureDiffMarker\n"}
+    evs = [c1, f1, _cmd(2, 1, 1.5, "ls"), _ann(1, "f1", summary="fakeFutureLabelMarker"), _ann(2, "c2")]
+    assert validate_session(HDR, evs) == []
+    rec = next(r for r in export_sft(HDR, evs) if r["input"]["target"]["id"] == "c2")
+    blob = json.dumps(rec["input"])
+    assert "fakeFutureDiffMarker" not in blob and "fakeFutureLabelMarker" not in blob

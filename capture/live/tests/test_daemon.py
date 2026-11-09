@@ -13,6 +13,8 @@ import pytest
 
 from capture.live import Session
 from capture.live.daemon import CaptureDaemon, running, send, serve, wait_until_running
+import json
+
 from contracts import loads_session, validate_session
 from understanding.modelio import Guarded
 from understanding.modelio.rules import RuleAnnotator
@@ -261,3 +263,67 @@ def test_stop_survives_malformed_records_and_a_lost_header(tmp_path, memory, cas
     h, evs = loads_session(text)
     assert SECRET not in text and validate_session(h, evs) == [] and h["capture"]["cast_lines_skipped"] == 1
     assert "ok" in (tmp_path / "s" / "session.cast").read_text(encoding="utf-8")
+
+
+def test_stop_reconciles_without_a_new_command(daemon):
+    """F08 (round 3): the rest of a token arriving after the last hook is still reconciled at stop."""
+    d, work = daemon
+    raw = d / ".spool" / "raw.cast"
+    first, rest = SECRET[:12], SECRET[12:]
+    _write_cast(raw, [[0.5, "o", "$ cat creds\r\n"], [0.6, "o", first]])
+    send(d, {"op": "pre", "cmd": "cat creds", "cwd": str(work), "t": 0.5})
+    send(d, {"op": "post", "exit": 0, "t": 0.7})
+    _write_cast(raw, [[0.5, "o", "$ cat creds\r\n"], [0.6, "o", first], [0.65, "o", rest + "\r\n"]])
+    reply = send(d, {"op": "stop"})
+    for f in (d / "live.events.jsonl", Path(reply["events"])):
+        text = f.read_text(encoding="utf-8")
+        assert first not in text and rest not in text, f.name
+
+
+class _EchoModel:
+    """A model whose summary repeats the output it was shown (what a real model may do)."""
+
+    def complete(self, task, evidence_ids, prompt):
+        import json as _json
+
+        tgt = _json.loads(prompt.rsplit("Event to annotate:", 1)[1].strip())
+        return _json.dumps({"goal": "Read the file", "tool": "cat", "result": "success", "mistake": "none",
+                            "summary": "Read " + (tgt.get("output") or "")[:20], "depth": 0})
+
+
+def test_labels_written_before_a_secret_was_recognisable_are_cleaned(tmp_path):
+    """F08 (round 3): an annotation echoing the first half of a token is cleaned in live and final files,
+    and the annotator's own history no longer holds it."""
+    s = Session.start(tmp_path / "s", source="t", consent="synthetic", license="none", cols=80, rows=24, now=1000.0)
+    d = CaptureDaemon(s, lambda h: StreamingAnnotator(_EchoModel(), h, model_name="echo"))
+    raw = s.dir / ".spool" / "raw.cast"
+    first, rest = SECRET[:12], SECRET[12:]
+    _write_cast(raw, [[0.5, "o", "$ cat creds\r\n"], [0.6, "o", first]])
+    d.handle({"op": "pre", "cmd": "cat creds", "cwd": str(tmp_path), "t": 0.5})
+    d.handle({"op": "post", "exit": 0, "t": 0.7})
+    assert first in (s.dir / "live.events.jsonl").read_text(encoding="utf-8")  # not recognisable yet
+    _write_cast(raw, [[0.5, "o", "$ cat creds\r\n"], [0.6, "o", first], [0.8, "o", rest + "\r\n$ "],
+                      [1.0, "o", "$ ls\r\nok\r\n"]])
+    d.handle({"op": "pre", "cmd": "ls", "cwd": str(tmp_path), "t": 0.75})
+    d.handle({"op": "post", "exit": 0, "t": 1.2})
+    assert first[:8] not in json.dumps(d.annotator.history) + json.dumps(d.annotator.labels)
+    out = d.handle({"op": "stop"})
+    for f in (s.dir / "live.events.jsonl", Path(out["events"])):
+        text = f.read_text(encoding="utf-8")
+        assert first[:8] not in text and rest[-8:] not in text, f.name
+    h, evs = loads_session(Path(out["events"]).read_text(encoding="utf-8"))
+    assert validate_session(h, evs) == []
+
+
+@pytest.mark.parametrize("cast", ["", "{incomplete", '{"version": 2, "wid'])
+def test_stop_finishes_when_the_cast_has_no_record_at_all(tmp_path, cast):
+    """F16 (round 3): an empty or header-only damaged cast doesn't block stop; the raw file is deleted."""
+    s = Session.start(tmp_path / "s", source="t", consent="synthetic", license="none", now=1000.0)
+    s.preexec("export GITHUB_TOKEN=" + SECRET, str(tmp_path), t=0.5)
+    s.precmd(0, t=1.0)
+    s.raw_cast_path.write_text(cast, encoding="utf-8")
+    out = s.stop(t=1.5)
+    assert not (tmp_path / "s" / ".spool").exists()
+    text = out.read_text(encoding="utf-8")
+    h, evs = loads_session(text)
+    assert SECRET not in text and validate_session(h, evs) == []

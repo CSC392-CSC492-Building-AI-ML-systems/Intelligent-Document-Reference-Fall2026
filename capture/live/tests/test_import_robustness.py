@@ -90,3 +90,15 @@ def test_history_recall_falls_back_to_timing():
     events = [[0.1, "o", "$ "], [0.2, "i", "\x1b[A"], [0.21, "o", "make test"], [0.3, "i", "\r"],
               [0.31, "o", "\r\nok\r\n$ "]]
     assert _commands(events) == ["make test"]
+
+
+def test_documentation_matching_the_next_command_is_not_that_command():
+    """F32 (round 3): `$ pwd` shown in a README, then the user types pwd: the README line stays output,
+    and the real pwd starts when it was typed."""
+    events = [[0.1, "o", "$ "], *_typed(0.11, "cat README.md"), [0.2, "i", "\r"], [0.21, "o", "cat README.md\r\n"],
+              [0.3, "o", "Usage:\r\n$ pwd\r\n"], [0.35, "o", "$ "], *_typed(0.36, "pwd"),
+              [0.5, "i", "\r"], [0.51, "o", "pwd\r\n/home\r\n"], [0.6, "o", "$ "]]
+    _, evs, _, _ = import_cast(_cast(events), source="t", consent="synthetic", license="none")
+    cmds = [e for e in evs if e["type"] == "command"]
+    assert [c["command"] for c in cmds] == ["cat README.md", "pwd"]
+    assert "$ pwd" in cmds[0]["output"] and cmds[1]["t"] >= 0.5 and "/home" in cmds[1]["output"]

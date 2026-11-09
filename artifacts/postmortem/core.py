@@ -204,6 +204,10 @@ _NO_OP = {"true", ":", "false", "echo", "printf", "type", "command", "hash", "da
 _INFO_ARGS = {"-V", "-v", "--version", "-version", "-h", "--help", "-help", "version", "help", "--info", "-VV"}
 
 
+# redirections that write no file: 2>&1, >&2, >/dev/null, &>/dev/null
+_NOT_A_WRITE = re.compile(r"\d*>>?&\d+|&>>?\s*/dev/(?:null|stdout|stderr)\b|\d*>>?\s*/dev/(?:null|stdout|stderr)\b")
+
+
 def _read_only(s: Step) -> bool:
     """Diagnostics (looking around) are part of the timeline but not of the fix.
 
@@ -212,7 +216,7 @@ def _read_only(s: Step) -> bool:
     redirect into a file or a pipe into another program is never read-only."""
     if s.kind != "command":
         return False
-    cmd = s.ev.get("command") or ""
+    cmd = _NOT_A_WRITE.sub(" ", s.ev.get("command") or "")
     if ">" in cmd or " tee " in f" {cmd} ":
         return False  # writes a file
     words = None if any(ch in cmd for ch in "|;&") else cmd.split()

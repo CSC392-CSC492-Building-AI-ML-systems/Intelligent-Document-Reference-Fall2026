@@ -171,3 +171,24 @@ def test_f22_a_real_change_still_resolves():
            *[ann(i, f"c{i}", "failure" if i == 1 else "success") for i in range(1, 5)]]
     (r,) = postmortems(HDR, evs)
     assert r["status"] == "resolved" and "nginx -V" not in str(r.get("fix"))
+
+
+@pytest.mark.parametrize("probe", ["nginx -V 2>&1", "true >/dev/null", "nginx -V &>/dev/null", "nginx -v 2>&1 >&2"])
+def test_f22_redirected_diagnostics_are_not_the_fix(probe):
+    """F22 (round 3): duplicating or discarding output writes no file, so it doesn't make a query a fix."""
+    ann = lambda i, tgt, result: {"type": "annotation", "id": f"a{i}", "target": tgt, "goal": "Fix the nginx config",  # noqa: E731
+                                  "tool": "nginx", "result": result, "mistake": "none", "depth": 0}
+    evs = [_cmd(1, "nginx -t", 1, 0, "nginx: [emerg] unexpected end of file"), _cmd(2, probe, 0, 5),
+           ann(1, "c1", "failure"), ann(2, "c2", "success")]
+    (r,) = postmortems(HDR, evs)
+    assert r["status"] == "unresolved", probe
+
+
+def test_f22_writing_a_real_file_is_still_a_change():
+    ann = lambda i, tgt, result: {"type": "annotation", "id": f"a{i}", "target": tgt, "goal": "Fix the nginx config",  # noqa: E731
+                                  "tool": "nginx", "result": result, "mistake": "none", "depth": 0}
+    evs = [_cmd(1, "nginx -t", 1, 0, "nginx: [emerg] unexpected end of file"),
+           _cmd(2, "echo 'listen 80;' > /etc/nginx/conf.d/port.conf 2>&1", 0, 5),
+           ann(1, "c1", "failure"), ann(2, "c2", "success")]
+    (r,) = postmortems(HDR, evs)
+    assert r["status"] == "resolved"

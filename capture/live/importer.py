@@ -42,6 +42,7 @@ def _match_prompt(line: str, custom: re.Pattern | None) -> re.Match | None:
     return None
 
 
+ECHO_SLACK = 0.05  # recorder timestamps: an echo can be logged a moment before its keystroke
 MAX_EVENT_TIME = 30 * 24 * 3600.0  # a month: anything later is a broken recorder, not a session
 
 
@@ -78,21 +79,24 @@ def valid_record(obj: Any) -> bool:
     )
 
 
-def typed_lines(events: Sequence[Sequence[Any]]) -> list[tuple[float, str | None]] | None:
-    """(Enter time, what was typed on that line) from the input stream; None when
-    input was not recorded. The text is None when it can't be known from the
-    keystrokes alone (arrow keys / history, Tab completion, Ctrl-U...)."""
+def typed_lines(events: Sequence[Sequence[Any]]) -> list[tuple[float, str | None, float]] | None:
+    """(Enter time, what was typed on that line, time of its first keystroke) from
+    the input stream; None when input was not recorded. The text is None when it
+    can't be known from the keystrokes alone (arrow keys / history, Tab, Ctrl-U...)."""
     inputs = [ev for ev in events if len(ev) >= 3 and ev[1] == "i" and isinstance(ev[2], str)]
     if not inputs:
         return None
-    out: list[tuple[float, str | None]] = []
+    out: list[tuple[float, str | None, float]] = []
     buf: list[str] = []
     known = True
+    first: float | None = None
     for ev in inputs:
         for ch in ev[2]:
+            if first is None:
+                first = float(ev[0])
             if ch in "\r\n":
-                out.append((float(ev[0]), "".join(buf).strip() if known else None))
-                buf, known = [], True
+                out.append((float(ev[0]), "".join(buf).strip() if known else None, first))
+                buf, known, first = [], True, None
             elif ch in "\x7f\x08":  # backspace
                 if buf:
                     buf.pop()
@@ -130,6 +134,8 @@ def load_cast_tolerant(text: str, fallback_header: dict | None = None) -> tuple[
             events.append(obj)
         else:
             skipped += 1
+    if header is None and fallback_header is not None:
+        header = dict(fallback_header)  # nothing usable at all (empty file, header cut off): still finish
     if header is None:
         raise ValueError("no asciicast v2/v3 header found")
     events = absolute_times(header, events)
@@ -189,7 +195,10 @@ def segment(
         # is output: nobody typed it, so it stays in the cat's output. Lines are matched
         # to Enters by the typed text; only when the keystrokes don't tell the text
         # (history, Tab) is the timing used. Enters typed at other prompts (a password)
-        # are skipped over, never matched to a later command.
+        # are skipped over, never matched to a later command. Causality: a typed line is
+        # echoed as it is typed, so its first keystroke comes no later than the text
+        # appears; text that was on screen before anyone typed it (`$ pwd` inside a
+        # README) is output, even if the user types the same command right after.
         kept, k = [], 0
         for item in found:
             start, nl, m, line = item
@@ -198,7 +207,10 @@ def segment(
                 kept.append(item)  # an empty prompt still ends the previous output
                 continue
             t_line = times[nl] if nl < len(times) else (times[-1] if times else 0.0)
-            window = [j for j in range(k, len(enters)) if enters[j][0] <= t_line + 0.5]
+            shown = start + m.end("p") + (len(line[m.end("p"):]) - len(line[m.end("p"):].lstrip()))
+            t_shown = times[shown] if shown < len(times) else t_line  # when the command text appeared
+            window = [j for j in range(k, len(enters))
+                      if enters[j][0] <= t_line + 0.5 and enters[j][2] <= t_shown + ECHO_SLACK]
             hit = next((j for j in window if enters[j][1] == cmd), None)
             if hit is None:
                 hit = next((j for j in window if enters[j][1] is None and enters[j][0] >= t_line - 0.5), None)

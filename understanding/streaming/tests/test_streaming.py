@@ -35,6 +35,11 @@ def _prompt_events(prompt):
     return context, target[0]
 
 
+def _texts_all(events):
+    for e in events:
+        yield from _texts(e)
+
+
 class Spy:
     """Checks the model's actual input (F38): the target is the event being
     annotated, every context event is strictly earlier, and no text from a
@@ -57,13 +62,16 @@ class Spy:
         assert {c["id"] for c in context} <= earlier, f"context for {target} includes a later event"
         if idx:
             assert context, "an event with earlier events must be annotated with context"
-        seen = json.dumps(self.steps[: idx + 1])
+        seen = list(_texts_all(self.steps[: idx + 1]))
+        body = prompt.split("Earlier events:", 1)[-1]  # the fixed instructions aren't session text
         for later in self.steps[idx + 1 :]:
             # a later id anywhere, in any spelling (JSON field, plain text, list), not just as "id": "c7"
             assert not re.search(rf"(?<![A-Za-z0-9_]){re.escape(later['id'])}(?![A-Za-z0-9_])", prompt),                 f"later id {later['id']} in the prompt for {target}"
             for text in _texts(later):
-                if text not in seen and len(text) >= 4:
-                    assert json.dumps(text)[1:-1] not in prompt, f"future text leaked into prompt for {target}"
+                if len(text) >= 4 and not any(text in s for s in seen):
+                    # as JSON inside an event, or as raw (multi-line) text anywhere in the prompt
+                    for spelling in {json.dumps(text, ensure_ascii=False)[1:-1], text}:
+                        assert spelling not in body, f"future text leaked into prompt for {target}"
         return json.dumps({"goal": "g", "tool": "x", "result": "success", "mistake": "none", "summary": "s"})
 
 
@@ -219,3 +227,16 @@ def test_output_matches_group2_standard():
         if a["target"] in cmds:
             rec = to_standard(h["id"], a, base)
             assert {"idx", "goal", "tool", "result", "mistake"} <= set(rec)
+
+
+def test_live_tree_huge_depth_closes_only_what_is_open():
+    """N6: the live GoalTree treats depth 10**12 like closing everything open, at once."""
+    import time
+
+    from understanding.streaming.annotator import GoalTree
+
+    t0 = time.perf_counter()
+    tree = GoalTree()
+    for i, d in enumerate([-1, 10 ** 12, 0]):
+        tree.add(f"a{i}", "g", d)
+    assert time.perf_counter() - t0 < 1.0 and len(tree.roots) == 2

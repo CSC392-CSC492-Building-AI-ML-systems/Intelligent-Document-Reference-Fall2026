@@ -18,10 +18,14 @@ annotator, a reviewer or the interviewer) is carried into the final file.
 The cast is re-scrubbed **from the start** each time, never batch by batch: a
 secret whose characters arrive across two hook calls is still seen whole, so
 the part that arrives later is removed, not streamed raw. Events already in
-the live file are scrubbed again too; if one changes (the first half of a
-token that only became recognisable later), the live file is rewritten in
-place, keeping every line other writers added, so no earlier fragment stays
-on disk and live and final placeholders agree.
+the live file are scrubbed again too, on every update and once more at stop
+(even if no command closed since the last hook); if one changes (the first
+half of a token that only became recognisable later), the live file is
+rewritten in place, keeping every line other writers added, so no earlier
+fragment stays on disk and live and final placeholders agree. Labels
+(annotations, corrections, explanations) are scrubbed again as well, with any
+run of 8+ characters of a known secret removed, and so are the annotator's
+own history and labels, so a fragment can't reach a later prompt.
 
 Protocol: the hooks connect to 127.0.0.1:<port> and send one JSON line
 ``{"token": ..., "op": "pre"|"post"|"stop"|"ping", ...}``; the reply is one
@@ -44,12 +48,35 @@ from contracts import SCHEMA_VERSION, loads_session
 from capture.fileedit.snapshot import scrub_edits
 from capture.scrubbing import REDACTION_VERSION, Recording, Scrubber, scrub_recording
 from capture.scrubbing.core import PLACEHOLDER
+from capture.scrubbing.detect import SECRET_KINDS
 
 from .session import SPOOL, Session, read_cast_lenient
 from .text import output_between
 
 # Events other tools append to the live file while the capture runs; kept at stop.
 CARRIED = ("annotation", "correction", "explanation")
+# label fields that are ids or names, never free text
+_LABEL_IDS = frozenset({"type", "id", "target", "schema_version", "model", "author", "t_created", "field", "source",
+                        "result", "mistake", "secrets", "depth", "reviewed", "t", "t_end"})
+FRAGMENT = 8  # this many characters of a known secret are treated as the secret
+
+
+def _redact_fragments(text: str, value: str, placeholder: str) -> str:
+    """Replace every maximal run of >= FRAGMENT characters that also occurs in ``value``."""
+    out, i = [], 0
+    while i < len(text):
+        best = 0
+        if i + FRAGMENT <= len(text) and text[i : i + FRAGMENT] in value:
+            best = FRAGMENT
+            while i + best < len(text) and text[i : i + best + 1] in value:
+                best += 1
+        if best:
+            out.append(placeholder)
+            i += best
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
 
 DAEMON_FILE = "daemon.json"
 LIVE_FILE = "live.events.jsonl"
@@ -135,10 +162,13 @@ class CaptureDaemon:
             ev = scrub_edits([ev], self.scrubber)[0]
         return ev
 
-    def _emit_new(self) -> list[dict]:
+    def _emit_new(self, final: bool = False) -> list[dict]:
+        """Stream the newly closed events. Every call (and ``final``, at stop, even
+        with nothing new) first re-scrubs everything already in the live file with
+        what is known now and rewrites the lines that change."""
         raw = self.session.state["events"][self.emitted :]
         self.emitted = len(self.session.state["events"])
-        if not raw:
+        if not raw and not final:
             return []
         self._reserve_external_placeholders()
         self._tail_cast()
@@ -153,30 +183,89 @@ class CaptureDaemon:
         now = [self._scrub(ev) for ev in self.streamed]
         changed = {e["id"]: e for e in now[: len(now) - len(raw)] if self.written.get(e["id"]) != e}
         out = now[len(now) - len(raw):]
-        if changed:
-            self._rewrite(changed)
         self.written.update({e["id"]: e for e in now})
+        self._rewrite(changed)
         anns = []
         if self.annotator is not None:
+            self._refresh_annotator()
             for ev in out:
                 anns += self.annotator.feed(ev)
             anns += self.annotator.flush()
+            anns = [self._scrub_label(a) for a in anns]
         self._append(out + anns)
         return out + anns
 
+    def _secret_values(self) -> list[tuple[str, str]]:
+        """(placeholder, value) for secrets the map knows, longest first (memory only)."""
+        out = []
+        for kind, value in self.scrubber.map.known():
+            if kind in SECRET_KINDS and len(value) >= FRAGMENT:
+                out.append((self.scrubber.map.lookup(value), value))
+        return sorted(out, key=lambda pv: -len(pv[1]))
+
+    def _scrub_string(self, text: str, secrets: list[tuple[str, str]]) -> str:
+        """Scrub with the session map, then remove any run of FRAGMENT+ characters of a
+        known secret: a label written while only the first half of a token had
+        arrived ("Read ghp_A1b2C3d4") holds no full value for the scrubber to find."""
+        text = self.scrubber.scrub_text(text)
+        for ph, value in secrets:
+            text = _redact_fragments(text, value, ph)
+        return text
+
+    def _scrub_label(self, ev: dict, secrets: list[tuple[str, str]] | None = None) -> dict:
+        """An annotation / correction / explanation with every free-text value scrubbed again.
+        A tool name can't hold a placeholder: a tool that changes becomes "unknown",
+        a subtool that changes is dropped."""
+        secrets = self._secret_values() if secrets is None else secrets
+        out = dict(ev)
+        for k, v in ev.items():
+            if k in _LABEL_IDS:
+                continue
+            if isinstance(v, str):
+                clean = self._scrub_string(v, secrets)
+                if clean != v:
+                    out[k] = "unknown" if k == "tool" else clean
+            elif isinstance(v, list) and all(isinstance(x, str) for x in v):
+                clean = [self._scrub_string(x, secrets) for x in v]
+                if clean != v:
+                    out[k] = [x for x, c in zip(v, clean) if x == c] if k == "subtools" else clean
+        return out
+
+    def _refresh_annotator(self) -> None:
+        """The annotator's own history and labels hold earlier scrubbed text: update them
+        too, so a fragment can't reach a later prompt."""
+        a = self.annotator
+        if not hasattr(a, "history"):
+            return
+        a.history = [self.written.get(e.get("id"), e) for e in a.history]
+        if getattr(a, "_held", None) is not None:
+            a._held = self.written.get(a._held.get("id"), a._held)
+        secrets = self._secret_values()
+        a.labels = {k: self._scrub_label(v, secrets) for k, v in a.labels.items()}
+
     def _rewrite(self, changed: dict[str, dict]) -> None:
-        """Replace earlier streamed events whose scrubbed form changed; keep every other line."""
+        """Replace earlier streamed events whose scrubbed form changed, and scrub every
+        label line (any writer's) again; keep every other line as is. Writes only if
+        something changed."""
+        secrets = self._secret_values()
         for _ in range(5):
             before = self.live_path.read_bytes()
-            lines = []
+            lines, dirty = [], False
             for line in before.decode("utf-8").splitlines():
                 try:
                     obj = json.loads(line)
                 except ValueError:
                     obj = None
+                new = obj
                 if isinstance(obj, dict) and obj.get("type") in ("command", "file_edit") and obj.get("id") in changed:
-                    line = json.dumps(changed[obj["id"]], ensure_ascii=False)
+                    new = changed[obj["id"]]
+                elif isinstance(obj, dict) and obj.get("type") in CARRIED:
+                    new = self._scrub_label(obj, secrets)
+                if new is not obj and new != obj:
+                    line, dirty = json.dumps(new, ensure_ascii=False), True
                 lines.append(line)
+            if not dirty:
+                return
             tmp = self.live_path.with_suffix(".tmp")
             tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
             if self.live_path.read_bytes() == before:  # nobody appended meanwhile
@@ -209,7 +298,7 @@ class CaptureDaemon:
                                     cols=msg.get("cols") or None, rows=msg.get("rows") or None)
                 return {"ok": True, "streamed": len(self._emit_new())}
             if op == "stop":
-                self._emit_new()
+                self._emit_new(final=True)  # reconcile even when no command closed since the last hook
                 if self.annotator is not None:
                     self._append(self.annotator.flush())
                 self._reserve_external_placeholders()

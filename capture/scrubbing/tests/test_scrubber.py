@@ -198,3 +198,13 @@ def test_secrets_in_header_lists_are_replaced():
     rec = read_cast(scrub_cast_text(text))
     assert "fakeSensitive" not in json.dumps(rec.header) and "fakeOther" not in json.dumps(rec.header)
     assert rec.header["tags"] == ["demo"] and rec.header["version"] == 2
+
+
+def test_secrets_nested_in_objects_under_a_secret_key_are_replaced():
+    """F02 (round 3): a secret key is inherited by everything below it, dicts included."""
+    header = {"version": 2, "provenance": {"password": [{"value": "fakeSensitiveMarker123"}],
+                                           "token": {"current": {"v": "fakeTokenMarker456"}}},
+              "env": {"HOME": "/home/x"}}
+    text = json.dumps(header) + "\n" + json.dumps([0.1, "o", "ok"]) + "\n"
+    out = json.dumps(read_cast(scrub_cast_text(text)).header)
+    assert "fakeSensitiveMarker123" not in out and "fakeTokenMarker456" not in out

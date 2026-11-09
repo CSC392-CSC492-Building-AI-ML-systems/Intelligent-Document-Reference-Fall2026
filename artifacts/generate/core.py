@@ -13,7 +13,10 @@ Safety rules for generated code (see docs/KAN-14-automation.md):
 * scrubbed values (``<HOST_1>``) become required variables, never guesses.
   They expand once, inside ``eval``, always double-quoted, so a value is data
   (``$(...)`` in a password stays text) and is never printed: the step log
-  shows ``${PASSWORD_1}``, not the password;
+  shows ``${PASSWORD_1}``, not the password. Bash re-evaluates values used
+  in arithmetic (``declare -i``, ``$((...))``, ``[[ -eq ]]``, array
+  subscripts) whatever the quoting, so a step that puts a scrubbed value
+  there is not automated (it becomes a comment);
 * interactive programs (editors, pagers, htop, ssh) are never executed:
   they become comments;
 * file edits are applied as patches that must apply exactly: every hunk at
@@ -158,6 +161,20 @@ apply_patch() {
 }"""
 
 
+_ARITH = re.compile(
+    r"\$\(\(|\(\(|\$\[|\blet\b|\[\["
+    r"|\b(?:declare|typeset|local|readonly|export)\s+(?:-[A-Za-z]*\s+)*-[A-Za-z]*[iaA]"
+    r"|[A-Za-z_][A-Za-z0-9_]*\[|\$\{[A-Za-z_][A-Za-z0-9_]*:[^-=?+]"
+)
+
+
+def arithmetic_risk(cmd: str) -> bool:
+    """True if a scrubbed value in ``cmd`` could reach a context where bash
+    evaluates it as an arithmetic expression: there a value like
+    ``a[$(cmd)]`` runs ``cmd`` no matter how it is quoted."""
+    return bool(_PLACEHOLDER.search(cmd)) and bool(_ARITH.search(cmd))
+
+
 def _interactive(cmd: str) -> bool:
     words = _words_after_wrappers(cmd)
     return bool(words) and (words[0] in INTERACTIVE or " ".join(words[:2]) in INTERACTIVE)
@@ -184,6 +201,8 @@ def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> s
             cmd = st["command"]
             if _interactive(cmd):
                 out += comment(f"interactive, not automated: {cmd}")
+            elif arithmetic_risk(cmd):
+                out += comment(f"uses a scrubbed value where bash evaluates arithmetic, do this by hand: {cmd}")
             else:
                 out.append("sh_run " + _sq(shell_vars(cmd)))
         elif st.get("diff"):
@@ -299,6 +318,8 @@ def _docker_patch(st: dict) -> list[str]:
 def _docker_step(recorded: str, cwd: str | None) -> list[str]:
     if "\n" in recorded or _CONTROL.search(recorded):
         return comment(f"multi-line command, not automated: {recorded}")
+    if arithmetic_risk(recorded):
+        return comment(f"uses a scrubbed value where bash evaluates arithmetic, do this by hand: {recorded}")
     user, cmd = _privilege(recorded)
     if cmd is None:
         return comment(f"sudo with options that a build can't reproduce, not automated: {recorded}")

@@ -128,9 +128,7 @@ def goal_tree(annotations: Sequence[dict]) -> tuple[list[dict], dict[str, str]]:
         node = open_node(ann) if (not stack or depth == -1) else stack[-1]
         node["events"].append(ann["id"])
         node_of[ann["id"]] = node["id"]
-        for _ in range(max(depth, 0)):
-            if stack:
-                stack.pop()
+        del stack[max(len(stack) - max(depth, 0), 0):]  # closes at most what is open (depth can be huge)
     return nodes, node_of
 
 
