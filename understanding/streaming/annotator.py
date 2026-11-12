@@ -96,9 +96,7 @@ class GoalTree:
         node = self._stack[-1]
         node.annotations.append(ann_id)
         self.node_of[ann_id] = node.id
-        for _ in range(max(depth, 0)):
-            if self._stack:
-                self._stack.pop()
+        del self._stack[max(len(self._stack) - max(depth, 0), 0):]  # at most what is open (depth can be huge)
         return node.id
 
     @property

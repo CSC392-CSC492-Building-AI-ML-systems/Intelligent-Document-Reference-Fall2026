@@ -1,0 +1,134 @@
+{
+  "version": "autodocs-local@v1",
+  "description": "The four Group 6 mock terminal sessions (KAN-89) plus the invented document corpus in data/samples/docs/ (KAN-70). Offline and reproducible; no download, no model, no real data.",
+  "sessions": [
+    {
+      "path": "data/samples/mock_events/sessions/docs_build.json",
+      "bytes": 3459,
+      "sha256": "3382ec728799b410a9764caf21e01d46c383c42b5f37b09bd252b320a123b46d",
+      "events": 7
+    },
+    {
+      "path": "data/samples/mock_events/sessions/nginx.json",
+      "bytes": 5074,
+      "sha256": "e5c01fd418f39bd5215cf3e9c097486a2346ff7c030119128ae3a3c10749147e",
+      "events": 11
+    },
+    {
+      "path": "data/samples/mock_events/sessions/postgres.json",
+      "bytes": 4348,
+      "sha256": "729809dfbc71111a77d3df51b764e0268104d775209cefb9049dcfe2a9314555",
+      "events": 10
+    },
+    {
+      "path": "data/samples/mock_events/sessions/python_env.json",
+      "bytes": 3316,
+      "sha256": "d68989c768c946a70927aa92ca2bcfaeb50ff987d6f92c30b4fc50f33386ac4a",
+      "events": 7
+    }
+  ],
+  "documents": [
+    {
+      "path": "data/samples/docs/README.md",
+      "bytes": 2774,
+      "sha256": "0ae87ee1186514f2116a1e08ebc008ed9112afd8d63c77343d1be0b7ad8e9bae"
+    },
+    {
+      "path": "data/samples/docs/docusaurus-build.md",
+      "bytes": 1072,
+      "sha256": "f492d5ce60d3651bd35755e074a7deb85166991d59be005ba84a2d893a53da14"
+    },
+    {
+      "path": "data/samples/docs/glossary.txt",
+      "bytes": 1037,
+      "sha256": "8642773ecdb1cfa90940f8043c9c69d7af3892e17599da349bde55a9e335c165"
+    },
+    {
+      "path": "data/samples/docs/incident-2026-09-14-nginx-outage.md",
+      "bytes": 1351,
+      "sha256": "a5c57acaee22eb922a7be300cc18fb683b7fe170606f34d9a9f0f95fc5dbd54e"
+    },
+    {
+      "path": "data/samples/docs/incident-2026-09-28-appdb-login.md",
+      "bytes": 1361,
+      "sha256": "9c270f4233afe8bfe94d03afbaa1040a10bbc10d2f47d3f96490bc0ce23a8dfd"
+    },
+    {
+      "path": "data/samples/docs/logging-and-permissions.md",
+      "bytes": 1132,
+      "sha256": "587bf3bbc305777c26ecf2c6d8a29be8fb8b80725d5a4121a00843a73e01f240"
+    },
+    {
+      "path": "data/samples/docs/nginx-tls-howto.md",
+      "bytes": 1441,
+      "sha256": "9f82f5b3ab3c2df4918bcdd06d2d596cf25c8833be62bc82b45d8c82c0616ce3"
+    },
+    {
+      "path": "data/samples/docs/nginx-troubleshooting.md",
+      "bytes": 1318,
+      "sha256": "3b88836c3753c7c046d5458094c915bd7657faa83940f033da1c5fd7d687aee1"
+    },
+    {
+      "path": "data/samples/docs/node-version-policy.md",
+      "bytes": 841,
+      "sha256": "58543671277b83f4d6f5403585056010c6f807dc5c10742689b1515d863d2f4b"
+    },
+    {
+      "path": "data/samples/docs/onboarding-checklist.md",
+      "bytes": 891,
+      "sha256": "129ee64b272bed278460690d6cf1be8e7495c05acd793655e998be42e73c6932"
+    },
+    {
+      "path": "data/samples/docs/pg_hba.conf.md",
+      "bytes": 1318,
+      "sha256": "a0817e1a02ae534180f02c6f5255d3fff52401942fc208c9b2a445e3e0ce9da9"
+    },
+    {
+      "path": "data/samples/docs/postgres-setup.md",
+      "bytes": 1350,
+      "sha256": "9985bdac13bc529252bf343c135e312670e3fbe2c564d3e3b57ba8b3162cd6bf"
+    },
+    {
+      "path": "data/samples/docs/python-venv-guide.md",
+      "bytes": 1248,
+      "sha256": "f05a89cd797aaf72c800f0f197445fd6a4a972fbc994aecc95bd7d58eb545a91"
+    },
+    {
+      "path": "data/samples/docs/runbook-index.md",
+      "bytes": 900,
+      "sha256": "bdf8deb07ccf0c5ed2f69abc2d008a11badeddb33b4de3d7fd87112e48d2f1e6"
+    },
+    {
+      "path": "data/samples/docs/search-service-readme.md",
+      "bytes": 961,
+      "sha256": "175a27e69f820fcaaa121378f0088ccdc80ff3e7d22c55b4e3018996e4522484"
+    },
+    {
+      "path": "data/samples/docs/secrets-handling.md",
+      "bytes": 1080,
+      "sha256": "edc06e93d3fee091abe7c524e13c31e71f41dc7b91b60c0d4edf9e8613c34264"
+    },
+    {
+      "path": "data/samples/docs/service-inventory.csv",
+      "bytes": 370,
+      "sha256": "a438ff8551ac765b8f001e6b8ad1fccac17902bcd053ffeed926a9daa9f72a37"
+    },
+    {
+      "path": "data/samples/docs/tls-certificate-rotation.md",
+      "bytes": 1242,
+      "sha256": "4baabb589be4b493c1a28b4d8272ced01c64ca1f9058f0ddfab222aa995c9fd2"
+    },
+    {
+      "path": "data/samples/docs/torch-cpu-wheels.md",
+      "bytes": 1083,
+      "sha256": "126b7771a76516c3389f3f6032b4ebe082029ae45725f411942b8fcdc4e6a604"
+    }
+  ],
+  "other": [
+    {
+      "path": "data/samples/mock_events/answer_key.json",
+      "bytes": 2607,
+      "sha256": "b37da6613d88318b3188309c4c76aaa0f9248acbb9cdac9a7e6fe88616efcf49"
+    }
+  ]
+}

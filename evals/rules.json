@@ -1,0 +1,333 @@
+{
+  "schema": "autodocs-bench-rules/1",
+  "version": "rules-v1-draft",
+  "_what_this_file_is": "The benchmark pass rules for autodocs (KAN-64). It is the single place where every numeric pass threshold lives: the benchmark gate (KAN-63/KAN-110), the held-out tag margin (KAN-40), the streaming margin (KAN-44) and the same-task precision target (KAN-48) all read their number from the `parameters` block below. See docs/KAN-11-pass-rules.md.",
+  "_why_it_is_a_draft": "The rule mechanism, the comparison procedure and the freeze mechanism are written and committed BEFORE any candidate dev result exists, which is the point of KAN-64. The numbers themselves are team decisions that have not been recorded anywhere (handoffs README SS F.6). Every one of them is an explicit unset slot below. evals/bench/rules.py refuses to gate on an unset slot instead of defaulting, and refuses to freeze a file that still has one.",
+
+  "freeze": {
+    "frozen": false,
+    "at_commit": null,
+    "on": null,
+    "content_hash": null,
+    "signed_off_by": [],
+    "_how_freezing_works": "When every slot in `parameters` is set, set frozen=true, at_commit to the sign-off commit sha, on to the date, signed_off_by to the people who agreed, and content_hash to bench.rules.content_hash(doc) (sha256 of the canonical JSON of this file with freeze.content_hash removed, so at_commit, on, signed_off_by and every margin are covered by the hash). After that the file is immutable: a change is a new `version`, a new content_hash and a note in docs/KAN-11-pass-rules.md. `bench.rules.verify_freeze` recomputes the hash and checks at_commit is an ancestor of HEAD; every run embeds `rules` provenance (version + content_hash) in its report, so a later run can prove which rules it used."
+  },
+
+  "floor": {
+    "_why": "The reference benchmark's finding (phintruong/CSC398 docs/design/benchmark.md, 'The no-model floor'): a rule-based annotator with no model passes every absolute placeholder threshold on fixtures, because fixture exit codes give the answer away. Absolute thresholds measured on fixtures therefore mean nothing. Pass rules are relative to the no-model floor measured on real data.",
+    "_two_floors": "There is one no-model floor per model, not one for the project: the rule tagger floors the tag metrics and a trivial segmenter floors the Model 0 metrics. Each floor candidate declares which metrics it provides; a floor-relative rule must be covered by exactly one of them.",
+    "candidates": [
+      {
+        "candidate_id": "model1.rule_v1",
+        "description": "Richelle's rule tagger (understanding/tagging/baseline.py :: rule_tag) - exit codes and error words decide the tags, no model.",
+        "provides": [
+          "tags.mean_macro_f1",
+          "tags.tool_macro_f1",
+          "tags.result_macro_f1",
+          "tags.mistake_macro_f1"
+        ],
+        "source": {
+          "__unset__": true,
+          "name": "floor.model1.rule_v1.source",
+          "units": "pointer of the form <results file>#<run id>",
+          "supplied_by": "KAN-61",
+          "owner": "Jack Le (Group 4)",
+          "description": "Pointer at the recorded floor run, e.g. evals/results/baseline_m1.json#model1.rule_v1. KAN-61 writes that file. Until it exists no floor-relative threshold can be resolved, and compare.py says so instead of guessing."
+        }
+      },
+      {
+        "candidate_id": "model0.lines_v1",
+        "description": "Trivial segmenter: a boundary at every prompt-shaped line, no model.",
+        "provides": ["model0.boundary_f1", "model0.windowdiff"],
+        "source": {
+          "__unset__": true,
+          "name": "floor.model0.lines_v1.source",
+          "units": "pointer of the form <results file>#<run id>",
+          "supplied_by": "KAN-61",
+          "owner": "Jack Le (Group 4)",
+          "description": "Pointer at the recorded Model 0 floor run, e.g. evals/results/baseline_m0.json#model0.lines_v1."
+        }
+      }
+    ],
+    "measured_on": {
+      "__unset__": true,
+      "name": "floor.measured_on",
+      "units": "dataset id",
+      "supplied_by": "KAN-101 (data access) via KAN-61",
+      "owner": "Nathan Nguyen (access), Jack Le (run)",
+      "description": "Which real labelled set the floor was measured on. The floor MUST be measured on the real dev split, not on synthetic fixtures; a floor measured on fixtures is the exact mistake the reference doc warns about."
+    }
+  },
+
+  "parameters": {
+    "_format": "Each entry is either unset (\"__unset__\": true) or set with value + agreed_on + agreed_by. The loader rejects a value without a recorded agreement, so a number cannot appear here without a sign-off trail.",
+    "tags.mean_macro_f1.margin": {
+      "__unset__": true,
+      "name": "tags.mean_macro_f1.margin",
+      "units": "macro-F1 points above the no-model floor, same split",
+      "supplied_by": "KAN-64 sign-off (Group 4 + Group 2 + Danny for the router thresholds that depend on this benchmark)",
+      "owner": "Jack Le, with Richelle Hoang for the tag definition",
+      "description": "How far a candidate's mean macro-F1 over the scored tag fields (tool, result, mistake) must beat the floor on the same split. KAN-40's \"margin set at M1\" is THIS parameter, not a second number: the dev gate (rule tags.mean_macro_f1.dev) and the held-out confirmation (rule tags.mean_macro_f1.test.audit) both read it.",
+      "cannot_be_defaulted_because": "No value for it exists in Jira, in any PR body or in any doc. Picking one here would be inventing the thing this ticket exists to prevent. See BLOCKERS.md."
+    },
+    "tags.field_macro_f1.margin": {
+      "__unset__": true,
+      "name": "tags.field_macro_f1.margin",
+      "units": "macro-F1 points above the no-model floor, per scored field, same split",
+      "supplied_by": "KAN-64 sign-off",
+      "owner": "Jack Le, with Richelle Hoang",
+      "description": "Per-field floor margin for tool, result and mistake, so a candidate cannot pass on the mean while collapsing on one field. May legitimately be 0 (\"no field below the floor\"), but 0 must be an agreed decision, recorded here with agreed_by, not a default.",
+      "cannot_be_defaulted_because": "Same as tags.mean_macro_f1.margin."
+    },
+    "model0.boundary_f1.margin": {
+      "__unset__": true,
+      "name": "model0.boundary_f1.margin",
+      "units": "F1 points above the no-model segmenter floor, same split",
+      "supplied_by": "KAN-64 sign-off",
+      "owner": "Jack Le",
+      "description": "How far Model 0's event-boundary F1 must beat the trivial prompt-shaped-line segmenter on the same split.",
+      "cannot_be_defaulted_because": "No boundary F1 and no floor has ever been measured in this project; the only Model 0 number anywhere is a per-window accuracy in a Winter 2026 notebook README, which is a different metric."
+    },
+    "model0.windowdiff.margin": {
+      "__unset__": true,
+      "name": "model0.windowdiff.margin",
+      "units": "WindowDiff points below the no-model segmenter floor, same split (lower is better)",
+      "supplied_by": "KAN-64 sign-off",
+      "owner": "Jack Le",
+      "description": "How far Model 0's WindowDiff must come in under the floor's WindowDiff. Lower is better, so the resolved threshold is floor - margin and the comparison is <=.",
+      "cannot_be_defaulted_because": "Same as model0.boundary_f1.margin; WindowDiff has never been computed in any of these repositories."
+    },
+    "streaming.mean_macro_f1.max_drop": {
+      "__unset__": true,
+      "name": "streaming.mean_macro_f1.max_drop",
+      "units": "macro-F1 points the streaming run may fall below the batch run on the same split",
+      "supplied_by": "KAN-44",
+      "owner": "Jack Le (KAN-44), quality definition with Richelle Hoang",
+      "description": "The \"agreed margin\" in KAN-44's done-when. It is a reference-run margin, not a floor margin: the reference run is the batch-mode run of the same model on the same split. Recorded here so KAN-44 and the benchmark cannot drift to two different numbers.",
+      "cannot_be_defaulted_because": "KAN-44 SS9 confirms the agreed margin appears in no Jira ticket, PR body or doc."
+    },
+    "same_task.precision.min": {
+      "__unset__": true,
+      "name": "same_task.precision.min",
+      "units": "pairwise precision on the labelled same-task pairs (absolute, 0-1)",
+      "supplied_by": "KAN-48",
+      "owner": "Jack Le (KAN-48), labelled pairs from KAN-45 (Richelle Hoang)",
+      "description": "The \"agreed target\" in KAN-48's done-when. Absolute, not floor-relative, because the quantity is a precision on a labelled pair set rather than a score to beat a no-model baseline. Recall must be reported alongside it, since an empty positive set gives precision 1.0.",
+      "cannot_be_defaulted_because": "KAN-48 SS2 confirms no target is recorded; the reference's 0.4 is a similarity threshold to be tuned, not a precision target."
+    }
+  },
+
+  "metrics": {
+    "_format": "The catalog of metric ids a rule may reference, each with the code that defines it and its direction. A rule naming a metric outside this catalog is a schema error, not a silently skipped rule.",
+    "tags.mean_macro_f1": {
+      "direction": "higher_is_better",
+      "source": "understanding/tagging/score.py :: score()['mean_macro_f1']",
+      "notes": "Mean of the per-field macro-F1 over SCORED_FIELDS = (tool, result, mistake). Missing predictions count as wrong."
+    },
+    "tags.tool_macro_f1": {
+      "direction": "higher_is_better",
+      "source": "understanding/tagging/score.py :: score()['fields']['tool']['macro_f1']",
+      "notes": "Normalized executable name, annotation_v1 schema."
+    },
+    "tags.result_macro_f1": {
+      "direction": "higher_is_better",
+      "source": "understanding/tagging/score.py :: score()['fields']['result']['macro_f1']",
+      "notes": "4-way enum success/failure/partial/unknown."
+    },
+    "tags.mistake_macro_f1": {
+      "direction": "higher_is_better",
+      "source": "understanding/tagging/score.py :: score()['fields']['mistake']['macro_f1']",
+      "notes": "Richelle's 8-value cause enum. Whether the gate uses the enum or a collapsed none/not-none binary view is an open decision (decisions_required)."
+    },
+    "model0.boundary_f1": {
+      "direction": "higher_is_better",
+      "source": "evals/bench/metrics.py :: segmentation() (ported from phintruong/CSC398 bench/metrics.py, KAN-61)",
+      "notes": "Greedy one-to-one match of predicted command start times against gold within a time tolerance."
+    },
+    "model0.windowdiff": {
+      "direction": "lower_is_better",
+      "source": "evals/bench/metrics.py :: windowdiff() (new in KAN-61)",
+      "notes": "Unit sequence and k must be documented by KAN-61; see decisions_required."
+    },
+    "streaming.mean_macro_f1": {
+      "direction": "higher_is_better",
+      "source": "understanding/tagging/score.py applied to the streaming-mode run (KAN-44)",
+      "notes": "Compared against the batch-mode run of the same model on the same split, not against the floor."
+    },
+    "same_task.precision": {
+      "direction": "higher_is_better",
+      "source": "understanding/procedures/eval.py (KAN-48)",
+      "notes": "Pairwise precision of the same-task decision on KAN-45's labelled pairs."
+    },
+    "tree.attachment_accuracy": {
+      "direction": "higher_is_better",
+      "source": "evals/bench/metrics.py :: tree_attachment() (port, KAN-61)",
+      "notes": "Reported, never gating in rules-v1."
+    },
+    "descriptions.rubric_overall": {
+      "direction": "higher_is_better",
+      "source": "evals/bench/metrics.py :: descriptions() rubric (port, KAN-61)",
+      "notes": "Reported, never gating in rules-v1: the reference doc shows the rubric is gameable by templates that quote the command, so it must not gate until a teaching-value check exists."
+    },
+    "latency.p50_ms": {
+      "direction": "lower_is_better",
+      "source": "runtime (KAN-49 / KAN-52 own latency targets)",
+      "notes": "Reported here for context only. Latency targets are not benchmark pass rules and are not set in this file."
+    }
+  },
+
+  "selection": {
+    "_why": "compare.py must not invent a ranking. The primary metric and tie-break order are a structural choice recorded here; they decide which passing candidate is recommended, never whether a candidate passes.",
+    "primary_metric": "tags.mean_macro_f1",
+    "tie_break": ["tags.result_macro_f1", "model0.boundary_f1"],
+    "tie_tolerance": 0.0001
+  },
+
+  "rules": [
+    {
+      "id": "tags.mean_macro_f1.dev",
+      "metric": "tags.mean_macro_f1",
+      "split": "dev",
+      "gating": true,
+      "baseline": "floor",
+      "margin_ref": "tags.mean_macro_f1.margin",
+      "exempt_candidates": ["model1.rule_v1"],
+      "rationale": "The dev gate for candidate selection before the Nov 24 freeze. The floor candidate is exempt from its own floor-relative rule (it would need to beat itself by the margin)."
+    },
+    {
+      "id": "tags.tool_macro_f1.dev",
+      "metric": "tags.tool_macro_f1",
+      "split": "dev",
+      "gating": true,
+      "baseline": "floor",
+      "margin_ref": "tags.field_macro_f1.margin",
+      "exempt_candidates": ["model1.rule_v1"],
+      "rationale": "Per-field guard so the mean cannot hide a collapsed field."
+    },
+    {
+      "id": "tags.result_macro_f1.dev",
+      "metric": "tags.result_macro_f1",
+      "split": "dev",
+      "gating": true,
+      "baseline": "floor",
+      "margin_ref": "tags.field_macro_f1.margin",
+      "exempt_candidates": ["model1.rule_v1"],
+      "rationale": "Per-field guard."
+    },
+    {
+      "id": "tags.mistake_macro_f1.dev",
+      "metric": "tags.mistake_macro_f1",
+      "split": "dev",
+      "gating": true,
+      "baseline": "floor",
+      "margin_ref": "tags.field_macro_f1.margin",
+      "exempt_candidates": ["model1.rule_v1"],
+      "rationale": "Per-field guard. Subject to the enum-vs-binary decision in decisions_required."
+    },
+    {
+      "id": "model0.boundary_f1.dev",
+      "metric": "model0.boundary_f1",
+      "split": "dev",
+      "gating": true,
+      "baseline": "floor",
+      "margin_ref": "model0.boundary_f1.margin",
+      "exempt_candidates": ["model0.lines_v1"],
+      "rationale": "Model 0 segmentation gate against the trivial line segmenter."
+    },
+    {
+      "id": "model0.windowdiff.dev",
+      "metric": "model0.windowdiff",
+      "split": "dev",
+      "gating": true,
+      "baseline": "floor",
+      "margin_ref": "model0.windowdiff.margin",
+      "exempt_candidates": ["model0.lines_v1"],
+      "rationale": "Lower is better: resolved threshold is floor - margin, compared with <=."
+    },
+    {
+      "id": "tags.mean_macro_f1.test.audit",
+      "metric": "tags.mean_macro_f1",
+      "split": "test",
+      "gating": true,
+      "baseline": "floor",
+      "margin_ref": "tags.mean_macro_f1.margin",
+      "exempt_candidates": ["model1.rule_v1"],
+      "final_audit_only": true,
+      "rationale": "The held-out confirmation (KAN-40, KAN-118). Scored once, at the final audit. Same margin parameter as the dev rule by construction, which is what KAN-40's 'margin set at M1' means. The split guard in bench/rules.py refuses to evaluate this rule unless the run is tagged as the final audit AND the rules file is frozen."
+    },
+    {
+      "id": "streaming.mean_macro_f1.test.audit",
+      "metric": "streaming.mean_macro_f1",
+      "split": "test",
+      "gating": true,
+      "baseline": "reference",
+      "reference_id": "batch",
+      "margin_ref": "streaming.mean_macro_f1.max_drop",
+      "final_audit_only": true,
+      "rationale": "KAN-44: streaming quality within the agreed margin of batch. Resolved threshold is batch_value - max_drop, compared with >=."
+    },
+    {
+      "id": "same_task.precision.labelled",
+      "metric": "same_task.precision",
+      "split": "test",
+      "gating": true,
+      "baseline": "absolute",
+      "min_value_ref": "same_task.precision.min",
+      "final_audit_only": true,
+      "rationale": "KAN-48: the only legitimately absolute rule in this file, because the quantity is a precision on a labelled pair set. Recall must be reported next to it."
+    }
+  ],
+
+  "reported_not_gated": [
+    {
+      "metric": "tree.attachment_accuracy",
+      "why": "No agreed definition of a correct parent across the two schemas yet (KAN-102 / annotation_v1 depth)."
+    },
+    {
+      "metric": "descriptions.rubric_overall",
+      "why": "Gameable by templates that quote the command (reference benchmark doc). Must not gate until a teaching-value check with a judge model or human ratings exists."
+    },
+    {
+      "metric": "latency.p50_ms",
+      "why": "Latency targets belong to KAN-49 / KAN-52, not to the benchmark gate."
+    }
+  ],
+
+  "decisions_required": [
+    {
+      "id": "mistake-enum-or-binary",
+      "question": "Does tags.mistake_macro_f1 score Richelle's 8-value cause enum, or a collapsed none/not-none binary view?",
+      "owner": "Richelle Hoang + Jack Le",
+      "blocks": "the meaning of tags.mistake_macro_f1.dev; the reference scorer uses a boolean mistake, annotation_v1 uses an enum",
+      "status": "open"
+    },
+    {
+      "id": "windowdiff-unit-and-k",
+      "question": "What is one unit for WindowDiff (one asciinema output line, or one Parser 1 line) and how is k chosen?",
+      "owner": "Jack Le (KAN-61)",
+      "blocks": "model0.windowdiff.dev being comparable across runs",
+      "status": "open"
+    },
+    {
+      "id": "dev-set-size",
+      "question": "The dev split is 9 labelled events (understanding/tagging/data/split_v1.json). One event moves macro-F1 by roughly 0.1, so any small margin is inside the noise. Does the team widen dev (KAN-105 / KAN-101) before freezing, or freeze with the limitation stated and a bootstrap confidence interval reported?",
+      "owner": "Group 2 + Group 4",
+      "blocks": "whether the frozen margins mean anything statistically",
+      "status": "open"
+    },
+    {
+      "id": "canonical-scorer",
+      "question": "Which scorer is 'the benchmark' (handoffs README SS F.5)?",
+      "owner": "Jack Le + Richelle Hoang + Phuc Truong",
+      "proposed_answer": "Split by metric family: understanding/tagging/score.py is canonical for every tags.* metric (it is the only definition of the annotation_v1 tag vocabulary, which D1 preserves); the ported evals/bench/ is canonical for model0.*, tree.* and descriptions.* and owns the harness (runner, rules, compare). The reference bench/metrics.py tagging block is NOT used, because it assumes a boolean mistake and would silently drop Richelle's cause enum.",
+      "status": "proposed, needs confirmation"
+    }
+  ],
+
+  "process": {
+    "dev_only_until_freeze": "Every candidate is compared on the dev split only until the Nov 24 candidate freeze. Tuning on test is forbidden by understanding/tagging/data/split_v1.json.",
+    "test_scored_once": "The test split is scored once, at the final audit (KAN-118, M4). bench/rules.py raises SplitGuardError on any test-split evaluation that is not tagged --final-audit with a frozen rules file, and compare.py logs the refusal.",
+    "who_may_change_the_rules_after_freeze": "Nobody. A change is a new `version` with a new content_hash, a new sign-off and a dated note in docs/KAN-11-pass-rules.md saying what changed and why. The old version stays in git history, so a later reader can see that the rules moved.",
+    "if_no_candidate_passes": "That is a valid freeze outcome and is recorded as such. Lowering a margin after seeing results is only allowed before the freeze, as a new rules version with its own sign-off, and the comparison must then report both versions."
+  }
+}

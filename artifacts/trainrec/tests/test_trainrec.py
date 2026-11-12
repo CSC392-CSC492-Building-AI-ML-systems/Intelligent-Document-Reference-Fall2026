@@ -9,9 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from contracts import parse_evidence_id
+from contracts import parse_evidence_id, validate_session
 from contracts.fixtures import load_sessions
 from artifacts.trainrec import NotScrubbed, allowed, export_preferences, export_sft, validate_record
+from artifacts.trainrec.core import time_order
 
 SESSIONS = load_sessions()
 REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
@@ -33,7 +34,7 @@ def test_t1_records_validate():
 
 def test_t2_no_future_leakage():
     for sid, evs, r in all_records():
-        steps = [e for e in evs if e["type"] in ("command", "file_edit")]
+        steps = time_order(evs)  # completion order: what existed when the target closed
         pos = {e["id"]: i for i, e in enumerate(steps)}
         tgt = r["input"]["target"]["id"]
         assert all(pos[c["id"]] < pos[tgt] for c in r["input"]["context"])
@@ -168,3 +169,55 @@ def test_context_follows_time_not_file_order():
         tgt = r["input"]["target"]["id"]
         assert all(t_of[c["id"]] < t_of[tgt] for c in r["input"]["context"])
     assert [r["output"] for r in recs] == [r["output"] for r in export_sft(h, evs)]
+
+
+# -- second review (F23, N4) -----------------------------------------------------------
+
+
+def _cmd(i, t, t_end, command, output=""):
+    return {"type": "command", "id": f"c{i}", "t": t, "t_end": t_end, "duration": t_end - t, "command": command,
+            "cwd": "/srv", "exit_code": 0, "output": output, "output_truncated": False}
+
+
+def _ann(i, target, **kw):
+    return {"type": "annotation", "id": f"a{i}", "target": target, "goal": "Run it", "tool": "ls", "result": "success",
+            "mistake": "none", "depth": 0, "schema_version": "1.0", "model": "m", **kw}
+
+
+HDR = {"type": "session", "schema": "events-v1", "id": "s1", "origin": "import",
+       "provenance": {"source": "t", "consent": "synthetic", "license": "none"},
+       "redaction": {"version": "scrub-0.3.1", "replaced": {}}}
+
+
+def test_overlapping_command_output_is_not_context_for_what_ran_meanwhile():
+    """F23: c1 runs 0-100 (a server); c2 runs at 1-1.5. c2's record can't contain c1's later output or label."""
+    evs = [_cmd(1, 0, 100, "./serve", "fakeFutureOutputMarker"), _cmd(2, 1, 1.5, "ls"),
+           _ann(1, "c1", summary="fakeFutureLabelMarker"), _ann(2, "c2")]
+    rec = next(r for r in export_sft(HDR, evs) if r["input"]["target"]["id"] == "c2")
+    blob = json.dumps(rec["input"])
+    assert "fakeFutureOutputMarker" not in blob and "fakeFutureLabelMarker" not in blob
+    rec1 = next(r for r in export_sft(HDR, evs) if r["input"]["target"]["id"] == "c1")
+    assert [c["id"] for c in rec1["input"]["context"]] == ["c2"]  # it had finished by then
+
+
+def test_export_numbering_continues_after_placeholders_in_events():
+    """N4: a header written before newer events must not make a new secret reuse <PASSWORD_1>."""
+    evs = [_cmd(1, 0, 1, "ls"), _cmd(2, 2, 3, "ls"),
+           _ann(1, "c1", summary="DB_PASSWORD=<PASSWORD_1>"), _ann(2, "c2", summary="DB_PASSWORD=fakeNewSecretValue")]
+    recs = {r["input"]["target"]["id"]: r for r in export_sft(HDR, evs)}
+    assert recs["c1"]["output"]["summary"] == "DB_PASSWORD=<PASSWORD_1>"
+    assert recs["c2"]["output"]["summary"] == "DB_PASSWORD=<PASSWORD_2>"
+
+
+def test_suspended_edit_saved_later_is_not_context_for_what_ran_meanwhile():
+    """F23 (round 3): vim suspended at 0.5 (exit 148), the edit saved at 100; c2 at 1-1.5 can't see its diff."""
+    c1 = {**_cmd(1, 0, 0.5, "vim app.cfg"), "exit_code": 148}
+    f1 = {"type": "file_edit", "id": "f1", "t": 0, "t_end": 100, "command_id": "c1", "path": "/srv/app.cfg",
+          "tool": "vim", "change": "modified", "is_config": True, "binary": False, "command": "vim app.cfg",
+          "redaction": "scrub-0.3.1", "truncated": False,
+          "diff": "--- a/srv/app.cfg\n+++ b/srv/app.cfg\n@@ -1 +1 @@\n-x\n+fakeFutureDiffMarker\n"}
+    evs = [c1, f1, _cmd(2, 1, 1.5, "ls"), _ann(1, "f1", summary="fakeFutureLabelMarker"), _ann(2, "c2")]
+    assert validate_session(HDR, evs) == []
+    rec = next(r for r in export_sft(HDR, evs) if r["input"]["target"]["id"] == "c2")
+    blob = json.dumps(rec["input"])
+    assert "fakeFutureDiffMarker" not in blob and "fakeFutureLabelMarker" not in blob

@@ -1,14 +1,18 @@
 """Retrieval check for IDR (docs/KAN-17-idr.md, acceptance test 1).
 
     python -m idr.eval                         # from knowledge/; downloads the corpus once (23 MB)
-    python -m idr.eval --model granite-small   # same queries, IBM Granite embeddings
-    python -m idr.eval --fresh                 # rebuild the index from scratch
+    python -m idr.eval --model granite-small   # same queries, IBM Granite embeddings; see the warning below
+    python -m idr.eval --fresh                 # rebuild the index from scratch; OCR output stays cached
 
 Indexes the previous IDR team's test corpus (MIT, pinned commit) with the real
 pipeline, runs their 27 file-retrieval queries (benchmark_queries.json), and
 reports recall@5 and MRR@5 at the file level: a query counts as found when
 one of its top 5 distinct files is the expected one. Exits 1 below the
 proposed thresholds, which are still to be agreed with Group 4 (KAN-69).
+
+A first run takes about 50 minutes with Docling, and a rebuild about 25. Don't run
+granite-small on a machine you need: it reached 18 GB of memory after 179 of about
+9,700 chunks on a 16 GB laptop, and that run was stopped.
 """
 import argparse
 import io
@@ -22,7 +26,7 @@ from pathlib import Path
 
 from search.embed import MODELS, FastEmbedder
 
-from .extract import docling_available
+from .extract import ExtractCache, docling_available
 from .indexer import DocumentIndex
 
 QUERIES = Path(__file__).with_name("benchmark_queries.json")
@@ -79,7 +83,9 @@ def main(argv=None) -> int:
     if not docling_available():
         print("note: Docling is not installed, so PDFs and images are skipped (pip install -r requirements-docling.txt)")
 
-    doc_index = DocumentIndex(str(db), FastEmbedder(args.model))
+    # Kept apart from the index, so --fresh rebuilds it without running OCR on everything again.
+    cache = ExtractCache(str(corpus / "docling-cache.sqlite"))
+    doc_index = DocumentIndex(str(db), FastEmbedder(args.model), extract_cache=cache)
     print(f"model: {doc_index.index.embedder.name}")
     started = time.monotonic()
     outcomes = doc_index.scan(corpus / "datasets")

@@ -57,6 +57,10 @@ class Settings(BaseSettings):
 
     decision_log_path: str = "logs/decisions.jsonl"
 
+    # Names to hide wherever they appear in text that leaves the machine (customer, project or
+    # person names), comma-separated. Capture's scrubber finds secrets, hosts and users itself.
+    scrub_extra_terms: str = ""
+
     @property
     def jev_is_remote(self) -> bool:
         return not is_local_url(self.jev_base_url)
@@ -64,6 +68,10 @@ class Settings(BaseSettings):
     def cloud_task_approved(self, task: str | None) -> bool:
         tasks = {t.strip() for t in self.cloud_tasks.split(",") if t.strip()}
         return "*" in tasks or (task is not None and task in tasks)
+
+    @property
+    def scrub_terms(self) -> list[str]:
+        return [t.strip() for t in self.scrub_extra_terms.split(",") if t.strip()]
 
     @property
     def cloud_configured(self) -> bool:

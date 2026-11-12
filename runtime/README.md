@@ -35,7 +35,7 @@ KAN-56 test set, deployment test and handover (#12).
 | `.env.example` | Every setting, labeled required, secret or optional, and which keys each mode needs | KAN-53 |
 | `model_router/router.py` | Classify, decide, scrub, call the model, fall back, log | KAN-54 |
 | `model_router/classifier.py` | One Jev `system_one` call: complexity, sensitivity, task type | KAN-54 |
-| `model_router/scrub.py` | `Scrubber` interface and a regex placeholder until KAN-34 lands | KAN-54 |
+| `model_router/scrub.py` | `Scrubber` interface; `CaptureScrubber` (capture's KAN-34 scrubber, the default) plus SQL password literals | KAN-54, KAN-131 |
 | `model_router/backends.py` | OpenAI-compatible chat backend, used for both the local and the cloud model | KAN-54 |
 | `model_router/log.py` | Decision log: one JSON line per request, prompt hash only | KAN-54 |
 | `model_router/app.py` | The router as an HTTP service | KAN-54 |

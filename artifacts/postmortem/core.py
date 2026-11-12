@@ -198,10 +198,36 @@ _READ_ONLY = {
 }
 
 
+# commands that change nothing whatever their arguments
+_NO_OP = {"true", ":", "false", "echo", "printf", "type", "command", "hash", "date", "hostname", "uname"}
+# arguments that only ask a program about itself: `nginx -V`, `python --version`, `git help`
+_INFO_ARGS = {"-V", "-v", "--version", "-version", "-h", "--help", "-help", "version", "help", "--info", "-VV"}
+
+
+# redirections that write no file: 2>&1, >&2, >/dev/null, &>/dev/null
+_NOT_A_WRITE = re.compile(r"\d*>>?&\d+|&>>?\s*/dev/(?:null|stdout|stderr)\b|\d*>>?\s*/dev/(?:null|stdout|stderr)\b")
+
+
 def _read_only(s: Step) -> bool:
-    """Diagnostics (looking around) are part of the timeline but not of the fix."""
+    """Diagnostics (looking around) are part of the timeline but not of the fix.
+
+    Besides the known read-only commands: no-ops (``true``), version/help
+    queries (``nginx -V``), and anything whose output goes nowhere new. A
+    redirect into a file or a pipe into another program is never read-only."""
+    if s.kind != "command":
+        return False
+    cmd = _NOT_A_WRITE.sub(" ", s.ev.get("command") or "")
+    if ">" in cmd or " tee " in f" {cmd} ":
+        return False  # writes a file
+    words = None if any(ch in cmd for ch in "|;&") else cmd.split()
+    while words and words[0] in _WRAPPERS:
+        words = words[1:]
     head = s.head
-    return head in _READ_ONLY or head.split(" ")[0] in _READ_ONLY
+    if head in _READ_ONLY or head.split(" ")[0] in _READ_ONLY:
+        return True
+    if not words:
+        return False
+    return words[0] in _NO_OP or (len(words) > 1 and all(w in _INFO_ARGS for w in words[1:]))
 
 
 def _item(step: Step, text: str) -> dict:

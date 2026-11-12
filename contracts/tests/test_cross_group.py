@@ -77,12 +77,11 @@ def test_group2_schema_accepts_our_annotations():
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     n = 0
     for sid, (h, evs) in SESSIONS.items():
-        cmds = {e["id"] for e in evs if e["type"] == "command"}
         for a in evs:
-            if a["type"] == "annotation" and a["target"] in cmds:
+            if a["type"] == "annotation":  # every label, file-edit ones included
                 jsonschema.validate(to_standard(sid, a, evs), schema)
                 n += 1
-    assert n > 0
+    assert n >= 29
 
 
 def test_router_client_task_names():

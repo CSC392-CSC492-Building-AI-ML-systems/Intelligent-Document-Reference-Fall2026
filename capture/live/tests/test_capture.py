@@ -105,7 +105,7 @@ def test_import_custom_prompt():
 
 @pytest.fixture
 def sess(tmp_path):
-    return Session.start(tmp_path / "s", source="t", consent="synthetic", license="none", cols=80, rows=24, now=1000.0)
+    return Session.start(tmp_path / "s", source="t", consent="synthetic", license="none", cols=80, rows=24, now=1000.0, memory=False)
 
 
 def test_session_basic_flow(tmp_path, sess):
@@ -185,7 +185,7 @@ def test_session_with_cast_gets_output_and_scrubbed_cast(tmp_path, sess):
 
 def test_cannot_start_twice(tmp_path, sess):
     with pytest.raises(FileExistsError):
-        Session.start(sess.dir, source="t", consent="c", license="l")
+        Session.start(sess.dir, source="t", consent="c", license="l", memory=False)
 
 
 # -- CLI and real shell hooks ------------------------------------------------------

@@ -74,7 +74,7 @@ def test_live_path_never_leaks(tmp_path, case):
     work = tmp_path / "work"
     work.mkdir()
     s = Session.start(d, source="test", consent="synthetic", license="none", extra_terms=case.extra_terms,
-                      cols=120, rows=32, now=1760000000.0)
+                      cols=120, rows=32, now=1760000000.0, memory=False)
     s.raw_cast_path.write_text(case.cast, encoding="utf-8")
 
     t = 1.0
@@ -138,3 +138,15 @@ def test_in_memory_capture_writes_nothing_raw_between_hooks(tmp_path, case):
         assert on_disk == [], on_disk
     s.stop()  # what the final files contain is test_live_path_never_leaks (which also records the cast)
     assert not (tmp_path / "s" / ".spool").exists()
+
+
+def test_python_api_defaults_to_memory(tmp_path):
+    """F07 (second review): Session.start keeps state in memory unless spool mode is asked for."""
+    s = Session.start(tmp_path / "s", source="t", consent="synthetic", license="none", now=1000.0)
+    s.preexec("DB_PASSWORD=fakeSensitiveMarker123 ./migrate", str(tmp_path), t=0.5)
+    s.precmd(0, t=1.0)
+    assert s.memory and not (tmp_path / "s" / ".spool" / "state.json").exists()
+    for f in (tmp_path / "s").rglob("*"):
+        if f.is_file():
+            assert "fakeSensitiveMarker123" not in f.read_text(encoding="utf-8", errors="replace"), f
+    assert "fakeSensitiveMarker123" not in s.stop().read_text(encoding="utf-8")

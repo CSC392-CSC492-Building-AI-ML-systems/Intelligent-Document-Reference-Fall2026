@@ -1,0 +1,72 @@
+{
+  "fixture_version": 1,
+  "synthetic": true,
+  "session_id": "s_2026-09-21_python-env",
+  "session_file": "data/samples/mock_events/sessions/python_env.json",
+  "provenance": {
+    "source": "synthetic",
+    "consent": "synthetic",
+    "license": "CC0-1.0",
+    "written_by": "jack",
+    "written_on": "2026-11-05"
+  },
+  "note": "Invented answers about an invented session. No audio exists for any entry; `clip` is null everywhere. KAN-57.",
+  "answers": [
+    {
+      "id": "a1",
+      "target": "evt_py_01",
+      "kind": "mistake",
+      "role": "mistake",
+      "question": "When you ran `python3 -m venv .venv`, what did you expect to happen, and why do you think it failed?",
+      "answer_text": "I expected a .venv directory. On this image python3 is there but the venv module is shipped as a separate Debian package, so ensurepip had nothing to install from and it bailed out halfway.",
+      "speaker": "author_b",
+      "language": "en",
+      "duration_s": 12.3,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    },
+    {
+      "id": "a2",
+      "target": "evt_py_02",
+      "kind": "discovery",
+      "role": "fix",
+      "question": "How did you figure out that `sudo apt-get install -y python3.11-venv` was the fix?",
+      "answer_text": "The error message told me to apt install python3-venv, but that pulls the default interpreter version. I checked python3 --version first and installed the matching 3.11 package instead, otherwise you end up with a venv for the wrong interpreter.",
+      "speaker": "author_b",
+      "language": "en",
+      "duration_s": 17.9,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    },
+    {
+      "id": "a3",
+      "target": "evt_py_05",
+      "kind": "mistake",
+      "role": "mistake",
+      "question": "When you ran `pip install -r requirements.txt`, what did you expect to happen, and why do you think it failed?",
+      "answer_text": "I expected it to resolve everything from PyPI. It failed because the requirements file pins torch with a +cpu local version, and those builds only exist on the PyTorch index, not on PyPI, so pip could not find any matching distribution.",
+      "speaker": "author_b",
+      "language": "en",
+      "duration_s": 15.5,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    },
+    {
+      "id": "a4",
+      "target": "evt_py_06",
+      "kind": "discovery",
+      "role": "fix",
+      "question": "How did you figure out that `pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu` was the fix?",
+      "answer_text": "I had hit it before on another machine. The +cpu suffix is the clue: it means somebody pinned a wheel from the PyTorch CPU index, so you have to hand pip that index as well. I used extra-index-url rather than index-url so the other packages still come from PyPI.",
+      "speaker": "author_b",
+      "language": "en",
+      "duration_s": 22.4,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    }
+  ]
+}

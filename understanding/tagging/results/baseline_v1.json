@@ -1,0 +1,249 @@
+{
+  "labels": "tagging/data/labels_v1.jsonl",
+  "label_status": {
+    "reviewed": 19
+  },
+  "majority_values_from_dev": {
+    "tool": "exit",
+    "result": "success",
+    "mistake": "none"
+  },
+  "splits": {
+    "dev": {
+      "majority": {
+        "n_events": 9,
+        "fields": {
+          "tool": {
+            "macro_f1": 0.0606,
+            "accuracy": 0.2222,
+            "gold_counts": {
+              "apt": 1,
+              "exit": 2,
+              "go": 1,
+              "python": 1,
+              "ssh": 2,
+              "yarn": 2
+            }
+          },
+          "result": {
+            "macro_f1": 0.4,
+            "accuracy": 0.6667,
+            "gold_counts": {
+              "partial": 3,
+              "success": 6
+            }
+          },
+          "mistake": {
+            "macro_f1": 0.2667,
+            "accuracy": 0.6667,
+            "gold_counts": {
+              "environment": 2,
+              "none": 6,
+              "version_mismatch": 1
+            }
+          }
+        },
+        "mean_macro_f1": 0.2424
+      },
+      "rule": {
+        "n_events": 9,
+        "fields": {
+          "tool": {
+            "macro_f1": 0.8095,
+            "accuracy": 0.8889,
+            "gold_counts": {
+              "apt": 1,
+              "exit": 2,
+              "go": 1,
+              "python": 1,
+              "ssh": 2,
+              "yarn": 2
+            }
+          },
+          "result": {
+            "macro_f1": 1.0,
+            "accuracy": 1.0,
+            "gold_counts": {
+              "partial": 3,
+              "success": 6
+            }
+          },
+          "mistake": {
+            "macro_f1": 1.0,
+            "accuracy": 1.0,
+            "gold_counts": {
+              "environment": 2,
+              "none": 6,
+              "version_mismatch": 1
+            }
+          }
+        },
+        "mean_macro_f1": 0.9365
+      }
+    },
+    "test": {
+      "majority": {
+        "n_events": 10,
+        "fields": {
+          "tool": {
+            "macro_f1": 0.0476,
+            "accuracy": 0.2,
+            "gold_counts": {
+              "exit": 2,
+              "gzip": 1,
+              "mv": 2,
+              "passwd": 1,
+              "scp": 1,
+              "ssh": 2,
+              "tar": 1
+            }
+          },
+          "result": {
+            "macro_f1": 0.25,
+            "accuracy": 0.6,
+            "gold_counts": {
+              "failure": 2,
+              "partial": 2,
+              "success": 6
+            }
+          },
+          "mistake": {
+            "macro_f1": 0.2222,
+            "accuracy": 0.5,
+            "gold_counts": {
+              "none": 5,
+              "permission": 2,
+              "wrong_usage": 3
+            }
+          }
+        },
+        "mean_macro_f1": 0.1733
+      },
+      "rule": {
+        "n_events": 10,
+        "fields": {
+          "tool": {
+            "macro_f1": 0.303,
+            "accuracy": 0.5,
+            "gold_counts": {
+              "exit": 2,
+              "gzip": 1,
+              "mv": 2,
+              "passwd": 1,
+              "scp": 1,
+              "ssh": 2,
+              "tar": 1
+            }
+          },
+          "result": {
+            "macro_f1": 0.4889,
+            "accuracy": 0.7,
+            "gold_counts": {
+              "failure": 2,
+              "partial": 2,
+              "success": 6
+            }
+          },
+          "mistake": {
+            "macro_f1": 0.3778,
+            "accuracy": 0.6,
+            "gold_counts": {
+              "none": 5,
+              "permission": 2,
+              "wrong_usage": 3
+            }
+          }
+        },
+        "mean_macro_f1": 0.3899
+      }
+    },
+    "all": {
+      "majority": {
+        "n_events": 19,
+        "fields": {
+          "tool": {
+            "macro_f1": 0.0316,
+            "accuracy": 0.2105,
+            "gold_counts": {
+              "apt": 1,
+              "exit": 4,
+              "go": 1,
+              "gzip": 1,
+              "mv": 2,
+              "passwd": 1,
+              "python": 1,
+              "scp": 1,
+              "ssh": 4,
+              "tar": 1,
+              "yarn": 2
+            }
+          },
+          "result": {
+            "macro_f1": 0.2581,
+            "accuracy": 0.6316,
+            "gold_counts": {
+              "failure": 2,
+              "partial": 5,
+              "success": 12
+            }
+          },
+          "mistake": {
+            "macro_f1": 0.1467,
+            "accuracy": 0.5789,
+            "gold_counts": {
+              "environment": 2,
+              "none": 11,
+              "permission": 2,
+              "version_mismatch": 1,
+              "wrong_usage": 3
+            }
+          }
+        },
+        "mean_macro_f1": 0.1455
+      },
+      "rule": {
+        "n_events": 19,
+        "fields": {
+          "tool": {
+            "macro_f1": 0.4583,
+            "accuracy": 0.6842,
+            "gold_counts": {
+              "apt": 1,
+              "exit": 4,
+              "go": 1,
+              "gzip": 1,
+              "mv": 2,
+              "passwd": 1,
+              "python": 1,
+              "scp": 1,
+              "ssh": 4,
+              "tar": 1,
+              "yarn": 2
+            }
+          },
+          "result": {
+            "macro_f1": 0.7685,
+            "accuracy": 0.8421,
+            "gold_counts": {
+              "failure": 2,
+              "partial": 5,
+              "success": 12
+            }
+          },
+          "mistake": {
+            "macro_f1": 0.5646,
+            "accuracy": 0.7895,
+            "gold_counts": {
+              "environment": 2,
+              "none": 11,
+              "permission": 2,
+              "version_mismatch": 1,
+              "wrong_usage": 3
+            }
+          }
+        },
+        "mean_macro_f1": 0.5971
+      }
+    }
+  }
+}

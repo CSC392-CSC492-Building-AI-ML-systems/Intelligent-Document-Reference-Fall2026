@@ -1,0 +1,147 @@
+# Handover: AnnotationStandard tagging (KAN-5)
+
+Stories KAN-37, KAN-38, KAN-40. Design summary: [`docs/KAN-5-tagging.md`](../../docs/KAN-5-tagging.md).
+State as of Nov 5, 2026.
+
+## 1. What it is
+
+Model 1 (`openai/gpt-oss-20b` through vLLM) reads one Parser 1 event and writes one record that matches
+`schema/annotation_v1.schema.json`: `goal`, `tool`, `result`, `mistake`, plus the old `summary` and
+`depth`. Scores are mean macro-F1 over `tool`, `result` and `mistake`. `goal` isn't scored.
+
+| Piece | Status |
+|---|---|
+| Schema v1.0 | Frozen Nov 1 with Groups 3–6. Changes mean v1.1 and a notice to every group |
+| 19 reviewed labels, split by session | Done. One annotator; a second-labeller check (KAN-105) hasn't started |
+| Rule baseline | 0.390 on test. Provisional until KAN-101 confirms permission for the recordings |
+| Model 1 tags | Test 0.742, dev 0.603, prompt frozen at `642b542` |
+| KAN-40 comparison | +0.352 over the baseline, interval [+0.000, +0.434], verdict **provisional** (2 sessions) |
+
+## 2. Rules that keep the score honest
+
+1. **Tune on dev only.** Never change the prompt, the rules or the labels because of test outputs.
+2. **Score test once per frozen prompt.** Rerunning the same commit on another machine is a measurement,
+   not tuning. Report both runs, and don't pick whichever is higher.
+3. **Fix the pass rule before new test labels are scored.** Once `data/pass_rule_v1.json` says
+   `"status": "agreed"`, don't edit it. A different rule is `pass_rule_v2.json`, with the reason written in it.
+4. **No real data in git.** Event XML, prompts and predictions can hold passwords and hostnames from the
+   recordings. They live under `data/private/` at the repo root, which git ignores. Results files hold
+   scores and the three scored tags only, never `goal` or notes.
+
+## 3. Set up
+
+From `understanding/`, with Python 3.11 or newer:
+
+```sh
+pip install -r requirements.txt
+python -m pytest tagging        # 54 tests; the ones needing event XML or predictions skip without them
+```
+
+Put the `*_parsed.xml` files in `data/private/model_1/inputs/` at the repo root, or set
+`AUTODOCS_EVENT_XML_DIR`. Ask Group 2 for them, and keep them on university machines until KAN-101 is
+confirmed.
+
+**GPU.** The Nov 5 runs used lab machine `dh2026pc15` (RTX 4080, 16 GB) with the venv and model cache in
+`/virtual/hoangha5` (local disk, not backed up). The longest test event is about 127k tokens. On 16 GB it
+only fits with 5 GB of weights offloaded to system RAM:
+
+```sh
+export HF_HOME=/virtual/<you>/hf MAX_MODEL_LEN=131072 GPU_UTIL=0.96 ENFORCE_EAGER=1 \
+       MAX_NUM_SEQS=1 MAX_NUM_BATCHED_TOKENS=2048 CPU_OFFLOAD_GB=5 \
+       PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+```
+
+On a GPU with 24 GB or more, leave everything except `HF_HOME` unset. Offload changes the numbers slightly:
+on dev, one event flips and the score drops from 0.637 to 0.603. Always report the setup next to the score.
+
+**Backend.** `generate` calls Model 1 through the KAN-9 router by default (`pip install -e ../runtime`, see
+`runtime/README.md`), as task `tag_event` with the same temperature, seed, token limit and schema. The
+environment variables above only apply to `--backend vllm`, which loads vLLM in this process. The results
+in §1 were made that way; report the backend next to the score too.
+
+## 4. Run it
+
+```sh
+python -m tagging.baseline                                   # rule and majority baselines -> results/baseline_v1.json
+python -m tagging.model1 generate --split test --out ../data/private/tagging/model1_preds_test_<commit>.jsonl
+python -m tagging.model1 generate --backend vllm ...         # in-process vLLM, as the Nov 5 runs were made
+python -m tagging.score --gold tagging/data/labels_v1.jsonl --pred <preds.jsonl> --split test
+python -m tagging.compare --pred <preds.jsonl> --split test --out tagging/results/kan40_vN.json
+python -m tagging.score --agreement labels_a.jsonl labels_b.jsonl   # KAN-105: Cohen's kappa per field
+```
+
+**A new split.** Set `AUTODOCS_TAG_SPLIT=tagging/data/split_v2.json` (or any path). The runner, the prompt's
+check that refuses test-split examples, the scorer and the comparison then all read the same file, and the
+comparison report records it as `split_file`. New labels go in a new file such as `labels_v2.jsonl`; pass
+it to `compare` with `--gold`.
+
+## 5. Closing KAN-40
+
+Jira's "done when" asks for tag macro-F1 that beats the week-1 baseline by the margin set at M1, checked
+through the Group 4 benchmark. Here is what is still missing, in order:
+
+| # | Step | Who | Blocks |
+|---|---|---|---|
+| 1 | Sign off the margin (0.10) and the pass rule, then set `"status": "agreed"`. Settle the two gaps in §7 at the same time | Jack, Group 4 | Everything below |
+| 2 | Choose test sessions against the coverage floor in System Card 4.3: at least 4 sessions per user, and no task, host or operator over half. The draft `split_v2.json` (old repo, `tagging/data/`) breaks this rule, because 10 of its 14 sessions are one operator's FAI work | Group 2 | 3 |
+| 3 | Label until test has ≥12 sessions. A second labeller should label part of it independently, aiming for kappa ≥ 0.6 per field (KAN-105) | Group 2 | 4 |
+| 4 | Run Model 1 at prompt `642b542` on the new test split once, then `compare` into `results/kan40_v2.json` | Group 2 | 5 |
+| 5 | Rerun through the benchmark (KAN-62, in review as pyturtle/autodocs#23, `evals/bench/`). Its Model 1 pass rules are placeholders (KAN-64); set them from `pass_rule_v1.json` or have it call `compare()` | Group 4 | 6 |
+| 6 | Record the verdict on KAN-40. Close it only on **pass** | Group 2 | — |
+
+If steps 2–4 aren't finished by Nov 19, the honest status is "provisional +0.352 on 2 sessions; rule
+agreed; N of 12 test sessions labelled".
+
+## 6. For Group 4 (KAN-62)
+
+`compare()` is the entry point. It takes plain lists of records and doesn't need a GPU:
+
+```python
+from tagging.compare import compare, load_rule
+from tagging.score import load_jsonl, filter_split
+
+gold = filter_split(load_jsonl("tagging/data/labels_v1.jsonl"), "test")
+report = compare(gold, model_preds, baseline_preds, load_rule())
+report["verdict"]   # "pass" | "fail" | "inconclusive" | "provisional"
+```
+
+The benchmark in `evals/bench/` (pyturtle/autodocs#23) already scores Model 1 tags, but its pass rules are
+placeholders (KAN-64) that a no-model baseline passes. For tags, use the margin and verdict in
+`data/pass_rule_v1.json` once it is agreed, so the benchmark and this check can't disagree.
+
+Records are matched on `(recording_id, idx)` until the event schema from KAN-102 (pyturtle/autodocs#14,
+in review) is agreed and gives each event an id. A gold event with no
+prediction counts as wrong. `tagging.baseline.rule_predictions(recording_ids)` produces the baseline from
+the event XML. The report's `per_event` rows hold only the three scored tags, so the report is safe to log.
+
+## 7. Known limitations
+
+- **Interval method.** System Card 3.5 promises a small-sample correction and a more cautious interval
+  (Bowyer et al., 2025) on top of resampling whole sessions. `compare.py` only resamples sessions. Add the
+  correction or amend the card, and decide which at sign-off, not after results.
+- **No slices.** System Card 4.3 reports a pooled score only beside a score for each of the three users.
+  The split file has no user-slice field yet, so `compare.py` reports pooled scores only.
+- **Long events.** Model 1 has no rule for an event longer than its context (about 131k tokens). It fails
+  that event, and the failure counts as wrong. Live tagging (KAN-39) will meet such events.
+- **Small-number macro-F1.** On 10 events one miss moves a field by 0.1–0.3. Report accuracy next to it
+  ("9 of 10 correct").
+- **`goal` is unscored.** The 0–2 rubric from proposal §7 hasn't been written.
+- **Open dev label.** `1727009412` idx 0 is only `ssh <ip>`, and the login happens in idx 1. The model's
+  `unknown` fits the written rule better than the label's `success`. Changing a dev label is allowed;
+  rescore dev afterwards.
+
+## 8. Code map
+
+| File | Responsibility |
+|---|---|
+| `schema/annotation_v1.schema.json` | The contract other groups read |
+| `data/labels_v1.jsonl`, `data/split_v1.json` | 19 gold labels and their session split |
+| `data/pass_rule_v1.json` | KAN-40 margin and verdict rules (proposed) |
+| `events.py` | Reads Parser 1 XML and rebuilds commands; hides password input |
+| `score.py` | Macro-F1, accuracy, Cohen's kappa, split filtering |
+| `baseline.py` | Rule and majority taggers |
+| `model1_prompt.py` | The frozen prompt and its 3 synthetic examples. Start here before changing Model 1 |
+| `model1_schema.py` | The schema copy used for constrained decoding |
+| `model1.py` | `prompts` and `generate`; router by default, `--backend vllm` reads vLLM settings from environment variables |
+| `compare.py` | Paired comparison, session-resampled interval, verdict |
+| `results/` | `baseline_v1.json`, `model1_v1.json` (Model 1 dev and test), `kan40_v1.json` (provisional comparison) |

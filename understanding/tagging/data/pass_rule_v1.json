@@ -1,0 +1,21 @@
+{
+  "description": "KAN-40 pass rule. Fixed before any test score on the expanded held-out set is seen; changing it after that is not allowed (System Card 3.5, 4.3; proposal section 7).",
+  "status": "proposed",
+  "needs_sign_off_from": "Jack (model quality owner, proposal section 7) and Group 4 (KAN-62 benchmark)",
+  "fixed_on": "2026-11-05",
+  "metric": "mean macro-F1 over tool, result, mistake",
+  "baseline": "rule",
+  "margin": 0.10,
+  "margin_reason": "System Card 3.5: on 12-20 sessions, paired comparisons can only detect gaps of about 10-20 points. 0.10 is the smallest gap that can be called an improvement.",
+  "confidence": 0.95,
+  "resample_unit": "session",
+  "n_resamples": 10000,
+  "seed": 40,
+  "min_test_sessions": 12,
+  "verdicts": {
+    "pass": "the lower end of the 95% interval of (model - baseline) is above the margin",
+    "fail": "the upper end of that interval is at or below the margin",
+    "inconclusive": "the interval contains the margin",
+    "provisional": "the test split has fewer than min_test_sessions sessions; numbers are reported but no comparison is claimed"
+  }
+}

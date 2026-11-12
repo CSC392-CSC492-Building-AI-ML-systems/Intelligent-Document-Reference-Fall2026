@@ -1,0 +1,19 @@
+{
+  "candidate_id": "fixture.tags-only",
+  "kind": "fixture",
+  "split": "dev",
+  "fixture": true,
+  "n_sessions": 2,
+  "n_events": 9,
+  "predictions_sha256": "d000000000000000000000000000000000000000000000000000000000000001",
+  "metrics": {
+    "tags": {
+      "mean_macro_f1": 0.9,
+      "tool_macro_f1": 0.9,
+      "result_macro_f1": 0.9,
+      "mistake_macro_f1": 0.9
+    }
+  },
+  "provenance": {"source": "hand-written fixture, not a model run"},
+  "notes": "Produces no Model 0 metrics: the gated model0 rules must show n/a, and n/a must not pass."
+}

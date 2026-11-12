@@ -33,13 +33,13 @@ sa.flush()                               # at each precmd / at the end
 
 | # | Check |
 |---|---|
-| S1 | **No future access:** a spy model parses every prompt: the target must be exactly the event being annotated, every context event must be strictly earlier, and no id, command, path, cwd, output or diff of a later event may appear. Run over every fixture session. An empty or malformed prompt fails it. |
+| S1 | **No future access:** a spy model parses every prompt: the target must be exactly the event being annotated, every context event must be strictly earlier, and no id (in any spelling: JSON field, plain text, a list), command, path, cwd, output or diff of a later event may appear, either JSON-escaped inside an event or as raw (multi-line) text anywhere after the instructions. Run over every fixture session. An empty or malformed prompt fails it. |
 | S2 | Streaming the fixtures with recorded replies gives the same labels and the **same goal tree** as the batch-annotated fixture. |
 | S3 | Edits are annotated instead of the editor command that made them. A plain command is annotated after `flush()`. |
 | S4 | Goal tree from `depth`: `-1` opens a subgoal, `N` finishes N levels, closing the top level starts a new task, and closing past the root is safe. |
 | S5 | A garbage reply gives `unknown`, a wrongly typed reply (`{"result": []}`) never raises, a replay miss is skipped and counted, and the stream continues. |
 | S6 | `Guarded` refuses a prompt with a planted secret, with no value in the error. `Logged` stores no prompt or reply text. |
-| S7 | Output annotations validate against schema v1 together with the session's events, and convert to AnnotationStandard records (`contracts.annotation_v1.to_standard`). |
+| S7 | Output annotations validate against schema v1 together with the session's events, and every one converts to an AnnotationStandard record (`contracts.annotation_v1.to_standard`) and back. A label on a file edit gets the `idx` of the command that made the edit, and its `event_id` names the edit, so the round trip restores the exact target. |
 | S8 (KAN-44, needs Model 1) | Streaming tag F1 is within the agreed margin of batch annotation on the held-out set. **Not done:** blocked on the real Model 1. |
 
 ## 4. Not covered yet

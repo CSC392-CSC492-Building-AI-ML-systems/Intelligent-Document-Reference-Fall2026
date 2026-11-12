@@ -1,0 +1,4 @@
+jsonschema>=4.18
+pytest>=8
+# Optional: lets the constrained-decoding test run instead of being skipped.
+lm-format-enforcer>=0.10

@@ -113,7 +113,8 @@ def cmd_start(a: argparse.Namespace) -> int:
         raw_cast = Path(a.dir) / ".spool" / "raw.cast"
     else:
         s = Session.start(a.dir, source=a.source, consent=a.consent, license=a.license,
-                          extra_terms=_terms(a), shell=shell, cols=cols or None, rows=rows or None)
+                          extra_terms=_terms(a), shell=shell, cols=cols or None, rows=rows or None,
+                          memory=False)  # spool mode: hooks are separate processes
         sid, raw_cast = s.state["id"], s.raw_cast_path
     d = str(Path(a.dir).resolve())
     lines = [
@@ -219,7 +220,8 @@ def cmd_record(a: argparse.Namespace) -> int:
         _spawn_daemon(a, shell, cols, rows)
         raw_cast = Path(a.dir) / ".spool" / "raw.cast"
         return _record(a, asciinema, shell, raw_cast)
-    s = Session.start(a.dir, source=a.source, consent=a.consent, license=a.license, extra_terms=_terms(a), shell=shell)
+    s = Session.start(a.dir, source=a.source, consent=a.consent, license=a.license, extra_terms=_terms(a), shell=shell,
+                      memory=False)  # spool mode: hooks are separate processes
     return _record(a, asciinema, shell, s.raw_cast_path)
 
 

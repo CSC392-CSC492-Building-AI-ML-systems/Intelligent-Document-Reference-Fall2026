@@ -1,0 +1,106 @@
+# Tests + benchmark gate for the capture -> annotation -> artifacts pipeline (KAN-63).
+#
+# * every push / PR: pipeline tests on Python 3.11 and 3.12 (the root README says 3.11+), plus the quick
+#   benchmark gate on the synthetic test sessions;
+# * weekly + manual: the same quick reports uploaded for 90 days, and the FULL benchmark on the mentors'
+#   machine (a self-hosted runner labelled `mentors`) once it is set up: set the repository variables
+#   FULL_BENCH_ENABLED=true and FULL_BENCH_GOLD=/path/to/labelled/sessions on that machine. Until then
+#   the full job is skipped and KAN-63's weekly full run is NOT done.
+#
+# Scoped to the pipeline's folders so other groups' heavy tests (models, docling) aren't run here;
+# the cross-group contract tests load Group 2's schema and Group 6's loader, so their light
+# dependencies (pydantic, jsonschema) are installed. Repo-wide checks (Gitleaks etc.) are KAN-107;
+# this file can become jobs of that workflow once it lands.
+name: pipeline-tests
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PIPELINE_TESTS: >-
+    capture contracts
+    understanding/modelio understanding/streaming understanding/procedures
+    understanding/review understanding/interview
+    artifacts evals web
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Shells and patch for the hook and script tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh patch
+      - name: Test dependencies (the pipeline itself is standard library only)
+        run: pip install pytest "pydantic>=2.7" jsonschema
+      - name: Unit, acceptance, privacy, cross-group, integration and Docker sandbox tests
+        run: python -m pytest -q -rs $PIPELINE_TESTS
+      - name: Every published command answers --help
+        run: |
+          for m in capture.live capture.scrubbing contracts.fixtures understanding.procedures understanding.review \
+                   understanding.interview artifacts.postmortem artifacts.trainrec artifacts.generate evals.bench web.dashboard; do
+            python -m $m --help > /dev/null || { echo "python -m $m --help failed"; exit 1; }
+          done
+
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Benchmark gate (rule baseline must pass the pass rules)
+        run: |
+          python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs/pred-rules --model rules
+          python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/pred-rules -o runs/bench-rules.json
+      - name: The gate fails a model that predicts nothing
+        run: |
+          mkdir -p runs/pred-empty
+          for f in data/samples/schema_v1_sessions/*.events.jsonl; do head -n 1 "$f" > "runs/pred-empty/$(basename "$f")"; done
+          if python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/pred-empty; then
+            echo "empty predictions passed the gate"; exit 1
+          fi
+      - name: Benchmark (replay upper bound)
+        run: |
+          python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs/pred-replay --model replay
+          python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/pred-replay -o runs/bench-replay.json
+      - name: Upload reports (weekly / manual runs)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-reports
+          path: runs/*.json
+          retention-days: 90
+
+  full-benchmark:
+    # the ~8 hour weekly run on the labelled set, on the mentors' machine (KAN-63 / KAN-61)
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.FULL_BENCH_ENABLED == 'true'
+    runs-on: [self-hosted, mentors]
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v4
+      - name: Full benchmark on the labelled sessions
+        env:
+          GOLD: ${{ vars.FULL_BENCH_GOLD }}
+        run: |
+          test -d "$GOLD" || { echo "FULL_BENCH_GOLD is not a directory on this runner"; exit 1; }
+          python -m evals.bench baseline --gold "$GOLD" --out runs/full-pred-rules --model rules
+          python -m evals.bench run --gold "$GOLD" --pred runs/full-pred-rules -o runs/full-bench-rules.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-benchmark-reports
+          path: runs/full-*.json
+          retention-days: 90

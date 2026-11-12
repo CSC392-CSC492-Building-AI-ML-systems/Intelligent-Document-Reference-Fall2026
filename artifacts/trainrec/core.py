@@ -109,29 +109,59 @@ def _record_id(*parts: Any) -> str:
     return hashlib.sha256(json.dumps(parts, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
 
 
+def closed_at(ev: dict, command_close: dict[str, float] | None = None) -> float:
+    """When an event was complete, i.e. when a live annotator could first see all of it:
+    a command at its end (output included), a file edit at its own end (``t_end``,
+    later than ``t`` for a suspended editor), never before the command that made it."""
+    if ev["type"] == "command":
+        end = ev.get("t_end")
+        return float(end) if isinstance(end, (int, float)) and not isinstance(end, bool) else float(ev["t"])
+    t = float(ev["t"])
+    end = ev.get("t_end")
+    if isinstance(end, (int, float)) and not isinstance(end, bool):
+        t = max(t, float(end))  # an edit in a suspended editor is only finished when it is saved
+    return max(t, (command_close or {}).get(ev.get("command_id"), t))
+
+
 def time_order(events: Iterable[dict]) -> list[dict]:
-    """Commands and file edits in the order they happened.
+    """Commands and file edits in the order they were **completed**.
 
-    Ties are broken so a file edit comes after the command that made it, then
-    by id: the order never depends on how the file happened to list events,
-    so "earlier events" really are earlier (no future leaks into context)."""
+    That is the order the live annotator receives them, so a step's
+    "earlier events" are exactly what existed when it closed: a long command
+    that started first but finished later (a server, a build in the
+    background) is not context for the short ones that ran meanwhile, so its
+    later output can't leak into their records. Ties: a file edit after the
+    command that made it, then by start time and id, never by file order."""
     steps = [e for e in events if e.get("type") in ("command", "file_edit")]
-    return sorted(steps, key=lambda e: (e["t"], 0 if e["type"] == "command" else 1, e["id"]))
+    cmd_close = {e["id"]: closed_at(e) for e in steps if e["type"] == "command"}
+    return sorted(steps, key=lambda e: (closed_at(e, cmd_close), 0 if e["type"] == "command" else 1, e["t"], e["id"]))
 
 
-def scrub_labels(header: dict, anns: list[dict]) -> list[dict]:
+def label_scrubber(header: dict, events: Sequence[dict]):
+    """One scrubber per export, numbering after every placeholder already in the session."""
+    from capture.scrubbing import PlaceholderMap, Scrubber
+
+    return Scrubber(mapping=PlaceholderMap.after(header, list(events)))
+
+
+def scrub_labels(header: dict, anns: list[dict], events: Sequence[dict] = (), scrubber=None) -> list[dict]:
     """Re-scrub every label string before it becomes training data.
 
     Labels come from a model or from people (corrections, review notes): a
-    person can paste a token into a correction. Numbering continues after the
-    session's own placeholders, so no placeholder changes meaning."""
-    from capture.scrubbing import PlaceholderMap, Scrubber
-
-    counts = (header.get("redaction") or {}).get("replaced") or {}
-    scrubber = Scrubber(mapping=PlaceholderMap.continuing(counts if isinstance(counts, dict) else {}))
+    person can paste a token into a correction. Free text is scrubbed; a
+    label whose ``tool``/``subtools`` contain a secret (a tool name can't hold
+    a placeholder) is left out. Numbering continues after every placeholder
+    already in the session (header counts **and** the events, which can be
+    newer than the header), so no placeholder changes meaning. Pass the same
+    ``scrubber`` for chosen and rejected labels so a value gets one number."""
+    scrubber = scrubber or label_scrubber(header, list(events) or anns)
     keys = ("goal", "summary", "mistake_note")
     out = []
     for a in anns:
+        names = ([a["tool"]] if isinstance(a.get("tool"), str) else []) + \
+            [s for s in a.get("subtools") or [] if isinstance(s, str)]
+        if names and scrubber.scrub_texts(names) != names:
+            continue
         fields = [k for k in keys if isinstance(a.get(k), str) and a[k]]
         if fields:
             clean = scrubber.scrub_texts([a[k] for k in fields])
@@ -140,7 +170,7 @@ def scrub_labels(header: dict, anns: list[dict]) -> list[dict]:
     return out
 
 
-def _prepare(header: dict, events: Sequence[dict]):
+def _prepare(header: dict, events: Sequence[dict], scrubber=None):
     if "version" not in (header.get("redaction") or {}):
         raise NotScrubbed(f"session {header.get('id')!r} has no redaction block; refusing to export")
     errs = validate_session(header, events)
@@ -149,7 +179,8 @@ def _prepare(header: dict, events: Sequence[dict]):
     corrected = apply_corrections(events)
     steps = time_order(corrected)
     order = {e["id"]: i for i, e in enumerate(steps)}
-    anns = scrub_labels(header, [e for e in corrected if e.get("type") == "annotation" and e.get("target") in order])
+    anns = scrub_labels(header, [e for e in corrected if e.get("type") == "annotation" and e.get("target") in order],
+                        events, scrubber)
     anns.sort(key=lambda a: order[a["target"]])
     ann_by_target = {a["target"]: a for a in anns}
     by_id = {e["id"]: e for e in steps}
@@ -208,12 +239,13 @@ def _authors(events: Sequence[dict]) -> dict[str, list[str]]:
 
 def export_preferences(header: dict, events: Sequence[dict], n_context: int = CONTEXT_EVENTS) -> list[dict]:
     """chosen = the human-corrected labels, rejected = what the model said. Only where a correction exists."""
-    _, steps, order, anns, ann_by_target, by_id = _prepare(header, events)
-    originals = {e["id"]: e for e in scrub_labels(header, [e for e in events if e.get("type") == "annotation"])}
+    sc = label_scrubber(header, events)  # shared: a value gets the same placeholder in chosen and rejected
+    _, steps, order, anns, ann_by_target, by_id = _prepare(header, events, sc)
+    originals = {e["id"]: e for e in scrub_labels(header, [e for e in events if e.get("type") == "annotation"], events, sc)}
     authors = _authors(events)
     out = []
     for a in anns:
-        if not a.get("corrected_fields"):
+        if not a.get("corrected_fields") or a["id"] not in originals:
             continue
         chosen, rejected = _labels(a), _labels(originals[a["id"]])
         if chosen == rejected:

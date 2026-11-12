@@ -1,0 +1,22 @@
+Glossary for the invented example corpus used by the retrieval eval.
+
+goal path: the goal and subgoal a captured event belongs to, written outermost
+first. Events that share a goal path are steps in the same subgoal, which is how
+a fix is matched to the mistake it followed.
+
+mistake: an event that did not achieve what the operator intended, either tagged
+as such or inferred from a non-zero exit status.
+
+success result: the event that achieved the subgoal. The fix for a mistake is
+the next success result inside the same subgoal, together with the steps between
+them.
+
+record: one indexed unit of text. A terminal command, a file edit or a chunk of
+a document each become one record with a stable identifier.
+
+chunk: a piece of a document small enough to embed, split at headings first and
+then packed by paragraph.
+
+expected id: in the retrieval eval, a record identifier a correct answer must
+return. Identifiers that are merely acceptable are listed as also relevant and
+count towards mean reciprocal rank but not towards recall.

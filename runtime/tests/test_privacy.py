@@ -3,7 +3,9 @@
 import json
 
 from conftest import FakeClassifier, make_router, make_settings, signals
-from model_router.scrub import RegexScrubber
+import pytest
+
+from model_router.scrub import CaptureScrubber, RegexScrubber
 from model_router.schemas import RouteRequest
 
 SECRETS = [
@@ -32,14 +34,20 @@ def assert_clean(text: str) -> None:
         assert secret not in text, f"leaked {secret!r}"
 
 
-def test_scrubber_removes_planted_secrets():
-    out = RegexScrubber().scrub(PROMPT)
+SCRUBBERS = pytest.mark.parametrize("scrubber", [CaptureScrubber, RegexScrubber], ids=["capture", "regex"])
+
+
+@SCRUBBERS
+def test_scrubber_removes_planted_secrets(scrubber):
+    out = scrubber().scrub(PROMPT)
     assert_clean(out)
     assert "Dockerfile" in out and "STRIPE_API_KEY=" in out
 
 
-def test_cloud_payload_is_scrubbed():
+@SCRUBBERS
+def test_cloud_payload_is_scrubbed(scrubber):
     router, local, cloud, _ = make_router(classifier=FakeClassifier(signals(complexity=1.9)))
+    router.scrubber = scrubber()
     router.complete(REQ)
     assert len(cloud.payloads) == 1
     assert_clean(json.dumps(cloud.payloads))
@@ -51,11 +59,13 @@ def test_local_payload_is_untouched():
     assert SECRETS[0] in json.dumps(local.payloads)
 
 
-def test_remote_classifier_sees_only_scrubbed_text():
+@SCRUBBERS
+def test_remote_classifier_sees_only_scrubbed_text(scrubber):
     settings = make_settings(routing_enabled=True, cloud_allowed=True,
                              jev_base_url="https://api.typesafe.ai", jev_allow_remote=True)
     clf = FakeClassifier(signals(complexity=0.1))
     router, *_ = make_router(settings, classifier=clf)
+    router.scrubber = scrubber()
     router.complete(REQ)
     assert len(clf.calls) == 1
     assert_clean(json.dumps(clf.calls))

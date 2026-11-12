@@ -13,11 +13,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import re
 from typing import Any, Sequence
 
 from contracts import SCHEMA_VERSION
+from contracts.events import finite
 from capture.scrubbing import Recording, Scrubber, scrub_recording
 from capture.scrubbing.cast import write_cast
 
@@ -42,6 +42,7 @@ def _match_prompt(line: str, custom: re.Pattern | None) -> re.Match | None:
     return None
 
 
+ECHO_SLACK = 0.05  # recorder timestamps: an echo can be logged a moment before its keystroke
 MAX_EVENT_TIME = 30 * 24 * 3600.0  # a month: anything later is a broken recorder, not a session
 
 
@@ -50,7 +51,7 @@ def started_iso(header: dict) -> str | None:
     import datetime as _dt
 
     ts = header.get("timestamp")
-    if not isinstance(ts, (int, float)) or isinstance(ts, bool) or not math.isfinite(ts) or not 0 < ts < 4_102_444_800:
+    if not finite(ts) or not 0 < ts < 4_102_444_800:
         return None
     try:
         return _dt.datetime.fromtimestamp(ts, _dt.timezone.utc).isoformat()
@@ -66,8 +67,49 @@ def enter_times(events: Sequence[Sequence[Any]]) -> list[float] | None:
     return [float(ev[0]) for ev in inputs if "\r" in ev[2] or "\n" in ev[2]]
 
 
-def load_cast_tolerant(text: str) -> tuple[dict, list[list[Any]], int]:
-    """(header, absolute-time events, skipped line count). Raises only if no header."""
+def valid_record(obj: Any) -> bool:
+    """[time, code, text] with a finite, plausible time and string code/data."""
+    return (
+        isinstance(obj, list)
+        and len(obj) >= 3
+        and finite(obj[0])
+        and 0 <= obj[0] <= MAX_EVENT_TIME
+        and isinstance(obj[1], str)
+        and isinstance(obj[2], str)  # [1.0, "o", 17] would be copied into the clean cast unscrubbed
+    )
+
+
+def typed_lines(events: Sequence[Sequence[Any]]) -> list[tuple[float, str | None, float]] | None:
+    """(Enter time, what was typed on that line, time of its first keystroke) from
+    the input stream; None when input was not recorded. The text is None when it
+    can't be known from the keystrokes alone (arrow keys / history, Tab, Ctrl-U...)."""
+    inputs = [ev for ev in events if len(ev) >= 3 and ev[1] == "i" and isinstance(ev[2], str)]
+    if not inputs:
+        return None
+    out: list[tuple[float, str | None, float]] = []
+    buf: list[str] = []
+    known = True
+    first: float | None = None
+    for ev in inputs:
+        for ch in ev[2]:
+            if first is None:
+                first = float(ev[0])
+            if ch in "\r\n":
+                out.append((float(ev[0]), "".join(buf).strip() if known else None, first))
+                buf, known, first = [], True, None
+            elif ch in "\x7f\x08":  # backspace
+                if buf:
+                    buf.pop()
+            elif ch < " ":  # ESC sequences (arrows, history), Tab, Ctrl-U...
+                known = False
+            else:
+                buf.append(ch)
+    return out
+
+
+def load_cast_tolerant(text: str, fallback_header: dict | None = None) -> tuple[dict, list[list[Any]], int]:
+    """(header, absolute-time events, skipped line count). Raises only if no header
+    and no ``fallback_header`` (used when the header line itself was cut off)."""
     header: dict | None = None
     events: list[list[Any]] = []
     skipped = 0
@@ -77,29 +119,23 @@ def load_cast_tolerant(text: str) -> tuple[dict, list[list[Any]], int]:
             continue
         try:
             obj = json.loads(s)
-        except json.JSONDecodeError:
+        except ValueError:  # JSONDecodeError, or an integer too long to convert
             skipped += 1
             continue
-        if header is None:
+        if header is None and not (fallback_header is not None and isinstance(obj, list)):
             if isinstance(obj, dict) and obj.get("version") in (2, 3):
                 header = obj
             else:
                 skipped += 1
             continue
-        ok = (
-            isinstance(obj, list)
-            and len(obj) >= 3
-            and isinstance(obj[0], (int, float))
-            and not isinstance(obj[0], bool)
-            and math.isfinite(obj[0])
-            and 0 <= obj[0] <= MAX_EVENT_TIME
-            and isinstance(obj[1], str)
-            and isinstance(obj[2], str)  # [1.0, "o", 17] would be copied into the clean cast unscrubbed
-        )
-        if ok:
+        if header is None and fallback_header is not None and isinstance(obj, list):
+            header = dict(fallback_header)  # the header line itself was lost (cut off by a crash)
+        if valid_record(obj):
             events.append(obj)
         else:
             skipped += 1
+    if header is None and fallback_header is not None:
+        header = dict(fallback_header)  # nothing usable at all (empty file, header cut off): still finish
     if header is None:
         raise ValueError("no asciicast v2/v3 header found")
     events = absolute_times(header, events)
@@ -121,7 +157,7 @@ def segment(
 ) -> list[dict[str, Any]]:
     """Recover command and resize events from (already scrubbed) output."""
     custom = re.compile(prompt_regex) if prompt_regex else None
-    enters = enter_times(events)
+    enters = typed_lines(events)
     text, times = render(events)
     end_time = float(events[-1][0]) if events else 0.0
 
@@ -155,21 +191,32 @@ def segment(
 
     if enters is not None:
         # With the input stream recorded, a prompt-looking line is a command only if the
-        # user pressed Enter on it. `$ pip install demo` printed by `cat README.md` is
-        # output: nobody typed it, so it stays in the cat's output.
-        kept, k_enter, last = [], 0, -1.0
+        # user typed it and pressed Enter. `$ pip install demo` printed by `cat README.md`
+        # is output: nobody typed it, so it stays in the cat's output. Lines are matched
+        # to Enters by the typed text; only when the keystrokes don't tell the text
+        # (history, Tab) is the timing used. Enters typed at other prompts (a password)
+        # are skipped over, never matched to a later command. Causality: a typed line is
+        # echoed as it is typed, so its first keystroke comes no later than the text
+        # appears; text that was on screen before anyone typed it (`$ pwd` inside a
+        # README) is output, even if the user types the same command right after.
+        kept, k = [], 0
         for item in found:
             start, nl, m, line = item
-            if not line[m.end("p") :].strip():
+            cmd = line[m.end("p") :].strip()
+            if not cmd:
                 kept.append(item)  # an empty prompt still ends the previous output
                 continue
             t_line = times[nl] if nl < len(times) else (times[-1] if times else 0.0)
-            while k_enter < len(enters) and enters[k_enter] <= last:
-                k_enter += 1
-            if k_enter < len(enters) and enters[k_enter] <= t_line + 0.5:
+            shown = start + m.end("p") + (len(line[m.end("p"):]) - len(line[m.end("p"):].lstrip()))
+            t_shown = times[shown] if shown < len(times) else t_line  # when the command text appeared
+            window = [j for j in range(k, len(enters))
+                      if enters[j][0] <= t_line + 0.5 and enters[j][2] <= t_shown + ECHO_SLACK]
+            hit = next((j for j in window if enters[j][1] == cmd), None)
+            if hit is None:
+                hit = next((j for j in window if enters[j][1] is None and enters[j][0] >= t_line - 0.5), None)
+            if hit is not None:
                 kept.append(item)
-                last = enters[k_enter]
-                k_enter += 1
+                k = hit + 1
         found = kept
 
     n_cmd = 0

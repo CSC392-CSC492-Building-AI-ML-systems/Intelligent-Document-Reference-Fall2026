@@ -52,8 +52,8 @@ Until this is in the capture path, we only use synthetic or already-sanitized re
 * Numbering is **per recording**. The same IP in two recordings may get different numbers (see open question 7.3).
 * A secret split across events (keystrokes arrive one per event; output chunks break anywhere) is detected on the joined stream. The placeholder goes into the event where the secret started, and the rest is removed from the following events. **Timestamps never change**, so playback timing, which the mentors care about, is preserved.
 * **Hidden input is collapsed.** A secret typed at a no-echo prompt (password, passphrase, OTP) keeps only two input events: the placeholder, in the event of its first keystroke, and Enter. The emptied keystroke events are dropped, so the recording does not reveal how long the password is or how it was typed. For asciicast v3 (relative times) a dropped event's interval moves to the next event, so playback length is unchanged.
-* **Everything stored is scrubbed**, not only what is shown: every string in the header (title, command, `env`, theme, provenance, unknown keys), markers, and OSC payloads (window titles, hyperlinks, clipboard writes) inside the output. A header value under a secret-looking key (`env.DB_PASSWORD`) is replaced whole.
-* **Quoted values are taken whole**: `DB_PASSWORD="correct horse battery staple"` becomes `DB_PASSWORD="<PASSWORD_1>"`, never `<PASSWORD_1> horse battery staple`.
+* **Everything stored is scrubbed**, not only what is shown: every string in the header at any depth, list items included (title, command, `env`, theme, provenance, unknown keys), markers, and OSC payloads (window titles, hyperlinks, clipboard writes) inside the output. A header value under a secret-looking key is replaced whole, and so is every string anywhere below such a key (`env.DB_PASSWORD`, every item of `"password": [...]`, `"password": [{"value": ...}]`).
+* **Quoted values are taken whole**: `DB_PASSWORD="correct horse battery staple"` becomes `DB_PASSWORD="<PASSWORD_1>"`, never `<PASSWORD_1> horse battery staple`. A quoted value may span lines (up to 512 characters); an unclosed quote falls back to the unquoted rule, so it can't swallow the rest of the output.
 * **Re-scrubbing is a no-op.** Placeholders already in a recording keep their numbers, a placeholder is never mistaken for a prompt or a secret, the `redaction` counts are kept, and anything new is numbered after the existing placeholders.
 
 ## 4. Metadata written into each recording
@@ -62,7 +62,7 @@ The scrubbed `.cast` header gets:
 
 ```json
 "provenance": {"source": "julia-laptop", "consent": "recorded-by-owner", "license": "CC-BY-SA-4.0"},
-"redaction": {"version": "scrub-0.3.0", "replaced": {"IP": 3, "PASSWORD": 1, "USER": 2}}
+"redaction": {"version": "scrub-0.3.1", "replaced": {"IP": 3, "PASSWORD": 1, "USER": 2}}
 ```
 
 `replaced` holds counts of distinct values only. A recording with no `redaction` block has **not** been scrubbed and must not be stored or used. Bump `REDACTION_VERSION` whenever detection changes, so we know which recordings to re-scrub.

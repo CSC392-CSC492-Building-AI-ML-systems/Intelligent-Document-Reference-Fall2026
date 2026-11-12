@@ -167,9 +167,9 @@ def scrub_recording(
     leaves = list(_string_leaves(header))
     marker_idx = [i for i, ev in enumerate(events) if len(ev) >= 3 and ev[1] == "m" and isinstance(ev[2], str)]
 
-    texts = [out_text, in_text] + [v for _, _, v in leaves] + [events[i][2] for i in marker_idx]
+    texts = [out_text, in_text] + [v for _, _, v, _ in leaves] + [events[i][2] for i in marker_idx]
     extra: list[list[Finding]] = [[], typed]
-    for _, key, v in leaves:
+    for _, _, v, key in leaves:
         whole = isinstance(key, str) and _SECRET_KEY.search(key) and v.strip() and not only_placeholders(v)
         extra.append([Finding(0, len(v), PASSWORD if _PASS_KEY.search(key) else SECRET, v, 0)] if whole else [])
     spans = scrubber.find_spans(texts, extra=extra)
@@ -178,7 +178,7 @@ def scrub_recording(
         for i, new in zip(idx, scrubber.rewrite(text, bounds, sp)):
             events[i][2] = new
     rest = spans[2:]
-    for (parent, key, v), sp in zip(leaves, rest[: len(leaves)]):
+    for (parent, key, v, _), sp in zip(leaves, rest[: len(leaves)]):
         parent[key] = scrubber.rewrite(v, [(0, len(v))], sp)[0]
     for i, sp in zip(marker_idx, rest[len(leaves) :]):
         events[i][2] = scrubber.rewrite(events[i][2], [(0, len(events[i][2]))], sp)[0]
@@ -194,15 +194,21 @@ _PASS_KEY = re.compile(r"(?i)pass|pwd")
 _NUMERIC_HEADER_KEYS = frozenset({"version"})
 
 
-def _string_leaves(obj: Any, key: Any = None):
-    """(container, key, string) for every string value in a header, at any depth."""
+def _string_leaves(obj: Any, name: Any = None):
+    """(container, key, string, name) for every string value in a header, at any depth.
+
+    ``name`` is the nearest dict key, except that a secret-looking key is
+    inherited by everything below it: every string in
+    ``{"password": ["a", {"value": "b"}]}`` is known to sit under ``password``."""
     items = obj.items() if isinstance(obj, dict) else enumerate(obj) if isinstance(obj, list) else ()
+    secret_above = isinstance(name, str) and bool(_SECRET_KEY.search(name))
     for k, v in items:
+        here = k if isinstance(obj, dict) and not secret_above else name
         if isinstance(v, str):
-            if k not in _NUMERIC_HEADER_KEYS:
-                yield obj, k, v
+            if not (isinstance(obj, dict) and k in _NUMERIC_HEADER_KEYS):
+                yield obj, k, v, here
         elif isinstance(v, (dict, list)):
-            yield from _string_leaves(v, k)
+            yield from _string_leaves(v, here)
 
 
 def _placeholder_counts(rec: Recording) -> dict[str, int]:

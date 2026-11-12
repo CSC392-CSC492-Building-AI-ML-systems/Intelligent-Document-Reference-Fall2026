@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autodocs/tagging/annotation_v1.schema.json",
+  "title": "AnnotationStandard tagged event, v1.0",
+  "description": "One Model 1 output record per event (one <event> from Parser 1 / Model 0). Extends the old {idx, summary, depth} output with goal, tool, result and mistake. Frozen at v1.0 for KAN-37: any change needs a new schema_version and a notice to Groups 3-6.",
+  "type": "object",
+  "required": ["idx", "goal", "tool", "result", "mistake"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "recording_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Recording the event belongs to, e.g. the asciinema timestamp \"1727009412\"."
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Evidence id from event schema v1 (KAN-102) once it is published. Until then, idx plus recording_id identifies the event."
+    },
+    "idx": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "0-based position of the event in its recording, in Model 0 / Parser 1 order."
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "What the user is trying to achieve in this event, as an imperative phrase (\"Install the asciinema package with apt\"). Free text; scored with a rubric, not macro-F1."
+    },
+    "tool": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._+-]{0,39}$",
+      "description": "Normalized name of the program that does the main work for the goal. Lowercase executable name without path or version (python3 -> python, pip3 -> pip). Privilege and wrapper commands are not the tool (sudo apt install -> apt). Password prompts take the tool of the program that asked (ssh, passwd). Ctrl-D, exit and logout are all \"exit\". Use \"none\" if no command is run in the event."
+    },
+    "subtools": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._+-]{0,39}$"},
+      "uniqueItems": true,
+      "description": "Other programs used in support of the goal (sudo, cd, ls, man). Not scored."
+    },
+    "result": {
+      "enum": ["success", "failure", "partial", "unknown"],
+      "description": "Whether the event's goal was achieved by the end of the event. success: achieved (even if there were mistakes on the way). failure: not achieved. partial: some steps toward the goal worked but the main step did not. unknown: the recording does not show the outcome (cut off, or output not visible)."
+    },
+    "mistake": {
+      "enum": [
+        "none",
+        "typo",
+        "wrong_usage",
+        "permission",
+        "missing_dependency",
+        "version_mismatch",
+        "environment",
+        "other"
+      ],
+      "description": "The first mistake in the event that produced an error or wasted a step. none: no mistake. typo: misspelled command, path or argument. wrong_usage: valid program but wrong flags, argument order or input type (tar with no mode flag, gzip -d on a file without .gz). permission: permission denied / operation not permitted. missing_dependency: command, package, module or file that does not exist yet (command not found, No module named, No such file). version_mismatch: installed version is incompatible (Node 22 where 16-20 is required). environment: missing or wrong configuration, environment variable or .env file. other: a mistake that fits none of the above (describe it in mistake_note)."
+    },
+    "mistake_note": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Optional one-line description of the mistake and how it was fixed, if it was. Not scored."
+    },
+    "secrets": {
+      "type": "array",
+      "items": {"enum": ["password_prompt", "credential_in_output"]},
+      "uniqueItems": true,
+      "description": "Kinds of secret seen in the event, for Group 1 scrubbing checks. password_prompt: the user typed into a password prompt. credential_in_output: a password, key or token was printed. Never copy the secret itself. Not scored."
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Old Model 1 one-sentence summary. Kept so the web app keeps working."
+    },
+    "depth": {
+      "type": "integer",
+      "minimum": -1,
+      "description": "Old Model 1 depth transition (-1 start subtask, 0 continue, N finish N levels). Kept for the goal/subgoal tree (KAN-6)."
+    },
+    "meta": {
+      "type": "object",
+      "description": "Labeled-set bookkeeping (labeler, status, source notes). Ignored by Model 1 and by scoring."
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0",
+      "recording_id": "1727009412",
+      "idx": 2,
+      "goal": "Install the asciinema package with apt",
+      "tool": "apt",
+      "subtools": ["sudo"],
+      "result": "success",
+      "mistake": "none",
+      "secrets": ["password_prompt"],
+      "summary": "User installs asciinema package using sudo apt",
+      "depth": 0
+    },
+    {
+      "schema_version": "1.0",
+      "recording_id": "rene.annotated1",
+      "idx": 1,
+      "goal": "Build and run the deerhacks-backend Go server",
+      "tool": "go",
+      "subtools": ["cd"],
+      "result": "partial",
+      "mistake": "environment",
+      "mistake_note": "go run main.go fails with \"Error loading .env file\""
+    }
+  ]
+}

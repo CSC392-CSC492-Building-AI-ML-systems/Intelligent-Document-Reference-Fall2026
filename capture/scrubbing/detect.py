@@ -205,8 +205,9 @@ _KEY_VALUE = re.compile(
 _FLAG_VALUE = re.compile(
     r"(?i)(?<![\w-])--?([a-z-]*(?:password|passwd|token|secret|api-key))[= ]([^\s\"'-][^\s\"']{3,})"
 )
-# Quoted values may contain spaces: DB_PASSWORD="correct horse battery staple".
-_QUOTED = r"""(?P<q>["'])((?:\\.|(?!(?P=q))[^\n\\])+)(?P=q)"""
+# Quoted values may contain spaces and line breaks: DB_PASSWORD="correct horse
+# battery staple" is replaced whole (bounded, so an unclosed quote can't swallow a page).
+_QUOTED = r"""(?P<q>["'])((?:\\[\s\S]|(?!(?P=q))[^\\]){1,512})(?P=q)"""
 _KEY_QUOTED = re.compile(
     r"(?i)(?<![A-Za-z0-9])([A-Za-z0-9_.-]*" + _KEYWORD + r"""[A-Za-z0-9_.-]*)["']?[ \t]*[=:][ \t]*""" + _QUOTED
 )

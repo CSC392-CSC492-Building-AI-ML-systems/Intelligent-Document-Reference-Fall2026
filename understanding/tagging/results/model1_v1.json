@@ -1,0 +1,130 @@
+{
+  "labels": "tagging/data/labels_v1.jsonl",
+  "split": "tagging/data/split_v1.json",
+  "model": "openai/gpt-oss-20b",
+  "prompt_commit": "642b542",
+  "runner_commit": "00d5038",
+  "setup": {
+    "gpu": "RTX 4080 16 GB (dh2026pc15)",
+    "vllm": "0.31.0",
+    "env": {
+      "MAX_MODEL_LEN": 131072,
+      "GPU_UTIL": 0.96,
+      "ENFORCE_EAGER": 1,
+      "MAX_NUM_SEQS": 1,
+      "MAX_NUM_BATCHED_TOKENS": 2048,
+      "CPU_OFFLOAD_GB": 5
+    },
+    "note": "All 10 test events seen whole; no truncation. CPU offload changes numerics slightly: without offload (16k context) dev scored 0.637; with this setup dev scores 0.603 (rene.annotated1 idx 2 differs). Re-run dev and test unchanged on a >=24 GB GPU and report both setups."
+  },
+  "splits": {
+    "dev": {
+      "n_events": 9,
+      "fields": {
+        "tool": {
+          "macro_f1": 0.8095,
+          "accuracy": 0.8889,
+          "gold_counts": {
+            "apt": 1,
+            "exit": 2,
+            "go": 1,
+            "python": 1,
+            "ssh": 2,
+            "yarn": 2
+          }
+        },
+        "result": {
+          "macro_f1": 0.5,
+          "accuracy": 0.7778,
+          "gold_counts": {
+            "partial": 3,
+            "success": 6
+          }
+        },
+        "mistake": {
+          "macro_f1": 0.5,
+          "accuracy": 0.8889,
+          "gold_counts": {
+            "environment": 2,
+            "none": 6,
+            "version_mismatch": 1
+          }
+        }
+      },
+      "mean_macro_f1": 0.6032
+    },
+    "test": {
+      "n_events": 10,
+      "fields": {
+        "tool": {
+          "macro_f1": 0.75,
+          "accuracy": 0.9,
+          "gold_counts": {
+            "exit": 2,
+            "gzip": 1,
+            "mv": 2,
+            "passwd": 1,
+            "scp": 1,
+            "ssh": 2,
+            "tar": 1
+          }
+        },
+        "result": {
+          "macro_f1": 0.6966,
+          "accuracy": 0.8,
+          "gold_counts": {
+            "failure": 2,
+            "partial": 2,
+            "success": 6
+          }
+        },
+        "mistake": {
+          "macro_f1": 0.7778,
+          "accuracy": 0.8,
+          "gold_counts": {
+            "none": 5,
+            "permission": 2,
+            "wrong_usage": 3
+          }
+        }
+      },
+      "mean_macro_f1": 0.7415
+    }
+  },
+  "dev_no_offload_16k": {
+    "n_events": 9,
+    "fields": {
+      "tool": {
+        "macro_f1": 0.8095,
+        "accuracy": 0.8889,
+        "gold_counts": {
+          "apt": 1,
+          "exit": 2,
+          "go": 1,
+          "python": 1,
+          "ssh": 2,
+          "yarn": 2
+        }
+      },
+      "result": {
+        "macro_f1": 0.6,
+        "accuracy": 0.8889,
+        "gold_counts": {
+          "partial": 3,
+          "success": 6
+        }
+      },
+      "mistake": {
+        "macro_f1": 0.5,
+        "accuracy": 0.8889,
+        "gold_counts": {
+          "environment": 2,
+          "none": 6,
+          "version_mismatch": 1
+        }
+      }
+    },
+    "mean_macro_f1": 0.6365
+  },
+  "rule_baseline_test": 0.39
+}

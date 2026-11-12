@@ -1,7 +1,8 @@
 """Splits document text into chunks small enough to embed (KAN-86).
 
 Markdown is split at headings first, so each chunk knows the section it came
-from. Long sections are then packed paragraph by paragraph into chunks of at
+from. Other files have no headings: a # line in code or config is a comment. Long
+sections are then packed paragraph by paragraph into chunks of at
 most MAX_CHARS (about 300 tokens, well under bge-small's 512), and each chunk
 repeats the end of the previous one so a sentence on the boundary isn't lost.
 """
@@ -48,9 +49,9 @@ def _pieces(body: str) -> list[str]:
     return pieces
 
 
-def chunk(text: str) -> list[Chunk]:
+def chunk(text: str, markdown: bool = True) -> list[Chunk]:
     chunks: list[Chunk] = []
-    for heading, body in sections(text):
+    for heading, body in sections(text) if markdown else [(None, text)]:
         current = ""
         for piece in _pieces(body):
             if current and len(current) + len(piece) + 2 > MAX_CHARS:

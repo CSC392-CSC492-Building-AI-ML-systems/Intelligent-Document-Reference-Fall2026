@@ -1,0 +1,39 @@
+# Gitleaks configuration for AutoDocs. Added by KAN-107 (epic KAN-22 "Testing and CI").
+# Used by the `gitleaks` job in .github/workflows/ci.yml (env GITLEAKS_CONFIG) and by a local run:
+#
+#     gitleaks detect --source . --config .gitleaks.toml --redact
+#
+# Keep the allowlist as small as it is. Rules of thumb, in order:
+#   1. A finding is a real secret until proven otherwise. Rotate it first (root README safety
+#      rule 5), then clean history. Do not "fix" CI by allowlisting.
+#   2. Only files under `data/samples/` may ever be allowlisted -- that folder is defined as fake
+#      or scrubbed data only (root README safety rule 1).
+#   3. Allowlist a path, never a file extension and never a rule.
+#   4. Say in a comment who owns the files and which ticket put them there.
+
+title = "AutoDocs"
+
+[extend]
+# Start from gitleaks' own rule set (AWS, GitHub, OpenAI, Slack, Stripe, private keys, the
+# generic high-entropy rule, ...). Rules are only added here, never removed.
+useDefault = true
+
+[allowlist]
+description = """
+data/samples/planted_secrets/ holds deliberately planted FAKE secrets: five asciinema casts plus
+answer_key.json, owned by Phuc (KAN-33/KAN-34, PR #1), used as the acceptance fixture for the
+capture scrubber -- the scrubber is tested by proving it redacts every value in the answer key.
+The files exist precisely because they look like 22 real credentials (AWS documentation example
+keys, GitHub/OpenAI/Slack/Stripe-shaped tokens, a private-key block, connection strings), so
+gitleaks fires on all of them and PR #1 asked KAN-107 for this entry.
+
+Nothing else is allowlisted. In particular data/samples/mock_events/ is NOT: its only "password"
+is the literal `example-password`, which gitleaks' own `example` stopword should drop. If a
+future scan does flag it, add a narrow `regexes` entry for that literal here -- not the folder.
+
+Anyone adding a file to data/samples/planted_secrets/ must keep every value invented. A real
+credential parked here would be invisible to CI forever.
+"""
+paths = [
+  '''(^|/)data/samples/planted_secrets/''',
+]
