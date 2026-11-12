@@ -1,0 +1,5 @@
+# evals/retrieval/ (KAN-70). Deliberately tiny: the query set and its validator
+# must be checkable with no model, no network and no sqlite extension.
+# knowledge/ is imported for sessions.mock only, which needs pydantic.
+pydantic>=2.7
+pytest>=8
