@@ -111,9 +111,13 @@ def normalize_path(path: str) -> str:
 
 
 def same_file(recorded: str, wanted: str) -> bool:
-    """An absolute path must match exactly. A relative path or a bare name can match the end of a recorded path."""
+    """An absolute path must match exactly, except that a placeholder left by scrubbing stands for any one folder name.
+    A relative path or a bare name can match the end of a recorded path."""
     recorded, wanted = normalize_path(recorded), normalize_path(wanted)
-    return recorded == wanted or (not wanted.startswith("/") and recorded.endswith("/" + wanted))
+    if recorded == wanted or (not wanted.startswith("/") and recorded.endswith("/" + wanted)):
+        return True
+    pattern = "[^/]+".join(re.escape(part) for part in re.split(r"<[A-Z_]+>", recorded))
+    return re.fullmatch(pattern, wanted) is not None
 
 
 class SessionTools:

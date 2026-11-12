@@ -16,7 +16,10 @@ def router_complete(task: str, local_only: bool = True, temperature: float = 0.2
     """A prompt -> text function that calls the router. task is qa, generate_artifact and so on: cloud approval is per task."""
 
     def complete(prompt: str) -> str:
-        from model_router.client import RouterClient  # pip install -e ../runtime
+        try:
+            from model_router.client import RouterClient
+        except ImportError as exc:
+            raise RuntimeError(f"the router client isn't installed; run pip install -e ../runtime ({exc})") from exc
 
         reply = RouterClient().chat([{"role": "user", "content": prompt}], task=task, local_only=local_only,
                                     temperature=temperature)

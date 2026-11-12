@@ -1,8 +1,9 @@
-"""Documents and terminal sessions in one index (KAN-94).
+"""Documents and terminal sessions in one index (KAN-94, KAN-95).
 
 Both sources write Records into the same SQLite file, so one search ranks them
 against each other: keyword and vector rankings over everything, fused with RRF.
-The per-source tools keep working on the same index.
+The per-source tools keep working on the same index. A document that terminal
+sessions edited links to the session that last changed it.
 """
 from pathlib import Path
 from typing import Optional, get_args
@@ -39,4 +40,22 @@ class Knowledge:
             filters["path_prefix"] = Path(path_prefix).expanduser().as_posix()
         if file_type:
             filters["file_type"] = file_type
-        return self.documents.index.search(query, sources=sources, filters=filters, k=k)
+        hits = self.documents.index.search(query, sources=sources, filters=filters, k=k)
+        return [self._with_last_change(hit) for hit in hits]
+
+    def last_change(self, path: str) -> Optional[dict]:
+        """The session that last changed this file, or None if no session recorded an edit to it."""
+        history = self.sessions.get_file_history(path)
+        if not history:
+            return None
+        newest = history[0]
+        change = {"record_id": newest.record_id, "citation": newest.citation, "session_id": newest.metadata["session_id"],
+                  "timestamp": newest.metadata["ts"]}
+        why = newest.metadata.get("notes", {}).get("summary")
+        return {**change, "why": why} if why else change
+
+    def _with_last_change(self, hit: Hit) -> Hit:
+        if hit.source != "document":
+            return hit
+        change = self.last_change(hit.metadata["path"])
+        return hit.model_copy(update={"metadata": {**hit.metadata, "last_changed": change}}) if change else hit
