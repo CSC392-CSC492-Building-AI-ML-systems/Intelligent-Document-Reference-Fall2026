@@ -257,10 +257,23 @@ def write_records(path: str | Path, rows: list[dict], fmt: str = "jsonl") -> Non
         raise ValueError(f"unsupported format: {fmt}")
 
 
+DECODER_UNSUPPORTED_KEYS = ("uniqueItems",)
+
+
+def decoder_schema(schema):
+    """Copy of ``schema`` without keys xgrammar rejects. parse_model_output still checks them."""
+    if isinstance(schema, dict):
+        return {k: decoder_schema(v) for k, v in schema.items() if k not in DECODER_UNSUPPORTED_KEYS}
+    if isinstance(schema, list):
+        return [decoder_schema(v) for v in schema]
+    return schema
+
+
 def constrained_sampling_params(schema: dict):
     """vLLM sampling params that force this JSON schema. Raises if this vLLM cannot."""
     from vllm import SamplingParams
 
+    schema = decoder_schema(schema)
     payload = json.dumps(schema)
     candidates: list[dict] = []
     notes: list[str] = []
@@ -272,7 +285,10 @@ def constrained_sampling_params(schema: dict):
     except Exception as exc:
         notes.append(f"GuidedDecodingParams: {type(exc).__name__}")
     try:
-        from vllm import StructuredOutputsParams
+        try:
+            from vllm.sampling_params import StructuredOutputsParams
+        except ImportError:
+            from vllm import StructuredOutputsParams
 
         candidates.append({"structured_outputs": StructuredOutputsParams(json=schema)})
     except Exception as exc:
@@ -307,6 +323,10 @@ def load_vllm():
         trust_remote_code=True,
         dtype=os.getenv("DTYPE", "bfloat16"),
         seed=42,
+        enforce_eager=os.getenv("ENFORCE_EAGER", "0") == "1",
+        max_num_seqs=int(os.getenv("MAX_NUM_SEQS", "256")),
+        max_num_batched_tokens=int(os.getenv("MAX_NUM_BATCHED_TOKENS", "8192")),
+        cpu_offload_gb=float(os.getenv("CPU_OFFLOAD_GB", "0")),
     )
 
 
