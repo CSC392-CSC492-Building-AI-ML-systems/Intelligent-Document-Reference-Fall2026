@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "description": "Same-task labels for the mock sessions in data/samples/schema_v1_sessions (KAN-45). Synthetic, so the evaluator can be tested without real recordings.",
+  "labelled_by": "Richelle Hoang (Nov 5 2026)",
+  "sessions": {
+    "mock-docker-build": {"task": "docker-build", "project": null},
+    "mock-git-conflict": {"task": "resolve-git-conflict", "project": null},
+    "mock-nginx-port": {"task": "nginx-port-8080", "project": null},
+    "mock-nginx-port-rerun": {"task": "nginx-port-8080", "project": null},
+    "mock-python-venv": {"task": "python-venv", "project": null},
+    "mock-resize-htop": {"task": "resize-htop", "project": null}
+  },
+  "excluded": {}
+}

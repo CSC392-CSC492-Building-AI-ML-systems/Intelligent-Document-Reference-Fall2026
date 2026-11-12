@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "description": "Hand-labelled same-task set for 1.1.10 (KAN-45). Each recording gets a task; two recordings with the same task are a 'same' pair. Recordings that share a project but not a task are 'related' (hard negatives: same person, same files, different job). Every other pair is 'different'. Sessions are named by recording id (the .rec file stem), imported with `python -m capture.live import`. See docs/KAN-7-procedures.md.",
+  "labelled_by": "Richelle Hoang (draft, Nov 5 2026)",
+  "sessions": {
+    "1719264285": {"task": "remove-unused-packages", "project": null, "note": "apt remove / autoremove / deborphan on the server"},
+    "1719524529": {"task": "drop-missing-debian-packages", "project": "fai-package-classes", "note": "commits package_config edits for packages that no longer exist in Debian"},
+    "1721655754": {"task": "reattach-screen", "project": null, "note": "lists and reattaches a screen session"},
+    "1722118534": {"task": "git-remote-and-commits", "project": null, "note": "root SSH key, adds a GitLab remote, then commits several config changes"},
+    "1722165852": {"task": "drop-missing-debian-packages", "project": "fai-package-classes", "note": "same job as 1719524529 for Debian 12, more classes"},
+    "1722271101": {"task": "patch-fai-cd", "project": null, "note": "debsums, backs up and patches the fai-cd script"},
+    "1727009412": {"task": "install-asciinema", "project": null, "note": "ssh to the lab host, apt install asciinema"},
+    "1727009556": {"task": "change-password", "project": null, "note": "ssh to the lab host, passwd"},
+    "1728223151": {"task": "find-fai-server-vm", "project": null, "note": "cm list / cm getip for the FAI server, then sets a note on it"},
+    "1728236638": {"task": "grub-video-at-boot", "project": "fai-efi-boot", "note": "grub.cfg change so Linux shows video when booted"},
+    "1728501686": {"task": "find-fai-server-vm", "project": null, "note": "cm list / notes / getip, then ssh to it"},
+    "1728675336": {"task": "efi-boot-and-raid-uuids", "project": "fai-efi-boot", "note": "GRUBEFI class, fstab UUIDs for RAID, rebuilds the CD"},
+    "1728826628": {"task": "grub-package-classes", "project": "fai-efi-boot", "note": "moves grub-pc into the GRUB class, sets the x86_64 EFI image"},
+    "1728840355": {"task": "edit-fai-classes", "project": null, "note": "stops SSH X11 forwarding by default, adds a 3D-printing class"},
+    "1729014604": {"task": "inspect-apt-mirror-config", "project": "fai-apt-mirror", "note": "reads 20-copy-mirror and sources.list, changes nothing"},
+    "1729016688": {"task": "stop-copying-mirror", "project": "fai-apt-mirror", "note": "removes 20-copy-mirror, updates sources.list, deletes old ISOs"},
+    "1729108913": {"task": "split-firewall-class", "project": "fai-efi-boot", "note": "drops wifidog, splits SWFIREWALL into its own class, a GRUBEFI tweak"},
+    "1729709760": {"task": "find-fai-server-vm", "project": null, "note": "cm list / cm getip only"},
+    "1729709833": {"task": "review-config-history", "project": "fai-efi-boot", "note": "git diff master~N over the EFI and disk config changes"}
+  },
+  "excluded": {
+    "1721231136": "One command (df); not a procedure.",
+    "1721772359": "No commands recovered.",
+    "1721946123": "Import is mostly repeated screen text; the few real commands can't be told apart.",
+    "1728226470": "No commands recovered.",
+    "1728227651": "No commands recovered.",
+    "1730987252": "One command (cm list); not a procedure.",
+    "1730988013": "One command (ssh); not a procedure."
+  }
+}
