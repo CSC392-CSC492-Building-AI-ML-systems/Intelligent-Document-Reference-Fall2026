@@ -8,10 +8,12 @@ from typing import Iterable, Sequence
 
 from .detect import HOST, IP, NAME, SECRET_KINDS, USER, Finding, detect_all, strip_controls
 
-REDACTION_VERSION = "scrub-0.4.0"
+REDACTION_VERSION = "scrub-0.5.0"
 # 0.2: a shared PlaceholderMap spreads already-learned values
 # 0.3: quoted values with spaces, OSC payloads, every header string, hidden-input
 #      keystrokes collapsed, idempotent re-scrub (placeholders and counts kept)
+# 0.4: inline credentials: SQL PASSWORD/IDENTIFIED BY, curl -u, registry login -p (KAN-145)
+# 0.5: full-screen programs: alternate-screen output rendered and scanned (KAN-146)
 
 PLACEHOLDER = re.compile(r"<[A-Z]+(?:_[A-Z]+)*_\d+>")
 _ONLY_PLACEHOLDERS = re.compile(r"\s*(?:<[A-Z]+(?:_[A-Z]+)*_\d+>[\s:@/.,;'\"]*)+")
@@ -240,7 +242,9 @@ class Scrubber:
         pos = 0
         for a, b, kind, value in spans:
             emit(pos, a)
-            pieces[piece_of(a)].append(self.map.get(kind, value))
+            # kind None: ``value`` is the finished replacement (several placeholders
+            # merged by the full-screen pass, KAN-146)
+            pieces[piece_of(a)].append(value if kind is None else self.map.get(kind, value))
             pos = b
         emit(pos, len(text))
         return ["".join(p) for p in pieces]

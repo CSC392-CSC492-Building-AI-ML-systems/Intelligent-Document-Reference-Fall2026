@@ -26,6 +26,7 @@ Until this is in the capture path, we only use synthetic or already-sanitized re
 | **Private keys** | The body of `-----BEGIN … PRIVATE KEY-----` blocks. The BEGIN/END lines are kept so the reader knows what it was. | `<PRIVATE_KEY_n>` | |
 | **Connection strings** | `scheme://user:password@host` with the user, password and host each replaced. | `<USER_n>`, `<PASSWORD_n>`, `<HOST_n>`/`<IP_n>` | `postgres://<USER_1>:<PASSWORD_1>@<HOST_1>:5432/orders` |
 | **Inline credentials** (KAN-145) | SQL `PASSWORD '…'` and `IDENTIFIED BY '…'` (quoted values only, so `PASSWORD NULL` stays); `curl -u` / `--user user:pass`; `-p VALUE` on `docker`/`podman`/`nerdctl`/`buildah`/`skopeo`/`helm`/`oras` `login` lines only (so `mkdir -p`, `ssh -p` stay). | `<PASSWORD_n>`, and `<USER_n>` for a non-generic curl user | `curl -u <USER_1>:<PASSWORD_1> https://…` |
+| **Secrets shown in full-screen programs** (KAN-146) | Output on the alternate screen (vim, less, htop, anything that sends `ESC[?1049h`, `?1047h` or `?47h`) is rendered with a terminal emulator ([pyte](https://pypi.org/project/pyte/)). Each screen cell remembers the raw output offset that drew it, the screen is scanned with the same rules after every event that changed it, and each finding is mapped back to the offsets of its cells. | Same kinds as above | `DB_PASSWORD=<PASSWORD_1>` in vim, even when vim drew the value in three pieces |
 | **High-randomness strings** | Tokens of 20+ characters that mix upper case, lower case and digits, with Shannon entropy ≥ 3.9 bits/char (≥ 4.2 when 32+ chars long). This catches secrets in formats we don't recognise. | `<SECRET_n>` | |
 | **IP addresses** | IPv4 and IPv6, validated with Python's `ipaddress`. | `<IP_n>` | `ping <IP_1>` |
 | **Hostnames** | FQDNs ending in a common or internal TLD (`.com .io .net … .internal .lan .corp .local .svc`), plus the host in `user@host` (shell prompts, ssh, e-mail). | `<HOST_n>` | `ssh <USER_1>@<HOST_1>` |
@@ -55,6 +56,7 @@ Until this is in the capture path, we only use synthetic or already-sanitized re
 * **Hidden input is collapsed.** A secret typed at a no-echo prompt (password, passphrase, OTP) keeps only two input events: the placeholder, in the event of its first keystroke, and Enter. The emptied keystroke events are dropped, so the recording does not reveal how long the password is or how it was typed. For asciicast v3 (relative times) a dropped event's interval moves to the next event, so playback length is unchanged.
 * **Everything stored is scrubbed**, not only what is shown: every string in the header at any depth, list items included (title, command, `env`, theme, provenance, unknown keys), markers, and OSC payloads (window titles, hyperlinks, clipboard writes) inside the output. A header value under a secret-looking key is replaced whole, and so is every string anywhere below such a key (`env.DB_PASSWORD`, every item of `"password": [...]`, `"password": [{"value": ...}]`).
 * **Quoted values are taken whole**: `DB_PASSWORD="correct horse battery staple"` becomes `DB_PASSWORD="<PASSWORD_1>"`, never `<PASSWORD_1> horse battery staple`. A quoted value may span lines (up to 512 characters); an unclosed quote falls back to the unquoted rule, so it can't swallow the rest of the output.
+* **Full-screen secrets drawn in pieces** (KAN-146): the placeholder goes where the first piece was drawn and the other pieces are removed, the escape codes around them stay. A secret seen growing (a key paged in line by line) is one value with one placeholder. If a finding can't be mapped back exactly (cells shifted by insert/delete-character codes, or pyte not installed), the whole full-screen segment's text is replaced by one `<SCREEN_n>` and the escape codes are kept. Losing a vim screen is better than leaking a key.
 * **Re-scrubbing is a no-op.** Placeholders already in a recording keep their numbers, a placeholder is never mistaken for a prompt or a secret, the `redaction` counts are kept, and anything new is numbered after the existing placeholders.
 
 ## 4. Metadata written into each recording
@@ -63,14 +65,14 @@ The scrubbed `.cast` header gets:
 
 ```json
 "provenance": {"source": "julia-laptop", "consent": "recorded-by-owner", "license": "CC-BY-SA-4.0"},
-"redaction": {"version": "scrub-0.4.0", "replaced": {"IP": 3, "PASSWORD": 1, "USER": 2}}
+"redaction": {"version": "scrub-0.5.0", "replaced": {"IP": 3, "PASSWORD": 1, "USER": 2}}
 ```
 
 `replaced` holds counts of distinct values only. A recording with no `redaction` block has **not** been scrubbed and must not be stored or used. Bump `REDACTION_VERSION` whenever detection changes, so we know which recordings to re-scrub.
 
 ## 5. Acceptance test: planted-secret test set
 
-[`capture/scrubbing/planted_set.py`](../capture/scrubbing/planted_set.py) builds **11 synthetic recordings** that look like real sessions: coloured prompts with window titles, keystroke-by-keystroke input with echo, no-echo password prompts, and output split across events. **62 fake values** (secrets and identifiers) are planted in them. One recording, `hard_negatives`, contains only things that must **not** be scrubbed. The secrets are random values generated at test time from a fixed seed, so nothing secret-shaped is committed to the repo.
+[`capture/scrubbing/planted_set.py`](../capture/scrubbing/planted_set.py) builds **14 synthetic recordings** that look like real sessions: coloured prompts with window titles, keystroke-by-keystroke input with echo, no-echo password prompts, and output split across events. **73 fake values** (secrets and identifiers) are planted in them. One recording, `hard_negatives`, contains only things that must **not** be scrubbed. The secrets are random values generated at test time from a fixed seed, so nothing secret-shaped is committed to the repo.
 
 | Recording | What is planted |
 |---|---|
@@ -84,7 +86,10 @@ The scrubbed `.cast` header gets:
 | `git_https_prompts` | git credential username (echoed) and password (hidden) |
 | `home_paths_and_terms` | usernames in Linux, macOS and Windows home paths; a customer name passed as an extra term |
 | `inline_credentials` | SQL `ALTER USER … WITH PASSWORD`, `CREATE ROLE … PASSWORD`, MySQL `IDENTIFIED BY` (typed and in a query log), `curl -u` and `--user user:pass`, `docker login -p`, `podman login -p` |
-| `hard_negatives` | git SHAs, sha256 digest, UUID, kernel and package versions, pod names, `0.0.0.0:80`, `localhost`, GitHub URL, `PasswordAuthentication no`, `DB_PASSWORD=$(…)`, `/etc/passwd` lines, `mkdir -p`/`cp -p`/`ssh -p`, `curl -u admin` with no password, `docker login --password-stdin`, `PASSWORD NULL`, `PASSWORD_REUSE_TIME` |
+| `vim_env` | a password in a `.env` file shown in vim, drawn in three pieces with cursor moves |
+| `less_pem` | a private key paged with `less`, each line drawn right half first |
+| `htop_token` | a GitHub token in a process list, redrawn in four pieces out of order with other cells updated in between |
+| `hard_negatives` | git SHAs, sha256 digest, UUID, kernel and package versions, pod names, `0.0.0.0:80`, `localhost`, GitHub URL, `PasswordAuthentication no`, `DB_PASSWORD=$(…)`, `/etc/passwd` lines, `mkdir -p`/`cp -p`/`ssh -p`, `curl -u admin` with no password, `docker login --password-stdin`, `PASSWORD NULL`, `PASSWORD_REUSE_TIME`, a vim screen of an nginx config with no secrets |
 
 **Pass criteria** (`pytest`, all must hold for every recording):
 
@@ -98,10 +103,10 @@ The scrubbed `.cast` header gets:
 | A6 | Codes and timestamps are unchanged; the only events removed are the keystrokes of a secret typed at a no-echo prompt (section 3). |
 | A7 | `hard_negatives` comes out byte-for-byte unchanged, with zero replacements. |
 
-**Current result:** all pass. Recall is 62/62 (100%) with 0 false positives on the hard-negative set. The same set was also regenerated with 300 different seeds (3,300 recordings): 0 leaks and 0 over-scrubbed strings.
+**Current result:** all pass. Recall is 73/73 (100%) with 0 false positives on the hard-negative set. The same set was also regenerated with 300 different seeds (4,200 recordings): 0 leaks and 0 over-scrubbed strings.
 
 ```
-pip install pytest
+pip install -r capture/requirements.txt              # pytest, and pyte for full-screen programs
 python -m pytest capture/scrubbing                     # unit, regression and acceptance tests
 python -m capture.scrubbing.planted_set /tmp/planted   # write the set to disk to inspect it or test another tool
 ```
@@ -111,7 +116,7 @@ When we find a new kind of leak, we add it to the planted set first and then fix
 ## 6. Known limitations
 
 1. **Input is only scrubbed if it was recorded.** asciinema records keystrokes only with `--stdin` (v2) or input capture on (v3). Without it, passwords typed with echo off never reach the file, so there is nothing to scrub. Live capture (1.1.9) should record input, because typed passwords are a top risk.
-2. **Full-screen programs** (vim, htop, less) redraw the screen with cursor movement, so a secret visible on screen may never sit as one continuous string in the stream. The entropy and keyword rules miss it. This matters less while vim sessions are excluded from training (meeting 2), but it needs a terminal-emulator pass (render the screen, then scan) before those sessions are used.
+2. **Full-screen programs** (vim, htop, less) are rendered and scanned since KAN-146 (section 2). What's left: only the alternate screen is rendered, so a program that draws with cursor moves on the normal screen (some prompts, progress bars) is still scanned as a stream. A secret drawn and erased within one event is never on screen at an event boundary. Rendering costs about 1.4 s per 1,000 redraw events of a 120×32 screen; the live daemon renders a finished segment once, but an open vim session is re-rendered on each re-scrub.
 3. **Secrets with no structure.** A plain password passed as an argument with no keyword and no prompt (`./deploy summer2024`) is not detected. Typing it at a prompt is caught.
 4. **Hostnames with uncommon TLDs**, and single-label hostnames that appear only outside `user@host`, are not detected unless they were already learned from a prompt.
 5. **Four-part version numbers** (`4.15.0.142`) are scrubbed as IPs. This is a safe-side false positive.
