@@ -44,9 +44,8 @@ class DocumentHit(BaseModel):
     score: float
 
 
-def build_server(doc_index: DocumentIndex) -> MCPServer:
-    server = MCPServer("autodocs-idr", instructions=INSTRUCTIONS)
-    lock = threading.Lock()  # one SQLite connection, so one tool call at a time
+def register_tools(server: MCPServer, doc_index: DocumentIndex, lock: threading.Lock) -> None:
+    """Add the document tools to a server. lock serializes calls on the index's one SQLite connection."""
 
     @server.tool(annotations=READ_ONLY)
     def search_documents(query: str, k: int = 5, path_prefix: Optional[str] = None,
@@ -67,10 +66,14 @@ def build_server(doc_index: DocumentIndex) -> MCPServer:
             text = doc_index.get_document(path, start_chunk, end_chunk)
         return text if text is not None else f"Not indexed: {path}"
 
+
+def build_server(doc_index: DocumentIndex) -> MCPServer:
+    server = MCPServer("autodocs-idr", instructions=INSTRUCTIONS)
+    register_tools(server, doc_index, threading.Lock())
     return server
 
 
-def _watch_in_background(db: str, embedder: Embedder, folders: list[Path]) -> threading.Thread:
+def watch_in_background(db: str, embedder: Embedder, folders: list[Path]) -> threading.Thread:
     def run():
         watcher = Watcher(DocumentIndex(db, embedder), folders)  # its own SQLite connection
         watcher.run_forever(on_change=lambda path, outcome: log.info("%s: %s", outcome, path))
@@ -106,7 +109,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             print(f"{n}. {hit.citation}\n   {' '.join(hit.excerpt.split())[:300]}")
         return 0
 
-    _watch_in_background(args.db, embedder, args.folders)
+    watch_in_background(args.db, embedder, args.folders)
     server = build_server(doc_index)
     if args.http:
         server.run("streamable-http", host="127.0.0.1", port=args.port)

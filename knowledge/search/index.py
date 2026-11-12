@@ -18,6 +18,13 @@ from .records import Hit, Record
 FILTERS = {"session_id", "tags", "path_prefix", "file_type"}
 RRF_K = 60
 
+# Words that match almost everything. Keyword search leaves them out; the vector half still sees the whole query.
+STOPWORDS = frozenset("""
+    a about an and are as at be but by can could did do does for from had has have how i if in into is it its me my of
+    on or our should so that the their them then there these they this to up us was we were what when where which who
+    why will with would you your
+""".split())
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS records (
     rowid INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, source TEXT NOT NULL,
@@ -33,8 +40,10 @@ def words(text: str) -> list[str]:
 
 
 def match_query(query: str) -> str:
-    """Any of the query's words, each quoted so punctuation like '-' or ':' can't break FTS5 syntax."""
-    return " OR ".join(f'"{w}"' for w in dict.fromkeys(words(query)))
+    """Any of the query's meaningful words, each quoted so punctuation like '-' or ':' can't break FTS5 syntax.
+    A query made only of stopwords keeps them, so it can still match."""
+    unique = list(dict.fromkeys(words(query)))
+    return " OR ".join(f'"{w}"' for w in [w for w in unique if w not in STOPWORDS] or unique)
 
 
 class Index:
@@ -62,12 +71,13 @@ class Index:
             raise ValueError(f"index was built with {row[0]!r}, not {embedder.name!r}; delete it to rebuild")
 
     def add(self, records: Iterable[Record]) -> int:
-        """Store records, replacing any with the same id. Returns how many were stored."""
-        records = list(records)
-        keep = [r for r in records if not r.is_secret]
+        """Store records, replacing any with the same id. Unchanged records are left alone, so reopening
+        an index doesn't embed them again. Returns how many were stored."""
+        changed = [r for r in records if not self._is_stored(r)]
+        keep = [r for r in changed if not r.is_secret]
         vectors = self.embedder.embed_documents([r.text for r in keep]) if self.embedder and keep else []
         with self.db:
-            for record in records:
+            for record in changed:
                 self._remove(record.id)
             for n, record in enumerate(keep):
                 cur = self.db.execute(
@@ -83,6 +93,15 @@ class Index:
         with self.db:
             for record_id in record_ids:
                 self._remove(record_id)
+
+    def _is_stored(self, record: Record) -> bool:
+        row = self.db.execute("SELECT text, metadata FROM records WHERE id = ?", (record.id,)).fetchone()
+        return row == (record.text, json.dumps(record.metadata))
+
+    def ids_for_sources(self, sources: Iterable[str]) -> list[str]:
+        sources = list(sources)
+        sql = f"SELECT id FROM records WHERE source IN ({', '.join('?' * len(sources))})"
+        return [r[0] for r in self.db.execute(sql, sources)]
 
     def ids_for_path(self, path: str) -> list[str]:
         return [r[0] for r in self.db.execute(
@@ -154,9 +173,12 @@ class Index:
         if not query.strip():
             return []
         vec = json.dumps(self.embedder.embed_query(query))
-        sql = ("WITH knn AS (SELECT rowid, distance FROM records_vec WHERE embedding MATCH ? AND k = ?)"
+        # Filter inside the nearest-neighbour step. Filtering its results instead would lose a source's
+        # few records among the many closer ones from other sources.
+        only = f" AND rowid IN (SELECT r.rowid FROM records r WHERE {' AND '.join(where)})" if where else ""
+        sql = (f"WITH knn AS (SELECT rowid, distance FROM records_vec WHERE embedding MATCH ? AND k = ?{only})"
                " SELECT r.id, r.source, r.text, r.metadata, knn.distance FROM knn JOIN records r ON r.rowid = knn.rowid"
-               + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY knn.distance")
+               " ORDER BY knn.distance")
         rows = self.db.execute(sql, [vec, n, *params])
         return [(self._hit(rid, src, text, meta, -dist, ""), -dist) for rid, src, text, meta, dist in rows]
 
