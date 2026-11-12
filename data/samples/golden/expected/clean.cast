@@ -1,4 +1,4 @@
-{"version": 2, "width": 120, "height": 32, "timestamp": 1760000000, "env": {"SHELL": "/bin/bash", "TERM": "xterm-256color"}, "title": "golden", "provenance": {"source": "golden", "consent": "synthetic", "license": "CC0-1.0"}, "redaction": {"version": "scrub-0.3.1", "replaced": {"HOST": 1, "PASSWORD": 1, "USER": 1}}}
+{"version": 2, "width": 120, "height": 32, "timestamp": 1760000000, "env": {"SHELL": "/bin/bash", "TERM": "xterm-256color"}, "title": "golden", "provenance": {"source": "golden", "consent": "synthetic", "license": "CC0-1.0"}, "redaction": {"version": "scrub-0.4.0", "replaced": {"HOST": 1, "PASSWORD": 1, "USER": 1}}}
 [0.05, "o", "\u001b]0;<USER_1>@<HOST_1>: ~\u0007\u001b[01;32m<USER_1>@<HOST_1>\u001b[00m:\u001b[01;34m~\u001b[00m$ "]
 [0.13, "i", "c"]
 [0.132, "o", "c"]

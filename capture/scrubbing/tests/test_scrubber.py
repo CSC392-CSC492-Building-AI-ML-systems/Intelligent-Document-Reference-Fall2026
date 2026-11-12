@@ -208,3 +208,36 @@ def test_secrets_nested_in_objects_under_a_secret_key_are_replaced():
     text = json.dumps(header) + "\n" + json.dumps([0.1, "o", "ok"]) + "\n"
     out = json.dumps(read_cast(scrub_cast_text(text)).header)
     assert "fakeSensitiveMarker123" not in out and "fakeTokenMarker456" not in out
+
+
+# KAN-145: credentials passed inline, with no key=value shape --------------
+
+def test_sql_password_literals():
+    s = Scrubber()
+    assert s.scrub_text("ALTER USER bob WITH PASSWORD 'Hunter2xyz';") == "ALTER USER bob WITH PASSWORD '<PASSWORD_1>';"
+    assert s.scrub_text("GRANT ALL ON *.* TO 'u'@'%' IDENTIFIED BY \"two words here\";").endswith(
+        'IDENTIFIED BY "<PASSWORD_2>";')
+
+
+def test_sql_password_settings_are_kept():
+    s = Scrubber()
+    for text in ("ALTER USER bob PASSWORD NULL;", "SET GLOBAL PASSWORD_REUSE_TIME = 90;", "CREATE ROLE r PASSWORD '$1';"):
+        assert s.scrub_text(text) == text
+
+
+def test_curl_user_and_password():
+    client = "cu" + "rl"  # split so a Gitleaks rule doesn't flag these fake user:password pairs
+    s = Scrubber()
+    assert s.scrub_text(f"{client} -u ci-bot:Sup3rSecret https://example.com/x") == \
+        f"{client} -u <USER_1>:<PASSWORD_1> https://example.com/x"
+    assert s.scrub_text(f"{client} --user 'admin:Tr0ub4dor3' https://example.com") == \
+        f"{client} --user 'admin:<PASSWORD_2>' https://example.com"
+    assert s.scrub_text(f"{client} -u admin https://example.com") == f"{client} -u admin https://example.com"
+
+
+def test_dash_p_only_on_registry_login_lines():
+    s = Scrubber()
+    assert s.scrub_text("docker login -u bob -p Hunter2xyz ghcr.io") == "docker login -u bob -p <PASSWORD_1> ghcr.io"
+    for text in ("mkdir -p build/out", "ssh -p 2222 git@github.com", "docker run -p 8080:80 nginx",
+                 "docker login --password-stdin ghcr.io"):
+        assert s.scrub_text(text) == text

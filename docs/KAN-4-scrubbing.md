@@ -25,6 +25,7 @@ Until this is in the capture path, we only use synthetic or already-sanitized re
 | **Secrets in assignments and flags** | Any `key=value` / `key: value` / `--flag value` where the key contains password, passwd, pwd, secret, token, api_key, access_key, private_key, client_secret, credential. Also `mysql -pVALUE`. Values like `$VAR`, `true` or `***` are skipped. | `<PASSWORD_n>` if the key says pass/pwd, otherwise `<SECRET_n>` | `"access_token": "<SECRET_1>"` |
 | **Private keys** | The body of `-----BEGIN … PRIVATE KEY-----` blocks. The BEGIN/END lines are kept so the reader knows what it was. | `<PRIVATE_KEY_n>` | |
 | **Connection strings** | `scheme://user:password@host` with the user, password and host each replaced. | `<USER_n>`, `<PASSWORD_n>`, `<HOST_n>`/`<IP_n>` | `postgres://<USER_1>:<PASSWORD_1>@<HOST_1>:5432/orders` |
+| **Inline credentials** (KAN-145) | SQL `PASSWORD '…'` and `IDENTIFIED BY '…'` (quoted values only, so `PASSWORD NULL` stays); `curl -u` / `--user user:pass`; `-p VALUE` on `docker`/`podman`/`nerdctl`/`buildah`/`skopeo`/`helm`/`oras` `login` lines only (so `mkdir -p`, `ssh -p` stay). | `<PASSWORD_n>`, and `<USER_n>` for a non-generic curl user | `curl -u <USER_1>:<PASSWORD_1> https://…` |
 | **High-randomness strings** | Tokens of 20+ characters that mix upper case, lower case and digits, with Shannon entropy ≥ 3.9 bits/char (≥ 4.2 when 32+ chars long). This catches secrets in formats we don't recognise. | `<SECRET_n>` | |
 | **IP addresses** | IPv4 and IPv6, validated with Python's `ipaddress`. | `<IP_n>` | `ping <IP_1>` |
 | **Hostnames** | FQDNs ending in a common or internal TLD (`.com .io .net … .internal .lan .corp .local .svc`), plus the host in `user@host` (shell prompts, ssh, e-mail). | `<HOST_n>` | `ssh <USER_1>@<HOST_1>` |
@@ -62,14 +63,14 @@ The scrubbed `.cast` header gets:
 
 ```json
 "provenance": {"source": "julia-laptop", "consent": "recorded-by-owner", "license": "CC-BY-SA-4.0"},
-"redaction": {"version": "scrub-0.3.1", "replaced": {"IP": 3, "PASSWORD": 1, "USER": 2}}
+"redaction": {"version": "scrub-0.4.0", "replaced": {"IP": 3, "PASSWORD": 1, "USER": 2}}
 ```
 
 `replaced` holds counts of distinct values only. A recording with no `redaction` block has **not** been scrubbed and must not be stored or used. Bump `REDACTION_VERSION` whenever detection changes, so we know which recordings to re-scrub.
 
 ## 5. Acceptance test: planted-secret test set
 
-[`capture/scrubbing/planted_set.py`](../capture/scrubbing/planted_set.py) builds **10 synthetic recordings** that look like real sessions: coloured prompts with window titles, keystroke-by-keystroke input with echo, no-echo password prompts, and output split across events. **52 fake values** (secrets and identifiers) are planted in them. One recording, `hard_negatives`, contains only things that must **not** be scrubbed. The secrets are random values generated at test time from a fixed seed, so nothing secret-shaped is committed to the repo.
+[`capture/scrubbing/planted_set.py`](../capture/scrubbing/planted_set.py) builds **11 synthetic recordings** that look like real sessions: coloured prompts with window titles, keystroke-by-keystroke input with echo, no-echo password prompts, and output split across events. **62 fake values** (secrets and identifiers) are planted in them. One recording, `hard_negatives`, contains only things that must **not** be scrubbed. The secrets are random values generated at test time from a fixed seed, so nothing secret-shaped is committed to the repo.
 
 | Recording | What is planted |
 |---|---|
@@ -82,7 +83,8 @@ The scrubbed `.cast` header gets:
 | `network` | IPv4, IPv6 link-local, broadcast, internal k8s node hostname |
 | `git_https_prompts` | git credential username (echoed) and password (hidden) |
 | `home_paths_and_terms` | usernames in Linux, macOS and Windows home paths; a customer name passed as an extra term |
-| `hard_negatives` | git SHAs, sha256 digest, UUID, kernel and package versions, pod names, `0.0.0.0:80`, `localhost`, GitHub URL, `PasswordAuthentication no`, `DB_PASSWORD=$(…)`, `/etc/passwd` lines |
+| `inline_credentials` | SQL `ALTER USER … WITH PASSWORD`, `CREATE ROLE … PASSWORD`, MySQL `IDENTIFIED BY` (typed and in a query log), `curl -u` and `--user user:pass`, `docker login -p`, `podman login -p` |
+| `hard_negatives` | git SHAs, sha256 digest, UUID, kernel and package versions, pod names, `0.0.0.0:80`, `localhost`, GitHub URL, `PasswordAuthentication no`, `DB_PASSWORD=$(…)`, `/etc/passwd` lines, `mkdir -p`/`cp -p`/`ssh -p`, `curl -u admin` with no password, `docker login --password-stdin`, `PASSWORD NULL`, `PASSWORD_REUSE_TIME` |
 
 **Pass criteria** (`pytest`, all must hold for every recording):
 
@@ -96,7 +98,7 @@ The scrubbed `.cast` header gets:
 | A6 | Codes and timestamps are unchanged; the only events removed are the keystrokes of a secret typed at a no-echo prompt (section 3). |
 | A7 | `hard_negatives` comes out byte-for-byte unchanged, with zero replacements. |
 
-**Current result:** all pass. Recall is 52/52 (100%) with 0 false positives on the hard-negative set. The same set was also regenerated with 300 different seeds (3,000 recordings): 0 leaks and 0 over-scrubbed strings.
+**Current result:** all pass. Recall is 62/62 (100%) with 0 false positives on the hard-negative set. The same set was also regenerated with 300 different seeds (3,300 recordings): 0 leaks and 0 over-scrubbed strings.
 
 ```
 pip install pytest

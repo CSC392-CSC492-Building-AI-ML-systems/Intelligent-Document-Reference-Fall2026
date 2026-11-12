@@ -247,13 +247,50 @@ def detect_assignments(text: str) -> list[Finding]:
         for m in r.finditer(text):
             if _real_value(m.group(2)) and not in_quotes(m.start(2)):
                 out.append(_f(m, 2, _value_kind(m.group(1)), 1))
-    for line in re.finditer(r"[^\n]+", text):
+    for line in re.finditer(r"[^\r\n]+", text):
         if _MYSQL_LINE.search(line.group()):
             for m in _MYSQL_P.finditer(line.group()):
                 s = line.start() + m.start(1)
                 out.append(Finding(s, s + len(m.group(1)), PASSWORD, m.group(1), 1))
     return out
 
+
+
+# Credentials passed inline, with no `key=value` shape (KAN-145).
+# SQL: ALTER USER x WITH PASSWORD '...', CREATE ROLE x PASSWORD '...',
+# CREATE USER 'x'@'%' IDENTIFIED BY '...'. Only quoted values: PASSWORD NULL
+# and PASSWORD_REUSE_TIME are settings, not secrets.
+_SQL_PASSWORD = re.compile(r"(?i)(?<![\w$])(?:PASSWORD|IDENTIFIED\s+BY)[ \t]+" + _QUOTED)
+# curl's -u or --user option with a user and a password (with no colon curl prompts: nothing to scrub)
+_CURL_LINE = re.compile(r"\bcurl\b")
+_CURL_USER = re.compile(r"""(?<!\S)(?:-u|--user)(?:[ \t]+|=)?(["']?)([^\s:"']+):([^\s"']+)\1""")
+# docker/podman/... login -p VALUE. `-p` means password only on these lines;
+# everywhere else it's mkdir -p, ssh -p, cp -p.
+_REGISTRY_LOGIN_LINE = re.compile(r"\b(?:docker|podman|nerdctl|buildah|skopeo|helm|oras)\b[^\r\n]*?\blogin\b")
+_REGISTRY_P = re.compile(r"""(?<!\S)-p(?:[ \t]+|=)(["']?)([^\s"'-][^\s"']*)\1""")
+
+
+def detect_inline_credentials(text: str) -> list[Finding]:
+    out = []
+    for m in _SQL_PASSWORD.finditer(text):
+        v = m.group(2)
+        if len(v.strip()) >= 4 and _real_value(v.strip()):
+            out.append(_f(m, 2, PASSWORD, 1))
+    for line in re.finditer(r"[^\r\n]+", text):
+        ln, base = line.group(), line.start()
+        if _CURL_LINE.search(ln):
+            for m in _CURL_USER.finditer(ln):
+                user, pw = m.group(2), m.group(3)
+                if len(pw) >= 4 and _real_value(pw):
+                    out.append(Finding(base + m.start(3), base + m.end(3), PASSWORD, pw, 1))
+                    if user.lower() not in ALLOWED_USERS and _real_value(user):
+                        out.append(Finding(base + m.start(2), base + m.end(2), USER, user, 2))
+        if _REGISTRY_LOGIN_LINE.search(ln):
+            for m in _REGISTRY_P.finditer(ln):
+                v = m.group(2)
+                if len(v) >= 4 and _real_value(v):
+                    out.append(Finding(base + m.start(2), base + m.end(2), PASSWORD, v, 1))
+    return out
 
 _CONN = re.compile(
     r"\b[a-zA-Z][a-zA-Z0-9+.-]{1,20}://([^\s:/@'\"]*)(?::([^\s@/'\"]+))?@([A-Za-z0-9._-]+|\[[0-9a-fA-F:.]+\])"
@@ -389,6 +426,7 @@ DETECTORS = (
     detect_known_tokens,
     detect_connection_strings,
     detect_assignments,
+    detect_inline_credentials,
     detect_user_at_host,
     detect_home_dirs,
     detect_ips,
