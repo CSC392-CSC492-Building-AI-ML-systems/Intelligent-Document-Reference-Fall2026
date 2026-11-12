@@ -1,7 +1,7 @@
 import pytest
 
 from search.embed import HashEmbedder
-from search.index import Index, match_query
+from search.index import Index, match_query, words
 from search.records import Record
 
 
@@ -31,6 +31,13 @@ def test_punctuation_in_queries_is_safe():
     index.add([record("a", "local all all scram-sha-256")])
     assert [h.record_id for h in index.search("scram-sha-256")] == ["a"]
     assert index.search("!!! ...") == []
+
+
+def test_words_split_like_the_keyword_index_does():
+    assert words("shipping_rates.csv PG_HBA-conf") == ["shipping", "rates", "csv", "pg", "hba", "conf"]
+    index = Index()
+    index.add([record("a", "edit shipping_rates.csv")])
+    assert [h.record_id for h in index.search("shipping rates")] == ["a"]
 
 
 def test_keyword_search_leaves_out_stopwords_unless_nothing_else_is_left():

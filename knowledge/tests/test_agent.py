@@ -115,7 +115,8 @@ def test_mcp_server_offers_merged_and_per_source_tools(knowledge):
             return tools, merged, only_events, events, fix, never, docs
 
     tools, merged, only_events, events, fix, never, docs = asyncio.run(call())
-    assert {"search", "search_documents", "get_document", "search_events", "how_did_i_fix"} <= set(tools)
+    assert {"search", "search_documents", "get_document", "list_recent_changes", "search_events",
+            "how_did_i_fix"} <= set(tools)
     assert all(t.annotations.read_only_hint for t in tools.values())
     for result in (merged, only_events, events, fix, never, docs):
         assert not result.is_error
