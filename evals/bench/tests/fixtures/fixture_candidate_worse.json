@@ -1,0 +1,20 @@
+{
+  "candidate_id": "fixture.worse",
+  "kind": "fixture",
+  "split": "dev",
+  "fixture": true,
+  "n_sessions": 2,
+  "n_events": 9,
+  "predictions_sha256": "c000000000000000000000000000000000000000000000000000000000000001",
+  "metrics": {
+    "tags": {
+      "mean_macro_f1": 0.52,
+      "tool_macro_f1": 0.41,
+      "result_macro_f1": 0.58,
+      "mistake_macro_f1": 0.5
+    },
+    "model0": {"boundary_f1": 0.52, "windowdiff": 0.39}
+  },
+  "provenance": {"source": "hand-written fixture, not a model run"},
+  "notes": "Beats the fixture floor on some metrics but by less than the fixture margins."
+}

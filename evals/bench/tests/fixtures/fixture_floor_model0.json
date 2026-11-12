@@ -1,0 +1,12 @@
+{
+  "candidate_id": "model0.lines_v1",
+  "kind": "rule-floor",
+  "split": "dev",
+  "fixture": true,
+  "n_sessions": 2,
+  "n_events": 9,
+  "predictions_sha256": "f100000000000000000000000000000000000000000000000000000000000002",
+  "metrics": {"model0": {"boundary_f1": 0.5, "windowdiff": 0.4}},
+  "provenance": {"source": "hand-written fixture, not a model run"},
+  "notes": "Stands in for the trivial line segmenter floor. Invented numbers."
+}
