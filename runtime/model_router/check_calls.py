@@ -17,7 +17,13 @@ RULES: list[tuple[str, re.Pattern[str]]] = [
         r"api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|openrouter\.ai"
         r"|api\.together\.(?:ai|xyz)|api\.groq\.com|api\.mistral\.ai|api\.typesafe\.ai")),
     ("tunnel / notebook endpoint", re.compile(r"ngrok(?:-free)?\.(?:io|app|dev)|\.trycloudflare\.com|colab\.research")),
-    ("direct local model port", re.compile(r"localhost:(?:8080|11434|11435)|127\.0\.0\.1:(?:8080|11434|11435)")),
+    # 11434/11435 are Ollama's ports, so any use is a model call. 8080 is llama.cpp's default but also every
+    # demo web server's (the nginx fixtures, golden script, planted-secret set), so it counts only with a
+    # model-API path after it: /v1 (the router's own local_base_url), /completion(s), /generate, /infill,
+    # /tokenize, /embedding(s), /api/.
+    ("direct local model port", re.compile(
+        r"(?:localhost|127\.0\.0\.1):(?:11434|11435)\b"
+        r"|(?:localhost|127\.0\.0\.1):8080/(?:v1\b|completions?\b|generate\b|infill\b|tokenize\b|embeddings?\b|api/)")),
     ("LLM SDK client", re.compile(
         r"\b(?:Async)?(?:OpenAI|AzureOpenAI|Anthropic|TypeSafeClient)\s*\(|\blitellm\.(?:a?completion)\b"
         r"|\bollama\.(?:chat|generate)\b")),

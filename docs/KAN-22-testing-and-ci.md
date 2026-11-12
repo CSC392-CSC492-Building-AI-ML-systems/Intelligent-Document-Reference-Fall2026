@@ -145,6 +145,13 @@ Two things that will bite whoever does this:
 
 ## The advisory bypass check: do not make it required
 
+**Update 2026-11-12:** the check now **exits 0 on `main`**. Group 2 marked the five `vllm` lines in
+`model1.py` `# router-exempt: --backend vllm ...`, and the remaining six hits were all `localhost:8080`
+in demo nginx fixtures, the golden `script.sh` and the planted-secret set, none of them model calls. The
+port rule now flags 8080 only with a model-API path after it (`/v1`, `/completion`, `/generate`, ...);
+11434/11435 (Ollama) are still flagged on sight. The precondition below is therefore met; the job stays
+advisory until the owners agree to promote it. The history that follows is kept for context.
+
 `router-bypass-check` runs Danny's `model_router.check_calls` over the whole repo to flag model calls
 that go around the router (asked for in PRs #11/#13). Run against the integration base on 2026-11-05 it
 **exits 1 with five hits, all in `understanding/tagging/model1.py`**, which imports `vllm` in five
@@ -255,4 +262,4 @@ New allowlist entries in `.gitleaks.toml` are append-only, one commit per batch,
 - **Sprint 3:** KAN-63 benchmark gate and KAN-72 retrieval gate as fenced jobs; KAN-110 adds the weekly
   schedule and, if a self-hosted runner is used, the hardware notes.
 - **Later:** KAN-28/KAN-32 contract and integration tests join the folder jobs; the bypass check goes
-  strict once Group 2's `vllm` imports are resolved.
+  strict once the owners agree (the `vllm` precondition was met on 2026-11-12, see above).

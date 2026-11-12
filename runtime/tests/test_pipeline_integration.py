@@ -18,6 +18,15 @@ BYPASSES = {
     "jev_direct.py": "from typesafe_sdk import TypeSafeClient\nc = TypeSafeClient()\n",
     "vllm_submodule.py": "from vllm.sampling_params import GuidedDecodingParams\n",
     "vllm_module.py": "    import vllm\n",
+    "llamacpp_completion.py": 'requests.post("http://127.0.0.1:8080/completion", json=body)\n',
+    "ollama_port.py": 'OLLAMA = "http://localhost:11434"\n',
+}
+
+# Port 8080 is also every demo web server's port. None of these is a model call.
+NOT_MODEL_CALLS = {
+    "nginx_fixture.py": 'c_curl = s.cmd("curl -sI http://localhost:8080 | head -1", "HTTP/1.1 200 OK")\n',
+    "health.py": 'root("curl -s localhost:8080/health")\n',
+    "script.sh": "sh_run 'curl -sI http://localhost:8080 | head -1'\n",
 }
 
 
@@ -27,6 +36,13 @@ def test_checker_flags_every_bypass(tmp_path):
     flagged = {path.name for path, *_ in scan(tmp_path, [])}
     assert flagged == set(BYPASSES)
     assert check_main([str(tmp_path)]) == 1
+
+
+def test_checker_ignores_port_8080_without_a_model_api_path(tmp_path):
+    for name, code in NOT_MODEL_CALLS.items():
+        (tmp_path / name).write_text(code)
+    assert scan(tmp_path, []) == []
+    assert check_main([str(tmp_path)]) == 0
 
 
 def test_checker_accepts_router_calls_and_exemptions(tmp_path):
