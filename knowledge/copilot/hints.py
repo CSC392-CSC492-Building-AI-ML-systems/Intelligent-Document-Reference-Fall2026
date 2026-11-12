@@ -10,7 +10,7 @@ session it came from. Nothing here runs a command, and secret-tagged events are
 never indexed or used as steps.
 """
 import time
-from typing import Callable, Optional
+from typing import Optional, Protocol
 
 from pydantic import BaseModel
 
@@ -24,8 +24,17 @@ MIN_ERROR_WORDS = 3  # fewer than this isn't an error message: captured output c
 RECENT_S = 120  # a recorded failure older than this isn't the one that just happened
 ERROR_LINES = 5  # errors are at the end of the output
 CAPTURE_WAIT_S = 0.1  # capture's own hook runs at the same moment, so give it a chance to finish
+CAPTURE_POLL_S = 0.02
 # Signals, not failures: Ctrl-C, Ctrl-\, a closed pipe, kill, and Ctrl-Z (146 on BSD and macOS, 148 on Linux).
 STOPPED = {130, 131, 141, 143, 146, 148}
+
+
+class Live(Protocol):
+    """Where up-to-date tools come from when sessions are being captured (copilot.live)."""
+
+    def refresh(self) -> SessionTools: ...
+
+    def is_capturing(self) -> bool: ...
 
 
 class Hint(BaseModel):
@@ -77,29 +86,29 @@ def hint_line(reason: Optional[str], steps: list[str], citation: str, columns: i
 
 
 class Hinter:
-    def __init__(self, tools: SessionTools, refresh: Optional[Callable[[], SessionTools]] = None):
-        """refresh, if given, returns up-to-date tools for live sessions (copilot.live)."""
+    def __init__(self, tools: SessionTools, live: Optional[Live] = None):
         self.tools = tools
-        self.refresh = refresh
+        self.live = live
 
-    def recent_error(self, command: str, now: Optional[float] = None) -> str:
-        """The end of this command's output if capture just recorded it failing, or "" if it hasn't."""
+    def recent_error(self, command: str, now: Optional[float] = None) -> Optional[str]:
+        """The end of this command's output if capture just recorded it failing, or None if it hasn't."""
         now = time.time() if now is None else now
-        wanted = " ".join(command.split())
-        runs = [e for e in self.tools.events if e.kind == "command" and e.exit_code not in (0, None)
-                and " ".join(e.command.split()) == wanted and now - e.ts.timestamp() <= RECENT_S]
-        if not runs:
-            return ""
-        return "\n".join(max(runs, key=lambda e: e.ts).output_tail.splitlines()[-ERROR_LINES:])
+        run = self.tools.last_failure(command)
+        if run is None or now - run.ts.timestamp() > RECENT_S:
+            return None
+        return "\n".join(run.output_tail.splitlines()[-ERROR_LINES:])
 
     def _live_error(self, command: str) -> str:
-        self.tools = self.refresh()
+        """Only waits when a capture is running and hasn't recorded this failure yet."""
+        self.tools = self.live.refresh()
         error = self.recent_error(command)
-        if not error:
-            time.sleep(CAPTURE_WAIT_S)
-            self.tools = self.refresh()
-            error = self.recent_error(command)
-        return error
+        if error is None and self.live.is_capturing():
+            deadline = time.monotonic() + CAPTURE_WAIT_S
+            while error is None and time.monotonic() < deadline:
+                time.sleep(CAPTURE_POLL_S)
+                self.tools = self.live.refresh()
+                error = self.recent_error(command)
+        return error or ""
 
     def hint(self, command: str, exit_code: int, cwd: Optional[str] = None, columns: int = 100,
              error: Optional[str] = None) -> Optional[Hint]:
@@ -108,7 +117,7 @@ class Hinter:
         if exit_code == 0 or exit_code in STOPPED or not command.strip():
             return None
         if error is None:
-            error = self._live_error(command) if self.refresh else ""
+            error = self._live_error(command) if self.live else ""
         candidates = []
         for hit in self.tools.index.search(f"{command} {error}", sources=["terminal_event"], k=50):
             past = self.tools.by_id.get(hit.record_id)

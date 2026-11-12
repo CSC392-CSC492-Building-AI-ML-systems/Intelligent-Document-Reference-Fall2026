@@ -40,7 +40,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if args.sessions:
         live = LiveSessions(args.sessions)
-        hinter = Hinter(live.tools, refresh=live.refresh)
+        hinter = Hinter(live.tools, live=live)
     else:
         hinter = Hinter(SessionTools(load_sessions()))
     if args.action == "check":

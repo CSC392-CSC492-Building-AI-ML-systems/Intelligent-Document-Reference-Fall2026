@@ -120,14 +120,67 @@ def same_file(recorded: str, wanted: str) -> bool:
     return re.fullmatch(pattern, wanted) is not None
 
 
+def one_line(command: Optional[str]) -> str:
+    return " ".join((command or "").split())
+
+
 class SessionTools:
     def __init__(self, events: list[Event], index: Optional[Index] = None):
-        self.events = sorted(events, key=lambda e: (e.session_id, e.ts))
-        self.by_id = {e.id: e for e in self.events}
         self.index = index or Index()
+        self.sessions: dict[str, list[Event]] = {}
+        self.by_id: dict[str, Event] = {}
+        self.failed_runs: dict[str, dict[str, list[Event]]] = {}  # session -> command -> its failed runs
+        self._events: Optional[list[Event]] = None
+        grouped: dict[str, list[Event]] = {}
+        for event in events:
+            grouped.setdefault(event.session_id, []).append(event)
+        for session_id, session in grouped.items():
+            self._remember(session_id, session)
         # The index may be shared with documents and kept on disk, so it can hold events from an earlier run.
         self.index.remove(set(self.index.ids_for_sources(SESSION_SOURCES)) - set(self.by_id))
-        self.index.add(e.to_record() for e in self.events)
+        self.index.add(e.to_record() for e in events)
+
+    @property
+    def events(self) -> list[Event]:
+        """Every event, by session and then time."""
+        if self._events is None:
+            self._events = sorted((e for s in self.sessions.values() for e in s), key=lambda e: (e.session_id, e.ts))
+        return self._events
+
+    def _remember(self, session_id: str, events: list[Event]) -> None:
+        for old in self.sessions.get(session_id, ()):
+            del self.by_id[old.id]
+        session = sorted(events, key=lambda e: e.ts)
+        self.sessions[session_id] = session
+        self.by_id.update((e.id, e) for e in session)
+        failed: dict[str, list[Event]] = {}
+        for e in session:
+            if e.kind == "command" and e.exit_code not in (0, None):
+                failed.setdefault(one_line(e.command), []).append(e)
+        self.failed_runs[session_id] = failed
+        self._events = None
+
+    def update_session(self, session_id: str, events: list[Event]) -> None:
+        """Replace one session's events, doing the work for that session only."""
+        old = {e.id for e in self.sessions.get(session_id, ())}
+        self._remember(session_id, events)
+        self.index.remove(old - {e.id for e in events})
+        self.index.add(e.to_record() for e in events)
+
+    def remove_session(self, session_id: str) -> None:
+        old = [e.id for e in self.sessions.get(session_id, ())]
+        for event_id in old:
+            del self.by_id[event_id]
+        self.sessions.pop(session_id, None)
+        self.failed_runs.pop(session_id, None)
+        self._events = None
+        self.index.remove(old)
+
+    def last_failure(self, command: str) -> Optional[Event]:
+        """The latest recorded failed run of exactly this command, in any session."""
+        wanted = one_line(command)
+        runs = [run for failed in self.failed_runs.values() for run in failed.get(wanted, ())]
+        return max(runs, key=lambda e: e.ts) if runs else None
 
     def search_events(self, query: str, k: int = 10, session_id: Optional[str] = None,
                       tags: Optional[list[str]] = None) -> list[Hit]:
@@ -206,11 +259,10 @@ class SessionTools:
         best evidence. Otherwise the next tagged success that does more than look at things, and in untagged sessions
         the same program exiting 0."""
         depth = len(mistake.goal_path)
-        later = [e for e in self.events if e.session_id == mistake.session_id and e.ts > mistake.ts
+        later = [e for e in self.sessions[mistake.session_id] if e.ts > mistake.ts
                  and e.goal_path[:depth] == mistake.goal_path]
-        again = " ".join((mistake.command or "").split())
-        success = next((e for e in later if e.kind == "command" and e.is_success
-                        and " ".join(e.command.split()) == again), None)
+        again = one_line(mistake.command)
+        success = next((e for e in later if e.kind == "command" and e.is_success and one_line(e.command) == again), None)
         if success is None:
             success = next((e for e in later if "successResult" in e.tags and not only_looks(e.command)), None)
         if success is None:
