@@ -55,5 +55,8 @@ class Event(BaseModel):
             source, text = "file_edit", f"edit {self.path}\n{self.diff or ''}"
         text = f"{text}\n{' > '.join(self.goal_path)}".strip()
         metadata = self.model_dump(mode="json", exclude={"id", "output_tail", "diff"}, exclude_none=True)
-        label = " ".join(self.notes[name] for name in SEARCHED_NOTES if name in self.notes)
+        # An event's name is its command or file and its goal, as a document's is its path. Without one, documents
+        # outvote events on every query that shares a word with a file name.
+        name = [self.command if self.kind == "command" else self.path, *self.goal_path]
+        label = " ".join(filter(None, [*name, *(self.notes.get(note) for note in SEARCHED_NOTES)]))
         return Record(id=self.id, source=source, text=text, metadata=metadata, label=label)
