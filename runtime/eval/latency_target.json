@@ -1,0 +1,30 @@
+{
+  "schema": "autodocs_latency_target_v1",
+  "ticket": "KAN-49",
+  "status": "unset",
+  "parameter": "p95_per_event_ms",
+  "p95_per_event_ms": null,
+  "model0_p95_per_decision_ms": null,
+  "agreed_at": null,
+  "agreed_by": null,
+  "hardware": null,
+  "owner": "Jack Le",
+  "needed_before": "KAN-52 (speed test on quantized models, due 2026-11-19)",
+  "why_null": "Jira KAN-49 says 'the proposal sets the numeric latency target at M1'. No number appears in KAN-49, in epic KAN-8, in KAN-50/51/52, or anywhere in this repository, as of 2026-11-05. It has not been guessed. See docs/jira-handoffs/BLOCKERS.md, entry 'KAN-49 - M1 per-event latency target is not written down'.",
+  "definitions": {
+    "p95_per_event_ms": "95th percentile wall time, in milliseconds, of ONE Model 1 annotation of ONE captured terminal event, measured end to end through RouterClient.chat -> router -> local OpenAI-compatible server -> model, with temperature 0, max_tokens 700, seed 42 and the annotation_v1 generation schema sent as response_format. Percentile is nearest-rank over successful calls.",
+    "model0_p95_per_decision_ms": "95th percentile wall time, in milliseconds, of ONE Model 0 boundary decision for one timestamp, given the previous 15 timestamps as context (AutoDocs-Winter2026 model0/Readme.md).",
+    "hardware": "The machine the target applies to. A latency target without a machine is meaningless; epic KAN-8 says 'the agreed lab hardware' and names no machine."
+  },
+  "how_to_set_this": [
+    "1. Find the number in the project proposal's M1 section, or agree one with the epic owner (Danny) and the mentors.",
+    "2. Name the machine it applies to in \"hardware\".",
+    "3. Fill \"agreed_at\" (date), \"agreed_by\" (who), and set the numeric fields.",
+    "4. Set \"status\" to \"set\" and resolve the blocker entry.",
+    "Nothing else in the repo hard-codes a latency threshold: bench_latency.py and KAN-52's check read this file."
+  ],
+  "read_by": [
+    "runtime/bench_latency.py (load_target / evaluate_target; reports meets_target=null while unset)",
+    "KAN-52's speed check (should run with --require-target, which fails while this is null)"
+  ]
+}
