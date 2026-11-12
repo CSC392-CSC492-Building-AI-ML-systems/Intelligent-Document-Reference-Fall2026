@@ -1,0 +1,24 @@
+{
+  "record_version": 1,
+  "clip_id": "clip_fake_postgres_01",
+  "session_id": "s_2026-09-28_postgres",
+  "speaker_handle": "author_c",
+  "recorded_at": null,
+  "recorded_by": "jack",
+  "consent": {
+    "term": "synthetic",
+    "vocabulary": null,
+    "vocabulary_version": null,
+    "scope": null,
+    "evidence": null
+  },
+  "license": "CC0-1.0",
+  "storage_path": null,
+  "audio_present": false,
+  "sha256": null,
+  "duration_s": null,
+  "language": "en",
+  "redaction_version": null,
+  "covers_answers": ["a1", "a2", "a3", "a4"],
+  "note": "There is no clip. The session this points at contains a secret-tagged event (evt_pg_03); no clip or answer may ever target it."
+}
