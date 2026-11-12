@@ -23,6 +23,25 @@ python -m pytest tests                         # with the venv active
 | `idr/` | Document index: extract (Docling for PDFs and images), chunk, watch folders, MCP server | KAN-17 |
 | `sessions/` | AutoDocs tools over terminal sessions: `search_events`, `how_did_i_fix`, and their MCP server | KAN-18 |
 | `agent/` | One index and one MCP server over documents and terminal sessions | KAN-19 |
+| `copilot/` | Shell hooks and a local API: one hint line after a failure that was fixed before | KAN-20 |
+
+## Terminal hints (KAN-98)
+
+```sh
+python -m copilot serve &                                  # the local API the hooks call, on 127.0.0.1:8766
+source "$PWD/copilot/hooks/autodocs-hints.zsh"             # or autodocs-hints.bash; put this in your shell's rc file
+python -m copilot check "sudo nginx -t" --exit 1           # what hint would this failure get?
+```
+
+When a command fails, the hook asks the API for a hint in the background, so the prompt never waits, and prints at most one line above the prompt:
+
+```
+% sudo nginx -t
+autodocs: typo in the certificate path (exmaple). What worked: ls /etc/ssl/certs | grep -i example; edit ...  [session s_2026-09-14_nginx @ 13:13:40Z]
+%
+```
+
+Hooks never see a command's output, so the match uses the command, exit code and directory. There is no hint unless a past mistake is close enough (`MIN_CONFIDENCE`) and a later step fixed it. The hook never runs anything, and a command typed with a leading space is never sent. The API listens on 127.0.0.1 only, refuses anything a browser could send, and logs nothing, because commands can contain secrets. Bash sees every command with [bash-preexec](https://github.com/rcaloras/bash-preexec); without it, a command that history skips gets no hint. Hints use the mock sessions until KAN-99.
 
 ## One endpoint over documents and sessions (KAN-94)
 

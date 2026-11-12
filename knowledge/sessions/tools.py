@@ -9,6 +9,7 @@ They run on the mock sessions in data/samples/mock_events/ until real tagged
 events arrive (KAN-91).
 """
 import argparse
+import re
 import sys
 from typing import Optional
 
@@ -21,6 +22,7 @@ from sessions.mock import Event, load_sessions
 # Share of the error's words a past mistake must contain to count as the same failure.
 MIN_COVERAGE = 0.6
 SESSION_SOURCES = ("terminal_event", "file_edit")
+SUDO_OPTIONS_WITH_VALUE = {"-C", "-D", "-g", "-h", "-p", "-R", "-r", "-T", "-t", "-U", "-u"}
 
 
 class Fix(BaseModel):
@@ -30,9 +32,14 @@ class Fix(BaseModel):
 
 
 def program(command: Optional[str]) -> str:
+    """The program a command runs, past any VAR=value prefixes and sudo with its options."""
     parts = (command or "").split()
+    while parts and re.match(r"\w+=", parts[0]):
+        parts = parts[1:]
     if parts[:1] == ["sudo"]:
         parts = parts[1:]
+        while parts and parts[0].startswith("-"):
+            parts = parts[2:] if parts[0] in SUDO_OPTIONS_WITH_VALUE else parts[1:]
     return parts[0] if parts else ""
 
 
@@ -72,12 +79,13 @@ class SessionTools:
             if event.is_mistake and coverage >= MIN_COVERAGE:
                 candidates.append((event.command == command, coverage, hit.score, event.id))
         for *_, event_id in sorted(candidates, reverse=True):
-            fix = self._fix_for(self.by_id[event_id])
+            fix = self.fix_for(self.by_id[event_id])
             if fix:
                 return fix
         return None
 
-    def _fix_for(self, mistake: Event) -> Optional[Fix]:
+    def fix_for(self, mistake: Event) -> Optional[Fix]:
+        """What fixed this mistake, or None if nothing later in its subgoal did."""
         later = [e for e in self.events if e.session_id == mistake.session_id
                  and e.goal_path == mistake.goal_path and e.ts > mistake.ts]
         success = next((e for e in later if "successResult" in e.tags), None)
