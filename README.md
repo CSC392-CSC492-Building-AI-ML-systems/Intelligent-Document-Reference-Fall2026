@@ -21,6 +21,7 @@ Each group sets up its own folder however it likes, with its own README and requ
 
 1. Create a branch named after the Jira ticket, e.g. `KAN-86-idr-index`.
 2. Open a pull request into `main`.
+3. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs every folder's tests and a Gitleaks secret scan on the pull request; a red check must be fixed before merging.
 
 Nobody pushes straight to `main`.
 
