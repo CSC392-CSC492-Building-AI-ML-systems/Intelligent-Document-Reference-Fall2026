@@ -1,0 +1,11 @@
+# Flywheel (KAN-12) test and tooling dependencies. Training dependencies are NOT here on purpose:
+# torch/transformers/trl/peft arrive in evals/requirements-train.txt with KAN-66, so running these tests
+# never needs a GPU stack.
+#
+# Setup (root README convention: one venv per folder, Python 3.12):
+#   cd evals && python3.12 -m venv .venv && .venv/bin/pip install -r flywheel/requirements.txt
+#   .venv/bin/python -m pytest flywheel/tests -q
+#
+# KAN-65 did not create evals/requirements.txt: evals/ root files belong to B5 (benchmark). See
+# docs/jira-handoffs/BLOCKERS.md "evals/ root files not writable by B6".
+pytest>=8

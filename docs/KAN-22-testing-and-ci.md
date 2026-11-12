@@ -1,0 +1,258 @@
+# KAN-22 — Testing and CI
+
+Epic [KAN-22](https://alexsworkspace-43428909.atlassian.net/browse/KAN-22). This doc is the canonical
+description of what runs on a pull request, why it is built this way, and the one step a repo admin has
+to take. [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) is the implementation; its header is
+only a pointer back here, so there is one copy of every decision.
+
+Tickets: [KAN-107](https://alexsworkspace-43428909.atlassian.net/browse/KAN-107) (this workflow — quick
+checks on every PR), KAN-63 (benchmark gate), KAN-72 (retrieval eval gate), KAN-110 (weekly full run),
+KAN-28 / KAN-32 (contract and integration tests that will run here once they exist).
+
+## Goal
+
+Jira, verbatim: *"every pull request runs unit tests and a Gitleaks secret scan automatically, and
+failing checks block merging."* The second half needs a repo admin — see
+[Admin runbook](#admin-runbook-making-checks-block-merging).
+
+The repo's own rules are the other half of the goal: branches are named after the ticket, PRs go into
+`main`, nobody pushes straight to `main`, and no secrets or real data go in git. A secret scan on every
+PR turns safety rule 2 from a review habit into a mechanical check.
+
+## Approach: one workflow file, one job per group folder
+
+Each group folder is self-contained — its own README, its own requirements file, tests run from inside
+the folder. There is no root test runner and no root `requirements.txt`, and CI does not add one. So CI
+does literally what the READMEs say: `cd <folder> && python -m pytest -q`. One job per folder means a
+red check names the folder that broke.
+
+Triggers: `pull_request` into `main`, `push` to `main`, and `workflow_dispatch`.
+
+| Job (and required-check name) | What it does | Owner |
+|---|---|---|
+| `tests (knowledge)` | Python 3.12 · pip cache · `pip install -r knowledge/requirements.txt` · `cd knowledge && python -m pytest -q` | KAN-107 |
+| `tests (understanding)` | same, `understanding/requirements.txt`, tests collected from `understanding/tagging/tests/` | KAN-107 |
+| `tests (runtime)` | same, `runtime/requirements.txt` | KAN-107 |
+| `tests (capture)` | no requirements file in that folder, so `pip install 'pytest>=8'` · `cd capture && python -m pytest -q` | KAN-107 |
+| `gitleaks` | `fetch-depth: 0`, `gitleaks/gitleaks-action@v2`, config [`.gitleaks.toml`](../.gitleaks.toml) | KAN-107 |
+| `router bypass check (advisory)` | `cd runtime && python -m model_router.check_calls .. --exclude .` — **advisory, must not be required**, see [below](#the-advisory-bypass-check-do-not-make-it-required) | Danny (job content), KAN-107 (wiring) |
+| `benchmark gate` | added by KAN-63 as a fenced job block in the same file | KAN-63 |
+| `retrieval eval gate` | added by KAN-72, same way | KAN-72 |
+| `weekly full run` | added by KAN-110 (adds a `schedule:` trigger) | KAN-110 |
+
+The reference repo's `.github/workflows/eval.yml` (phintruong/CSC398, `kan-102-event-schema`) is **not**
+ported as a second workflow: its `tests` job assumes a flat repo with one pytest root and `zsh`/`patch`
+system packages, which autodocs does not have. Its good ideas — `workflow_dispatch`, a weekly cron,
+artifact upload — come in through KAN-63/KAN-110 as jobs here. Agreed with Phuc in the KAN-63 Jira
+thread: one workflow file, not two.
+
+## Inputs and outputs
+
+- **Inputs:** the checked-out branch. Each folder's `requirements.txt` (only that file — the optional
+  extras `knowledge/requirements-docling.txt` and `runtime/requirements-laya.txt` both pull torch and no
+  test needs them), plus `.gitleaks.toml` at the repo root.
+- **Outputs:** one check per job. No artifacts, no PR comments, nothing uploaded. That is deliberate:
+  a Gitleaks finding quotes the secret it found, so `GITLEAKS_ENABLE_COMMENTS` and
+  `GITLEAKS_ENABLE_UPLOAD_ARTIFACT` are both `false` and a finding stays in the job log.
+- **No secrets.** The workflow uses only the automatic `GITHUB_TOKEN`. `GITLEAKS_LICENSE` is required
+  only for organisation-owned repos; `pyturtle/autodocs` is user-owned. If the job ever asks for one,
+  the admin adds a repository secret — it is never committed.
+
+## Acceptance test
+
+Verified by hand on 2026-11-05 with CPython **3.12.13**, running each job's real install and pytest
+step (GitHub Actions cannot run locally). Counts are against the local integration base, which is
+`origin/main` plus the seven open PR-branch tips:
+
+| Job | Result |
+|---|---|
+| `tests (knowledge)` | 47 passed, 5 xfailed |
+| `tests (understanding)` | 33 passed, 8 skipped |
+| `tests (runtime)` | 328 passed |
+| `tests (capture)` | 14 passed (with pytest alone — confirms no requirements file is needed) |
+
+422 passed in total. On today's `main`, where only `knowledge` has tests, that job reports
+12 passed / 22 xfailed and the other three report a green "skipped: no tests on this branch".
+
+Still unverified: the `gitleaks` job and its allowlist. No `gitleaks` binary was available in the
+environment where this landed, so the config is reasoned, not proven. The live proof is one of:
+
+```sh
+# on a worktree that has data/samples/planted_secrets/ (i.e. PR #1 merged or the integration base)
+gitleaks detect --source . --config .gitleaks.toml --redact     # expect: 0 findings
+# then prove the scan is live, and delete the file afterwards
+printf 'ghp_%s\n' "0000000000000000000000000000000000000" > /tmp/scratch-leak.txt
+```
+
+or simply the first run on GitHub. Tracked in `docs/jira-handoffs/BLOCKERS.md`
+("KAN-107 · Gitleaks job and allowlist unverified locally").
+
+## Adding your folder to CI
+
+1. Put tests in `<folder>/tests/` (or anywhere under the folder) as `test_*.py` files that pass when run
+   from inside the folder: `cd <folder> && python -m pytest -q`.
+2. If they need more than pytest, add `<folder>/requirements.txt`. Keep heavyweight optional extras in a
+   separate `requirements-<name>.txt`; CI installs `requirements.txt` only.
+3. Add the folder to the `matrix.folder` list in `ci.yml`.
+4. Tell the admin to add the new `tests (<folder>)` check to the required list — a new job is not
+   required automatically.
+
+Tests needing hardware, a GPU, Docker, network or real recordings must **skip, not fail**, and the skip
+reason must name the ticket that would provide the resource.
+
+## Admin runbook: making checks block merging
+
+This is the half of KAN-107's "done when" that no agent and no push-only collaborator can do. Verified
+2026-11-05: `main` has no classic protection (`gh api .../branches/main/protection` → 404) and no
+rulesets (`gh api .../rulesets` → `[]`), so "nobody pushes straight to `main`" is a convention only.
+Repo admin today is `pyturtle` (Nathan); the other collaborators have push only.
+
+After the workflow's first run on a PR, the admin does either of these.
+
+**GitHub UI** — Settings → Branches → Add branch protection rule for `main`:
+
+- [x] Require a pull request before merging
+- [x] Require status checks to pass before merging, adding these five names **exactly**:
+  - `tests (knowledge)`
+  - `tests (understanding)`
+  - `tests (runtime)`
+  - `tests (capture)`
+  - `gitleaks`
+- [x] Require branches to be up to date before merging
+
+**Or the API equivalent:**
+
+```sh
+gh api -X PUT repos/pyturtle/autodocs/branches/main/protection \
+  -F required_status_checks.strict=true \
+  -F 'required_status_checks.contexts[]=tests (knowledge)' \
+  -F 'required_status_checks.contexts[]=tests (understanding)' \
+  -F 'required_status_checks.contexts[]=tests (runtime)' \
+  -F 'required_status_checks.contexts[]=tests (capture)' \
+  -F 'required_status_checks.contexts[]=gitleaks' \
+  -F required_pull_request_reviews.required_approving_review_count=1 \
+  -F enforce_admins=false -F restrictions=
+```
+
+Then confirm with
+`gh api repos/pyturtle/autodocs/branches/main/protection --jq .required_status_checks.contexts`.
+
+Two things that will bite whoever does this:
+
+- **A job's `name` is its required-check name.** Renaming a job silently un-requires it. The names above
+  are a stable interface; change them only together with the protection rule.
+- **Do not require `router bypass check (advisory)`.** See the next section.
+
+## The advisory bypass check: do not make it required
+
+`router-bypass-check` runs Danny's `model_router.check_calls` over the whole repo to flag model calls
+that go around the router (asked for in PRs #11/#13). Run against the integration base on 2026-11-05 it
+**exits 1 with five hits, all in `understanding/tagging/model1.py`**, which imports `vllm` in five
+places (lines 274, 281, 289, 291, 311) because Group 2's Model 1 does not go through the router yet:
+
+```
+../understanding/tagging/model1.py:274: in-process LLM: from vllm import SamplingParams
+... 5 model call(s) bypass the router.
+```
+
+That is a real finding, not a false positive, and it is not KAN-107's to fix. So the job carries
+`continue-on-error: true` and stays out of the required-check list. **If someone promotes it to required
+before that import is resolved, every pull request is blocked.**
+
+It becomes strict — drop `continue-on-error`, add it to the required checks — only once Group 2 either
+routes Model 1 through `model_router.client.RouterClient` or marks those lines
+`# router-exempt: <reason>`, and the owners (Richelle for `tagging/`, Danny for the checker) agree.
+
+## Design decisions, and why
+
+1. **Python 3.12, one version, no matrix.** The folder READMEs say "3.11 or newer"; 3.12.13 is the
+   version the four suites were actually verified on. These are quick checks, not a compatibility sweep,
+   and the reference repo's 3.10/3.12 matrix buys nothing here.
+2. **No `paths-ignore`.** GitHub reports a required check that never ran as *pending*, which would block
+   docs-only PRs forever. Running four small jobs on a README change is the cheaper mistake.
+3. **A folder with no tests reports green, it does not skip.** A *skipped* required check blocks merging
+   just like a red one, so each job always runs and a `detect` step decides whether there is anything to
+   do. Not every branch has every folder: a Group 6 branch has no `capture/`, and `main` itself has only
+   `knowledge` tests today. This is the subtle bit of the design — it is what keeps a single-folder PR
+   mergeable once the four checks are required.
+4. **pip cache via `actions/cache@v4`, not `setup-python`'s `cache: pip`.** `capture/` ships no
+   requirements file, and setup-python's built-in cache fails the step when its dependency glob matches
+   nothing — `tests (capture)` would go red for a reason that has nothing to do with capture. One
+   `actions/cache` step keyed on `hashFiles(format('{0}/requirements.txt', matrix.folder))` covers all
+   four; an empty hash is a valid key and the restore-key reuses the last cache.
+   `knowledge/requirements.txt` pulls `fastembed` (and transitively onnxruntime), the slowest install in
+   the repo, which is what makes the cache worth a step.
+5. **Optional extras are never installed.** `knowledge/requirements-docling.txt` and
+   `runtime/requirements-laya.txt` both pull torch. No suite needs them, and `knowledge`'s tests use
+   `HashEmbedder`, so nothing downloads an embedding model either — CI needs no network beyond pip.
+6. **Gitleaks runs over full history** (`fetch-depth: 0`) so a secret added and removed inside the same
+   PR is still caught. Deleting a file does not remove it from history (safety rule 5).
+7. **No findings leave the job log**: `GITLEAKS_ENABLE_COMMENTS: false`,
+   `GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false`. Posting a quoted secret into a PR comment or a downloadable
+   artifact is the wrong default for a repo whose whole safety story is "no secrets in git".
+8. **The allowlist is one path.** `.gitleaks.toml` extends the default rule set
+   (`[extend] useDefault = true`) and allowlists only `data/samples/planted_secrets/` — Phuc's
+   deliberately planted *fake* secrets from PR #1 (KAN-33/KAN-34), the acceptance fixture for the capture
+   scrubber. They exist precisely because they look like 22 real credentials, so gitleaks fires on all of
+   them, and PR #1 asked KAN-107 for this entry. The path regex is `(^|/)data/samples/planted_secrets/`
+   so it matches whether or not the scan root prefixes the path.
+   `data/samples/mock_events/` is deliberately **not** allowlisted: its only candidate is the literal
+   `example-password`, which gitleaks' own `example` stopword should drop. If a real run disagrees, add a
+   narrow `regexes` entry for that literal — not the folder. Allowlist policy, in order: a finding is a
+   real secret until proven otherwise (rotate first, then clean history); only files under
+   `data/samples/` may ever be allowlisted; allowlist a path, never an extension and never a rule; say in
+   a comment who owns the files and which ticket put them there.
+9. **Actions pinned by major tag** (`@v4`, `@v5`, `@v2`). SHA pinning is safer but a six-person student
+   team will not keep SHAs current; revisit if the repo goes public.
+10. **`permissions: contents: read`** at the top level, and `concurrency` with `cancel-in-progress` so a
+    force-push supersedes the previous run instead of queueing a second one.
+
+## Two things the KAN-107 handoff got wrong
+
+Both were found while verifying the jobs by hand. Worth knowing before anyone copies the handoff's
+snippets into a new job.
+
+1. **`if: hashFiles(...)` does not work at job level.** The handoff proposed gating the bypass job with
+   `if: hashFiles('runtime/model_router/check_calls.py') != ''`. `hashFiles` reads the workspace, which
+   does not exist until `actions/checkout` has run, so a job-level `hashFiles` always evaluates to the
+   empty string — the job would simply never have run, silently. Both guarded jobs therefore use a
+   post-checkout `detect` step whose output gates the later steps (`if: steps.detect.outputs.present ==
+   'true'`). Use the same pattern for the KAN-63/KAN-72 gate jobs if they need to detect their inputs.
+2. **The bypass check needs the runtime requirements installed.** `check_calls.py` is stdlib-only, which
+   makes `pip install` look unnecessary, but `python -m model_router.check_calls` imports the package
+   `__init__`, which imports `model_router.config`, which imports pydantic. Without
+   `pip install -r runtime/requirements.txt` the command dies with
+   `ModuleNotFoundError: No module named 'pydantic'` before it scans anything — an exit 1 that looks
+   exactly like a real violation.
+
+## Extending the workflow
+
+Append a new job at the bottom of `ci.yml`, inside its own fence:
+
+```yaml
+  # --- begin KAN-NNN ---
+  my-job:
+    name: my gate
+    runs-on: ubuntu-latest
+    ...
+  # --- end KAN-NNN ---
+```
+
+Rules: one commit per batch, message starting with the Jira key; do not reformat or reorder the jobs
+above yours; conflicts in this file are resolved by KAN-107's reviewer. KAN-110 additionally adds a
+`schedule:` trigger and should keep gate jobs aware of
+`github.event_name == 'schedule'`. Appending after the extension-point comment has been checked to leave
+the file valid YAML with the earlier jobs untouched.
+
+New allowlist entries in `.gitleaks.toml` are append-only, one commit per batch, Jira key in the message.
+
+## Plan by sprint
+
+- **Sprint 2 (KAN-107, done except the admin step):** the workflow, the four folder jobs, the Gitleaks
+  job and config, the advisory bypass job, this doc, one line in the root README.
+- **Sprint 2/3, admin:** branch protection with the five required checks ([runbook](#admin-runbook-making-checks-block-merging)).
+  Until then "failing checks block merging" is not satisfied and KAN-107 is not done.
+- **Sprint 3:** KAN-63 benchmark gate and KAN-72 retrieval gate as fenced jobs; KAN-110 adds the weekly
+  schedule and, if a self-hosted runner is used, the hardware notes.
+- **Later:** KAN-28/KAN-32 contract and integration tests join the folder jobs; the bypass check goes
+  strict once Group 2's `vllm` imports are resolved.

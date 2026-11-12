@@ -1,0 +1,72 @@
+{
+  "fixture_version": 1,
+  "synthetic": true,
+  "session_id": "s_2026-09-28_postgres",
+  "session_file": "data/samples/mock_events/sessions/postgres.json",
+  "provenance": {
+    "source": "synthetic",
+    "consent": "synthetic",
+    "license": "CC0-1.0",
+    "written_by": "jack",
+    "written_on": "2026-11-05"
+  },
+  "note": "Invented answers about an invented session. `evt_pg_03` is secret-tagged and is deliberately absent: it must never be a question target. No audio exists for any entry. KAN-57.",
+  "answers": [
+    {
+      "id": "a1",
+      "target": "evt_pg_04",
+      "kind": "mistake",
+      "role": "mistake",
+      "question": "When you ran `sudo -u postgres psql -d appdb -c \"GRANT ALL ON SCHEMA public TO app;\"`, what did you expect to happen, and why do you think it failed?",
+      "answer_text": "I expected the grant to apply. I had the order wrong in my head: I created the role first and assumed the database came with it, but nothing had created appdb yet, so psql could not even connect to it.",
+      "speaker": "author_c",
+      "language": "en",
+      "duration_s": 14.1,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    },
+    {
+      "id": "a2",
+      "target": "evt_pg_05",
+      "kind": "discovery",
+      "role": "fix",
+      "question": "How did you figure out that `sudo -u postgres createdb -O app appdb` was the fix?",
+      "answer_text": "The error said the database did not exist, which is about as direct as it gets. I used createdb with -O app so the role owns it from the start, otherwise you have to grant ownership afterwards anyway.",
+      "speaker": "author_c",
+      "language": "en",
+      "duration_s": 13.6,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    },
+    {
+      "id": "a3",
+      "target": "evt_pg_07",
+      "kind": "mistake",
+      "role": "mistake",
+      "question": "When you ran `psql -U app -d appdb -c \"SELECT 1;\"`, what did you expect to happen, and why do you think it failed?",
+      "answer_text": "I expected a one-row result, because the role existed and had a password. It failed because over the local unix socket Postgres uses peer authentication by default, so it compares my OS user to the database role and never looks at the password at all. I even retried with PASSWORD 'swordfish-fake' in the connection string, which of course changed nothing.",
+      "speaker": "author_c",
+      "language": "en",
+      "duration_s": 24.9,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": ["swordfish-fake"], "known_gap": [] }
+    },
+    {
+      "id": "a4",
+      "target": "evt_pg_08",
+      "kind": "discovery",
+      "role": "fix",
+      "question": "How did you figure out that the edit to `pg_hba.conf` was the fix?",
+      "answer_text": "Once I knew the word peer, pg_hba.conf is the only file that decides it. I changed the local line for that database to scram-sha-256 so the password is actually used, and left the postgres superuser on peer so I could not lock myself out.",
+      "speaker": "author_c",
+      "language": "en",
+      "duration_s": 19.2,
+      "source": "typed",
+      "clip": null,
+      "expect": { "must_not_survive": [], "known_gap": [] }
+    }
+  ]
+}

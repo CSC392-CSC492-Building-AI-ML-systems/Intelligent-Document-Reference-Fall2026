@@ -5,3 +5,128 @@ Group 3 · Model Runtime: model serving, local/cloud router, voice interviewer. 
 **Jira:** KAN-8, KAN-9, KAN-10, KAN-104
 
 **Start from:** [`host_pipeline.ipynb`](https://github.com/CSC392-CSC492-Building-AI-ML-systems/AutoDocs-Winter2026/blob/main/host_pipeline.ipynb) in https://github.com/CSC392-CSC492-Building-AI-ML-systems/AutoDocs-Winter2026
+
+## Setup
+
+Run from this folder, with Python 3.11 or newer:
+
+```sh
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt      # Windows: .venv\Scripts\pip
+cp .env.example .env                           # then follow its header
+python -m pytest tests                         # with the venv active; no network needed
+```
+
+## Local/cloud router (KAN-9)
+
+Every model call in the pipeline goes through `model_router`. It answers simple work with the local model and
+sends hard work to a cloud model only when policy allows, and it logs every decision. The policy, the
+decision log and the acceptance tests are in [docs/KAN-9-llm-router.md](../docs/KAN-9-llm-router.md).
+To set it up from scratch, connect your stage, or check the privacy guarantee, start with [HANDOVER.md](HANDOVER.md).
+
+Built in four stories: KAN-53 policy (#9), KAN-54 router (#10), KAN-55 every call through it (#11), and
+KAN-56 test set, deployment test and handover (#12).
+
+| Path | What it is | Jira |
+|---|---|---|
+| `model_router/policy.py` | The routing rules: pure functions, no I/O | KAN-53 |
+| `model_router/config.py` | Settings from `.env`, with startup checks for the privacy rules | KAN-53 |
+| `model_router/schemas.py` | Request, signals and decision types | KAN-53 |
+| `.env.example` | Every setting, labeled required, secret or optional, and which keys each mode needs | KAN-53 |
+| `model_router/router.py` | Classify, decide, scrub, call the model, fall back, log | KAN-54 |
+| `model_router/classifier.py` | One Jev `system_one` call: complexity, sensitivity, task type | KAN-54 |
+| `model_router/scrub.py` | `Scrubber` interface; `CaptureScrubber` (capture's KAN-34 scrubber, the default) plus SQL password literals | KAN-54, KAN-131 |
+| `model_router/backends.py` | OpenAI-compatible chat backend, used for both the local and the cloud model | KAN-54 |
+| `model_router/log.py` | Decision log: one JSON line per request, prompt hash only | KAN-54 |
+| `model_router/app.py` | The router as an HTTP service | KAN-54 |
+| `model_router/demo.py`, `demo_web.py` | Routing-stage demo in the terminal and the browser | KAN-54 |
+| `model_router/client.py` | `RouterClient`: how every other group calls a model | KAN-55 |
+| `model_router/integrations/model1.py` | `router_complete(prompt, schema)` for Group 2's Model 1 runner | KAN-55 |
+| `model_router/check_calls.py` | Flags model calls that bypass the router | KAN-55 |
+| `eval/routing_test_set.jsonl` | 69 requests from the mock sessions, labeled local or cloud from the policy | KAN-56 |
+| `eval/route_eval.py`, `eval/results/` | Accuracy and secret-leak report against a live classifier, and the Laya results | KAN-56 |
+| `tests/test_acceptance.py`, `tests/test_deployment.py` | AT-1 to AT-4, and DT-1 (the section 7 deployment test) | KAN-56 |
+| `HANDOVER.md` | Set up, run, connect and check the router from scratch | KAN-56 |
+
+Out of the box nothing leaves the machine: `ROUTING_ENABLED` and `CLOUD_ALLOWED` both default to `false`.
+
+### Run the router
+
+```sh
+uvicorn --factory model_router.app:create_app --port 8000      # from runtime/, with .env filled in
+```
+
+| Endpoint | What it does |
+|---|---|
+| `POST /v1/chat/completions` | OpenAI-compatible. Add `"task"` (what the stage is doing) and optionally `"local_only": true`. The response says where it went in `x-route-target`, `x-route-rule`, `x-route-model` and `x-route-fallback`. |
+| `POST /route` | Dry run: the decision and the classifier's grades, without calling a model |
+| `GET` / `PUT /routing` | Read or change `routing_enabled`, `cloud_allowed` and `cloud_tasks` without a restart |
+| `GET /health` | Liveness and the current policy |
+
+The router needs a local model behind an OpenAI-compatible API (llama.cpp server, Ollama or vLLM), and, once
+routing is on, a classifier. The classifier is either hosted Jev, or Laya on this machine (below).
+
+### Routing demo
+
+A page where you type a request and see its sensitivity and complexity grades, where it would go and why, and
+the censored text when sensitivity is over the limit. It needs only the classifier, not a chat model.
+
+```sh
+python -m venv .venv-laya                                # Laya's own venv; it pulls in torch
+.venv-laya/bin/pip install -r requirements-laya.txt      # Windows: .venv-laya\Scripts\pip
+powershell -ExecutionPolicy Bypass -File scripts/start-demo.ps1   # starts Laya on 11436, opens http://localhost:8766
+python -m model_router.demo --samples                    # the same grading in the terminal
+```
+
+On macOS/Linux, start Laya yourself and then the page:
+`LAYA_PORT=11436 LAYA_MODELS=english LAYA_DEFAULT_MODEL=english .venv-laya/bin/laya-serve`, then `python -m model_router.demo_web 8766`.
+
+### Calling a model from your group's code
+
+Call the router, not a model. Install it into your folder's venv once, then use `RouterClient`:
+
+```sh
+pip install -e ../runtime                      # from your group's folder
+```
+
+```python
+from model_router.client import RouterClient
+
+llm = RouterClient()                           # ROUTER_URL, default http://localhost:8000
+reply = llm.chat(messages, task="summarize", temperature=0.2)
+reply.text, reply.target, reply.rule           # the answer, "local" or "cloud", and which rule decided
+```
+
+Always pass `task` (`tag_event`, `summarize`, `generate_artifact`, `qa` or `other`): cloud approval is per task.
+Pass `local_only=True` for anything that must never leave the machine.
+
+| Group | Model calls | How they go through the router |
+|---|---|---|
+| 2 · Understanding | Model 1 tagging (`understanding/tagging/model1.py`, PR #8), vLLM loaded in-process | Pass `router_complete` from `model_router.integrations.model1` to `annotate_recording`. It keeps the JSON-schema constrained output and declares `task="tag_event"`. |
+| 5 · Artifacts | Dockerfiles, scripts, post-mortems (not written yet) | `RouterClient().chat(..., task="generate_artifact")` |
+| 6 · Knowledge | Q&A and the terminal copilot (not written yet) | `RouterClient().chat(..., task="qa")` |
+| 4 · Evals | Teacher rationales (not written yet) | `RouterClient().chat(..., task="other")`, with the cloud approved for that task only if the teacher model is |
+
+Embeddings, the Model 0 boundary classifier and Whisper aren't chat calls, so they don't go through the router.
+Mark such a line with `# router-exempt: <reason>`.
+
+**Check for bypasses** before a merge, from `runtime/`:
+
+```sh
+python -m model_router.check_calls .. --exclude .
+```
+
+It fails on hosted model URLs, ngrok or Colab endpoints, direct local model ports, LLM SDK clients and models loaded
+in-process (vLLM, llama.cpp, `transformers` text generation), unless the line carries `# router-exempt: <reason>`.
+
+### Test set and evaluation
+
+```sh
+python -m pytest tests/test_acceptance.py tests/test_deployment.py   # nothing reaches the cloud without approval
+python eval/make_test_set.py                                         # rebuild the routing test set
+python eval/route_eval.py                                            # live: needs the classifier running
+```
+
+`test_deployment.py` starts the real service on loopback with a classifier that calls every request complex and
+harmless. It replays the routing test set under each policy and checks the cloud is reached only when approved,
+and only with scrubbed text. The live Laya results and what they show are in [HANDOVER.md](HANDOVER.md), section 6.

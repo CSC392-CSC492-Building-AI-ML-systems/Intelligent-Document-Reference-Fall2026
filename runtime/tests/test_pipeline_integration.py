@@ -1,0 +1,63 @@
+"""KAN-55: all model calls in the pipeline go through the router."""
+
+import httpx
+from fastapi.testclient import TestClient
+
+from conftest import FakeClassifier, make_router, signals
+from model_router.app import create_app
+from model_router.check_calls import main as check_main, scan
+from model_router.client import RouterClient
+
+BYPASSES = {
+    "openai_direct.py": "from openai import OpenAI\nclient = OpenAI()\n",
+    "anthropic_url.py": 'URL = "https://api.anthropic.com/v1/messages"\n',
+    "ngrok.py": 'MODEL_URL = "https://abcd-1234.ngrok-free.app/generate"\n',
+    "llamacpp_port.py": 'requests.post("http://localhost:8080/v1/chat/completions", json=body)\n',
+    "hf_local.py": "from transformers import AutoModelForCausalLM\n",
+    "hf_pipe.py": 'gen = pipeline("text-generation", model="microsoft/phi-4")\n',
+    "jev_direct.py": "from typesafe_sdk import TypeSafeClient\nc = TypeSafeClient()\n",
+    "vllm_submodule.py": "from vllm.sampling_params import GuidedDecodingParams\n",
+    "vllm_module.py": "    import vllm\n",
+}
+
+
+def test_checker_flags_every_bypass(tmp_path):
+    for name, code in BYPASSES.items():
+        (tmp_path / name).write_text(code)
+    flagged = {path.name for path, *_ in scan(tmp_path, [])}
+    assert flagged == set(BYPASSES)
+    assert check_main([str(tmp_path)]) == 1
+
+
+def test_checker_accepts_router_calls_and_exemptions(tmp_path):
+    (tmp_path / "tagger.py").write_text(
+        "from model_router.client import RouterClient\n"
+        "llm = RouterClient()\n"
+        'reply = llm.chat(msgs, task="tag_event")\n'
+    )
+    (tmp_path / "model0.py").write_text(
+        "from transformers import AutoModelForCausalLM  # router-exempt: Model 0 boundary classifier, CPU-only\n"
+    )
+    assert scan(tmp_path, []) == [] and check_main([str(tmp_path)]) == 0
+
+
+def test_checker_exclude_skips_router_package(tmp_path):
+    router_dir = tmp_path / "model_router"
+    router_dir.mkdir()
+    (router_dir / "classifier.py").write_text("c = TypeSafeClient()\n")
+    assert scan(tmp_path, [router_dir]) == []
+
+
+def test_router_client_round_trip():
+    """A pipeline stage using RouterClient gets the reply plus the routing decision."""
+    router, local, cloud, _ = make_router(classifier=FakeClassifier(signals(complexity=1.9)))
+    app_client = TestClient(create_app(router))
+
+    def forward(request: httpx.Request) -> httpx.Response:
+        r = app_client.post(request.url.path, content=request.content, headers={"content-type": "application/json"})
+        return httpx.Response(r.status_code, json=r.json(), headers=dict(r.headers))
+
+    llm = RouterClient("http://router.test", transport=httpx.MockTransport(forward))
+    reply = llm.chat([{"role": "user", "content": "Generate a Dockerfile"}], task="generate_artifact", temperature=0)
+    assert (reply.text, reply.target, reply.rule, reply.model) == ("from cloud", "cloud", "complex", "cloud-model")
+    assert cloud.payloads[0]["temperature"] == 0 and "task" not in cloud.payloads[0]

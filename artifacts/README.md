@@ -47,3 +47,10 @@ The "Dockerizer" named above is the previous team's **Model 3**, not Model 2 —
 Model weights are never committed here (root README safety rule 3). KAN-73 assessed the adapter from its public
 metadata without downloading it, and `acceptance/test_model2.py` reads a local copy only when
 `AUTODOCS_MODEL2_ADAPTER` points at one.
+## What's here
+
+| Path | What | Jira | Design |
+|---|---|---|---|
+| `postmortem/` | incident post-mortems from mistake-tagged chains; every claim cited | KAN-77, KAN-78 | [KAN-15](../docs/KAN-15-postmortems.md) |
+| `generate/` | automation scripts + Dockerfiles from canonical procedures; Docker sandbox tests | KAN-47, KAN-75, KAN-76 | [KAN-14](../docs/KAN-14-automation.md) |
+| `trainrec/` | SFT + preference records, task-grouped train/dev/test datasets | KAN-81, KAN-82, KAN-83 | [KAN-16](../docs/KAN-16-training-records.md) |

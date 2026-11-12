@@ -1,0 +1,21 @@
+{
+  "candidate_id": "fixture.better",
+  "kind": "fixture",
+  "split": "dev",
+  "fixture": true,
+  "n_sessions": 2,
+  "n_events": 9,
+  "predictions_sha256": "b000000000000000000000000000000000000000000000000000000000000001",
+  "metrics": {
+    "tags": {
+      "mean_macro_f1": 0.7,
+      "tool_macro_f1": 0.6,
+      "result_macro_f1": 0.8,
+      "mistake_macro_f1": 0.7
+    },
+    "model0": {"boundary_f1": 0.75, "windowdiff": 0.25},
+    "descriptions": {"rubric_overall": 0.9}
+  },
+  "provenance": {"source": "hand-written fixture, not a model run"},
+  "notes": "Clears every fixture margin on every gated metric."
+}

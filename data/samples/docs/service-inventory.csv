@@ -1,0 +1,5 @@
+service,tier,owner,port,config_path,runbook
+web-proxy,web,ops,443,/etc/nginx/sites-available/default,nginx-tls-howto.md
+appdb,data,ops,5432,/etc/postgresql/15/main/pg_hba.conf,postgres-setup.md
+search-service,app,dev,8000,/home/dev/search-service/config.toml,search-service-readme.md
+docs-site,build,dev,3000,/home/dev/docs-site/docusaurus.config.js,docusaurus-build.md

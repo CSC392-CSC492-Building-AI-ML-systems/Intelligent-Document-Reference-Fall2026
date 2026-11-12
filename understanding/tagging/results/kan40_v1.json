@@ -1,0 +1,290 @@
+{
+  "labels": "tagging/data/labels_v1.jsonl",
+  "split": "test",
+  "pass_rule": "tagging/data/pass_rule_v1.json",
+  "model_preds": "model1_preds_test_00d5038.jsonl",
+  "baseline_name": "rule",
+  "n_events": 10,
+  "n_sessions": 2,
+  "model": {
+    "n_events": 10,
+    "fields": {
+      "tool": {
+        "macro_f1": 0.75,
+        "accuracy": 0.9,
+        "gold_counts": {
+          "exit": 2,
+          "gzip": 1,
+          "mv": 2,
+          "passwd": 1,
+          "scp": 1,
+          "ssh": 2,
+          "tar": 1
+        }
+      },
+      "result": {
+        "macro_f1": 0.6966,
+        "accuracy": 0.8,
+        "gold_counts": {
+          "failure": 2,
+          "partial": 2,
+          "success": 6
+        }
+      },
+      "mistake": {
+        "macro_f1": 0.7778,
+        "accuracy": 0.8,
+        "gold_counts": {
+          "none": 5,
+          "permission": 2,
+          "wrong_usage": 3
+        }
+      }
+    },
+    "mean_macro_f1": 0.7415
+  },
+  "baseline": {
+    "n_events": 10,
+    "fields": {
+      "tool": {
+        "macro_f1": 0.303,
+        "accuracy": 0.5,
+        "gold_counts": {
+          "exit": 2,
+          "gzip": 1,
+          "mv": 2,
+          "passwd": 1,
+          "scp": 1,
+          "ssh": 2,
+          "tar": 1
+        }
+      },
+      "result": {
+        "macro_f1": 0.4889,
+        "accuracy": 0.7,
+        "gold_counts": {
+          "failure": 2,
+          "partial": 2,
+          "success": 6
+        }
+      },
+      "mistake": {
+        "macro_f1": 0.3778,
+        "accuracy": 0.6,
+        "gold_counts": {
+          "none": 5,
+          "permission": 2,
+          "wrong_usage": 3
+        }
+      }
+    },
+    "mean_macro_f1": 0.3899
+  },
+  "gap": {
+    "mean_macro_f1": 0.3516,
+    "interval": [
+      0.0,
+      0.434
+    ],
+    "per_field": {
+      "tool": 0.447,
+      "result": 0.2077,
+      "mistake": 0.4
+    }
+  },
+  "margin": 0.1,
+  "rule_status": "proposed",
+  "verdict": "provisional",
+  "per_event": [
+    {
+      "recording_id": "1727009556",
+      "idx": 0,
+      "tool": {
+        "gold": "ssh",
+        "model": "ssh",
+        "baseline": "ssh"
+      },
+      "result": {
+        "gold": "success",
+        "model": "success",
+        "baseline": "success"
+      },
+      "mistake": {
+        "gold": "none",
+        "model": "none",
+        "baseline": "none"
+      }
+    },
+    {
+      "recording_id": "1727009556",
+      "idx": 1,
+      "tool": {
+        "gold": "passwd",
+        "model": "passwd",
+        "baseline": "passwd"
+      },
+      "result": {
+        "gold": "success",
+        "model": "success",
+        "baseline": "success"
+      },
+      "mistake": {
+        "gold": "none",
+        "model": "none",
+        "baseline": "none"
+      }
+    },
+    {
+      "recording_id": "1727009556",
+      "idx": 2,
+      "tool": {
+        "gold": "exit",
+        "model": "exit",
+        "baseline": "exit"
+      },
+      "result": {
+        "gold": "success",
+        "model": "success",
+        "baseline": "success"
+      },
+      "mistake": {
+        "gold": "none",
+        "model": "none",
+        "baseline": "none"
+      }
+    },
+    {
+      "recording_id": "1727009556",
+      "idx": 3,
+      "tool": {
+        "gold": "exit",
+        "model": "exit",
+        "baseline": "exit"
+      },
+      "result": {
+        "gold": "success",
+        "model": "success",
+        "baseline": "success"
+      },
+      "mistake": {
+        "gold": "none",
+        "model": "none",
+        "baseline": "none"
+      }
+    },
+    {
+      "recording_id": "renee_rec2",
+      "idx": 0,
+      "tool": {
+        "gold": "ssh",
+        "model": "ssh",
+        "baseline": "mktemp"
+      },
+      "result": {
+        "gold": "success",
+        "model": "success",
+        "baseline": "success"
+      },
+      "mistake": {
+        "gold": "none",
+        "model": "none",
+        "baseline": "other"
+      }
+    },
+    {
+      "recording_id": "renee_rec2",
+      "idx": 1,
+      "tool": {
+        "gold": "mv",
+        "model": "mv",
+        "baseline": "lscd"
+      },
+      "result": {
+        "gold": "failure",
+        "model": "failure",
+        "baseline": "success"
+      },
+      "mistake": {
+        "gold": "permission",
+        "model": "permission",
+        "baseline": "permission"
+      }
+    },
+    {
+      "recording_id": "renee_rec2",
+      "idx": 2,
+      "tool": {
+        "gold": "mv",
+        "model": "mv",
+        "baseline": "mv"
+      },
+      "result": {
+        "gold": "failure",
+        "model": "partial",
+        "baseline": "failure"
+      },
+      "mistake": {
+        "gold": "permission",
+        "model": "permission",
+        "baseline": "permission"
+      }
+    },
+    {
+      "recording_id": "renee_rec2",
+      "idx": 3,
+      "tool": {
+        "gold": "gzip",
+        "model": "cp",
+        "baseline": "zcat"
+      },
+      "result": {
+        "gold": "partial",
+        "model": "success",
+        "baseline": "success"
+      },
+      "mistake": {
+        "gold": "wrong_usage",
+        "model": "none",
+        "baseline": "missing_dependency"
+      }
+    },
+    {
+      "recording_id": "renee_rec2",
+      "idx": 4,
+      "tool": {
+        "gold": "tar",
+        "model": "tar",
+        "baseline": "zcat"
+      },
+      "result": {
+        "gold": "success",
+        "model": "success",
+        "baseline": "success"
+      },
+      "mistake": {
+        "gold": "wrong_usage",
+        "model": "none",
+        "baseline": "other"
+      }
+    },
+    {
+      "recording_id": "renee_rec2",
+      "idx": 5,
+      "tool": {
+        "gold": "scp",
+        "model": "scp",
+        "baseline": "cat"
+      },
+      "result": {
+        "gold": "partial",
+        "model": "partial",
+        "baseline": "success"
+      },
+      "mistake": {
+        "gold": "wrong_usage",
+        "model": "wrong_usage",
+        "baseline": "other"
+      }
+    }
+  ]
+}

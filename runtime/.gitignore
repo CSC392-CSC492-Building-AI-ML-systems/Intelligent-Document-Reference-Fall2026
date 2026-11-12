@@ -1,0 +1,4 @@
+# Laya's separate venv (requirements-laya.txt); the root .gitignore covers .venv/ only.
+.venv-laya/
+# Routing decision logs (DECISION_LOG_PATH). They hold prompt hashes, not text, but are local runtime data.
+logs/

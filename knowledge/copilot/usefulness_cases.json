@@ -1,0 +1,25 @@
+[
+  {"command": "sudo nginx -t", "exit_code": 1, "cwd": "/etc/nginx", "expect": "edit /etc/nginx/sites-available/default", "why": "the exact failure, fixed before"},
+  {"command": "nginx -t", "exit_code": 1, "cwd": "/tmp", "expect": "edit /etc/nginx/sites-available/default", "why": "no sudo, another folder"},
+  {"command": "sudo systemctl restart nginx", "exit_code": 1, "cwd": "/etc/nginx", "expect": "chown", "why": "the exact failure, fixed before"},
+  {"command": "systemctl restart nginx", "exit_code": 1, "expect": "chown", "why": "no sudo, folder unknown"},
+  {"command": "python3 -m venv .venv", "exit_code": 1, "cwd": "/home/dev/search-service", "expect": "python3.11-venv", "why": "the exact failure, fixed before"},
+  {"command": "python3 -m venv env", "exit_code": 1, "expect": "python3.11-venv", "why": "another folder name for the venv"},
+  {"command": "pip install -r requirements.txt", "exit_code": 1, "cwd": "/home/dev/search-service", "expect": "pip install", "why": "the exact failure, fixed before"},
+  {"command": "psql -U app -d appdb -c \"SELECT 1;\"", "exit_code": 2, "cwd": "/home/ops", "expect": "pg_hba.conf", "why": "the exact failure, fixed before"},
+  {"command": "sudo -u postgres psql -d appdb -c \"GRANT ALL ON SCHEMA public TO app;\"", "exit_code": 2, "cwd": "/home/ops", "expect": "createdb", "why": "the exact failure, fixed before"},
+  {"command": "npm ci", "exit_code": 1, "cwd": "/home/dev/docs-site", "expect": "nvm", "why": "the exact failure, fixed before"},
+  {"command": "pip install torch", "exit_code": 1, "error": "ERROR: No matching distribution found for torch==2.4.1+cpu", "expect": "pip install", "why": "a different command line, recognized by its error"},
+  {"command": "python3 -m venv /srv/app/.venv", "exit_code": 1, "error": "The virtual environment was not created successfully because ensurepip is not available.", "expect": "python3.11-venv", "why": "a different command line, recognized by its error"},
+
+  {"command": "ls /tmp", "exit_code": 2, "why": "never seen"},
+  {"command": "cat /etc/hosts", "exit_code": 1, "why": "never seen"},
+  {"command": "git push", "exit_code": 1, "why": "never seen"},
+  {"command": "make deploy", "exit_code": 2, "why": "never seen"},
+  {"command": "npm run build", "exit_code": 1, "cwd": "/home/dev/docs-site", "why": "failed before, but was never fixed"},
+  {"command": "sudo systemctl restart postgresql", "exit_code": 1, "why": "same words, a different service"},
+  {"command": "python3 -m pytest", "exit_code": 1, "why": "same program, a different job"},
+  {"command": "sudo nginx -t", "exit_code": 0, "cwd": "/etc/nginx", "why": "it worked"},
+  {"command": "sudo nginx -t", "exit_code": 130, "cwd": "/etc/nginx", "why": "Ctrl-C isn't a failure"},
+  {"command": "sudo nginx -t", "exit_code": 1, "cwd": "/etc/nginx", "error": "nginx: [emerg] unknown directive proxy_foo in sites-enabled/app:7", "why": "the same command, a different error"}
+]
