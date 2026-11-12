@@ -22,7 +22,7 @@ from pathlib import Path
 
 from search.embed import MODELS, FastEmbedder
 
-from .extract import docling_available
+from .extract import ExtractCache, docling_available
 from .indexer import DocumentIndex
 
 QUERIES = Path(__file__).with_name("benchmark_queries.json")
@@ -79,7 +79,9 @@ def main(argv=None) -> int:
     if not docling_available():
         print("note: Docling is not installed, so PDFs and images are skipped (pip install -r requirements-docling.txt)")
 
-    doc_index = DocumentIndex(str(db), FastEmbedder(args.model))
+    # Kept apart from the index, so --fresh rebuilds it without running OCR on everything again.
+    cache = ExtractCache(str(corpus / "docling-cache.sqlite"))
+    doc_index = DocumentIndex(str(db), FastEmbedder(args.model), extract_cache=cache)
     print(f"model: {doc_index.index.embedder.name}")
     started = time.monotonic()
     outcomes = doc_index.scan(corpus / "datasets")

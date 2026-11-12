@@ -26,7 +26,7 @@ from search.index import STOPWORDS, Index, words
 from search.records import Hit, Record
 
 from .chunk import chunk
-from .extract import DOCLING_SUFFIXES, docling_available, extract
+from .extract import DOCLING_SUFFIXES, ExtractCache, docling_available, extract
 from .zones import Zones, is_inside
 
 log = logging.getLogger(__name__)
@@ -37,6 +37,14 @@ MAX_VERSION_CHARS = 1_000_000  # larger CSV and JSON files are indexed but keep 
 KEEP_CHANGES = 10  # per file
 MAX_DIFF_LINES = 200
 MAX_PREVIOUS_CHARS = 4000  # what a tool returns; the whole previous version stays in the index file
+MARKDOWN_TYPES = {"md", "markdown", "mdx"}
+# What people call a file type when that isn't its extension.
+TYPE_WORDS = {
+    "yml": "yaml", "md": "markdown", "htm": "html", "py": "python", "js": "javascript", "ts": "typescript",
+    "sh": "shell script", "tsv": "tab-separated", "txt": "text", "doc": "word", "docx": "word", "xls": "excel",
+    "xlsx": "excel spreadsheet", "pptx": "powerpoint slides", "jpg": "image photo", "jpeg": "image photo",
+    "png": "image", "tif": "image scan", "tiff": "image scan", "bmp": "image",
+}
 
 FILES_SCHEMA = """
 CREATE TABLE IF NOT EXISTS files (
@@ -58,6 +66,15 @@ class Change(BaseModel):
     file_type: str
     previous: Optional[str] = None  # CSV and JSON: the version before this change, cut to MAX_PREVIOUS_CHARS
     diff: Optional[str] = None  # CSV and JSON: what this change did
+
+
+def label_for(path: Path, file_type: str, chunk_index: int, heading: Optional[str]) -> str:
+    """Words to find a chunk by that may not be in its text: its section, and on the first chunk the file's name,
+    folder and type. Only the first, so a long file doesn't fill the results when its name matches."""
+    parts = [heading] if heading else []
+    if chunk_index == 0:
+        parts += [path.parent.name, path.name, TYPE_WORDS.get(file_type, "")]
+    return " ".join(part for part in parts if part)
 
 
 def doc_key(path: str) -> str:
@@ -93,10 +110,12 @@ def diff_of(old: str, new: str, path: str, file_type: str) -> str:
 
 
 class DocumentIndex:
-    def __init__(self, db_path: str, embedder: Optional[Embedder], zones: Optional[Zones] = None):
+    def __init__(self, db_path: str, embedder: Optional[Embedder], zones: Optional[Zones] = None,
+                 extract_cache: Optional[ExtractCache] = None):
         self.index = Index(db_path, embedder)
         self.index.db.executescript(FILES_SCHEMA)
         self.zones = zones or Zones()
+        self.extract_cache = extract_cache
 
     def apply_zones(self, zones: Zones) -> int:
         """Switch to these zones. Whatever they no longer cover leaves the index, with its versions and history.
@@ -137,7 +156,7 @@ class DocumentIndex:
             self._save_state(key, stat, sha, None)
             return "unchanged"
 
-        text = extract(path)
+        text = self._extract(path, sha)
         file_type = file_type_of(path)
         if text is None or not text.strip():
             self.remove_file(path)
@@ -146,15 +165,27 @@ class DocumentIndex:
                 self._save_state(key, stat, sha, 0)
             return "unsupported"
         doc_id = "doc_" + hashlib.sha1(doc_key(key).encode()).hexdigest()[:12]
+        markdown = file_type in MARKDOWN_TYPES or path.suffix.lower() in DOCLING_SUFFIXES  # Docling writes Markdown
         records = [Record(id=f"{doc_id}_{c.index}", source="document", text=c.text,
+                          label=label_for(path, file_type, c.index, c.heading),
                           metadata={"path": key, "heading": c.heading, "chunk": c.index, "file_type": file_type,
                                     "mtime": stat.st_mtime, "sha256": sha})
-                   for c in chunk(text)]
+                   for c in chunk(text, markdown=markdown)]
         self.index.remove(self.index.ids_for_path(key))
         self.index.add(records)
         self._save_state(key, stat, sha, len(records))
         self._record_change(key, "added" if not row or not row[3] else "changed", stat.st_mtime, file_type, text)
         return "indexed"
+
+    def _extract(self, path: Path, sha: str) -> Optional[str]:
+        if self.extract_cache is None or path.suffix.lower() not in DOCLING_SUFFIXES:
+            return extract(path)
+        text = self.extract_cache.get(sha)
+        if text is None:
+            text = extract(path)
+            if text is not None:
+                self.extract_cache.put(sha, text)
+        return text
 
     def _save_state(self, key: str, stat: os.stat_result, sha: str, chunks: Optional[int]) -> None:
         with self.index.db:

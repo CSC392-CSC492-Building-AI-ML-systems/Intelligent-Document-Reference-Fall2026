@@ -17,6 +17,7 @@ from .records import Hit, Record
 
 FILTERS = {"session_id", "tags", "path_prefix", "file_type"}
 RRF_K = 60
+LABEL_WEIGHT = 4.0  # a word in a record's label counts this many times a word in its text
 
 # Words that match almost everything. Keyword search leaves them out; the vector half still sees the whole query.
 STOPWORDS = frozenset("""
@@ -28,9 +29,9 @@ STOPWORDS = frozenset("""
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS records (
     rowid INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, source TEXT NOT NULL,
-    text TEXT NOT NULL, metadata TEXT NOT NULL
+    text TEXT NOT NULL, metadata TEXT NOT NULL, label TEXT NOT NULL DEFAULT ''
 );
-CREATE VIRTUAL TABLE IF NOT EXISTS records_fts USING fts5(text, content='records', content_rowid='rowid');
+CREATE VIRTUAL TABLE IF NOT EXISTS records_fts USING fts5(text, label, content='records', content_rowid='rowid');
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
@@ -51,6 +52,9 @@ class Index:
     def __init__(self, path: str = ":memory:", embedder: Optional[Embedder] = None):
         self.db = sqlite3.connect(path, check_same_thread=False)  # callers serialize access (see idr.server)
         self.db.execute("PRAGMA journal_mode=WAL")
+        columns = [row[1] for row in self.db.execute("PRAGMA table_info(records)")]
+        if columns and "label" not in columns:
+            raise ValueError(f"{path} was built by an older version; delete it to rebuild")
         self.db.executescript(SCHEMA)
         self.embedder = embedder
         if embedder:
@@ -76,15 +80,17 @@ class Index:
         an index doesn't embed them again. Returns how many were stored."""
         changed = [r for r in records if not self._is_stored(r)]
         keep = [r for r in changed if not r.is_secret]
-        vectors = self.embedder.embed_documents([r.text for r in keep]) if self.embedder and keep else []
+        texts = [f"{r.label}\n{r.text}" if r.label else r.text for r in keep]
+        vectors = self.embedder.embed_documents(texts) if self.embedder and keep else []
         with self.db:
             for record in changed:
                 self._remove(record.id)
             for n, record in enumerate(keep):
                 cur = self.db.execute(
-                    "INSERT INTO records (id, source, text, metadata) VALUES (?, ?, ?, ?)",
-                    (record.id, record.source, record.text, json.dumps(record.metadata)))
-                self.db.execute("INSERT INTO records_fts (rowid, text) VALUES (?, ?)", (cur.lastrowid, record.text))
+                    "INSERT INTO records (id, source, text, metadata, label) VALUES (?, ?, ?, ?, ?)",
+                    (record.id, record.source, record.text, json.dumps(record.metadata), record.label))
+                self.db.execute("INSERT INTO records_fts (rowid, text, label) VALUES (?, ?, ?)",
+                                (cur.lastrowid, record.text, record.label))
                 if vectors:
                     self.db.execute("INSERT INTO records_vec (rowid, embedding) VALUES (?, ?)",
                                     (cur.lastrowid, json.dumps(vectors[n])))
@@ -96,8 +102,8 @@ class Index:
                 self._remove(record_id)
 
     def _is_stored(self, record: Record) -> bool:
-        row = self.db.execute("SELECT text, metadata FROM records WHERE id = ?", (record.id,)).fetchone()
-        return row == (record.text, json.dumps(record.metadata))
+        row = self.db.execute("SELECT text, metadata, label FROM records WHERE id = ?", (record.id,)).fetchone()
+        return row == (record.text, json.dumps(record.metadata), record.label)
 
     def ids_for_sources(self, sources: Iterable[str]) -> list[str]:
         sources = list(sources)
@@ -109,9 +115,9 @@ class Index:
             "SELECT id FROM records WHERE json_extract(metadata, '$.path') = ?", (path,))]
 
     def _remove(self, record_id: str) -> None:
-        row = self.db.execute("SELECT rowid, text FROM records WHERE id = ?", (record_id,)).fetchone()
+        row = self.db.execute("SELECT rowid, text, label FROM records WHERE id = ?", (record_id,)).fetchone()
         if row:
-            self.db.execute("INSERT INTO records_fts (records_fts, rowid, text) VALUES ('delete', ?, ?)", row)
+            self.db.execute("INSERT INTO records_fts (records_fts, rowid, text, label) VALUES ('delete', ?, ?, ?)", row)
             if self.embedder:
                 self.db.execute("DELETE FROM records_vec WHERE rowid = ?", (row[0],))
             self.db.execute("DELETE FROM records WHERE rowid = ?", (row[0],))
@@ -163,11 +169,12 @@ class Index:
         fts_query = match_query(query)
         if not fts_query:
             return []
-        sql = ("SELECT r.id, r.source, r.text, r.metadata, bm25(records_fts),"
+        rank = f"bm25(records_fts, 1.0, {LABEL_WEIGHT})"
+        sql = (f"SELECT r.id, r.source, r.text, r.metadata, {rank},"
                " snippet(records_fts, 0, '', '', ' ... ', 24)"
                " FROM records_fts JOIN records r ON r.rowid = records_fts.rowid"
                " WHERE records_fts MATCH ?" + "".join(f" AND {c}" for c in where) +
-               " ORDER BY bm25(records_fts) LIMIT ?")
+               f" ORDER BY {rank} LIMIT ?")
         rows = self.db.execute(sql, [fts_query, *params, n])
         return [(self._hit(rid, src, text, meta, -rank, snip), -rank) for rid, src, text, meta, rank, snip in rows]
 
