@@ -1,0 +1,5 @@
+{"type": "session", "schema": "events-v1", "id": "test-untagged", "origin": "live", "started": null, "shell": "zsh", "term": null, "provenance": {"source": "tests", "consent": "synthetic", "license": "CC0-1.0"}, "redaction": {"version": "synthetic", "replaced": {}}}
+{"type": "command", "id": "c1", "t": 1.0, "t_end": 2.0, "duration": 1.0, "command": "cargo build", "cwd": "/srv/tool", "exit_code": 101, "output": "error: linker cc not found", "output_truncated": false}
+this line is broken on purpose
+{"type": "command", "id": "c2", "t": 3.0, "t_end": 9.0, "duration": 6.0, "command": "sudo apt-get install -y gcc", "cwd": "/srv/tool", "exit_code": 0, "output": "Setting up gcc", "output_truncated": false}
+{"type": "command", "id": "c3", "t": 10.0, "t_end": 12.0, "duration": 2.0, "command": "cargo build", "cwd": "/srv/tool", "exit_code": 0, "output": "Finished dev", "output_truncated": false}

@@ -2,6 +2,7 @@
 
 Tests for tools that don't exist yet are marked with the story that builds
 them and are expected to fail until then; remove the mark when the story lands.
+Real sessions are in test_adapter.py.
 The interface they pin down:
 
     tools = SessionTools(load_sessions())
@@ -21,7 +22,6 @@ import pytest
 from sessions.mock import load_answer_key, load_sessions
 
 KEY = load_answer_key()
-KAN_91 = pytest.mark.xfail(reason="get_file_history lands in KAN-91", strict=True)
 KAN_92 = pytest.mark.xfail(reason="generate_runbook lands in KAN-92", strict=True)
 
 
@@ -66,7 +66,6 @@ def test_search_never_returns_the_secret_event():
     assert all(secret["text"] not in h.excerpt for h in hits)
 
 
-@KAN_91
 @pytest.mark.parametrize("case", KEY["get_file_history"], ids=lambda c: c["path"])
 def test_get_file_history_is_newest_first(case):
     assert [h.record_id for h in tools().get_file_history(case["path"])] == case["ids"]

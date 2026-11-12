@@ -1,0 +1,249 @@
+"""The adapter from the shared event format to the session tools (KAN-91).
+
+tests/data/sessions/ holds synthetic sessions in that format. test_files_follow_the_shared_contract
+checks them against contracts/events.py once that module is on main.
+"""
+import asyncio
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+from search.records import Record
+from sessions.adapter import adapt, corrected_annotations, goal_path, load_event_sessions, load_events, read_session
+from sessions.mock import load_sessions
+from sessions.server import build_server
+from sessions.tools import SessionTools, only_looks, same_file
+
+DATA = Path(__file__).parent / "data" / "sessions"
+USABLE = ["deploy", "imported", "untagged"]
+
+
+@pytest.fixture(scope="module")
+def events():
+    return load_event_sessions(DATA)
+
+
+@pytest.fixture(scope="module")
+def tools(events):
+    return SessionTools(events)
+
+
+def by_id(events, event_id):
+    return next(e for e in events if e.id == event_id)
+
+
+def test_files_follow_the_shared_contract():
+    sys.path.insert(0, str(Path(__file__).parents[2]))
+    contract = pytest.importorskip("contracts.events", reason="contracts/events.py is not on this branch yet")
+    for name in ["deploy", "imported"]:
+        header, body = contract.loads_session((DATA / f"{name}.events.jsonl").read_text(encoding="utf-8"))
+        assert contract.validate_session(header, body) == []
+
+
+def test_only_scrubbed_sessions_of_this_schema_are_loaded(events):
+    assert {e.session_id for e in events} == {f"test-{name}" for name in USABLE}
+    assert read_session(DATA / "not-scrubbed.events.jsonl") is None
+    assert read_session(DATA / "other-schema.events.jsonl") is None
+
+
+def test_an_unscrubbed_session_can_never_reach_the_index(tools):
+    assert tools.search_events("must-never-be-indexed", k=50) == [] or all(
+        "must-never-be-indexed" not in h.excerpt for h in tools.search_events("must-never-be-indexed", k=50))
+
+
+def test_a_broken_line_loses_that_line_only(events):
+    assert [e.id for e in events if e.session_id == "test-untagged"] == [
+        "test-untagged#c1", "test-untagged#c2", "test-untagged#c3"]
+
+
+def test_commands_and_edits_become_events_with_evidence_ids(events):
+    command = by_id(events, "test-deploy#c6")
+    assert command.kind == "command" and command.command == "sudo nginx -t" and command.exit_code == 1
+    assert command.cwd == "/etc/nginx" and "invalid parameter" in command.output_tail
+    edit = by_id(events, "test-deploy#f4")
+    assert edit.kind == "file_edit" and edit.path == "/etc/nginx/sites-available/default" and "+listen 8080" in edit.diff
+    assert not [e for e in events if e.id.endswith(("#r17", "#a2", "#w8", "#x18"))]  # the rest aren't events to search
+
+
+def test_time_is_the_session_start_plus_the_event_offset(events):
+    assert by_id(events, "test-deploy#c6").ts.isoformat() == "2026-10-20T15:00:34+00:00"
+    assert by_id(events, "test-untagged#c3").ts.isoformat() == "1970-01-01T00:00:10+00:00"  # no known start
+
+
+def test_annotations_become_tags_and_notes(events):
+    failed = by_id(events, "test-deploy#c6")
+    assert failed.tags == ["mistake", "successFailure"]
+    assert failed.notes["mistakeReason"] == "Config test fails: missing semicolon on the listen line."
+    assert failed.is_mistake and not failed.is_success
+    worked = by_id(events, "test-deploy#c12")
+    assert worked.tags == ["successResult"] and worked.is_success and not worked.is_mistake
+    assert by_id(events, "test-deploy#f4").tags == ["mistake", "successUnknown"]
+
+
+def test_a_correction_overrides_the_annotation(events):
+    assert by_id(events, "test-deploy#f4").notes["summary"] == "Changed the port to 8080 but deleted the semicolon."
+    assert by_id(events, "test-deploy#c12").notes["goal"] == "Check the config again"
+
+
+def test_corrections_to_unknown_annotations_are_ignored():
+    body = [{"type": "annotation", "id": "a", "target": "c", "goal": "g"},
+            {"type": "correction", "id": "x", "target": "missing", "field": "goal", "new": "n"}]
+    assert corrected_annotations(body)["a"]["goal"] == "g"
+
+
+def test_goal_path_follows_parents_and_a_root_shares_its_childrens_path():
+    annotations = {"r": {"id": "r", "goal": "Deploy"}, "p": {"id": "p", "goal": "Configure", "parent": "r"},
+                   "c": {"id": "c", "goal": "Edit", "parent": "p"}}
+    assert goal_path(annotations["r"], annotations) == ["Deploy"]
+    assert goal_path(annotations["p"], annotations) == ["Deploy"]
+    assert goal_path(annotations["c"], annotations) == ["Deploy", "Configure"]
+    assert goal_path({}, annotations) == []
+
+
+def test_goal_path_survives_a_cycle():
+    annotations = {"a": {"id": "a", "goal": "A", "parent": "b"}, "b": {"id": "b", "goal": "B", "parent": "a"}}
+    assert goal_path(annotations["a"], annotations) == ["A", "B"]
+
+
+def test_an_edit_with_no_annotation_uses_its_commands():
+    header = {"id": "s", "started": None}
+    body = [{"type": "command", "id": "c", "t": 1.0, "command": "vim x", "exit_code": 0},
+            {"type": "file_edit", "id": "f", "t": 1.0, "path": "/x", "diff": "d", "command_id": "c"},
+            {"type": "annotation", "id": "a", "target": "c", "goal": "Edit x", "result": "success", "summary": "s"}]
+    edit = next(e for e in adapt(header, body) if e.kind == "file_edit")
+    assert edit.goal_path == ["Edit x"] and edit.tags == ["successResult"]
+
+
+# -- the tools on real sessions ----------------------------------------------
+
+
+def test_search_finds_real_events_by_output_and_annotation(tools):
+    assert "test-deploy#c6" in [h.record_id for h in tools.search_events("invalid parameter root", k=3)]
+    assert "test-deploy#c6" in [h.record_id for h in tools.search_events("deleted the semicolon while changing", k=3)]  # explanation
+    assert "test-deploy#f10" in [h.record_id for h in tools.search_events("added the missing semicolon", k=3)]  # summary
+
+
+def test_tags_filter_real_events(tools):
+    hits = tools.search_events("nginx", tags=["mistake"], k=10)
+    assert hits and all("mistake" in h.metadata["tags"] for h in hits)
+
+
+def test_how_did_i_fix_on_a_tagged_session(tools):
+    fix = tools.how_did_i_fix('nginx: [emerg] invalid parameter "root"', command="sudo nginx -t")
+    assert fix.mistake.record_id == "test-deploy#c6"
+    assert fix.success.record_id == "test-deploy#c12"
+    assert [h.record_id for h in fix.steps] == ["test-deploy#f10"]
+
+
+def test_how_did_i_fix_on_an_imported_session_with_no_exit_codes(tools):
+    fix = tools.how_did_i_fix("make: *** No rule to make target 'deploy'.  Stop.", command="make deploy")
+    assert fix.mistake.record_id == "test-imported#c1"
+    assert fix.success.record_id == "test-imported#c3"
+    assert [h.record_id for h in fix.steps] == ["test-imported#c2"]
+
+
+def test_how_did_i_fix_on_an_untagged_session_uses_exit_codes(tools):
+    fix = tools.how_did_i_fix("error: linker cc not found", command="cargo build")
+    assert fix.mistake.record_id == "test-untagged#c1"
+    assert fix.success.record_id == "test-untagged#c3"
+    assert [h.record_id for h in fix.steps] == ["test-untagged#c2"]
+
+
+@pytest.mark.parametrize("command, looks", [
+    ("git status --short", True), ("sudo systemctl status nginx", True), ("ls -la", True), ("sudo cat /etc/hosts", True),
+    ("kubectl get pods", True), ("git add app.py", False), ("sudo systemctl restart nginx", False), ("vim app.py", False),
+    ("kubectl apply -f x.yaml", False), ("git", False), ("", False),
+])
+def test_only_looks(command, looks):
+    assert only_looks(command) is looks
+
+
+def test_a_command_that_only_looks_is_not_the_fix():
+    header = {"id": "s", "started": None}
+    body = [{"type": "command", "id": "c1", "t": 1.0, "command": "git pull", "exit_code": 1, "output": "merge conflict"},
+            {"type": "annotation", "id": "a1", "target": "c1", "goal": "Update", "result": "failure", "mistake": True},
+            {"type": "command", "id": "c2", "t": 2.0, "command": "git status", "exit_code": 0, "output": "both modified"},
+            {"type": "annotation", "id": "a2", "target": "c2", "goal": "Look", "result": "success", "parent": "a1"},
+            {"type": "command", "id": "c3", "t": 3.0, "command": "git add app.py", "exit_code": 0, "output": ""},
+            {"type": "annotation", "id": "a3", "target": "c3", "goal": "Resolve", "result": "success", "parent": "a1"}]
+    fix = SessionTools(adapt(header, body)).how_did_i_fix("merge conflict", command="git pull")
+    assert fix.success.record_id == "s#c3" and [h.record_id for h in fix.steps] == ["s#c2"]
+
+
+def test_a_command_with_an_unknown_exit_code_is_not_a_mistake_by_itself():
+    header = {"id": "s", "started": None}
+    [event] = adapt(header, [{"type": "command", "id": "c", "t": 1.0, "command": "ls", "exit_code": None}])
+    assert not event.is_mistake and not event.is_success
+
+
+def test_secret_tagged_real_events_are_never_returned(tools):
+    hits = tools.search_events("ALTER USER app IDENTIFIED BY planted-secret-value", k=50)
+    assert "test-deploy#c14" not in [h.record_id for h in hits]
+    assert all("planted-secret-value" not in h.excerpt for h in hits)
+
+
+def test_file_history_returns_real_diffs_newest_first(tools):
+    hits = tools.get_file_history("/etc/nginx/sites-available/default")
+    assert [h.record_id for h in hits] == ["test-deploy#f10", "test-deploy#f4"]
+    assert "+listen 8080;" in hits[0].excerpt and "\n" in hits[0].excerpt
+    assert hits[0].citation == "session test-deploy @ 15:00:38Z"
+
+
+def test_file_history_accepts_a_bare_name_but_an_absolute_path_must_match(tools):
+    assert len(tools.get_file_history("default")) == 2
+    assert len(tools.get_file_history("sites-available/default")) == 2
+    assert tools.get_file_history("/default") == []
+    assert tools.get_file_history("efault") == []
+
+
+def test_a_binary_edit_is_listed_without_a_diff(tools):
+    [hit] = tools.get_file_history("/etc/app/logo.png")
+    assert hit.excerpt.startswith("edit /etc/app/logo.png")
+
+
+@pytest.mark.parametrize("recorded, wanted, same", [
+    ("/home/<USER_1>/a.conf", "/home/<USER_2>/a.conf", True),  # placeholders are numbered per recording
+    ("~/a.conf", "/home/<USER_1>/a.conf", True),
+    ("/etc//nginx/", "/etc/nginx", True),
+    ("/etc/nginx.conf", "/etc/nginx", False),
+])
+def test_same_file(recorded, wanted, same):
+    assert same_file(recorded, wanted) is same
+
+
+def test_load_events_uses_the_folder_or_else_the_mock_sessions():
+    assert {e.session_id for e in load_events(DATA)} == {f"test-{name}" for name in USABLE}
+    assert len(load_events()) == len(load_sessions())
+
+
+def test_load_finds_sessions_in_subfolders(tmp_path):
+    (tmp_path / "runs" / "s1").mkdir(parents=True)
+    shutil.copy(DATA / "imported.events.jsonl", tmp_path / "runs" / "s1")
+    assert {e.session_id for e in load_event_sessions(tmp_path)} == {"test-imported"}
+
+
+def test_labels_make_annotations_searchable_without_changing_the_text(events):
+    record: Record = by_id(events, "test-deploy#c6").to_record()
+    assert "missing semicolon" in record.label and "missing semicolon" not in record.text
+
+
+def test_tools_answer_over_mcp_on_real_sessions(tools):
+    from mcp import Client
+
+    async def call():
+        async with Client(build_server(tools)) as client:
+            names = {t.name: t for t in (await client.list_tools()).tools}
+            history = await client.call_tool("get_file_history", {"path": "default"})
+            binary = await client.call_tool("get_file_history", {"path": "logo.png"})
+            fix = await client.call_tool("how_did_i_fix", {"error": "invalid parameter root", "command": "sudo nginx -t"})
+            return names, history, binary, fix
+
+    names, history, binary, fix = asyncio.run(call())
+    assert names["get_file_history"].annotations.read_only_hint
+    first = history.structured_content["result"][0]
+    assert first["record_id"] == "test-deploy#f10" and "+listen 8080;" in first["diff"]
+    assert first["why"] == "Added the missing semicolon." and first["timestamp"].startswith("2026-10-20T15:00:38")
+    assert binary.structured_content["result"][0]["diff"] is None
+    assert fix.structured_content["result"]["success"]["record_id"] == "test-deploy#c12"

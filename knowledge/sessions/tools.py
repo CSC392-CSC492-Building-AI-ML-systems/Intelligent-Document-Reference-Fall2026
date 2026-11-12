@@ -1,28 +1,42 @@
-"""AutoDocs tools over terminal sessions (KAN-90): search_events and how_did_i_fix.
+"""AutoDocs tools over terminal sessions (KAN-90, KAN-91): search_events, how_did_i_fix and get_file_history.
 
     python -m sessions.tools search "nginx certificate"              # from knowledge/
     python -m sessions.tools search "error" --tag mistake
     python -m sessions.tools fix "Peer authentication failed for user"
     python -m sessions.tools fix "Job for nginx.service failed" --command "sudo systemctl restart nginx"
+    python -m sessions.tools history /etc/nginx/sites-available/default
+    python -m sessions.tools --sessions runs/ search "nginx"         # real sessions instead of the mock ones
 
-They run on the mock sessions in data/samples/mock_events/ until real tagged
-events arrive (KAN-91).
+They run on real sessions from a folder of *.events.jsonl files (sessions.adapter),
+or on the mock sessions in data/samples/mock_events/ if none is given.
 """
 import argparse
 import re
 import sys
+from pathlib import Path
 from typing import Optional
 
 from pydantic import BaseModel
 
 from search.index import Index, words
 from search.records import SECRET_TAGS, Hit
-from sessions.mock import Event, load_sessions
+from sessions.adapter import load_events
+from sessions.events import Event
 
 # Share of the error's words a past mistake must contain to count as the same failure.
 MIN_COVERAGE = 0.6
 SESSION_SOURCES = ("terminal_event", "file_edit")
 SUDO_OPTIONS_WITH_VALUE = {"-C", "-D", "-g", "-h", "-p", "-R", "-r", "-T", "-t", "-U", "-u"}
+MAX_DIFF_CHARS = 4000
+# Commands that only look at things. They can succeed while the problem is still there, so they can't be the fix.
+LOOKS_ONLY = {
+    "cat", "df", "diff", "du", "echo", "env", "file", "find", "grep", "head", "history", "htop", "id", "journalctl",
+    "less", "ll", "ls", "man", "more", "ps", "pwd", "rg", "stat", "tail", "top", "tree", "type", "which", "whoami",
+}
+LOOKS_ONLY_SUBCOMMANDS = {
+    "docker": {"images", "logs", "ps"}, "git": {"branch", "diff", "log", "show", "status"},
+    "kubectl": {"describe", "get", "logs"}, "systemctl": {"is-active", "is-enabled", "status"},
+}
 
 
 class Fix(BaseModel):
@@ -43,8 +57,31 @@ def program(command: Optional[str]) -> str:
     return parts[0] if parts else ""
 
 
+def only_looks(command: Optional[str]) -> bool:
+    name = program(command)
+    if name in LOOKS_ONLY:
+        return True
+    parts = (command or "").split()
+    after = parts[parts.index(name) + 1:] if name in parts else []
+    return bool(after) and after[0] in LOOKS_ONLY_SUBCOMMANDS.get(name, ())
+
+
 def as_hit(event: Event) -> Hit:
     return Hit.from_record(event.to_record())
+
+
+def normalize_path(path: str) -> str:
+    """Comparable form of a recorded path. Scrubbing numbers its placeholders per recording, so <USER_1> and <USER_2>
+    can be the same person, and ~ is a home folder under whichever name."""
+    path = re.sub(r"<([A-Z_]+)_\d+>", r"<\1>", path.replace("\\", "/"))
+    path = re.sub(r"^~(?=/|$)", "/home/<USER>", path)
+    return re.sub(r"/+", "/", path).rstrip("/")
+
+
+def same_file(recorded: str, wanted: str) -> bool:
+    """An absolute path must match exactly. A relative path or a bare name can match the end of a recorded path."""
+    recorded, wanted = normalize_path(recorded), normalize_path(wanted)
+    return recorded == wanted or (not wanted.startswith("/") and recorded.endswith("/" + wanted))
 
 
 class SessionTools:
@@ -66,9 +103,16 @@ class SessionTools:
             filters["tags"] = tags
         return self.index.search(query, sources=list(SESSION_SOURCES), filters=filters, k=k)
 
+    def get_file_history(self, path: str) -> list[Hit]:
+        """Recorded edits to a file, newest first, with the diff as the excerpt. Secret-tagged edits are left out."""
+        edits = [e for e in self.events if e.kind == "file_edit" and same_file(e.path, path)
+                 and SECRET_TAGS.isdisjoint(e.tags)]
+        return [Hit.from_record(e.to_record(), excerpt=(e.diff or "")[:MAX_DIFF_CHARS])
+                for e in sorted(edits, key=lambda e: e.ts, reverse=True)]
+
     def how_did_i_fix(self, error: str, command: Optional[str] = None) -> Optional[Fix]:
-        """Find a past mistake with this error, then what fixed it: the next successResult in
-        the same subgoal and the steps in between. None if it was never fixed."""
+        """Find a past mistake with this error, then what fixed it: the next success in the same
+        subgoal and the steps in between. None if it was never fixed."""
         wanted = set(words(error))
         if not wanted:
             return None
@@ -85,12 +129,19 @@ class SessionTools:
         return None
 
     def fix_for(self, mistake: Event) -> Optional[Fix]:
-        """What fixed this mistake, or None if nothing later in its subgoal did."""
-        later = [e for e in self.events if e.session_id == mistake.session_id
-                 and e.goal_path == mistake.goal_path and e.ts > mistake.ts]
-        success = next((e for e in later if "successResult" in e.tags), None)
-        if success is None:  # untagged sessions: the next run of the same program that exited 0
-            success = next((e for e in later if e.kind == "command" and e.exit_code == 0
+        """What fixed this mistake, or None if nothing later in its subgoal did. The same command working is the
+        best evidence. Otherwise the next tagged success that does more than look at things, and in untagged sessions
+        the same program exiting 0."""
+        depth = len(mistake.goal_path)
+        later = [e for e in self.events if e.session_id == mistake.session_id and e.ts > mistake.ts
+                 and e.goal_path[:depth] == mistake.goal_path]
+        again = " ".join((mistake.command or "").split())
+        success = next((e for e in later if e.kind == "command" and e.is_success
+                        and " ".join(e.command.split()) == again), None)
+        if success is None:
+            success = next((e for e in later if "successResult" in e.tags and not only_looks(e.command)), None)
+        if success is None:
+            success = next((e for e in later if e.kind == "command" and e.exit_code == 0 and not only_looks(e.command)
                             and program(e.command) == program(mistake.command)), None)
         if success is None or not SECRET_TAGS.isdisjoint(success.tags):
             return None
@@ -104,6 +155,7 @@ def describe(event: Event) -> str:
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m sessions.tools", description=__doc__.split("\n")[0])
+    parser.add_argument("--sessions", type=Path, help="folder of *.events.jsonl files (default: the mock sessions)")
     sub = parser.add_subparsers(dest="tool", required=True)
     search = sub.add_parser("search", help="search_events: find past commands, output and edits")
     search.add_argument("query")
@@ -113,10 +165,19 @@ def main(argv: Optional[list[str]] = None) -> int:
     fix = sub.add_parser("fix", help="how_did_i_fix: how was this error fixed before?")
     fix.add_argument("error")
     fix.add_argument("--command")
+    history = sub.add_parser("history", help="get_file_history: recorded edits to a file, newest first")
+    history.add_argument("path")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(errors="replace")
 
-    tools = SessionTools(load_sessions())
+    tools = SessionTools(load_events(args.sessions))
+    if args.tool == "history":
+        hits = tools.get_file_history(args.path)
+        for hit in hits:
+            print(f"{hit.citation}\n{hit.excerpt}\n")
+        if not hits:
+            print("No recorded edits to that file.")
+        return 0
     if args.tool == "search":
         hits = tools.search_events(args.query, k=args.k, session_id=args.session, tags=args.tags)
         for n, hit in enumerate(hits, 1):

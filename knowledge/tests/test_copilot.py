@@ -187,7 +187,7 @@ SHELLS = [
 def run_shell(shell, hook, lines, url, tty, timeout=30):
     """Feed lines to an interactive shell with the hook loaded. `fails` always exits 1."""
     script = "\n".join(["fails() { return 1; }", f"source '{hook.as_posix()}'", *lines, "exit 0", ""])
-    env = {**os.environ, "AUTODOCS_HINTS_URL": url, "AUTODOCS_HINTS_TTY": Path(tty).as_posix(), "HISTFILE": os.devnull}
+    env = {**os.environ, "AUTODOCS_HINTS_URL": url, "AUTODOCS_HINTS_TTY": Path(tty).as_posix(), "HISTFILE": "/dev/null"}
     env.pop("HISTCONTROL", None)
     started = time.monotonic()
     # Its own session: from a terminal, an interactive zsh takes it over and is stopped for being in the background.
@@ -292,7 +292,7 @@ def test_the_hint_reaches_a_real_terminal(shell, hook, fake_api):
     import signal
 
     api = fake_api()
-    env = {**os.environ, "AUTODOCS_HINTS_URL": api.url, "HISTFILE": os.devnull, "TERM": "xterm"}
+    env = {**os.environ, "AUTODOCS_HINTS_URL": api.url, "HISTFILE": "/dev/null", "TERM": "xterm"}
     pid, fd = pty.fork()
     if pid == 0:
         os.execvpe(shell[0], shell, env)

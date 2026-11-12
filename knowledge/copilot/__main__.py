@@ -2,13 +2,15 @@
 
     python -m copilot serve [--port 8766]                      # the local API the shell hook calls
     python -m copilot check "sudo nginx -t" --exit 1           # what hint would this failure get?
+    python -m copilot --sessions runs/ serve                   # real sessions instead of the mock ones
 """
 import argparse
 import logging
 import sys
+from pathlib import Path
 from typing import Optional
 
-from sessions.mock import load_sessions
+from sessions.adapter import load_events
 from sessions.tools import SessionTools
 
 from .api import DEFAULT_PORT, HintServer
@@ -19,6 +21,7 @@ log = logging.getLogger("copilot")
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m copilot", description=__doc__.split("\n")[0])
+    parser.add_argument("--sessions", type=Path, help="folder of *.events.jsonl files (default: the mock sessions)")
     sub = parser.add_subparsers(dest="action", required=True)
     serve = sub.add_parser("serve", help="run the local API the shell hook calls")
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -31,7 +34,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(asctime)s %(name)s %(message)s")
     sys.stdout.reconfigure(errors="replace")
 
-    hinter = Hinter(SessionTools(load_sessions()))
+    hinter = Hinter(SessionTools(load_events(args.sessions)))
     if args.action == "check":
         hint = hinter.hint(args.command, args.exit_code, cwd=args.cwd, columns=args.columns)
         print(hint.text if hint else "No hint.")
