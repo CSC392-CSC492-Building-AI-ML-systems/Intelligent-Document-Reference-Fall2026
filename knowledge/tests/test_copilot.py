@@ -287,7 +287,9 @@ def test_quiet_waits_for_the_same_command_to_fail_twice_in_a_row(shell, hook, fa
     run_shell(shell, hook, lines, api.url, tty)
     assert read_when_written(tty)
     time.sleep(0.5)
-    assert sent(api) == ["fails b", "fails a"]  # a once; b twice; a success resets; b once; a once; a twice
+    # a once; b twice; a success resets; b once; a once; a twice. Requests go out in the background, so they can
+    # arrive in either order.
+    assert sorted(sent(api)) == ["fails a", "fails b"]
 
 
 @pytest.mark.parametrize("shell, hook", SHELLS)
