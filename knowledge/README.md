@@ -26,10 +26,10 @@ python -m pytest tests                         # with the venv active
 | `agent/` | One index and one MCP server over documents and terminal sessions | KAN-19 |
 | `copilot/` | Shell hooks and a local API: one hint line after a failure that was fixed before | KAN-20 |
 
-## Terminal hints (KAN-98)
+## Terminal hints (KAN-98, KAN-99)
 
 ```sh
-python -m copilot serve &                                  # the local API the hooks call, on 127.0.0.1:8766
+python -m copilot --sessions runs/ serve &                 # the local API the hooks call, on 127.0.0.1:8768
 source "$PWD/copilot/hooks/autodocs-hints.zsh"             # or autodocs-hints.bash; put this in your shell's rc file
 python -m copilot check "sudo nginx -t" --exit 1           # what hint would this failure get?
 ```
@@ -42,7 +42,18 @@ autodocs: typo in the certificate path (exmaple). What worked: ls /etc/ssl/certs
 %
 ```
 
-Hooks never see a command's output, so the match uses the command, exit code and directory. There is no hint unless a past mistake is close enough (`MIN_CONFIDENCE`) and a later step fixed it. The hook never runs anything, and a command typed with a leading space is never sent. The API listens on 127.0.0.1 only, refuses anything a browser could send, and logs nothing, because commands can contain secrets. Bash sees every command with [bash-preexec](https://github.com/rcaloras/bash-preexec); without it, a command that history skips gets no hint. `python -m copilot --sessions FOLDER serve` uses real sessions.
+```sh
+hints on | off | quiet       # quiet: only when the same command fails twice in a row
+hints mute [folder]          # no hints in a folder or anything under it (default: here)
+hints unmute [folder]
+hints                        # show the current settings
+```
+
+When hints are off or a folder is muted, nothing is sent at all. Settings are in `~/.autodocs/hints/` and apply to every shell straight away. The API also limits hints to one every 10 s, and the same fix to once every 5 minutes (`--min-gap`, `--same-hint-gap`).
+
+Hooks never see a command's output, so the match starts from the command, exit code and directory. With `--sessions`, the API picks up session files as capture writes them, without a restart, and if capture has just recorded this failure, its trimmed error output sharpens the match: the same error from a different command line counts, and a different error from the same command doesn't. Without `--sessions` it uses the mock sessions.
+
+There is no hint unless a past mistake is close enough (`MIN_CONFIDENCE`) and a later step fixed it. The hook never runs anything, and a command typed with a leading space is never sent. The API listens on 127.0.0.1 only, refuses anything a browser could send, and logs nothing, because commands can contain secrets. It reads only scrubbed session files, never capture's spool. Bash sees every command with [bash-preexec](https://github.com/rcaloras/bash-preexec); without it, a command that history skips gets no hint.
 
 ## One endpoint over documents and sessions (KAN-94)
 
@@ -127,6 +138,7 @@ claude mcp add autodocs-idr --env PYTHONPATH="$PWD/knowledge" -- "$PWD/knowledge
 - A human `correction` overrides the annotation it corrects. An `explanation` is searchable.
 - `mistake` and `result` become AnnotationStandard tags. Without annotations, a non-zero exit code counts as a mistake. Imported recordings have no exit codes, so they rely on annotations.
 - A session with no `redaction` record was never scrubbed, so it is skipped with a warning.
+- While a session runs, capture appends to `live.events.jsonl`. When it stops, `session.events.jsonl` replaces that. Nothing under `.spool` is ever read.
 
 `how_did_i_fix` looks later in the same subgoal: the same command working is the best evidence, then the next tagged success, then in untagged sessions the same program exiting 0.
 

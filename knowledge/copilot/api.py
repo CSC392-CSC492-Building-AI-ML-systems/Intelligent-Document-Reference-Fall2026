@@ -1,28 +1,50 @@
-"""The local HTTP API the shell hook calls (KAN-98).
+"""The local HTTP API the shell hook calls (KAN-98, KAN-99).
 
     POST /hint   command, exit_code, cwd, columns (form-encoded)   ->  200 and one line, or 204 for no hint
     GET  /health                                                   ->  200
 
 It listens on 127.0.0.1 only and refuses anything a browser could send, because
 a web page could otherwise reach it. Commands can contain secrets, so requests are
-never logged or stored.
+never logged or stored. The rate limit keeps a loop of failures from filling the
+terminal with hints.
 """
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Callable
 from urllib.parse import parse_qs
 
 from .hints import Hinter
 
-DEFAULT_PORT = 8766
+DEFAULT_PORT = 8768
 MAX_BODY = 64 * 1024
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+MIN_GAP_S = 10.0  # between any two hints
+SAME_HINT_GAP_S = 300.0  # before the same fix is suggested again
+
+
+class RateLimit:
+    def __init__(self, min_gap_s: float = MIN_GAP_S, same_hint_gap_s: float = SAME_HINT_GAP_S,
+                 clock: Callable[[], float] = time.monotonic):
+        self.min_gap_s, self.same_hint_gap_s, self.clock = min_gap_s, same_hint_gap_s, clock
+        self.last = float("-inf")
+        self.shown: dict[str, float] = {}
+
+    def allows(self, key: str) -> bool:
+        """Whether a hint may be shown now, and if so note that it was."""
+        now = self.clock()
+        if now - self.last < self.min_gap_s or now - self.shown.get(key, float("-inf")) < self.same_hint_gap_s:
+            return False
+        self.last, self.shown[key] = now, now
+        return True
 
 
 class HintServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, hinter: Hinter, port: int = DEFAULT_PORT):
+    def __init__(self, hinter: Hinter, port: int = DEFAULT_PORT, rate: RateLimit = None):
         self.hinter = hinter
+        self.rate = rate or RateLimit()
         self.lock = threading.Lock()  # one SQLite connection, so one search at a time
         super().__init__(("127.0.0.1", port), _Handler)
 
@@ -78,6 +100,8 @@ class _Handler(BaseHTTPRequestHandler):
             return self._reply(400)
         with self.server.lock:
             hint = self.server.hinter.hint(command, exit_code, cwd=cwd, columns=columns)
+            if hint and not self.server.rate.allows(hint.fix.mistake.record_id):
+                hint = None
         if hint:
             self._reply(200, hint.text + "\n")
         else:

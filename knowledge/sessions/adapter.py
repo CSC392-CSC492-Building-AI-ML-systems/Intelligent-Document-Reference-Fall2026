@@ -24,6 +24,8 @@ from .mock import load_sessions
 log = logging.getLogger(__name__)
 
 SCHEMA = "events-v1"
+LIVE_FILE = "live.events.jsonl"  # what capture's daemon appends to while a session runs
+SPOOL = ".spool"
 NO_START = datetime(1970, 1, 1, tzinfo=timezone.utc)  # times are then seconds from the start of the recording
 RESULT_TAGS = {"success": "successResult", "failure": "successFailure",
                "partial": "successUnknown", "unknown": "successUnknown"}
@@ -113,13 +115,23 @@ def adapt(header: dict, events: list[dict]) -> list[Event]:
     return adapted
 
 
+def session_files(directory: Path) -> list[Path]:
+    """Every *.events.jsonl under a folder, except in capture's spool, which holds raw data until it's scrubbed."""
+    return [p for p in sorted(Path(directory).rglob("*.events.jsonl")) if SPOOL not in p.parts]
+
+
 def load_event_sessions(directory: Path) -> list[Event]:
-    """Every event from every usable *.events.jsonl under a folder."""
-    events = []
-    for path in sorted(Path(directory).rglob("*.events.jsonl")):
+    """Every event from every usable session file under a folder. When capture stops it writes a session again in
+    full, next to the live stream it was appending to, so the live file only counts until the final one exists."""
+    sessions: dict[str, tuple[Path, dict, list[dict]]] = {}
+    for path in session_files(directory):
         session = read_session(path)
         if session:
-            events += adapt(*session)
+            header, body = session
+            known = sessions.get(header["id"])
+            if known is None or known[0].name == LIVE_FILE:
+                sessions[header["id"]] = (path, header, body)
+    events = [event for _, header, body in sessions.values() for event in adapt(header, body)]
     return sorted(events, key=lambda e: (e.session_id, e.ts))
 
 
