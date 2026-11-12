@@ -153,7 +153,7 @@ no model. `python -m evals.demo --list` prints them, and `data/private/demo/summ
 | E5 | The same failure in the terminal gets a one-line hint | `python -m copilot --sessions <folder> check "sudo nginx -t" --exit 1` (from `knowledge/`) |
 | E6 | One question over documents and sessions, with sources | `python -m agent.server data/samples/docs --sessions <folder> --once --answer "<question>"` (from `knowledge/`) |
 | E7 | Tag review and the "why?" interviewer | `python -m understanding.review list <session>` |
-| E8 | The dashboard: Sessions, one session's incident, Privacy | `python -m web.dashboard --sessions <folder>` |
+| E8 | The dashboard: Sessions, one session's incident, Privacy, and Ask with each result linked to its step | `python -m web.dashboard --sessions <folder> --docs data/samples/docs` |
 
 Limits to say out loud if these are shown: E1's tags come from the rule annotator, not Model 1 (no command tags an
 imported session yet, so the smoke test calls the library); E6 answers from search results because no model is

@@ -1,7 +1,12 @@
 """python -m web.dashboard [--sessions DIR] [--port 8398]
 
-Local web dashboard: Sessions home (KAN-111) and Privacy settings
-(KAN-115). Binds to 127.0.0.1 only. Standard library, no build step.
+Local web dashboard: Sessions home (KAN-111), Ask (KAN-114) and Privacy
+settings (KAN-115). Binds to 127.0.0.1 only. Standard library, no build step.
+
+    python -m web.dashboard --sessions runs/ --docs ~/notes     # Ask also searches the notes folder
+    python -m web.dashboard --sessions runs/ --answers          # Ask answers through the model router
+
+Ask needs knowledge/requirements.txt. Without it the screen says so and the rest works.
 """
 
 from __future__ import annotations
@@ -14,13 +19,15 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from . import router_policy
 from . import settings as settings_mod
-from .pages import cloud_from_form, page, render_home, render_privacy, render_session, settings_from_form
+from .ask import EMBEDDERS, Asker, AskUnavailable
+from .pages import cloud_from_form, page, render_ask, render_home, render_privacy, render_session, settings_from_form
 
 MAX_FORM = 64 * 1024
 
 
-def make_handler(sessions_dir: Path, settings_path: Path):
+def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = None):
     csrf = secrets.token_urlsafe(24)  # per server instance; a page from this server is the only way to get it
+    asker = asker or Asker(sessions_dir)
 
     class Handler(BaseHTTPRequestHandler):
         def _allowed_hosts(self) -> set[str]:
@@ -69,6 +76,12 @@ def make_handler(sessions_dir: Path, settings_path: Path):
                 return self._send(200, render_home(sessions_dir, (q.get("sort") or ["date"])[0]))
             if u.path == "/privacy":
                 return self._send(200, self._privacy("saved" in q, (q.get("router") or [None])[0]))
+            if u.path == "/ask":  # read-only, so a plain GET: the question stays in the address bar, never in a log
+                try:
+                    reply = asker.ask((q.get("q") or [""])[0])
+                except AskUnavailable as e:
+                    return self._send(200, render_ask(problem=str(e), has_docs=bool(asker.docs)))
+                return self._send(200, render_ask(reply, has_docs=bool(asker.docs)))
             if u.path.startswith("/session/"):
                 name = unquote(u.path[len("/session/") :])
                 f = (sessions_dir / name).resolve()
@@ -114,8 +127,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sessions", type=Path, default=Path("data/samples/schema_v1_sessions"))
     p.add_argument("--settings", type=Path, default=None)
     p.add_argument("--port", type=int, default=8398)
+    p.add_argument("--docs", type=Path, action="append", default=[], help="a folder of documents Ask also searches (repeatable)")
+    p.add_argument("--embedder", choices=EMBEDDERS, default="none",
+                   help="none (default) is keyword search; bge-small adds search by meaning and downloads a model once")
+    p.add_argument("--answers", action="store_true", help="Ask answers through the model router at ROUTER_URL, with sources")
     a = p.parse_args(argv)
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(a.sessions, a.settings or settings_mod.path()))
+    asker = Asker(a.sessions, a.docs, a.embedder, a.answers)
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(a.sessions, a.settings or settings_mod.path(), asker))
     print(f"http://127.0.0.1:{a.port}/  (sessions: {a.sessions})")
     try:
         srv.serve_forever()
