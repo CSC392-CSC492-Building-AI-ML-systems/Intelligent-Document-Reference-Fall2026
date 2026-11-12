@@ -170,7 +170,7 @@ def test_fully_approved_everything_that_leaves_is_scrubbed(deployment):
     # The adversarial classifier sends everything out, including the four cases holding the password.
     assert len(deployment.cloud.bodies) == len(CASES) and deployment.local.bodies == []
     assert PLANTED not in deployment.cloud.text()
-    assert "[REDACTED:secret]" in deployment.cloud.text()
+    assert "<PASSWORD_1>" in deployment.cloud.text()  # capture's placeholder format
 
 
 def test_every_request_was_logged_without_its_text(deployment):

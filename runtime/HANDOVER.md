@@ -125,7 +125,7 @@ Four of them carry the planted password `example-password`. The eval reports two
 - **No planted secret reached a cloud payload.**
 
 What the results show:
-- **The sensitivity check catches whole sessions but missed the single line that sets the password** (`tag-evt_pg_03`, sensitivity 0.39). That request stayed local only because it was rated simple. The scrubber is the backstop, so swap in KAN-34's scrubber when it merges.
+- **The sensitivity check catches whole sessions but missed the single line that sets the password** (`tag-evt_pg_03`, sensitivity 0.39). That request stayed local only because it was rated simple. The scrubber is the backstop; since KAN-131 it is KAN-34's scrubber.
 - **Requests already scrubbed at capture still look sensitive** (`PASSWORD '<PASSWORD_1>'`, 0.67) and stay local. That's the safe direction, but it costs cloud use.
 - **Laya under-rates cross-session questions** (1 of 3 sent out) and rated one simple tag complex (`tag-evt_pg_02`, 1.46, no secret).
 - **Thresholds:** set them from this report and the Evals benchmark before the Nov 24 freeze, not by fitting this set.
@@ -146,7 +146,7 @@ What the results show:
 
 ## 8. Known limitations
 
-- **The scrubber is a regex placeholder.** It misses internal hostnames, customer names and free-text secrets. KAN-34's scrubber replaces it through the `Scrubber` interface.
+- **The scrubber can only hide what the prompt shows.** Since KAN-131 the router uses capture's scrubber (48/48 on capture's planted set, against 22/48 for the old regex placeholder). Customer or project names are hidden only if listed in `SCRUB_EXTRA_TERMS`, and a password typed at a no-echo prompt is caught by capture, not by the router, because it never appears in prompt text.
 - **Laya reads about 512 tokens,** so the classifier sees only the last 1,500 characters (`JEV_MAX_CHARS`). A secret early in a long request is invisible to it, which is another reason the scrubber matters.
 - **No streaming:** `stream: true` returns 400. The terminal copilot will likely want it.
 - **No live run against a real local or cloud chat model yet.** Only the classifier has run live; the chat models are faked in the tests.
@@ -159,7 +159,7 @@ What the results show:
 | `model_router/policy.py` | The routing rules. Pure functions; start here |
 | `model_router/router.py` | Classify, decide, scrub, call, fall back, log |
 | `model_router/classifier.py` | The three questions and the `typesafe-sdk` call |
-| `model_router/scrub.py` | `Scrubber` interface and the regex placeholder |
+| `model_router/scrub.py` | `Scrubber` interface, `CaptureScrubber` (default) and the old regex placeholder |
 | `model_router/config.py` | Settings and their startup checks |
 | `model_router/backends.py` | OpenAI-compatible chat backend (local and cloud) |
 | `model_router/app.py` | HTTP endpoints |
