@@ -6,6 +6,47 @@ Group 5 · Artifact Generation: Dockerfiles and scripts, post-mortems, training 
 
 **Start from:** https://huggingface.co/bria7801/model-3 and Parser 2 ([`models/model_3/scripts/parser_2.py`](https://github.com/CSC392-CSC492-Building-AI-ML-systems/educational-AI-agent/blob/main/models/model_3/scripts/parser_2.py)) in [educational-AI-agent](https://github.com/CSC392-CSC492-Building-AI-ML-systems/educational-AI-agent)
 
+## Setup
+
+```bash
+cd artifacts
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pytest acceptance -q        # add -rs to read every skip reason
+```
+
+## Planned sub-packages
+
+| Path | What | Ticket | State |
+|---|---|---|---|
+| `acceptance/` | the acceptance test for every artifact type: what "the generator works" means | KAN-73 | **here now** — 20 pass, 5 skip |
+| `dockerize/` | session → Dockerfile / Bash renderer and its CLI | [KAN-74](https://alexsworkspace-43428909.atlassian.net/browse/KAN-74) | not written |
+| `common/adapters.py` | mock-format and schema-v1 event → procedure-step adapters, shared by `dockerize/`, `postmortem/` and `trainrec/` | KAN-74 / KAN-80 / KAN-84 | not written |
+| `tests/` | sandbox build matrix and the bad-input matrix | [KAN-76](https://alexsworkspace-43428909.atlassian.net/browse/KAN-76) | not written |
+| `postmortem/` | session → post-mortem | [KAN-80](https://alexsworkspace-43428909.atlassian.net/browse/KAN-80) | not written |
+| `trainrec/` | session → training record | [KAN-84](https://alexsworkspace-43428909.atlassian.net/browse/KAN-84) | not written |
+| `api.py` | the `Artifact` contract the dashboard exports | [KAN-113](https://alexsworkspace-43428909.atlassian.net/browse/KAN-113) | not written |
+
+Design doc: [`docs/KAN-14-dockerfile.md`](../docs/KAN-14-dockerfile.md).
+
+## The Dockerizer, and the old "Model 2"
+
+Assessed 2026-11-05 under [KAN-73](https://alexsworkspace-43428909.atlassian.net/browse/KAN-73); full write-up in the
+design doc, §2.
+
+The "Dockerizer" named above is the previous team's **Model 3**, not Model 2 — the names refer to the same thing.
+`parser_2.py` is **not** the Dockerizer; it only injects Model 1's depths and summaries into Parser 1 XML.
+
+| | |
+|---|---|
+| What exists | a **LoRA adapter only** (160 MiB), `apache-2.0`, on `unsloth/deepseek-r1-distill-llama-8b-unsloth-bnb-4bit`; r=16, alpha=16. No merged weights, no GGUF. |
+| Training data | **in the previous team's repo**, `data/model_3/{inputs,outputs}`: six pairs of keystroke-level session XML → Dockerfile |
+| Input it expects | `<recording>/<annotations>/<layer>/<annotation>` plus per-character `<user_input>`/`<system_output>` — a format nothing in autodocs produces |
+| Runnable here? | **No.** A bitsandbytes 4-bit base needs CUDA, and there is no GGUF or merged checkpoint to fall back to. Reviving it needs the [KAN-65](https://alexsworkspace-43428909.atlassian.net/browse/KAN-65) GPU, and §2.4 of the design doc explains why it would need retraining rather than reloading. |
+| Recommendation | deterministic templates are the mandatory floor; a model pass through `RouterClient().chat(..., task="generate_artifact")` is optional and is accepted only if the template-path checks still pass. |
+
+Model weights are never committed here (root README safety rule 3). KAN-73 assessed the adapter from its public
+metadata without downloading it, and `acceptance/test_model2.py` reads a local copy only when
+`AUTODOCS_MODEL2_ADAPTER` points at one.
 ## What's here
 
 | Path | What | Jira | Design |

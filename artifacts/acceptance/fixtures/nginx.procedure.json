@@ -1,0 +1,66 @@
+[
+  {
+    "n": 1,
+    "action": "sudo",
+    "support": 1.0,
+    "cwd": "/home/ops",
+    "evidence": [
+      "s_2026-09-14_nginx#evt_nginx_01"
+    ],
+    "command": "sudo apt-get install -y nginx"
+  },
+  {
+    "n": 2,
+    "action": "edit",
+    "support": 1.0,
+    "cwd": "/etc/nginx",
+    "evidence": [
+      "s_2026-09-14_nginx#evt_nginx_03"
+    ],
+    "path": "/etc/nginx/sites-available/default",
+    "diff": "--- a/etc/nginx/sites-available/default\n+++ b/etc/nginx/sites-available/default\n@@ -20,6 +20,9 @@ server {\n \tlisten 80 default_server;\n \tlisten [::]:80 default_server;\n+\tlisten 443 ssl default_server;\n+\tssl_certificate /etc/ssl/certs/exmaple.crt;\n+\tssl_certificate_key /etc/ssl/private/example.key;\n \n \troot /var/www/html;\n",
+    "why": "Add the TLS listener."
+  },
+  {
+    "n": 3,
+    "action": "edit",
+    "support": 1.0,
+    "cwd": "/etc/nginx",
+    "evidence": [
+      "s_2026-09-14_nginx#evt_nginx_06"
+    ],
+    "path": "/etc/nginx/sites-available/default",
+    "diff": "--- a/etc/nginx/sites-available/default\n+++ b/etc/nginx/sites-available/default\n@@ -21,7 +21,7 @@ server {\n \tlisten [::]:80 default_server;\n \tlisten 443 ssl default_server;\n-\tssl_certificate /etc/ssl/certs/exmaple.crt;\n+\tssl_certificate /etc/ssl/certs/example.crt;\n \tssl_certificate_key /etc/ssl/private/example.key;\n",
+    "why": "Fix the certificate filename typo from step 2."
+  },
+  {
+    "n": 4,
+    "action": "sudo",
+    "support": 1.0,
+    "cwd": "/etc/nginx",
+    "evidence": [
+      "s_2026-09-14_nginx#evt_nginx_07"
+    ],
+    "command": "sudo nginx -t"
+  },
+  {
+    "n": 5,
+    "action": "sudo",
+    "support": 1.0,
+    "cwd": "/etc/nginx",
+    "evidence": [
+      "s_2026-09-14_nginx#evt_nginx_10"
+    ],
+    "command": "sudo chown -R www-data:adm /var/log/nginx"
+  },
+  {
+    "n": 6,
+    "action": "sudo",
+    "support": 1.0,
+    "cwd": "/etc/nginx",
+    "evidence": [
+      "s_2026-09-14_nginx#evt_nginx_11"
+    ],
+    "command": "sudo systemctl restart nginx"
+  }
+]

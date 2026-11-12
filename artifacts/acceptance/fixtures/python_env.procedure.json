@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "action": "sudo",
+    "support": 1.0,
+    "cwd": "/home/dev/search-service",
+    "command": "sudo apt-get install -y python3.11-venv",
+    "evidence": [
+      "s_2026-09-21_python-env#evt_py_02"
+    ]
+  },
+  {
+    "n": 2,
+    "action": "python3",
+    "support": 1.0,
+    "cwd": "/home/dev/search-service",
+    "command": "python3 -m venv .venv",
+    "evidence": [
+      "s_2026-09-21_python-env#evt_py_03"
+    ]
+  },
+  {
+    "n": 3,
+    "action": "source",
+    "support": 1.0,
+    "cwd": "/home/dev/search-service",
+    "command": "source .venv/bin/activate",
+    "evidence": [
+      "s_2026-09-21_python-env#evt_py_04"
+    ]
+  },
+  {
+    "n": 4,
+    "action": "pip",
+    "support": 1.0,
+    "cwd": "/home/dev/search-service",
+    "command": "pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu",
+    "evidence": [
+      "s_2026-09-21_python-env#evt_py_06"
+    ]
+  },
+  {
+    "n": 5,
+    "action": "python",
+    "support": 1.0,
+    "cwd": "/home/dev/search-service",
+    "command": "python -m pytest -q",
+    "evidence": [
+      "s_2026-09-21_python-env#evt_py_07"
+    ]
+  }
+]
