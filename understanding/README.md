@@ -16,9 +16,9 @@ python -m venv .venv
 python -m pytest tagging                       # with the venv active
 ```
 
-## Tagging (KAN-37)
+## Tagging (KAN-37, KAN-38)
 
-`tagging/` holds AnnotationStandard v1.0: the schema each event's tags must match, 19 hand-checked labels, the scorer, and the rule baseline.
+`tagging/` holds AnnotationStandard v1.0: the schema each event's tags must match, 19 hand-checked labels, the scorer, the rule baseline, and the Model 1 runner.
 
 | Path | What it is | Jira |
 |---|---|---|
@@ -27,6 +27,7 @@ python -m pytest tagging                       # with the venv active
 | `tagging/data/split_v1.json` | Dev/test split, by recording | KAN-37 |
 | `tagging/score.py` | Macro-F1 per scored field and Cohen's kappa | KAN-37 |
 | `tagging/baseline.py` | Rule and majority baselines; the result is in `tagging/results/baseline_v1.json` | KAN-37 |
+| `tagging/model1.py` | Asks Model 1 for tags with constrained decoding; needs vLLM and a GPU | KAN-38 |
 
 Rule baseline on the test split: mean macro-F1 0.390 (majority baseline 0.173). Model 1 has not been scored yet.
 
@@ -38,3 +39,5 @@ python -m tagging.score --gold tagging/data/labels_v1.jsonl --pred <predictions.
 ### Event XML stays out of git
 
 The labels point at events in Parser 1 XML from real recordings, so the XML is not committed. Put the four `*_parsed.xml` files listed in `split_v1.json` in `data/private/model_1/inputs/` at the repo root (gitignored), or set `AUTODOCS_EVENT_XML_DIR` to their folder. Ask Group 2 for them. Without them, the tests that read events are skipped and the rest still run.
+
+`python -m tagging.model1 prompts` writes the event XML into each prompt, so write its output under `data/private/` too.
