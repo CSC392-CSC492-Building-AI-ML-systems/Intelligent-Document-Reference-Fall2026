@@ -7,8 +7,10 @@ writes the commands and file edits, and tagging (Group 2) adds annotations.
 
 - An event's id is its evidence id, "<session_id>#<event_id>".
 - A human correction overrides the model's annotation it corrects.
-- `mistake` and `result` become AnnotationStandard tags. Tags on an annotation or an
-  event are kept, so secret-tagged events stay out of the index.
+- Annotations follow AnnotationStandard v1.0: `mistake` is a category ("none" when
+  there is none), `result` becomes a tag, and `depth` gives the goal tree (-1 opens a
+  subgoal, 0 continues, N closes N levels after the event).
+- An annotation's `secrets` signs become secret tags, so those events stay out of the index.
 - A session with no redaction record was never scrubbed, so it is skipped. The schema
   says never to store one.
 """
@@ -29,6 +31,7 @@ SPOOL = ".spool"
 NO_START = datetime(1970, 1, 1, tzinfo=timezone.utc)  # times are then seconds from the start of the recording
 RESULT_TAGS = {"success": "successResult", "failure": "successFailure",
                "partial": "successUnknown", "unknown": "successUnknown"}
+SECRET_SIGN_TAGS = {"password_prompt": "passwordPrompt", "credential_in_output": "secret"}
 
 
 def read_session(path: Path) -> Optional[tuple[dict, list[dict]]]:
@@ -61,30 +64,43 @@ def corrected_annotations(events: list[dict]) -> dict[str, dict]:
     return annotations
 
 
-def goal_path(annotation: dict, annotations: dict[str, dict]) -> list[str]:
-    """The goals above an annotation, outermost first. A root is in its own goal, so it shares a path with its children."""
-    chain, seen = [], set()
-    parent = annotations.get(annotation.get("parent"))
-    while parent and parent["id"] not in seen:
-        seen.add(parent["id"])
-        chain.insert(0, parent.get("goal") or parent["id"])
-        parent = annotations.get(parent.get("parent"))
-    return chain or ([annotation["goal"]] if annotation.get("goal") else [])
+def goal_paths(annotations: dict[str, dict]) -> dict[str, list[str]]:
+    """Each annotation's goals, outermost first, from the depth transitions in file order. This is the same walk as
+    contracts.annotation_v1.goal_tree: the first annotation opens a goal, and one that opens a goal belongs to it."""
+    paths: dict[str, list[str]] = {}
+    stack: list[str] = []
+    for annotation in annotations.values():
+        depth = annotation.get("depth")
+        depth = depth if isinstance(depth, int) and not isinstance(depth, bool) else 0
+        if not stack or depth == -1:
+            stack.append(annotation.get("goal") or annotation["id"])
+        paths[annotation["id"]] = list(stack)
+        del stack[max(len(stack) - max(depth, 0), 0):]  # closes at most what is open
+    return paths
 
 
-def tags_for(annotation: dict, event: dict) -> list[str]:
-    tags = []
-    if annotation.get("mistake"):
-        tags.append("mistake")
+def is_mistake(annotation: dict) -> bool:
+    """Any mistake category but "none". True also counts, from files written before the categories."""
+    return annotation.get("mistake") not in (None, False, "", "none")
+
+
+def tags_for(annotation: dict) -> list[str]:
+    tags = ["mistake"] if is_mistake(annotation) else []
     if annotation.get("result") in RESULT_TAGS:
         tags.append(RESULT_TAGS[annotation["result"]])
-    return tags + [t for t in [*annotation.get("tags", ()), *event.get("tags", ())] if t not in tags]
+    signs = annotation.get("secrets")
+    # An unknown sign still means a secret: leaving the event out is the safe reading.
+    return tags + [SECRET_SIGN_TAGS.get(sign, "secret") for sign in (signs if isinstance(signs, list) else [])]
 
 
 def notes_for(annotation: dict, whys: list[str]) -> dict[str, str]:
     notes = {name: annotation[name] for name in ("goal", "summary", "tool") if annotation.get(name)}
-    if annotation.get("mistake") and annotation.get("summary"):
-        notes["mistakeReason"] = annotation["summary"]
+    if is_mistake(annotation):
+        if isinstance(annotation["mistake"], str):
+            notes["mistake"] = annotation["mistake"]
+        reason = annotation.get("mistake_note") or annotation.get("summary")
+        if reason:
+            notes["mistakeReason"] = reason
     if whys:
         notes["why"] = " ".join(whys)
     return notes
@@ -95,6 +111,7 @@ def adapt(header: dict, events: list[dict]) -> list[Event]:
     session_id = header["id"]
     started = datetime.fromisoformat(header["started"]) if header.get("started") else NO_START
     annotations = corrected_annotations(events)
+    paths = goal_paths(annotations)
     by_target = {a["target"]: a for a in annotations.values() if a.get("target")}
     whys: dict[str, list[str]] = {}
     for e in events:
@@ -109,7 +126,7 @@ def adapt(header: dict, events: list[dict]) -> list[Event]:
         annotation = by_target.get(e["id"]) or by_target.get(e.get("command_id")) or {}
         adapted.append(Event(
             id=f"{session_id}#{e['id']}", session_id=session_id, ts=started + timedelta(seconds=e["t"]),
-            kind=e["type"], goal_path=goal_path(annotation, annotations), tags=tags_for(annotation, e),
+            kind=e["type"], goal_path=paths.get(annotation.get("id"), []), tags=tags_for(annotation),
             notes=notes_for(annotation, whys.get(e["id"], [])), command=e.get("command"), cwd=e.get("cwd"),
             exit_code=e.get("exit_code"), output_tail=e.get("output") or "", path=e.get("path"), diff=e.get("diff")))
     return adapted

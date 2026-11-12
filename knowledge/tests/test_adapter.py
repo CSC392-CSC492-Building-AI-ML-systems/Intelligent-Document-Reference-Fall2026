@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from search.records import Record
-from sessions.adapter import adapt, corrected_annotations, goal_path, load_event_sessions, load_events, read_session
+from sessions.adapter import adapt, corrected_annotations, goal_paths, load_event_sessions, load_events, read_session
 from sessions.mock import load_sessions
 from sessions.server import build_server
 from sessions.tools import SessionTools, only_looks, same_file
@@ -75,7 +75,9 @@ def test_time_is_the_session_start_plus_the_event_offset(events):
 def test_annotations_become_tags_and_notes(events):
     failed = by_id(events, "test-deploy#c6")
     assert failed.tags == ["mistake", "successFailure"]
-    assert failed.notes["mistakeReason"] == "Config test fails: missing semicolon on the listen line."
+    assert failed.notes["mistake"] == "typo"
+    assert failed.notes["mistakeReason"] == "Config test fails: missing semicolon on the listen line."  # no note, so the summary
+    assert by_id(events, "test-deploy#f4").notes["mistakeReason"] == "Deleted the semicolon while changing the port."
     assert failed.is_mistake and not failed.is_success
     worked = by_id(events, "test-deploy#c12")
     assert worked.tags == ["successResult"] and worked.is_success and not worked.is_mistake
@@ -93,18 +95,56 @@ def test_corrections_to_unknown_annotations_are_ignored():
     assert corrected_annotations(body)["a"]["goal"] == "g"
 
 
-def test_goal_path_follows_parents_and_a_root_shares_its_childrens_path():
-    annotations = {"r": {"id": "r", "goal": "Deploy"}, "p": {"id": "p", "goal": "Configure", "parent": "r"},
-                   "c": {"id": "c", "goal": "Edit", "parent": "p"}}
-    assert goal_path(annotations["r"], annotations) == ["Deploy"]
-    assert goal_path(annotations["p"], annotations) == ["Deploy"]
-    assert goal_path(annotations["c"], annotations) == ["Deploy", "Configure"]
-    assert goal_path({}, annotations) == []
+def test_goal_paths_follow_the_depth_transitions():
+    steps = [("a", "Deploy", 0), ("b", "Look around", 0), ("c", "Configure TLS", -1), ("d", "Test it", 0),
+             ("e", "Reload", 1), ("f", "Check the site", 0), ("g", "Done", 1), ("h", "Next task", 0)]
+    paths = goal_paths({i: {"id": i, "goal": goal, "depth": depth} for i, goal, depth in steps})
+    assert paths["a"] == paths["b"] == ["Deploy"]
+    assert paths["c"] == paths["d"] == paths["e"] == ["Deploy", "Configure TLS"]  # e closes the subgoal it's in
+    assert paths["f"] == paths["g"] == ["Deploy"]  # g closes the top-level goal
+    assert paths["h"] == ["Next task"]  # so the next annotation opens a new one
 
 
-def test_goal_path_survives_a_cycle():
-    annotations = {"a": {"id": "a", "goal": "A", "parent": "b"}, "b": {"id": "b", "goal": "B", "parent": "a"}}
-    assert goal_path(annotations["a"], annotations) == ["A", "B"]
+@pytest.mark.parametrize("depth", [None, "2", True, 99])
+def test_goal_paths_survive_odd_depths(depth):
+    annotations = {"a": {"id": "a", "goal": "A", "depth": depth}, "b": {"id": "b", "goal": "B"}}
+    assert goal_paths(annotations)["a"] == ["A"]
+
+
+def test_goal_paths_match_the_shared_contract():
+    sys.path.insert(0, str(Path(__file__).parents[2]))
+    shared = pytest.importorskip("contracts.annotation_v1", reason="contracts/annotation_v1.py is not on this branch yet")
+    depths = [0, -1, 0, -1, 2, 0, 1, 0, -1, 5, 0]
+    annotations = [{"id": f"a{n}", "goal": f"goal {n}", "depth": d} for n, d in enumerate(depths)]
+    nodes, node_of = shared.goal_tree(annotations)
+    by_id_ = {n["id"]: n for n in nodes}
+
+    def path(node_id):
+        node = by_id_[node_id]
+        return (path(node["parent"]) if node["parent"] else []) + [node["goal"]]
+
+    assert goal_paths({a["id"]: a for a in annotations}) == {a["id"]: path(node_of[a["id"]]) for a in annotations}
+
+
+@pytest.mark.parametrize("value, mistake", [("none", False), ("typo", True), ("other", True), (None, False),
+                                             (False, False), (True, True), ("", False)])
+def test_none_is_not_a_mistake(value, mistake):
+    header = {"id": "s", "started": None}
+    body = [{"type": "command", "id": "c", "t": 1.0, "command": "ls", "exit_code": None},
+            {"type": "annotation", "id": "a", "target": "c", "goal": "Look", "result": "success", "mistake": value}]
+    [event] = adapt(header, body)
+    assert event.is_mistake is mistake and ("mistake" in event.tags) is mistake
+
+
+@pytest.mark.parametrize("signs, tag", [(["password_prompt"], "passwordPrompt"), (["credential_in_output"], "secret"),
+                                         (["a_sign_added_later"], "secret")])
+def test_secret_signs_keep_an_event_out_of_the_index(signs, tag):
+    header = {"id": "s", "started": None}
+    body = [{"type": "command", "id": "c", "t": 1.0, "command": "echo planted-secret-value", "exit_code": 0, "output": ""},
+            {"type": "annotation", "id": "a", "target": "c", "goal": "g", "result": "success", "mistake": "none", "secrets": signs}]
+    events = adapt(header, body)
+    assert tag in events[0].tags
+    assert SessionTools(events).search_events("planted-secret-value", k=5) == []
 
 
 def test_an_edit_with_no_annotation_uses_its_commands():
@@ -163,11 +203,11 @@ def test_only_looks(command, looks):
 def test_a_command_that_only_looks_is_not_the_fix():
     header = {"id": "s", "started": None}
     body = [{"type": "command", "id": "c1", "t": 1.0, "command": "git pull", "exit_code": 1, "output": "merge conflict"},
-            {"type": "annotation", "id": "a1", "target": "c1", "goal": "Update", "result": "failure", "mistake": True},
+            {"type": "annotation", "id": "a1", "target": "c1", "goal": "Update", "result": "failure", "mistake": "other"},
             {"type": "command", "id": "c2", "t": 2.0, "command": "git status", "exit_code": 0, "output": "both modified"},
-            {"type": "annotation", "id": "a2", "target": "c2", "goal": "Look", "result": "success", "parent": "a1"},
+            {"type": "annotation", "id": "a2", "target": "c2", "goal": "Look", "result": "success", "mistake": "none"},
             {"type": "command", "id": "c3", "t": 3.0, "command": "git add app.py", "exit_code": 0, "output": ""},
-            {"type": "annotation", "id": "a3", "target": "c3", "goal": "Resolve", "result": "success", "parent": "a1"}]
+            {"type": "annotation", "id": "a3", "target": "c3", "goal": "Resolve", "result": "success", "mistake": "none"}]
     fix = SessionTools(adapt(header, body)).how_did_i_fix("merge conflict", command="git pull")
     assert fix.success.record_id == "s#c3" and [h.record_id for h in fix.steps] == ["s#c2"]
 
