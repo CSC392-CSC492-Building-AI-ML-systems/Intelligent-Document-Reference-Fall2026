@@ -4,6 +4,9 @@ Usage:
     python -m tagging.score --gold tagging/data/labels_v1.jsonl --pred preds.jsonl [--split dev|test|all]
     python -m tagging.score --agreement labels_a.jsonl labels_b.jsonl
 
+The split file defaults to data/split_v1.json; set AUTODOCS_TAG_SPLIT to use
+another. Model 1's runner and its test-leak guard read the same setting.
+
 Macro-F1 matches sklearn's f1_score(average="macro") with zero_division=0: the
 label set is the union of gold and predicted values for that field.
 """
@@ -11,13 +14,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from collections import Counter
 from pathlib import Path
 
 SCORED_FIELDS = ("tool", "result", "mistake")
 MISSING = "<missing>"
 ROOT = Path(__file__).resolve().parent
-DEFAULT_SPLIT = ROOT / "data" / "split_v1.json"
+DEFAULT_SPLIT = Path(os.environ.get("AUTODOCS_TAG_SPLIT", ROOT / "data" / "split_v1.json"))
 
 
 def load_jsonl(path: str | Path) -> list[dict]:

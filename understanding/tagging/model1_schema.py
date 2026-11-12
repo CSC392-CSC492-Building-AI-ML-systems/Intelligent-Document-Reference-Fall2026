@@ -15,9 +15,10 @@ import copy
 import json
 from pathlib import Path
 
+from tagging.score import DEFAULT_SPLIT as SPLIT_PATH
+
 ROOT = Path(__file__).resolve().parent
 SCHEMA_PATH = ROOT / "schema" / "annotation_v1.schema.json"
-SPLIT_PATH = ROOT / "data" / "split_v1.json"
 
 _FROZEN: dict | None = None
 
