@@ -10,7 +10,7 @@ protection has nothing to flag. Every value is random and fake.
 
 Write the set to disk to inspect it or run another tool on it:
 
-    python tests/planted_set.py out_dir/
+    python -m capture.scrubbing.planted_set out_dir/
 """
 
 from __future__ import annotations
