@@ -179,7 +179,7 @@ claude mcp add autodocs-idr --env PYTHONPATH="$PWD/knowledge" -- "$PWD/knowledge
 
 - An event's id is its evidence id, `<session_id>#<event_id>`.
 - A human `correction` overrides the annotation it corrects. An `explanation` is searchable.
-- `mistake` and `result` become AnnotationStandard tags. Without annotations, a non-zero exit code counts as a mistake. Imported recordings have no exit codes, so they rely on annotations.
+- Annotations follow AnnotationStandard v1.0. Any `mistake` category but `none` becomes the `mistake` tag, `result` becomes a tag, `depth` gives the goal tree, and `secrets` signs keep an event out of the index. Without annotations, a non-zero exit code counts as a mistake. Imported recordings have no exit codes, so they rely on annotations.
 - A session with no `redaction` record was never scrubbed, so it is skipped with a warning.
 - While a session runs, capture appends to `live.events.jsonl`. When it stops, `session.events.jsonl` replaces that. Nothing under `.spool` is ever read.
 
