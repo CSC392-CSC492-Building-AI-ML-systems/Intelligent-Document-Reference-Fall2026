@@ -6,7 +6,12 @@ back to the recorded commands when the router isn't there.
 import asyncio
 import json
 import os
+import socket
+import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -131,6 +136,42 @@ def test_the_session_server_runs_as_a_process_over_stdio():
     names, result = asyncio.run(over_stdio("sessions.server", ["--sessions", str(REAL)]))
     assert "get_file_history" in names and not result.is_error
     assert result.structured_content["result"][0]["session_id"].startswith("test-")
+
+
+def test_the_unified_server_answers_over_http_and_refuses_a_foreign_host(tmp_path):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    args = [sys.executable, "-m", "agent.server", "--http", "--port", str(port), "--db", str(tmp_path / "k.db"),
+            "--embedder", "hash", "--zones", str(tmp_path / "none.toml")]
+    server = subprocess.Popen(args, cwd=KNOWLEDGE, env={**os.environ, "PYTHONPATH": str(KNOWLEDGE)},
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}/mcp"
+    try:
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
+                break
+            except OSError:
+                assert server.poll() is None and time.monotonic() < deadline, "the server didn't start"
+                time.sleep(0.2)
+
+        async def call():
+            async with Client(url) as client:
+                return await client.call_tool("search", {"query": "nginx certificate", "k": 2})
+
+        result = asyncio.run(call())
+        assert not result.is_error and result.structured_content["result"]
+
+        forged = urllib.request.Request(url, data=b"{}", method="POST",
+                                        headers={"Host": "evil.example", "Content-Type": "application/json"})
+        with pytest.raises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(forged, timeout=5)
+        assert refused.value.code == 421
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
 
 
 def test_the_unified_server_runs_as_a_process_over_stdio(tmp_path):

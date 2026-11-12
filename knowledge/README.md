@@ -87,13 +87,41 @@ Documents and terminal events go into one SQLite file (`~/.autodocs/knowledge.db
 | `search_documents`, `get_document`, `list_recent_changes` | Documents only (below) |
 | `search_events`, `how_did_i_fix`, `get_file_history`, `generate_runbook` | Terminal sessions only (below) |
 
-To use it from Claude Code, run this from the repo root (on Windows, use `.venv\Scripts\python.exe`):
+`python -m sessions.server` serves only the session tools, and `python -m idr.server` only the document tools.
+
+### Connecting a client (KAN-96)
+
+Every client below starts the same server. Use full paths: a client may not start it from this folder or expand `~`. On Windows, the Python is at `.venv\Scripts\python.exe`.
+
+**Claude Code**, from the repo root:
 
 ```sh
-claude mcp add autodocs --env PYTHONPATH="$PWD/knowledge" -- "$PWD/knowledge/.venv/bin/python" -m agent.server ~/notes
+claude mcp add autodocs --env PYTHONPATH="$PWD/knowledge" -- "$PWD/knowledge/.venv/bin/python" -m agent.server --sessions "$PWD/runs" "$HOME/notes"
 ```
 
-`python -m sessions.server` serves only the session tools, and `python -m idr.server` only the document tools.
+**Claude Desktop**, in `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "autodocs": {
+      "command": "/full/path/to/knowledge/.venv/bin/python",
+      "args": ["-m", "agent.server", "--sessions", "/full/path/to/runs", "/home/me/notes"],
+      "env": {"PYTHONPATH": "/full/path/to/knowledge"}
+    }
+  }
+}
+```
+
+**Any other MCP client, over HTTP.** Start the server yourself and connect to `http://127.0.0.1:8765/mcp`:
+
+```sh
+python -m agent.server --sessions runs/ ~/notes --http
+```
+
+It listens on 127.0.0.1 only and refuses a request whose `Host` header isn't local, which stops DNS rebinding. Anyone logged in to the same machine can reach it, and it has no login of its own, so don't use it on a shared machine.
+
+The first start downloads the embedding model (about 130 MB) into `~/.cache/autodocs/models`; after that, everything runs offline. Documents are indexed in the background, so a large folder shows up in results gradually. `ask` and `generate_runbook` need the router for model answers (see Runbooks below), and without it they answer from search results and recorded commands.
 
 ### Answers with citations (KAN-95)
 
