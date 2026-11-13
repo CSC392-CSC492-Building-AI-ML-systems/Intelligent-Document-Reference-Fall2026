@@ -12,18 +12,25 @@ import re
 import sys
 from pathlib import Path
 
+# addresses a local model server listens on: loopback, IPv6 loopback, any interface
+_LOCAL = r"(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])"
+
 RULES: list[tuple[str, re.Pattern[str]]] = [
     ("hosted LLM endpoint", re.compile(
         r"api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|openrouter\.ai"
         r"|api\.together\.(?:ai|xyz)|api\.groq\.com|api\.mistral\.ai|api\.typesafe\.ai")),
     ("tunnel / notebook endpoint", re.compile(r"ngrok(?:-free)?\.(?:io|app|dev)|\.trycloudflare\.com|colab\.research")),
     # 11434/11435 are Ollama's ports, so any use is a model call. 8080 is llama.cpp's default but also every
-    # demo web server's (the nginx fixtures, golden script, planted-secret set), so it counts only with a
-    # model-API path after it: /v1 (the router's own local_base_url), /completion(s), /generate, /infill,
-    # /tokenize, /embedding(s), /api/.
+    # demo web server's (the nginx fixtures, golden script, planted-secret set), so it counts when
+    #  - a model-API path follows it: /v1 (the router's own local_base_url), /completion(s), /generate,
+    #    /infill, /tokenize, /embedding(s), /api/; or
+    #  - the address is a whole value, i.e. a base URL stored for later: "http://localhost:8080",
+    #    BASE='127.0.0.1:8080', ${LLAMA_URL:-http://localhost:8080}. A demo `curl http://localhost:8080 | head`
+    #    uses the address inside a command, so it isn't one.
     ("direct local model port", re.compile(
-        r"(?:localhost|127\.0\.0\.1):(?:11434|11435)\b"
-        r"|(?:localhost|127\.0\.0\.1):8080/(?:v1\b|completions?\b|generate\b|infill\b|tokenize\b|embeddings?\b|api/)")),
+        _LOCAL + r":(?:11434|11435)\b"
+        r"|" + _LOCAL + r":8080/(?:v1\b|completions?\b|generate\b|infill\b|tokenize\b|embeddings?\b|api/)"
+        r"|(?:[\"'=]|:-)(?:https?://)?" + _LOCAL + r":8080/?[\"'}]")),
     ("LLM SDK client", re.compile(
         r"\b(?:Async)?(?:OpenAI|AzureOpenAI|Anthropic|TypeSafeClient)\s*\(|\blitellm\.(?:a?completion)\b"
         r"|\bollama\.(?:chat|generate)\b")),

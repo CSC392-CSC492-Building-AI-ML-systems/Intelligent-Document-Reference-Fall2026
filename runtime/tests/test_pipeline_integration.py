@@ -20,6 +20,11 @@ BYPASSES = {
     "vllm_module.py": "    import vllm\n",
     "llamacpp_completion.py": 'requests.post("http://127.0.0.1:8080/completion", json=body)\n',
     "ollama_port.py": 'OLLAMA = "http://localhost:11434"\n',
+    # a llama.cpp base URL stored for later, with the path added at the call (round-5 N14)
+    "llamacpp_base.py": 'LLAMA = "http://localhost:8080"\nrequests.post(LLAMA + "/completion", json=body)\n',
+    "llamacpp_fstring.py": 'base = "127.0.0.1:8080"\nrequests.post(f"http://{base}/completion", json=body)\n',
+    "llamacpp_default.sh": 'LLAMA_URL=${LLAMA_URL:-http://localhost:8080}; curl "$LLAMA_URL/completion"\n',
+    "llamacpp_any_interface.py": "URL = 'http://0.0.0.0:8080/'\n",
 }
 
 # Port 8080 is also every demo web server's port. None of these is a model call.

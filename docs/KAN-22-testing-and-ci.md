@@ -148,7 +148,9 @@ Two things that will bite whoever does this:
 **Update 2026-11-12:** the check now **exits 0 on `main`**. Group 2 marked the five `vllm` lines in
 `model1.py` `# router-exempt: --backend vllm ...`, and the remaining six hits were all `localhost:8080`
 in demo nginx fixtures, the golden `script.sh` and the planted-secret set, none of them model calls. The
-port rule now flags 8080 only with a model-API path after it (`/v1`, `/completion`, `/generate`, ...);
+port rule now flags 8080 only with a model-API path after it (`/v1`, `/completion`, `/generate`, ...)
+or as a whole stored value, the way a base URL is kept for later (`LLAMA = "http://localhost:8080"`,
+`${LLAMA_URL:-http://localhost:8080}`); a demo `curl http://localhost:8080 | head` is neither.
 11434/11435 (Ollama) are still flagged on sight. The precondition below is therefore met; the job stays
 advisory until the owners agree to promote it. The history that follows is kept for context.
 
