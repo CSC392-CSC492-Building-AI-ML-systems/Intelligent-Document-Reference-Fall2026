@@ -77,6 +77,48 @@ def test_v3_terminal_size_is_used():
     assert "<TOKEN_1>" in _output(scrub_cast_text(cast))
 
 
+def _pieces_cast(tok: str, col: int, before: list, width: int, height: int) -> str:
+    """htop-style: the token drawn 4 characters at a time, right to left, with a
+    meter redrawn between pieces, so no piece is long enough to match alone."""
+    header = {"version": 2, "width": width, "height": height}
+    events = [*before, [1.0, "o", ALT_ON]]
+    for k, i in enumerate(reversed(range(0, len(tok), 4))):
+        events.append([1.1 + k / 10, "o", f"\x1b[5;{col + i}H{tok[i:i + 4]}\x1b[1;1HCPU {10 + k}% "])
+    events.append([9.0, "o", ALT_OFF])
+    return "\n".join(json.dumps(x) for x in [header, *events]) + "\n"
+
+
+def _leaked(tok: str, text: str) -> list[str]:
+    return [tok[i:i + 4] for i in range(0, len(tok), 4) if tok[i:i + 4] in text]
+
+
+def test_window_made_wider_before_the_program_starts():
+    # recorded at 80 columns, window widened to 200, token drawn at column 100:
+    # rendered at the old width every piece would pile up in column 80
+    tok = _token(5)
+    text = _output(scrub_cast_text(_pieces_cast(tok, 100, [[0.5, "r", "200x50"]], 80, 24)))
+    assert _leaked(tok, text) == [] and "<TOKEN_1>" in text
+    assert "CPU 10%" in text and "<SCREEN_" not in text  # mapped exactly, nothing else blanked
+
+
+def test_window_made_wider_while_the_program_runs():
+    tok = _token(6)
+    header = {"version": 2, "width": 80, "height": 24}
+    events = [[0.1, "o", ALT_ON + "\x1b[1;1Hhtop"], [0.2, "r", "160x40"], [0.3, "o", "\x1b[2J"]]
+    for k, i in enumerate(reversed(range(0, len(tok), 4))):
+        events.append([0.4 + k / 10, "o", f"\x1b[30;{110 + i}H{tok[i:i + 4]}\x1b[1;1HCPU {k}% "])
+    events.append([9.0, "o", ALT_OFF])
+    cast = "\n".join(json.dumps(x) for x in [header, *events]) + "\n"
+    text = _output(scrub_cast_text(cast))
+    assert _leaked(tok, text) == [] and "<TOKEN_1>" in text and "<SCREEN_" not in text
+
+
+def test_window_made_narrower():
+    tok = _token(7)
+    text = _output(scrub_cast_text(_pieces_cast(tok, 10, [[0.5, "r", "80x24"]], 200, 50)))
+    assert _leaked(tok, text) == [] and "<TOKEN_1>" in text
+
+
 def test_long_vim_session_is_fast_enough():
     """A long full-screen session: about 2,000 redraw events of a 120x32 screen."""
     r = random.Random(5)

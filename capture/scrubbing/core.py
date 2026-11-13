@@ -13,7 +13,8 @@ REDACTION_VERSION = "scrub-0.5.0"
 # 0.3: quoted values with spaces, OSC payloads, every header string, hidden-input
 #      keystrokes collapsed, idempotent re-scrub (placeholders and counts kept)
 # 0.4: inline credentials: SQL PASSWORD/IDENTIFIED BY, curl -u, registry login -p (KAN-145)
-# 0.5: full-screen programs: alternate-screen output rendered and scanned (KAN-146)
+# 0.5: full-screen programs: alternate-screen output rendered and scanned (KAN-146),
+#      at the size the window had at each point (resize events applied)
 
 PLACEHOLDER = re.compile(r"<[A-Z]+(?:_[A-Z]+)*_\d+>")
 _ONLY_PLACEHOLDERS = re.compile(r"\s*(?:<[A-Z]+(?:_[A-Z]+)*_\d+>[\s:@/.,;'\"]*)+")

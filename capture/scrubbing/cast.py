@@ -171,7 +171,7 @@ def scrub_recording(
     # Full-screen programs (vim, less, htop) draw in pieces: render them and
     # learn what's on screen (KAN-146).
     cols, rows = _term_size(header)
-    screen = scan_alt_screens(out_text, out_bounds, cols, rows)
+    screen = scan_alt_screens(out_text, out_bounds, cols, rows, _resizes(events))
 
     texts = [out_text, in_text] + [v for _, _, v, _ in leaves] + [events[i][2] for i in marker_idx]
     extra: list[list[Finding]] = [list(screen.findings), typed]
@@ -209,6 +209,25 @@ def _term_size(header: dict) -> tuple[int, int]:
     rows = term.get("rows", header.get("height", 24))
     ok = lambda v, d: v if isinstance(v, int) and not isinstance(v, bool) and 0 < v <= 1000 else d  # noqa: E731
     return ok(cols, 80), ok(rows, 24)
+
+
+_RESIZE = re.compile(r"\s*(\d{1,4})\s*x\s*(\d{1,4})\s*")
+
+
+def _resizes(events: list[list[Any]]) -> list[tuple[int, int, int]]:
+    """(offset in the joined output, columns, rows) for each resize ("r") event:
+    the size the terminal had from that point of the output on."""
+    out, pos = [], 0
+    for ev in events:
+        if len(ev) < 3 or not isinstance(ev[2], str):
+            continue
+        if ev[1] == "o":
+            pos += len(ev[2])
+        elif ev[1] == "r":
+            m = _RESIZE.fullmatch(ev[2])
+            if m and 0 < int(m.group(1)) <= 1000 and 0 < int(m.group(2)) <= 1000:
+                out.append((pos, int(m.group(1)), int(m.group(2))))
+    return out
 
 
 def _merge_covers(spans: list, covers: list[Cover], mapping: PlaceholderMap, raw: str) -> list:

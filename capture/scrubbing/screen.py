@@ -18,6 +18,11 @@ leaking a key.
 
 Text outside the alternate screen is not touched here: the normal path
 already scans it.
+
+Resizes (asciicast ``r`` events) are applied to the emulator at the point in
+the output where they happened. Without that, a program redrawn for a wider
+window would be rendered at the old width: anything drawn past the old right
+edge piles up in the last column and a secret drawn there is never seen.
 """
 
 from __future__ import annotations
@@ -105,6 +110,12 @@ if HAVE_PYTE:
             super().reset()
             self._origin = {}
 
+        def resize(self, lines: int | None = None, columns: int | None = None) -> None:
+            super().resize(lines, columns)
+            for line, origins in self._origin.values():  # cells cut off on the right are gone
+                for x in [x for x in origins if x >= self.columns]:
+                    del origins[x]
+
 
 def _row_text(screen, y: int) -> str:
     line = screen.buffer[y]
@@ -130,11 +141,20 @@ def _blank_segment(raw: str, start: int, end: int) -> Cover:
     return Cover(positions, anchor, SCREEN, f"alt-screen@{start}")
 
 
-def scan_alt_screens(raw: str, bounds: list[tuple[int, int]], columns: int = 80, lines: int = 24) -> ScreenScan:
+def scan_alt_screens(
+    raw: str,
+    bounds: list[tuple[int, int]],
+    columns: int = 80,
+    lines: int = 24,
+    resizes: list[tuple[int, int, int]] | tuple = (),
+) -> ScreenScan:
     """Scan every alternate-screen segment of ``raw`` (the joined output stream).
 
     ``bounds`` are the event boundaries in ``raw``: the screen is scanned after
     each event that changed it, so a secret shown only briefly is still seen.
+    ``columns``/``lines`` are the size at the start of the recording and
+    ``resizes`` are ``(offset, columns, lines)``: the terminal took that size
+    just before ``raw[offset]``.
     """
     result = ScreenScan()
     segments = alt_screen_segments(raw)
@@ -148,7 +168,12 @@ def scan_alt_screens(raw: str, bounds: list[tuple[int, int]], columns: int = 80,
             result.covers.append(_blank_segment(raw, start, end))
             continue
         rel_ends = tuple(sorted(e - start for e in ends if start < e <= end))
-        covers, found, ok = _scan_segment_cached(raw[start:end], rel_ends, columns, lines)
+        cols0, lines0 = columns, lines
+        for off, c, r in sorted(resizes):
+            if off <= start:
+                cols0, lines0 = c, r
+        inside = tuple((off - start, c, r) for off, c, r in sorted(resizes) if start < off < end)
+        covers, found, ok = _scan_segment_cached(raw[start:end], rel_ends, cols0, lines0, inside)
         covers = [Cover([p + start for p in c.positions], c.anchor + start, c.kind, c.value, c.priority) for c in covers]
         if ok:
             result.covers.extend(covers)
@@ -160,15 +185,15 @@ def scan_alt_screens(raw: str, bounds: list[tuple[int, int]], columns: int = 80,
 
 
 @lru_cache(maxsize=16)
-def _scan_segment_cached(segment: str, ends: tuple[int, ...], columns: int, lines: int):
+def _scan_segment_cached(segment: str, ends: tuple[int, ...], columns: int, lines: int, resizes: tuple = ()):
     """The live daemon re-scrubs the whole recording each time it grows. A
     finished full-screen segment doesn't change, so it is rendered once.
     In memory only, like the placeholder map."""
-    covers, found, ok = _scan_segment(segment, 0, len(segment), set(ends), columns, lines)
+    covers, found, ok = _scan_segment(segment, 0, len(segment), set(ends), columns, lines, resizes)
     return tuple(covers), tuple(found), ok
 
 
-def _scan_segment(raw, start, end, ends, columns, lines):
+def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
     screen = _TrackingScreen(max(columns, 1), max(lines, 1))
     stream = pyte.Stream(screen)
     covers: list[Cover] = []
@@ -179,6 +204,8 @@ def _scan_segment(raw, start, end, ends, columns, lines):
     rows = [""] * screen.lines
 
     def scan() -> bool:
+        if len(rows) != screen.lines:
+            rows[:] = [""] * screen.lines  # resized: every row is dirty
         for y in screen.dirty:
             if 0 <= y < screen.lines:
                 rows[y] = _row_text(screen, y)
@@ -212,7 +239,13 @@ def _scan_segment(raw, start, end, ends, columns, lines):
                 covers.append(Cover(sorted(set(positions)), min(positions), f.kind, f.value, f.priority))
         return True
 
+    pending = sorted(resizes)
+    k = 0
     for i in range(start, end):
+        while k < len(pending) and pending[k][0] <= i:
+            _, c, r = pending[k]
+            screen.resize(max(r, 1), max(c, 1))
+            k += 1
         screen.pos = i
         stream.feed(raw[i])
         if i + 1 in ends or i + 1 == end:
