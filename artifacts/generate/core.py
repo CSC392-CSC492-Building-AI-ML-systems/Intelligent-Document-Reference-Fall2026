@@ -173,6 +173,13 @@ _VALUE_GUARD = r"""check_value() {
 }""".splitlines()
 
 
+def _one_line_function(lines: list[str]) -> str:
+    """A multi-line bash function as one line (a Dockerfile RUN): the closing brace
+    needs a ';' before it once the newline is gone."""
+    body = " ".join(ln.strip() for ln in lines[:-1])
+    return body + "; " + lines[-1].strip()
+
+
 _ARITH = re.compile(
     r"\$\(\(|\(\(|\$\[|\blet\b|\[\["
     r"|\b(?:declare|typeset|local|readonly|export)\s+(?:-[A-Za-z]*\s+)*-[A-Za-z]*[iaA]"
@@ -293,6 +300,10 @@ def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: 
         "SHELL [\"/bin/bash\", \"-euo\", \"pipefail\", \"-c\"]",
     ]
     out += [f"ARG {v}" for v in vs]
+    if vs:
+        # the same check as the script's: a build arg is a supplied value, and bash runs
+        # the RUN steps, so one shaped like a[$(cmd)] is refused before any step
+        out.append("RUN " + "; ".join([_one_line_function(_VALUE_GUARD), *(f"check_value {v}" for v in vs)]))
     if any(st.get("diff") for st in procedure):
         out.append("RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*")
     cwd = next((st["cwd"] for st in procedure if st.get("cwd")), None)

@@ -310,3 +310,17 @@ def test_plain_uses_of_values_are_still_automated():
     for cmd in ('printf "%s" "<PASSWORD_1>" > v', "curl https://<HOST_1>/v2", "[ -n \"<HOST_1>\" ] && echo ok"):
         assert "sh_run" in to_script([{**_STEP, "n": 1, "command": cmd}]).split("# Step 1", 1)[1], cmd
     assert "sh_run" in to_script([{**_STEP, "n": 1, "command": "echo $((1+2))"}]).split("# Step 1", 1)[1]  # no value
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("value,refused", [("a[$(printf proof > marker)]", True), ("a[`printf proof > marker`]", True),
+                                           ("fake[pass]word", False), ("fake$ecret!", False)])
+def test_dockerfile_checks_build_args_before_any_step(tmp_path, value, refused):
+    """F05 (round 5): the Dockerfile's RUN steps are bash too, and build args are supplied values."""
+    df = to_dockerfile([{**_STEP, "n": 1, "command": c} for c in _STATEFUL[1]]).splitlines()
+    first_run = next(i for i, ln in enumerate(df) if ln.startswith("RUN "))
+    assert "check_value PASSWORD_1" in df[first_run] and df.index("ARG PASSWORD_1") < first_run
+    r = subprocess.run([BASH, "-euo", "pipefail", "-c", df[first_run][4:]], cwd=tmp_path, capture_output=True,
+                       text=True, env={**os.environ, "PASSWORD_1": value})
+    assert (r.returncode == 2) == refused, r.stderr
+    assert not (tmp_path / "marker").exists()
