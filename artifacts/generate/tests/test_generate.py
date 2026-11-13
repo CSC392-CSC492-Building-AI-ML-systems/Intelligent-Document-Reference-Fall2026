@@ -270,9 +270,40 @@ def test_supplied_values_never_reach_arithmetic(tmp_path, recorded):
     assert not any(ln.startswith("sh_run") and "PASSWORD_1" in ln for ln in sh.splitlines())
     assert "bash evaluates arithmetic" in sh
     r = _bash(sh, tmp_path, {"PASSWORD_1": "a[$(touch marker)]"})
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 2 and "could run part of it as code" in r.stderr, r.stderr  # refused before any step
     assert not (tmp_path / "marker").exists() and not (tmp_path / "done").exists()
+    r = _bash(sh, tmp_path, {"PASSWORD_1": "fake-plain-value"})
+    assert r.returncode == 0, r.stderr  # the risky step is still left to a human
+    assert not (tmp_path / "done").exists()
     assert "bash evaluates arithmetic" in to_dockerfile([st]) and "RUN " + recorded[:6] not in to_dockerfile([st])
+
+
+_STATEFUL = [
+    # round 4, repro A: the integer attribute comes from an earlier step
+    ["a=(0); declare -gi x=0", 'x="<PASSWORD_1>"'],
+    # round 4, repro B: the flag is held in a variable
+    ['a=(0); flags=-i; declare $flags x="<PASSWORD_1>"'],
+]
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("cmds", _STATEFUL)
+@pytest.mark.parametrize("value", ["a[$(printf proof > marker)]", "a[`printf proof > marker`]"])
+def test_values_that_could_run_as_code_are_refused_whatever_the_steps(tmp_path, cmds, value):
+    """F05 (round 4): no per-line check sees integer state or dynamic flags, so the value itself is checked."""
+    sh = to_script([{**_STEP, "n": i + 1, "command": c, "cwd": tmp_path.as_posix()} for i, c in enumerate(cmds)])
+    r = _bash(sh, tmp_path, {"PASSWORD_1": value})
+    assert r.returncode == 2 and "PASSWORD_1" in r.stderr, r.stderr
+    assert not (tmp_path / "marker").exists()
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("value", ["fake$ecret!", "fake[pass]word", "fake`tick", "p@ss w0rd;|&"])
+def test_ordinary_secret_characters_are_accepted(tmp_path, value):
+    sh = to_script([{**_STEP, "n": 1, "command": 'printf "%s" "<PASSWORD_1>" > v', "cwd": tmp_path.as_posix()}])
+    r = _bash(sh, tmp_path, {"PASSWORD_1": value})
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "v").read_text() == value
 
 
 def test_plain_uses_of_values_are_still_automated():

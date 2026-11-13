@@ -208,3 +208,15 @@ def test_secrets_nested_in_objects_under_a_secret_key_are_replaced():
     text = json.dumps(header) + "\n" + json.dumps([0.1, "o", "ok"]) + "\n"
     out = json.dumps(read_cast(scrub_cast_text(text)).header)
     assert "fakeSensitiveMarker123" not in out and "fakeTokenMarker456" not in out
+
+
+def test_nested_version_strings_are_scrubbed():
+    """F02 (round 4): only the top-level asciicast ``version`` is exempt."""
+    for prov in ({"password": {"version": "fakeSensitiveMarker123"}},
+                 {"version": "DB_PASSWORD=fakeSensitiveMarker123"}):
+        header = {"version": 2, "provenance": prov}
+        text = json.dumps(header) + "\n" + json.dumps([0.1, "o", "ok"]) + "\n"
+        rec = read_cast(scrub_cast_text(text))
+        assert "fakeSensitiveMarker123" not in json.dumps(rec.header)
+        assert rec.header["redaction"]["replaced"] != {}
+        assert rec.header["version"] == 2

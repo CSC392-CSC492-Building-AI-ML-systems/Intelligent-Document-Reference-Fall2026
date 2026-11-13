@@ -161,6 +161,18 @@ apply_patch() {
 }"""
 
 
+# A supplied value is expanded once, as data; bash never parses it as a command.
+# Except in one place: where a variable holding it is evaluated as arithmetic (an
+# integer variable, set by any earlier step or through a flag held in a variable),
+# an array subscript inside the value runs: x='a[$(cmd)]'. Whether a recorded
+# step reaches that context can't be decided from its text, so the value is
+# checked instead: running code that way needs '[' and a '$' or '`'.
+_VALUE_GUARD = r"""check_value() {
+  case "${!1}" in *\[*) case "${!1}" in *\$*|*\`*)
+    echo "$1 contains '[' with '\$' or '\`': bash could run part of it as code. Do these steps by hand." >&2; exit 2;; esac;; esac
+}""".splitlines()
+
+
 _ARITH = re.compile(
     r"\$\(\(|\(\(|\$\[|\blet\b|\[\["
     r"|\b(?:declare|typeset|local|readonly|export)\s+(?:-[A-Za-z]*\s+)*-[A-Za-z]*[iaA]"
@@ -189,6 +201,7 @@ def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> s
     if vs:
         out.append("# Values that were scrubbed from the recording: you must provide them.")
         out += [f': "${{{v}:?set {v} (scrubbed from the recording)}}"' for v in vs]
+        out += _VALUE_GUARD + [f"check_value {v}" for v in vs]
         out.append("")
     out += [_PRELUDE, ""]
     cwd = None
