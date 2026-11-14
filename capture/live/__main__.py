@@ -115,8 +115,21 @@ def _use_daemon(a: argparse.Namespace) -> bool:
     return False
 
 
+def _capture_running(d: str | os.PathLike) -> bool:
+    spool = Path(d) / ".spool"
+    return (spool / "daemon.json").exists() or (spool / "state.json").exists()
+
+
 def _place(a: argparse.Namespace) -> None:
-    """No --dir: a new capture folder in the store, and the finished session goes to the store."""
+    """No --dir: a new capture folder in the store, and the finished session goes to the store.
+
+    Refuses while this shell (``$CAPTURE_DIR``) or ``--dir`` already has a capture running: a
+    second start would re-point the hooks and leave the first daemon running for good."""
+    for d in dict.fromkeys(filter(None, [a.dir, os.environ.get("CAPTURE_DIR")])):
+        if _capture_running(d):
+            q = shlex.quote(str(d))
+            raise SystemExit(f"a capture is already running in {d}; stop it first: "
+                             f"python -m capture.live stop --dir {q} (or purge it: python -m capture.live purge --dir {q})")
     if a.dir is None:
         a.store = a.store or session_store.default_dir()
         a.dir = session_store.new_capture_dir(a.store)
@@ -187,6 +200,9 @@ def cmd_stop(a: argparse.Namespace) -> int:
                       f"(`python -m capture.live purge --dir {a.dir}` deletes it)", file=sys.stderr)
                 return 1
             out = Path(reply["events"])
+            if reply.get("warning") or reply.get("kept"):
+                print(f"stop: {reply.get('warning') or 'labels written during stop could not all be merged'}; "
+                      f"kept: {', '.join(reply.get('kept') or [])}", file=sys.stderr)
         else:
             out = Session.load(a.dir).stop(cast_path=a.cast)
     except RawDataLeft as e:
@@ -284,9 +300,18 @@ def cmd_import(a: argparse.Namespace) -> int:
         print("\n".join(errs[:20]), file=sys.stderr)
         return 1
     if a.output is None:  # the session store, under the session id
-        a.output = session_store.session_path(a.store or session_store.default_dir(), header["id"])
-        a.output.parent.mkdir(parents=True, exist_ok=True)
-    a.output.write_text(dumps_session(header, events), encoding="utf-8")
+        store = a.store or session_store.default_dir()
+        a.output = session_store.session_path(store, header["id"])
+        if a.output.exists() and not a.force:
+            # the id is a hash of the cast: the same recording imported again. The file there may
+            # hold annotations and corrections added since, so never overwrite it silently.
+            print(f"refusing: {a.output} already exists (this recording was imported before); "
+                  "pass --force to replace it, or -o to write somewhere else", file=sys.stderr)
+            return 1
+        session_store.make_private_dir(store)
+        session_store.write_atomic(a.output, dumps_session(header, events))
+    else:
+        a.output.write_text(dumps_session(header, events), encoding="utf-8")
     if a.cast_out:
         a.cast_out.write_text(cast_text, encoding="utf-8")
     summary = {"events": str(a.output), "commands": sum(e["type"] == "command" for e in events),
@@ -361,6 +386,7 @@ def main(argv: list[str] | None = None) -> int:
     im.add_argument("input", type=Path)
     im.add_argument("-o", "--output", type=Path, help="default: <store>/<session id>.events.jsonl")
     im.add_argument("--store", type=Path, help="session store (default: $AUTODOCS_SESSIONS, else ~/.autodocs/sessions)")
+    im.add_argument("--force", action="store_true", help="replace a session already in the store with this id")
     im.add_argument("--cast-out", type=Path, help="also write the scrubbed .cast")
     im.add_argument("--prompt", help="regex for an unusual shell prompt; must define a group named p")
     _prov(im)

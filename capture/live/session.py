@@ -129,6 +129,11 @@ class Session:
         d = Path(directory)
         if (d / SPOOL / STATE).exists() or (d / SPOOL / "daemon.json").exists():
             raise FileExistsError(f"a capture is already running in {d}")
+        if store is not None:  # the store and its live/ folder: owner only (KAN-124, R6-store-4)
+            session_store.make_private_dir(store)
+            if d.resolve().parent.name == session_store.LIVE_DIR:
+                session_store.make_private_dir(d.resolve().parent)
+            session_store.make_private_dir(d)
         _private_dir(d / SPOOL)
         started = time.time() if now is None else now
         state = {
@@ -255,11 +260,13 @@ class Session:
     # -- stop: scrub everything, write, delete the spool ------------------------
 
     def stop(self, cast_path: str | os.PathLike | None = None, t: float | None = None, scrubber: Scrubber | None = None,
-             carry: Sequence[dict] = ()) -> Path:
+             carry: Sequence[dict] = (), cleanup: bool = True) -> Path:
         """Scrub everything, write the session, delete the spool.
 
         ``carry``: annotation / correction / explanation events already
-        written (scrubbed) to the live file; kept when their target exists."""
+        written (scrubbed) to the live file; kept when their target exists.
+        ``cleanup=False``: leave the capture folder (and its live file) for
+        the caller, which merges what was appended meanwhile first (the daemon)."""
         now = self._now(t)
         for s in self.state["suspended"]:
             self._finish_edits(s["pending"], now)
@@ -316,7 +323,7 @@ class Session:
                     prev = ev[0]
                 clean.events = rel
                 clean.header["version"] = 3
-            self._out(CAST_FILE).write_text(write_cast(clean), encoding="utf-8")
+            session_store.write_atomic(self._out(CAST_FILE), write_cast(clean))
 
         # commands and cwds: scrub together so values learned in one spread to all
         cmds = [e for e in events if e["type"] == "command"]
@@ -353,12 +360,10 @@ class Session:
         if skipped:
             header["capture"] = {"cast_lines_skipped": skipped}
         out = self._out(EVENTS_FILE)
-        tmp = out.with_name(out.name + ".tmp")
-        tmp.write_text(dumps_session(header, events), encoding="utf-8")
-        os.replace(tmp, out)  # atomic: a reader never sees half a session
+        session_store.write_atomic(out, dumps_session(header, events))  # a reader never sees half a session
         remove_raw(self.spool)
-        if self.state.get("store"):
-            self._remove_capture_dir()
+        if cleanup and self.state.get("store"):
+            self.remove_capture_dir()
         return out
 
     def _out(self, name: str) -> Path:
@@ -366,19 +371,26 @@ class Session:
         store = self.state.get("store")
         if not store:
             return self.dir / name
-        Path(store).mkdir(parents=True, exist_ok=True)
+        session_store.make_private_dir(store)
         if name == CAST_FILE:
             return session_store.cast_path(store, self.state["id"])
         return session_store.session_path(store, self.state["id"])
 
-    def _remove_capture_dir(self) -> None:
+    def remove_capture_dir(self, live_files: Sequence[Path] | None = None) -> list[str]:
         """The live stream is merged into the final file, so it goes, and the capture folder with it
-        when nothing else was left there (a user's own files are never deleted)."""
-        (self.dir / session_store.LIVE_FILE).unlink(missing_ok=True)
+        when nothing else was left there (a user's own files are never deleted). A file that can't
+        be deleted (on Windows, one another program has open) is kept: returns the names left."""
+        left = []
+        for f in [self.dir / session_store.LIVE_FILE] if live_files is None else live_files:
+            try:
+                f.unlink(missing_ok=True)
+            except OSError:
+                left.append(str(f))
         try:
             self.dir.rmdir()
         except OSError:
             pass
+        return left
 
 
 def _version() -> str:
