@@ -15,7 +15,7 @@ Group 1 · Capture & Privacy: live capture, file-edit context, scrubbing
 | `live/` | bash/zsh hooks, session recorder, `.cast` importer, capture daemon (live streaming) | KAN-26, KAN-27, KAN-35, KAN-36 | [KAN-2](../docs/KAN-2-live-capture.md) |
 
 ```bash
-pip install pytest && python -m pytest capture
+pip install -r capture/requirements.txt && python -m pytest capture
 python -m capture.live import old.cast -o old.events.jsonl --source S --consent C --license L
 eval "$(python -m capture.live start --dir runs/s1 --source S --consent C --license L)"   # ... work ...
 python -m capture.live stop --dir runs/s1
