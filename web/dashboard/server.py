@@ -1,13 +1,22 @@
-"""python -m web.dashboard [--sessions DIR] [--port 8398]
+"""python -m web.dashboard [--sessions DIR] [--port 8398] [--host 127.0.0.1]
 
 Local web dashboard: Sessions home (KAN-111) and Privacy settings
-(KAN-115). Binds to 127.0.0.1 only. Standard library, no build step.
+(KAN-115). Binds to 127.0.0.1. Standard library, no build step.
+
+``--host 0.0.0.0`` exists only for the docker-compose stack (KAN-51): a server
+bound to 127.0.0.1 inside a container can't be reached through a published
+port. It is refused outside a container, where it would put the dashboard on the
+network, and compose publishes the port on the host's 127.0.0.1 only. The Host
+and Origin checks don't change: requests must still be addressed to a loopback
+name and this port.
 """
 
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import secrets
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -17,6 +26,24 @@ from . import settings as settings_mod
 from .pages import cloud_from_form, page, render_home, render_privacy, render_session, settings_from_form
 
 MAX_FORM = 64 * 1024
+# Docker creates /.dockerenv in every container, Podman /run/.containerenv.
+CONTAINER_MARKERS = (Path("/.dockerenv"), Path("/run/.containerenv"))
+
+
+def in_container() -> bool:
+    return any(m.exists() for m in CONTAINER_MARKERS)
+
+
+def bind_host_ok(host: str) -> bool:
+    """A loopback address always; any other address only inside a container (KAN-51)."""
+    if host == "localhost":
+        return True
+    try:
+        if ipaddress.ip_address(host).is_loopback:
+            return True
+    except ValueError:
+        return False
+    return in_container()
 
 
 def make_handler(sessions_dir: Path, settings_path: Path):
@@ -114,9 +141,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sessions", type=Path, default=Path("data/samples/schema_v1_sessions"))
     p.add_argument("--settings", type=Path, default=None)
     p.add_argument("--port", type=int, default=8398)
+    p.add_argument("--host", default="127.0.0.1",
+                   help="address to bind; anything but loopback is refused outside a container (default 127.0.0.1)")
     a = p.parse_args(argv)
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(a.sessions, a.settings or settings_mod.path()))
-    print(f"http://127.0.0.1:{a.port}/  (sessions: {a.sessions})")
+    if not bind_host_ok(a.host):
+        print(f"refusing --host {a.host}: outside a container only a loopback address may be bound", file=sys.stderr)
+        return 2
+    srv = ThreadingHTTPServer((a.host, a.port), make_handler(a.sessions, a.settings or settings_mod.path()))
+    print(f"http://127.0.0.1:{a.port}/  (sessions: {a.sessions})", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
