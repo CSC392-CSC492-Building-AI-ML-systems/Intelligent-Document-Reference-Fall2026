@@ -327,3 +327,20 @@ def test_stop_finishes_when_the_cast_has_no_record_at_all(tmp_path, cast):
     text = out.read_text(encoding="utf-8")
     h, evs = loads_session(text)
     assert SECRET not in text and validate_session(h, evs) == []
+
+
+def test_fragment_scrub_leaves_placeholders_alone_and_is_idempotent(tmp_path):
+    """N7 (round 4): a secret containing a placeholder kind ("PASSWORD") must not rewrite
+    "<PASSWORD_1>" into "<<PASSWORD_1>_1>", and scrubbing a label twice changes nothing."""
+    s = Session.start(tmp_path / "s", source="t", consent="synthetic", license="none", cols=80, rows=24,
+                      now=1000.0, memory=True)
+    d = CaptureDaemon(s)
+    assert d.scrubber.scrub_text("DB_PASSWORD=fakePASSWORD123") == "DB_PASSWORD=<PASSWORD_1>"
+    label = {"type": "annotation", "id": "a1", "target": "c1", "goal": "Read output", "tool": "cat",
+             "result": "success", "mistake": "none", "summary": "Use <PASSWORD_1>"}
+    once = d._scrub_label(label)
+    assert once["summary"] == "Use <PASSWORD_1>"
+    assert d._scrub_label(once) == once
+    # a real fragment next to a placeholder is still removed
+    frag = d._scrub_label({**label, "summary": "<PASSWORD_1> then fakePASSWOR"})
+    assert frag["summary"] == "<PASSWORD_1> then <PASSWORD_1>"

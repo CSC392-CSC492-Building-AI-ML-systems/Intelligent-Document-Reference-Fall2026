@@ -19,6 +19,7 @@
 
 [[ -o interactive ]] || return 0
 (( $+commands[curl] )) || return 0
+_autodocs_command= _autodocs_last_failed=  # set, so set -u / nounset shells stay quiet
 
 _autodocs_hint_request() {  # command, exit code, directory, terminal width
     local hint

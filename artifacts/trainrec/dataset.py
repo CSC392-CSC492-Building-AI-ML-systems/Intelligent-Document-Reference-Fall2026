@@ -35,7 +35,7 @@ import json
 from pathlib import Path
 from typing import Iterable
 
-from contracts import loads_session
+from contracts import read_session, validate_session
 
 from .core import allowed, export_preferences, export_sft
 
@@ -171,8 +171,15 @@ def build(session_files: Iterable[Path], out_dir: Path, dev: float = 0.1, test: 
                 "duplicates_dropped": 0}
     sessions = []
     for path in sorted(session_files):
-        h, evs = loads_session(Path(path).read_text(encoding="utf-8"), strict=False)
+        try:
+            h, evs = read_session(path)
+        except (OSError, ValueError) as e:
+            manifest["skipped"].append({"session": Path(path).name, "reason": str(e)})
+            continue
         ok, why = allowed(h)
+        errs = validate_session(h, evs) if ok else []
+        if errs:  # export would refuse it: leave it out of every split
+            ok, why = False, f"not valid events-v1: {errs[:3]}"
         if not ok:
             manifest["skipped"].append({"session": h.get("id", Path(path).name), "reason": why})
             continue

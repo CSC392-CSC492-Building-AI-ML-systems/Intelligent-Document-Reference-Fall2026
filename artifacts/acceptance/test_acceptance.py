@@ -11,6 +11,8 @@ never quietly dropped (`test_every_check_is_covered` enforces that).
 
 from __future__ import annotations
 
+import re
+
 import uuid
 
 import pytest
@@ -66,8 +68,14 @@ def test_d3_patch_is_a_forward_patch_with_escaped_metacharacters(rendered):
     """D3, without Docker: edits are applied as `patch --forward` heredocs and the
     body escapes what bash would otherwise expand."""
     df = _require(rendered, "sandbox")
-    assert f"patch --forward -p1 -d /srv/app" in df
-    body = df.split(f"<<{spec.HEREDOC}", 1)[1].split(spec.HEREDOC, 1)[0]
+    # Either `patch --forward -p1 -d /srv/app` inline, or the shipped renderer's guarded form, which writes the
+    # patch to a file, dry-runs it with --fuzz=0 and then applies it with `-d "$d"` where d='/srv/app'.
+    applies = [ln for ln in df.splitlines() if ln.startswith("RUN ") and re.search(r"\bpatch --forward\b", ln)]
+    assert applies, "no `patch --forward` step"
+    assert any("-p1" in ln and "/srv/app" in ln for ln in applies), applies
+    terminator = next((t for t in spec.HEREDOCS if f"<<{t}" in df), None)
+    assert terminator, f"no patch heredoc with any of {spec.HEREDOCS}"
+    body = df.split(f"<<{terminator}", 1)[1].split(terminator, 1)[0]
     assert r"\$5" in body and r"\`not a command\`" in body, "unescaped $ or backtick in the heredoc body"
     assert "price = $5 " not in body
 

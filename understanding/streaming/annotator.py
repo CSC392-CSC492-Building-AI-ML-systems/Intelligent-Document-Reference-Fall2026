@@ -121,6 +121,7 @@ class StreamingAnnotator:
         self._n = 0
         self.failures = 0
         self.refused = 0  # prompts the guard refused to send
+        self.unannotated: list[str] = []  # events skipped because the model was unavailable, in order
         self._held: dict | None = None
 
     def feed(self, ev: dict) -> list[dict]:
@@ -157,6 +158,11 @@ class StreamingAnnotator:
             self.history.append(ev)
             return []
         except RuntimeError as e:  # e.g. understanding.modelio.UnscrubbedPrompt: never send it, never stop the stream
+            if type(e).__name__ == "ModelUnavailable":  # model or router down (KAN-139): keep streaming, note the gap
+                self.failures += 1
+                self.unannotated.append(ev["id"])
+                self.history.append(ev)
+                return []
             if type(e).__name__ != "UnscrubbedPrompt":
                 raise
             self.refused += 1
