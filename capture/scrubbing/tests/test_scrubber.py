@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from capture.scrubbing import PlaceholderMap, Scrubber, read_cast, scrub_cast_text, scrub_recording
+from capture.scrubbing import PlaceholderMap, Recording, Scrubber, read_cast, scrub_cast_text, scrub_recording
 from capture.scrubbing.cast import typed_value
 from capture.scrubbing.detect import detect_ips, looks_random, strip_controls
 
@@ -443,3 +443,22 @@ def test_inline_credential_bypasses_from_round_6():
         f"{_CLIENT} -X POST -d 'it''s' https://example.com\nunrelated -u bob:{m}",
     ):
         assert Scrubber().scrub_text(text) == text, text
+
+
+def test_nested_version_strings_are_scrubbed():
+    """F02 (round 4): only the top-level asciicast ``version`` is exempt."""
+    for prov in ({"password": {"version": "fakeSensitiveMarker123"}},
+                 {"version": "DB_PASSWORD=fakeSensitiveMarker123"}):
+        header = {"version": 2, "provenance": prov}
+        text = json.dumps(header) + "\n" + json.dumps([0.1, "o", "ok"]) + "\n"
+        rec = read_cast(scrub_cast_text(text))
+        assert "fakeSensitiveMarker123" not in json.dumps(rec.header)
+        assert rec.header["redaction"]["replaced"] != {}
+        assert rec.header["version"] == 2
+
+
+def test_a_top_level_string_version_is_scrubbed():
+    """R6-scrub-3: asciicast's version is an integer; a string there is ordinary recorded text."""
+    rec, _ = scrub_recording(Recording({"version": "DB_PASSWORD=fakeSensitiveMarker123"}, []))
+    assert "fakeSensitiveMarker123" not in json.dumps(rec.header)
+    assert rec.header["redaction"]["replaced"] != {}
