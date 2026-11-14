@@ -23,6 +23,7 @@
 
 [[ $- == *i* ]] || return 0
 command -v curl >/dev/null || return 0
+_autodocs_command= _autodocs_last_failed=  # set, so set -u / nounset shells stay quiet
 
 _autodocs_hint_request() {  # command, exit code, directory, terminal width
     local hint
@@ -115,9 +116,10 @@ else
         fi
         return "$code"
     }
+    # `&& :`: the exit code it passes on to the next PROMPT_COMMAND entry doesn't trip set -e
     if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == "declare -a"* ]]; then
-        PROMPT_COMMAND=(_autodocs_prompt_command "${PROMPT_COMMAND[@]}")
+        PROMPT_COMMAND=("_autodocs_prompt_command && :" "${PROMPT_COMMAND[@]}")
     else
-        PROMPT_COMMAND="_autodocs_prompt_command${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+        PROMPT_COMMAND="_autodocs_prompt_command && :${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
     fi
 fi
