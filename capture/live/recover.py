@@ -9,6 +9,15 @@ must not be lost, so each hook that can't reach the daemon:
 * leaves a ``daemon.lost`` mark, so later hooks don't wait for a connection again
   (refused connections to localhost take about 2 s each on Windows).
 
+Only a refused connection counts as a dead daemon. A timeout or any other one-off
+error loses that one hook, but the daemon isn't written off. ``stop`` and ``purge``
+ask the daemon itself (a ping) before they believe the mark: if it still answers,
+``stop`` hands it the missed hooks and stops it as usual, so a live daemon holding
+raw data is never left running with its spool deleted.
+
+The ``--term`` names given at ``start`` live in the daemon's memory, so the daemon
+also keeps them in ``<dir>/.spool/terms.json`` (0600) for a rebuild to scrub with.
+
 ``stop`` then rebuilds the session from what survived: the live file (already
 scrubbed, with any annotations, corrections and explanations) plus the missed
 commands, scrubbed now with the placeholder numbers the live file already used
@@ -33,6 +42,7 @@ from .session import SPOOL, Session
 
 MISSED = "missed.jsonl"
 LOST = "daemon.lost"
+TERMS = "terms.json"
 LIVE_FILE = "live.events.jsonl"
 CARRIED = ("annotation", "correction", "explanation")
 
@@ -48,6 +58,52 @@ def note_missed(directory: str | os.PathLike, msg: dict) -> None:
     fd = os.open(spool / MISSED, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     with os.fdopen(fd, "a", encoding="utf-8") as fh:
         fh.write(json.dumps({**msg, "epoch": time.time()}) + "\n")
+
+
+def save_terms(directory: str | os.PathLike, terms: list[str] | tuple) -> None:
+    """Keep the session's extra scrub terms where a rebuild can read them (private: they are names)."""
+    fd = os.open(Path(directory) / SPOOL / TERMS, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(list(terms), fh)
+
+
+def saved_terms(directory: str | os.PathLike) -> list[str]:
+    try:
+        terms = json.loads((Path(directory) / SPOOL / TERMS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [str(t) for t in terms] if isinstance(terms, list) else []
+
+
+def daemon_state(directory: str | os.PathLike, send, timeout: float = 5.0) -> str:
+    """Ask the daemon itself: "alive" (it answers), "busy" (it took the connection but didn't answer) or "dead"."""
+    # the timeout is over the ~2 s a refused connection to localhost takes on Windows
+    try:
+        reply = send(directory, {"op": "ping"}, timeout=timeout)
+    except TimeoutError:
+        return "busy"
+    except (OSError, ValueError):
+        return "dead"
+    return "alive" if reply.get("ok") or reply.get("error") == "stopped" else "dead"
+
+
+def replay_missed(directory: str | os.PathLike, send) -> int:
+    """Give a daemon that turned out to be alive the hooks that were kept for a rebuild, in order."""
+    d = Path(directory)
+    try:
+        header, _ = loads_session((d / LIVE_FILE).read_text(encoding="utf-8"), strict=False)
+        started: float | None = dt.datetime.fromisoformat(header["started"]).timestamp()
+    except (OSError, ValueError, KeyError):
+        started = None
+    missed = _missed(d / SPOOL)
+    for m in missed:
+        epoch = m.pop("epoch", None)
+        if started is not None and epoch is not None:
+            m["t"] = round(max(epoch - started, 0.0), 6)
+        send(d, m, timeout=10)
+    (d / SPOOL / MISSED).unlink(missing_ok=True)
+    (d / SPOOL / LOST).unlink(missing_ok=True)
+    return len(missed)
 
 
 def _missed(spool: Path) -> list[dict]:

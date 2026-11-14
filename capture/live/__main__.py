@@ -144,10 +144,11 @@ def cmd_hook(a: argparse.Namespace) -> int:
                 return 0
             try:
                 send(a.dir, msg, timeout=HOOK_TIMEOUT_S)
-            except TimeoutError:  # alive but stuck: the shell can't wait longer; this one hook is lost
-                print("capture hook: TimeoutError", file=sys.stderr)
-            except OSError:  # the daemon died (KAN-139): keep the event for stop, and don't wait for it again
+            except ConnectionRefusedError:  # nobody listens: the daemon died (KAN-139); keep the event for stop
                 note_missed(a.dir, msg)
+            except OSError as e:  # stuck (TimeoutError) or a one-off error: this one hook is lost, but the
+                # daemon isn't written off, so stop still asks it for the session
+                print(f"capture hook: {type(e).__name__}", file=sys.stderr)
             return 0
         s = Session.load(a.dir)
         if a.phase == "pre":
@@ -165,16 +166,27 @@ def cmd_stop(a: argparse.Namespace) -> int:
     running, send = _daemon_client()
     try:
         if running(a.dir):
-            from .recover import daemon_lost, recover
+            from .recover import daemon_lost, daemon_state, recover, replay_missed, saved_terms
 
+            state = daemon_state(a.dir, send)
+            if state == "busy":
+                print(f"stop: the capture daemon in {a.dir} is running but not answering; nothing was deleted. "
+                      "Try again; if it never answers, `purge --force` deletes the raw data", file=sys.stderr)
+                return 1
             reply = None
-            if not daemon_lost(a.dir):
+            if state == "alive":  # trust the daemon over a daemon.lost mark: it still holds the session
                 try:
+                    if daemon_lost(a.dir):
+                        replay_missed(a.dir, send)
                     reply = send(a.dir, {"op": "stop"}, timeout=120)
-                except OSError:
-                    reply = None
+                except OSError as e:
+                    if daemon_state(a.dir, send) != "dead":  # it may still be writing: don't rebuild under it
+                        print(f"stop: the capture daemon didn't finish ({type(e).__name__}); nothing was deleted. "
+                              "Try again", file=sys.stderr)
+                        return 1
             if reply is None:  # the daemon is gone: rebuild from the live file and the hooks it missed
-                out = recover(a.dir, _terms(argparse.Namespace(term=[])))
+                terms = list(dict.fromkeys(saved_terms(a.dir) + _terms(argparse.Namespace(term=[]))))
+                out = recover(a.dir, terms)
                 print(f"# capture: the capture daemon had stopped; rebuilt {out} from the live file", file=sys.stderr)
             elif not reply.get("ok"):
                 print(f"stop failed: {reply.get('error')}; raw data is still in {Path(a.dir) / '.spool'} "
@@ -184,7 +196,7 @@ def cmd_stop(a: argparse.Namespace) -> int:
                 out = Path(reply["events"])
         else:
             out = Session.load(a.dir).stop(cast_path=a.cast)
-    except RawDataLeft as e:
+    except (RawDataLeft, FileNotFoundError) as e:  # FileNotFoundError: no capture here (or purged)
         print(f"stop: {e}", file=sys.stderr)
         return 1
     header, events = loads_session(out.read_text(encoding="utf-8"))
@@ -196,8 +208,11 @@ def cmd_daemon(a: argparse.Namespace) -> int:
     """Foreground daemon (start --daemon runs this detached)."""
     from .daemon import CaptureDaemon, serve
 
+    from .recover import save_terms
+
     s = Session.start(a.dir, source=a.source, consent=a.consent, license=a.license, extra_terms=a.term,
                       shell=a.shell, cols=a.cols or None, rows=a.rows or None, memory=True)
+    save_terms(a.dir, a.term)  # a rebuild after a crash still scrubs them (KAN-139)
     factory = None
     if a.annotate == "rules":
         from understanding.modelio import Guarded
@@ -209,15 +224,33 @@ def cmd_daemon(a: argparse.Namespace) -> int:
     return 0
 
 
+def _kill_daemon(directory: str) -> None:
+    """Stop the process daemon.json names: a daemon that takes connections but never answers."""
+    import signal
+
+    try:
+        pid = int(json.loads((Path(directory) / ".spool" / "daemon.json").read_text(encoding="utf-8"))["pid"])
+        os.kill(pid, signal.SIGTERM)  # TerminateProcess on Windows
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+
+
 def cmd_purge(a: argparse.Namespace) -> int:
     """Delete raw capture data (the spool) without writing a session."""
     from .session import RawDataLeft, remove_raw
 
     spool = Path(a.dir) / ".spool"
     running, send = _daemon_client()
-    if running(a.dir):
-        print("a capture daemon is running here; `stop` it first", file=sys.stderr)
-        return 1
+    if running(a.dir):  # daemon.json stays behind when the daemon is killed: ask the daemon itself
+        from .recover import daemon_state
+
+        state = daemon_state(a.dir, send)
+        if state == "alive" or (state == "busy" and not a.force):
+            hint = "" if state == "alive" else " (it isn't answering: `purge --force` stops it and deletes anyway)"
+            print(f"a capture daemon is running here; `stop` it first{hint}", file=sys.stderr)
+            return 1
+        if state == "busy":
+            _kill_daemon(a.dir)
     if not spool.exists():
         print("nothing to purge")
         return 0
@@ -353,6 +386,8 @@ def main(argv: list[str] | None = None) -> int:
 
     pg = sub.add_parser("purge", help="delete raw capture data (.spool) without writing a session")
     pg.add_argument("--dir", required=True)
+    pg.add_argument("--force", action="store_true",
+                    help="also when a daemon took the connection but doesn't answer: stop that process first")
     pg.set_defaults(fn=cmd_purge)
 
     va = sub.add_parser("validate", help="check session files against schema v1")

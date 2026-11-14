@@ -44,6 +44,7 @@ REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "sample
 SECRET = next(p.value for c in build_cases() for p in c.planted if p.kind == "TOKEN")  # synthetic token
 MODEL_TIMEOUT_S = 1.0
 HOOK_BUDGET_S = 4.0  # Python start-up plus the bounded model call, with room for a slow CI machine
+TERM = "fakeSensitiveMarker123"  # a synthetic --term name
 
 
 class FakeRouter:
@@ -198,12 +199,13 @@ def test_a_killed_capture_daemon_never_hangs_the_shell_and_its_events_are_kept(t
         Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "bin" / "bash.exe")
     if not bash or not Path(bash).exists():
         pytest.skip("bash is not installed")
-    env = {**os.environ, "PYTHONPATH": str(REPO), "HISTFILE": os.devnull}
+    env = {**os.environ, "PYTHONPATH": str(REPO), "HISTFILE": os.devnull,
+           "AUTODOCS_SETTINGS": str(tmp_path / "no-settings.json")}
     env.pop("HISTCONTROL", None)
     d = tmp_path / "s"
     r = subprocess.run([sys.executable, "-m", "capture.live", "start", "--dir", str(d), "--shell", "bash",
-                        "--source", "t", "--consent", "synthetic", "--license", "none", "--annotate", "rules"],
-                       capture_output=True, text=True, env=env, timeout=60)
+                        "--source", "t", "--consent", "synthetic", "--license", "none", "--annotate", "rules",
+                        "--term", TERM], capture_output=True, text=True, env=env, timeout=60)
     assert r.returncode == 0, r.stderr
     env_sh = tmp_path / "capture-env.sh"
     env_sh.write_text(r.stdout, encoding="utf-8", newline="\n")
@@ -217,7 +219,7 @@ def test_a_killed_capture_daemon_never_hangs_the_shell_and_its_events_are_kept(t
         "false",
         kill,
         f"export API_TOKEN={SECRET}",
-        "echo after",
+        f"echo {TERM} after",  # a --term from start: the daemon that knew it is gone (review R6-robust-7)
         "sh -c 'exit 3'",
         "exit 0",
         "",
@@ -246,13 +248,13 @@ def test_a_killed_capture_daemon_never_hangs_the_shell_and_its_events_are_kept(t
     text = out.read_text(encoding="utf-8")
     header, evs = loads_session(text)
     assert validate_session(header, evs) == []
-    assert SECRET not in text and not (d / ".spool").exists()
+    assert SECRET not in text and TERM not in text and not (d / ".spool").exists()
     # (without KAN-135's hook fix, the line that loads the hooks is recorded too)
     commands = [(e["command"], e["exit_code"]) for e in evs if e["type"] == "command"
                 and not e["command"].startswith("source ")]
     # the command that killed the daemon was in flight at the crash, so it is the one thing lost
     assert commands == [("echo before > a.txt", 0), ("false", 1), ("export API_TOKEN=<TOKEN_1>", 0),
-                        ("echo after", 0), ("sh -c 'exit 3'", 3), ("exit 0", None)]
+                        ("echo <NAME_1> after", 0), ("sh -c 'exit 3'", 3), ("exit 0", None)]
     assert header["capture"]["daemon_lost"] is True
     annotated = {e["target"] for e in evs if e["type"] == "annotation"}
     ids = {c: e["id"] for e in evs if e["type"] == "command" for c in [e["command"]]}
@@ -260,6 +262,104 @@ def test_a_killed_capture_daemon_never_hangs_the_shell_and_its_events_are_kept(t
     assert edit["command_id"] == ids["echo before > a.txt"]
     assert {edit["id"], ids["false"]} <= annotated  # streamed before the crash, kept
     assert set(header["annotation"]["unannotated"]) == {ids[c] for c, _ in commands[2:]}
+
+
+# -- the daemon is alive, dead or gone quiet: stop and purge ask it (review R6-robust-8, -9) --------
+
+
+def _cli(*args, env=None):
+    return subprocess.run([sys.executable, "-m", "capture.live", *args], capture_output=True, text=True,
+                          env=env or {**os.environ, "PYTHONPATH": str(REPO)}, timeout=60)
+
+
+def _start_daemon(d):
+    r = _cli("start", "--dir", str(d), "--shell", "bash", "--source", "t", "--consent", "synthetic",
+             "--license", "none")
+    assert r.returncode == 0, r.stderr
+    return json.loads((d / ".spool" / "daemon.json").read_text(encoding="utf-8"))["pid"]
+
+
+def _wait_gone(pid, seconds=15):
+    deadline = time.monotonic() + seconds
+    while _alive(pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return not _alive(pid)
+
+
+def test_purge_deletes_the_raw_data_a_killed_daemon_left_behind(tmp_path):
+    d = tmp_path / "s"
+    pid = _start_daemon(d)
+    os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
+    assert _wait_gone(pid)
+    hook(d, "pre", "--cwd", str(tmp_path), f"--cmd=export API_TOKEN={SECRET}")
+    assert SECRET in (d / ".spool" / "missed.jsonl").read_text(encoding="utf-8")  # raw, waiting for stop or purge
+    assert (d / ".spool" / "daemon.json").exists()  # the killed daemon never removed it
+    r = _cli("purge", "--dir", str(d))
+    assert r.returncode == 0, r.stderr
+    assert not (d / ".spool").exists()
+
+
+def test_purge_still_refuses_while_the_daemon_answers(tmp_path):
+    d = tmp_path / "s"
+    pid = _start_daemon(d)
+    try:
+        r = _cli("purge", "--dir", str(d))
+        assert r.returncode == 1 and "running" in r.stderr
+        assert (d / ".spool" / "daemon.json").exists()
+    finally:
+        assert _cli("stop", "--dir", str(d)).returncode == 0
+    assert _wait_gone(pid)
+
+
+def test_one_failed_hook_or_a_slow_stop_never_orphans_a_live_daemon(tmp_path, monkeypatch, capsys):
+    import capture.live.daemon as daemon_module
+    from capture.live.__main__ import main
+
+    monkeypatch.setenv("PYTHONPATH", str(REPO))
+    d = tmp_path / "s"
+    pid = _start_daemon(d)
+    real_send = daemon_module.send
+
+    def flaky(directory, msg, timeout=5.0):  # one connection reset on one hook, then a stop slower than its timeout
+        if msg.get("op") == "pre" and "flaky" in msg.get("cmd", ""):
+            raise ConnectionResetError("simulated")
+        if msg.get("op") == "stop":
+            raise TimeoutError("simulated")
+        return real_send(directory, msg, timeout)
+
+    monkeypatch.setattr(daemon_module, "send", flaky)
+    for command in ["echo one", "echo flaky", "echo three"]:
+        assert main(["hook", "--dir", str(d), "pre", "--cwd", str(tmp_path), f"--cmd={command}"]) == 0
+        assert main(["hook", "--dir", str(d), "post", "--exit", "0"]) == 0
+    assert not (d / ".spool" / "daemon.lost").exists()  # one reset doesn't write the daemon off
+    assert main(["stop", "--dir", str(d)]) == 1  # it didn't finish in time: nothing is rebuilt or deleted
+    assert _alive(pid) and (d / ".spool" / "daemon.json").exists()
+    assert "nothing was deleted" in capsys.readouterr().err
+
+    monkeypatch.setattr(daemon_module, "send", real_send)
+    assert main(["stop", "--dir", str(d)]) == 0
+    assert _wait_gone(pid), "stop left the daemon running"
+    assert not (d / ".spool").exists()
+    _, evs = loads_session((d / "session.events.jsonl").read_text(encoding="utf-8"))
+    assert [e["command"] for e in evs if e["type"] == "command"] == ["echo one", "echo three"]
+
+
+def test_stop_hands_a_daemon_that_still_answers_the_hooks_it_missed(tmp_path):
+    # a refused connection marked the daemon lost, but it was only briefly unreachable
+    from capture.live.recover import note_missed
+
+    d = tmp_path / "s"
+    pid = _start_daemon(d)
+    run_command(d, tmp_path, "echo one", 0)
+    note_missed(d, {"op": "pre", "cmd": "echo two", "cwd": str(tmp_path)})
+    note_missed(d, {"op": "post", "exit": 4, "jobs": [], "cols": 0, "rows": 0})
+    r = _cli("stop", "--dir", str(d))
+    assert r.returncode == 0, r.stderr
+    assert _wait_gone(pid), "stop left the daemon running"
+    assert not (d / ".spool").exists()
+    header, evs = loads_session((d / "session.events.jsonl").read_text(encoding="utf-8"))
+    assert [(e["command"], e["exit_code"]) for e in evs if e["type"] == "command"] == [("echo one", 0), ("echo two", 4)]
+    assert "daemon_lost" not in header.get("capture", {})
 
 
 def _alive(pid):

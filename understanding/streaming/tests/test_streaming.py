@@ -277,8 +277,36 @@ def test_bounded_gives_up_on_a_hung_model_and_then_fails_fast_until_retry():
         model.complete("annotate", [], "p2")
     assert calls == ["p1"]
     release.set()
+    for w in model.waiting:
+        w.join(5)  # the late reply to p1 arrives (and is dropped)
     clock.now = 31
     assert model.complete("annotate", [], "p3") == "{}" and calls == ["p1", "p3"]
+
+
+def test_bounded_caps_the_calls_left_waiting_on_a_hung_model():
+    # review R6-robust-10: with no retry wait, each call used to start (and leak) another thread
+    import threading
+
+    from understanding.modelio import Bounded, ModelUnavailable
+
+    release, calls = threading.Event(), []
+
+    class Hung:
+        def complete(self, task, ids, prompt):
+            calls.append(prompt)
+            release.wait(10)
+            return "{}"
+
+    model = Bounded(Hung(), timeout_s=0.05, retry_after_s=0, max_waiting=2)
+    before = threading.active_count()
+    for n in range(20):
+        with pytest.raises(ModelUnavailable):
+            model.complete("annotate", [], f"p{n}")
+    assert calls == ["p0", "p1"] and threading.active_count() - before <= 2
+    release.set()
+    for w in model.waiting:
+        w.join(5)
+    assert model.complete("annotate", [], "again") == "{}"  # once the model answers, calls go through again
 
 
 def test_bounded_turns_errors_into_model_unavailable_but_keeps_refusals():
