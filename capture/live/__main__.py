@@ -254,6 +254,8 @@ def cmd_import(a: argparse.Namespace) -> int:
     if errs:
         print("\n".join(errs[:20]), file=sys.stderr)
         return 1
+    for out in filter(None, (a.output, a.cast_out)):  # `-o runs/x.events.jsonl` on a fresh clone: make runs/
+        out.parent.mkdir(parents=True, exist_ok=True)
     a.output.write_text(dumps_session(header, events), encoding="utf-8")
     if a.cast_out:
         a.cast_out.write_text(cast_text, encoding="utf-8")

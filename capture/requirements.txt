@@ -1,0 +1,3 @@
+# capture/ is standard library only (live capture, import, scrubbing, file edits).
+# This file exists so every folder installs the same way: pip install -r <folder>/requirements.txt (KAN-142).
+pytest>=8

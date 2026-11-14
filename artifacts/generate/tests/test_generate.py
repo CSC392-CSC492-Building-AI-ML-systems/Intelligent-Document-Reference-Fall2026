@@ -279,3 +279,16 @@ def test_plain_uses_of_values_are_still_automated():
     for cmd in ('printf "%s" "<PASSWORD_1>" > v', "curl https://<HOST_1>/v2", "[ -n \"<HOST_1>\" ] && echo ok"):
         assert "sh_run" in to_script([{**_STEP, "n": 1, "command": cmd}]).split("# Step 1", 1)[1], cmd
     assert "sh_run" in to_script([{**_STEP, "n": 1, "command": "echo $((1+2))"}]).split("# Step 1", 1)[1]  # no value
+
+
+def test_cli_creates_the_output_folder(tmp_path):
+    """`-o runs/x.sh` works on a fresh clone with no runs/ folder (KAN-142)."""
+    import sys
+
+    root = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
+    out = tmp_path / "runs" / "docker.sh"
+    r = subprocess.run([sys.executable, "-m", "artifacts.generate", "script",
+                        str(root / "data/samples/schema_v1_sessions/mock-docker-build.events.jsonl"), "-o", str(out)],
+                       capture_output=True, text=True, cwd=root)
+    assert r.returncode == 0, r.stderr
+    assert out.read_text(encoding="utf-8").startswith("#!/usr/bin/env bash")
