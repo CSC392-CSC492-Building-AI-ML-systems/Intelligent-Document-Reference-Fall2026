@@ -257,40 +257,269 @@ def detect_assignments(text: str) -> list[Finding]:
 
 
 # Credentials passed inline, with no `key=value` shape (KAN-145).
-# SQL: ALTER USER x WITH PASSWORD '...', CREATE ROLE x PASSWORD '...',
-# CREATE USER 'x'@'%' IDENTIFIED BY '...'. Only quoted values: PASSWORD NULL
-# and PASSWORD_REUSE_TIME are settings, not secrets.
-_SQL_PASSWORD = re.compile(r"(?i)(?<![\w$])(?:PASSWORD|IDENTIFIED\s+BY)[ \t]+" + _QUOTED)
-# curl's -u or --user option with a user and a password (with no colon curl prompts: nothing to scrub)
-_CURL_LINE = re.compile(r"\bcurl\b")
-_CURL_USER = re.compile(r"""(?<!\S)(?:-u|--user)(?:[ \t]+|=)?(["']?)([^\s:"']+):([^\s"']+)\1""")
-# docker/podman/... login -p VALUE. `-p` means password only on these lines;
-# everywhere else it's mkdir -p, ssh -p, cp -p.
-_REGISTRY_LOGIN_LINE = re.compile(r"\b(?:docker|podman|nerdctl|buildah|skopeo|helm|oras)\b[^\r\n]*?\blogin\b")
-_REGISTRY_P = re.compile(r"""(?<!\S)-p(?:[ \t]+|=)(["']?)([^\s"'-][^\s"']*)\1""")
+#
+# SQL: ALTER USER x WITH PASSWORD '...', CREATE ROLE x [ENCRYPTED] PASSWORD '...',
+# CREATE USER 'x'@'%' IDENTIFIED [WITH plugin] BY '...', PostgreSQL $$...$$ and
+# $tag$...$tag$ values, SET PASSWORD [FOR 'x'@'%'] = '...' or = PASSWORD('...').
+# Quoted values only (PASSWORD NULL and PASSWORD_REUSE_TIME are settings, not
+# secrets); the value may start on the next line and may contain a doubled
+# quote ('it''s'). PASSWORD and IDENTIFIED BY count only inside a statement
+# that starts with CREATE/ALTER USER|ROLE|GROUP|LOGIN <name> or GRANT, so prose
+# such as grep "password 'reset'" is kept.
+_SQL_Q = r"""(?P<q>['"])(?P<v>(?:(?P=q){2}|\\[\s\S]|(?!(?P=q))[^\\]){1,512})(?P=q)"""
+_SQL_DOLLAR = r"\$(?P<tag>[A-Za-z_]*)\$(?P<v>[\s\S]{1,512}?)\$(?P=tag)\$"
+_SQL_KEY = r"(?i)(?<![\w$])(?:PASSWORD|IDENTIFIED\s+(?:WITH\s+[\w'\"]+\s+)?BY)\s+"
+_SQL_PASSWORD = (re.compile(_SQL_KEY + _SQL_Q), re.compile(_SQL_KEY + _SQL_DOLLAR))
+_SQL_SET_PASSWORD = re.compile(
+    r"(?i)(?<![\w$])SET\s+PASSWORD(?:\s+FOR\s+[^=;\r\n]{1,200}?)?\s*=\s*(?:PASSWORD\s*\(\s*)?" + _SQL_Q
+)
+_SQL_CONTEXT = re.compile(r"(?i)\b(?:(?:CREATE|ALTER)[ \t]+(?:USER|ROLE|GROUP|LOGIN)[ \t]+[^\s;]|GRANT\b)")
+
+
+def _sql_statement_context(text: str, pos: int) -> bool:
+    start = max(pos - 1000, 0)
+    start = max(text.rfind(";", start, pos) + 1, start)
+    return _SQL_CONTEXT.search(text, start, pos) is not None
+
+
+# Command lines: curl -u/--user, docker/podman/... login -p, and (with the same
+# parsing) sshpass -p, httpie -a/--auth, mysqladmin ... password VALUE and
+# htpasswd -b FILE USER VALUE. A flag counts only when it is an argument of that
+# command word, up to the next ; && || | & ( ) or line break, so `docker exec -u
+# root:root web curl`, `docker login x && docker run -p 8080:80` and `ssh -p 2222`
+# stay. A `\`-continued line is one command.
+_LOGICAL_LINE = re.compile(r"(?:\\(?:\r\n|\n|\r)|[^\r\n])+")
+_REGISTRY_TOOLS = frozenset({"docker", "podman", "nerdctl", "buildah", "skopeo", "helm", "oras"})
+_COMMAND_HINT = re.compile(
+    r"\b(?:curl|https?|xh|sshpass|mysqladmin|htpasswd|(?:" + "|".join(sorted(_REGISTRY_TOOLS)) + r")\b.*?\blogin)\b",
+    re.S,
+)
+# (short options that take a value, the ones whose value is user:password, long ones)
+# In a short-option cluster (curl -sSo file) the rest of the word, or else the next
+# word, is the value of the first option in it that takes one.
+_USER_PASS_OPTIONS = {
+    "curl": (frozenset("AbcCdDeEFHKmoPQrtTuUwxXyYz"), "uU", ("--user", "--proxy-user")),
+    "http": (frozenset("aAo"), "a", ("--auth",)),
+    "https": (frozenset("aAo"), "a", ("--auth",)),
+    "xh": (frozenset("aAo"), "a", ("--auth",)),
+}
+
+
+class _Word:
+    """A shell word: its text with quotes removed, and the offset of each char."""
+
+    __slots__ = ("chars", "text", "pos", "bare")
+
+    def __init__(self) -> None:
+        self.chars: list[str] = []
+        self.pos: list[int] = []
+        self.text, self.bare = "", True
+
+    def add(self, ch: str, at: int, quoted: bool = False) -> None:
+        self.chars.append(ch)
+        self.pos.append(at)
+        self.bare = self.bare and not quoted
+
+
+def _commands(line: str, base: int) -> list[list[_Word]]:
+    """Split one logical line into simple commands made of shell words. An
+    unclosed quote runs to the end of the line."""
+    cmds: list[list[_Word]] = [[]]
+    word: _Word | None = None
+    i, n = 0, len(line)
+
+    def cur() -> _Word:
+        nonlocal word
+        if word is None:
+            word = _Word()
+            cmds[-1].append(word)
+        return word
+
+    while i < n:
+        c = line[i]
+        if c == "\\" and i + 1 < n and line[i + 1] in "\r\n":  # line continuation
+            word = None
+            i += 3 if line[i + 1 : i + 3] == "\r\n" else 2
+        elif c in " \t\r\n":
+            word = None
+            i += 1
+        elif c in ";|&()":
+            word = None
+            if cmds[-1]:
+                cmds.append([])
+            i += 2 if line[i : i + 2] in ("&&", "||") else 1
+        elif c == "'":
+            w, j = cur(), line.find("'", i + 1)
+            j = n if j == -1 else j
+            for k in range(i + 1, j):
+                w.add(line[k], base + k, True)
+            w.bare = False
+            i = j + 1
+        elif c == '"':
+            w, k = cur(), i + 1
+            while k < n and line[k] != '"':
+                if line[k] == "\\" and k + 1 < n and line[k + 1] in '"\\$`':
+                    k += 1
+                w.add(line[k], base + k, True)
+                k += 1
+            w.bare = False
+            i = k + 1
+        elif c == "\\" and i + 1 < n:
+            cur().add(line[i + 1], base + i + 1, True)
+            i += 2
+        else:
+            cur().add(c, base + i)
+            i += 1
+    for cmd in cmds:
+        for w in cmd:
+            w.text = "".join(w.chars)
+    return [c for c in cmds if c]
+
+
+def _part(text: str, w: _Word, a: int, b: int, kind: str, priority: int) -> Finding:
+    """Finding for w.text[a:b]. A value written partly inside quotes (bob:'pw'x)
+    covers its whole source span, quotes included."""
+    start, end = w.pos[a], w.pos[b - 1] + 1
+    return Finding(start, end, kind, text[start:end], priority)
+
+
+def _user_pass(text: str, vw: _Word, off: int) -> list[Finding]:
+    colon = vw.text.find(":", off)
+    if colon == -1:  # no password: the client prompts for it
+        return []
+    user, pw = vw.text[off:colon], vw.text[colon + 1 :]
+    if len(pw) < 4 or not _real_value(pw) or not _real_value(user or "-"):
+        return []  # too short, or a variable
+    out = [_part(text, vw, colon + 1, len(vw.text), PASSWORD, 1)]
+    if user and user.lower() not in ALLOWED_USERS:
+        out.append(_part(text, vw, off, colon, USER, 2))
+    return out
+
+
+def _user_pass_options(text: str, words: list[_Word], k: int) -> list[Finding]:
+    """curl -u / httpie -a style options of the command at words[k]."""
+    with_value, user_shorts, user_longs = _USER_PASS_OPTIONS[words[k].text.rsplit("/", 1)[-1]]
+    out: list[Finding] = []
+    j = k + 1
+    while j < len(words):
+        t = words[j].text
+        value: tuple[_Word, int] | None = None  # (word, offset of the value in it)
+        if t.startswith("--"):
+            name, eq, _ = t.partition("=")
+            if name in user_longs:
+                if eq:
+                    value = (words[j], len(name) + 1)
+                elif j + 1 < len(words):
+                    j += 1
+                    value = (words[j], 0)
+        elif t.startswith("-") and len(t) > 1:
+            for at in range(1, len(t)):
+                if t[at] not in with_value:
+                    continue
+                if at + 1 < len(t):  # -ubob:pw, -sSubob:pw
+                    if t[at] in user_shorts:
+                        value = (words[j], at + 1)
+                elif j + 1 < len(words):  # -u bob:pw, -ksSu bob:pw
+                    j += 1
+                    if t[at] in user_shorts:
+                        value = (words[j], 0)
+                break
+        if value:
+            out += _user_pass(text, *value)
+        j += 1
+    return out
+
+
+def _password_value(text: str, vw: _Word, off: int = 0) -> list[Finding]:
+    v = vw.text[off:]
+    return [_part(text, vw, off, len(vw.text), PASSWORD, 1)] if len(v) >= 4 and _real_value(v) else []
+
+
+def _dash_p_options(text: str, words: list[_Word], j: int, skip: tuple[str, ...]) -> list[Finding]:
+    """-p VALUE, -pVALUE, -p=VALUE, --password[=]VALUE among words[j:]; ``skip``
+    lists options whose value is the next word (a user name, a file)."""
+    out: list[Finding] = []
+    while j < len(words):
+        t = words[j].text
+        if t in ("-p", "--password"):
+            if j + 1 < len(words):
+                j += 1
+                out += _password_value(text, words[j])
+        elif t.startswith("--password="):
+            out += _password_value(text, words[j], len("--password="))
+        elif t.startswith("-p"):  # docker -pVALUE, podman -p=VALUE
+            out += _password_value(text, words[j], 3 if t.startswith("-p=") else 2)
+        elif t in skip:
+            j += 1
+        j += 1
+    return out
+
+
+def _htpasswd_batch(text: str, words: list[_Word], k: int) -> list[Finding]:
+    """htpasswd -b[c...] FILE USER PASSWORD (with -n there is no FILE)."""
+    flags, args, j = "", [], k + 1
+    while j < len(words):
+        t = words[j].text
+        if t.startswith("-") and len(t) > 1 and not args:
+            flags += t[1:]
+            if t[-1] in "Cr":  # -C cost, -r rounds
+                j += 1
+        else:
+            args.append(words[j])
+        j += 1
+    i = 1 if "n" in flags else 2
+    return _password_value(text, args[i]) if "b" in flags and len(args) > i else []
+
+
+def _command_credentials(text: str, words: list[_Word]) -> list[Finding]:
+    out: list[Finding] = []
+    for k, w in enumerate(words):
+        if not w.bare:
+            continue
+        name = w.text.rsplit("/", 1)[-1]
+        if name in _USER_PASS_OPTIONS:
+            out += _user_pass_options(text, words, k)
+        elif name == "sshpass":
+            out += _dash_p_options(text, words[: k + 1] + list(_sshpass_options(words, k)), k + 1, ("-f", "-d", "-P"))
+        elif name == "mysqladmin":
+            pw = next((i for i in range(k + 1, len(words) - 1) if words[i].bare and words[i].text == "password"), None)
+            if pw is not None:
+                out += _password_value(text, words[pw + 1])
+        elif name == "htpasswd":
+            out += _htpasswd_batch(text, words, k)
+        elif name in _REGISTRY_TOOLS:
+            login = next((i for i in range(k + 1, len(words)) if words[i].bare and words[i].text == "login"), None)
+            if login is not None:
+                out += _dash_p_options(text, words, login + 1, ("-u", "--username"))
+    return out
+
+
+def _sshpass_options(words: list[_Word], k: int):
+    """sshpass's own options: the words up to the command it runs."""
+    j = k + 1
+    while j < len(words) and words[j].text.startswith("-"):
+        yield words[j]
+        if words[j].text in ("-p", "-f", "-d", "-P") and j + 1 < len(words):
+            j += 1
+            yield words[j]
+        j += 1
 
 
 def detect_inline_credentials(text: str) -> list[Finding]:
     out = []
-    for m in _SQL_PASSWORD.finditer(text):
-        v = m.group(2)
-        if len(v.strip()) >= 4 and _real_value(v.strip()):
-            out.append(_f(m, 2, PASSWORD, 1))
-    for line in re.finditer(r"[^\r\n]+", text):
-        ln, base = line.group(), line.start()
-        if _CURL_LINE.search(ln):
-            for m in _CURL_USER.finditer(ln):
-                user, pw = m.group(2), m.group(3)
-                if len(pw) >= 4 and _real_value(pw):
-                    out.append(Finding(base + m.start(3), base + m.end(3), PASSWORD, pw, 1))
-                    if user.lower() not in ALLOWED_USERS and _real_value(user):
-                        out.append(Finding(base + m.start(2), base + m.end(2), USER, user, 2))
-        if _REGISTRY_LOGIN_LINE.search(ln):
-            for m in _REGISTRY_P.finditer(ln):
-                v = m.group(2)
-                if len(v) >= 4 and _real_value(v):
-                    out.append(Finding(base + m.start(2), base + m.end(2), PASSWORD, v, 1))
+    for r in (*_SQL_PASSWORD, _SQL_SET_PASSWORD):
+        for m in r.finditer(text):
+            v = m.group("v")
+            if len(v.strip()) >= 4 and _real_value(v.strip()) and (
+                    r is _SQL_SET_PASSWORD or _sql_statement_context(text, m.start())):
+                out.append(Finding(m.start("v"), m.end("v"), PASSWORD, v, 1))
+    for line in _LOGICAL_LINE.finditer(text):
+        ln = line.group()
+        if _COMMAND_HINT.search(ln):
+            for words in _commands(ln, line.start()):
+                out += _command_credentials(text, words)
     return out
+
 
 _CONN = re.compile(
     r"\b[a-zA-Z][a-zA-Z0-9+.-]{1,20}://([^\s:/@'\"]*)(?::([^\s@/'\"]+))?@([A-Za-z0-9._-]+|\[[0-9a-fA-F:.]+\])"

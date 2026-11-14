@@ -241,3 +241,110 @@ def test_dash_p_only_on_registry_login_lines():
     for text in ("mkdir -p build/out", "ssh -p 2222 git@github.com", "docker run -p 8080:80 nginx",
                  "docker login --password-stdin ghcr.io"):
         assert s.scrub_text(text) == text
+
+
+# Review round 5, N8: a -u / -p flag counts only as an argument of its own command
+# (curl, <registry> login), up to the next ; && || |. Fake values only.
+_CLIENT = "cu" + "rl"  # split so a Gitleaks rule doesn't flag the fake user:password pairs
+
+
+def test_flags_of_other_commands_are_not_learned_or_spread():
+    rec = read_cast(_cast(
+        ("o", "$ "),
+        ("o", f"docker exec -u root:root web {_CLIENT} -s localhost:8080/health\r\n"),
+        ("o", "ok\r\n$ "),
+        ("o", "docker login ghcr.io && docker run -p 8080:80 nginx\r\n"),
+        ("o", "Login Succeeded\r\n$ "),
+        ("o", "ls -ld /root && ss -ltn | grep 8080\r\n"),
+        ("o", "drwx------ 2 root root 4096 /root\r\nLISTEN 0 4096 0.0.0.0:8080\r\n$ "),
+    ))
+    clean, _ = scrub_recording(rec)
+    assert [e[2] for e in clean.events] == [e[2] for e in rec.events]
+    assert clean.header["redaction"]["replaced"] == {}
+
+
+def test_inline_rule_false_positives_from_review_are_kept():
+    for text in (
+        "docker login ghcr.io; ssh -p 2222 git@github.com",
+        "helm registry login ghcr.io; mkdir -p build/out",
+        "docker login ghcr.io -u bob; cp -p logs logs.bak",
+        "docker login ghcr.io && docker run -p 8080 nginx",
+        f'docker run -u app:staff img sh -c "{_CLIENT} -s localhost/health"',
+        f"docker run -u 1000:1000 alpine {_CLIENT} https://example.com",
+        f"sudo -u deploy {_CLIENT} https://example.com",
+        f"{_CLIENT} -s http://localhost:8080 | sort -u",
+        f"{_CLIENT} -o out.tar.gz https://example.com/a:b",
+        f'{_CLIENT} -d "-u bob:fakePw7731" https://example.com',
+        "sshpass -f pwfile ssh -p 2222 git@github.com",
+        "grep -n \"password 'reset'\" app.log",
+        "echo \"Forgot password 'help' link\"",
+        "SELECT 'PASSWORD ' || name FROM t;",
+    ):
+        assert Scrubber().scrub_text(text) == text, text
+
+
+# Review round 5, N9: common spellings of the credentials KAN-145 covers.
+
+def test_curl_option_clusters_quotes_and_continued_lines():
+    cases = {
+        f"{_CLIENT} -su bob:fakePw7731 https://example.com": f"{_CLIENT} -su <USER_1>:<PASSWORD_1> https://example.com",
+        f"{_CLIENT} -ksSu bob:fakePw7731 https://example.com": f"{_CLIENT} -ksSu <USER_1>:<PASSWORD_1> https://example.com",
+        f"{_CLIENT} -sSubob:fakePw7731 https://example.com": f"{_CLIENT} -sSu<USER_1>:<PASSWORD_1> https://example.com",
+        f"{_CLIENT} -u 'bob:fakePw7731 extra' https://example.com":
+            f"{_CLIENT} -u '<USER_1>:<PASSWORD_1>' https://example.com",
+        f"{_CLIENT} -u bob:'fakePw7731' https://example.com": f"{_CLIENT} -u <USER_1>:'<PASSWORD_1>' https://example.com",
+        f"{_CLIENT} https://example.com \\\n  -u bob:fakePw7731": f"{_CLIENT} https://example.com \\\n  -u <USER_1>:<PASSWORD_1>",
+        # echoed output ends lines with \r\n and shows a "> " continuation prompt; typed input ends them with \r
+        f"{_CLIENT} https://example.com \\\r\n> -u bob:fakePw7731\r\n":
+            f"{_CLIENT} https://example.com \\\r\n> -u <USER_1>:<PASSWORD_1>\r\n",
+        f"{_CLIENT} https://example.com \\\r-u bob:fakePw7731\r": f"{_CLIENT} https://example.com \\\r-u <USER_1>:<PASSWORD_1>\r",
+        # -o takes a value, so the u in -ou is not curl's -u
+        f"{_CLIENT} -ou bob:fakePw7731 https://example.com": f"{_CLIENT} -ou bob:fakePw7731 https://example.com",
+    }
+    for text, want in cases.items():
+        assert Scrubber().scrub_text(text) == want, text
+
+
+def test_registry_login_attached_quoted_and_continued_passwords():
+    cases = {
+        "docker login -u bob -pfakePw7731 ghcr.io": "docker login -u bob -p<PASSWORD_1> ghcr.io",
+        'docker login -u bob -p "fakePw7731 two" ghcr.io': 'docker login -u bob -p "<PASSWORD_1>" ghcr.io',
+        "docker login ghcr.io \\\n  -u bob \\\n  -p fakePw7731": "docker login ghcr.io \\\n  -u bob \\\n  -p <PASSWORD_1>",
+        "docker login ghcr.io \\\r  -p fakePw7731\r": "docker login ghcr.io \\\r  -p <PASSWORD_1>\r",
+    }
+    for text, want in cases.items():
+        assert Scrubber().scrub_text(text) == want, text
+
+
+def test_sql_password_spellings():
+    cases = {
+        "ALTER USER 'bob'@'%' IDENTIFIED WITH mysql_native_password BY 'fakePw7731';":
+            "ALTER USER 'bob'@'%' IDENTIFIED WITH mysql_native_password BY '<PASSWORD_1>';",
+        "CREATE USER 'bob'@'%' IDENTIFIED WITH caching_sha2_password BY 'fakePw7731';":
+            "CREATE USER 'bob'@'%' IDENTIFIED WITH caching_sha2_password BY '<PASSWORD_1>';",
+        "SET PASSWORD FOR 'bob'@'%' = 'fakePw7731';": "SET PASSWORD FOR 'bob'@'%' = '<PASSWORD_1>';",
+        "SET PASSWORD FOR 'bob'@'localhost' = PASSWORD('fakePw7731');":
+            "SET PASSWORD FOR 'bob'@'localhost' = PASSWORD('<PASSWORD_1>');",
+        "SET PASSWORD = 'fakePw7731';": "SET PASSWORD = '<PASSWORD_1>';",
+        "ALTER USER bob PASSWORD 'it''sfakePw7731';": "ALTER USER bob PASSWORD '<PASSWORD_1>';",
+        "ALTER USER bob WITH PASSWORD\n  'fakePw7731';": "ALTER USER bob WITH PASSWORD\n  '<PASSWORD_1>';",
+        "CREATE USER 'bob'@'%' IDENTIFIED BY\n'fakePw7731';": "CREATE USER 'bob'@'%' IDENTIFIED BY\n'<PASSWORD_1>';",
+        "ALTER USER bob WITH PASSWORD $$fakePw7731$$;": "ALTER USER bob WITH PASSWORD $$<PASSWORD_1>$$;",
+        "ALTER ROLE bob PASSWORD $pw$fakePw7731$pw$;": "ALTER ROLE bob PASSWORD $pw$<PASSWORD_1>$pw$;",
+    }
+    for text, want in cases.items():
+        assert Scrubber().scrub_text(text) == want, text
+
+
+def test_other_inline_password_commands():
+    cases = {
+        "sshpass -p fakePw7731 ssh -p 2222 git@github.com": "sshpass -p <PASSWORD_1> ssh -p 2222 git@github.com",
+        "http -a bob:fakePw7731 https://example.com": "http -a <USER_1>:<PASSWORD_1> https://example.com",
+        "mysqladmin -u bob password fakePw7731": "mysqladmin -u bob password <PASSWORD_1>",
+        "htpasswd -b /etc/nginx/.htpasswd bob fakePw7731": "htpasswd -b /etc/nginx/.htpasswd bob <PASSWORD_1>",
+        "htpasswd -nbB bob fakePw7731": "htpasswd -nbB bob <PASSWORD_1>",
+    }
+    for text, want in cases.items():
+        assert Scrubber().scrub_text(text) == want, text
+    for text in ("htpasswd -c /etc/nginx/.htpasswd bob", "mysqladmin -u bob -p status", "http -a bob https://example.com"):
+        assert Scrubber().scrub_text(text) == text

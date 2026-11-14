@@ -25,7 +25,7 @@ Until this is in the capture path, we only use synthetic or already-sanitized re
 | **Secrets in assignments and flags** | Any `key=value` / `key: value` / `--flag value` where the key contains password, passwd, pwd, secret, token, api_key, access_key, private_key, client_secret, credential. Also `mysql -pVALUE`. Values like `$VAR`, `true` or `***` are skipped. | `<PASSWORD_n>` if the key says pass/pwd, otherwise `<SECRET_n>` | `"access_token": "<SECRET_1>"` |
 | **Private keys** | The body of `-----BEGIN … PRIVATE KEY-----` blocks. The BEGIN/END lines are kept so the reader knows what it was. | `<PRIVATE_KEY_n>` | |
 | **Connection strings** | `scheme://user:password@host` with the user, password and host each replaced. | `<USER_n>`, `<PASSWORD_n>`, `<HOST_n>`/`<IP_n>` | `postgres://<USER_1>:<PASSWORD_1>@<HOST_1>:5432/orders` |
-| **Inline credentials** (KAN-145) | SQL `PASSWORD '…'` and `IDENTIFIED BY '…'` (quoted values only, so `PASSWORD NULL` stays); `curl -u` / `--user user:pass`; `-p VALUE` on `docker`/`podman`/`nerdctl`/`buildah`/`skopeo`/`helm`/`oras` `login` lines only (so `mkdir -p`, `ssh -p` stay). | `<PASSWORD_n>`, and `<USER_n>` for a non-generic curl user | `curl -u <USER_1>:<PASSWORD_1> https://…` |
+| **Inline credentials** (KAN-145) | **SQL**, quoted values only (so `PASSWORD NULL` stays): `PASSWORD '…'` and `IDENTIFIED [WITH plugin] BY '…'` inside a `CREATE`/`ALTER USER\|ROLE\|GROUP\|LOGIN <name>` or `GRANT` statement (so prose like `grep "password 'reset'"` stays), `SET PASSWORD [FOR …] = '…'` or `= PASSWORD('…')`, PostgreSQL `$$…$$` / `$tag$…$tag$`, doubled-quote escapes (`'it''s'`), and the value on the next line. **Commands**, parsed as shell words: `curl -u` / `--user` / `--proxy-user user:pass`, including option clusters (`-su`, `-ksSu`, `-ubob:…`) and quoted or partly quoted values; `-p VALUE`, `-pVALUE`, `-p=VALUE`, `--password[=]VALUE` after `docker`/`podman`/`nerdctl`/`buildah`/`skopeo`/`helm`/`oras` `login`; `sshpass -p`, `http`/`xh -a user:pass`, `mysqladmin … password VALUE`, `htpasswd -b … USER VALUE`. A flag counts only as an argument of its own command, up to the next `;` `&&` `\|\|` `\|` `&` or line break, so `docker exec -u root:root web curl …`, `docker login x && docker run -p 8080:80`, `mkdir -p`, `ssh -p` stay; a `\`-continued line is one command. | `<PASSWORD_n>`, and `<USER_n>` for a non-generic user in `user:pass` | `curl -u <USER_1>:<PASSWORD_1> https://…` |
 | **Secrets shown in full-screen programs** (KAN-146) | Output on the alternate screen (vim, less, htop, anything that sends `ESC[?1049h`, `?1047h` or `?47h`) is rendered with a terminal emulator ([pyte](https://pypi.org/project/pyte/)). Each screen cell remembers the raw output offset that drew it, the screen is scanned with the same rules after every event that changed it, and each finding is mapped back to the offsets of its cells. | Same kinds as above | `DB_PASSWORD=<PASSWORD_1>` in vim, even when vim drew the value in three pieces |
 | **High-randomness strings** | Tokens of 20+ characters that mix upper case, lower case and digits, with Shannon entropy ≥ 3.9 bits/char (≥ 4.2 when 32+ chars long). This catches secrets in formats we don't recognise. | `<SECRET_n>` | |
 | **IP addresses** | IPv4 and IPv6, validated with Python's `ipaddress`. | `<IP_n>` | `ping <IP_1>` |
@@ -35,6 +35,8 @@ Until this is in the capture path, we only use synthetic or already-sanitized re
 | **Extra terms** | Names passed with `--term` (customer names, project code names) are replaced wherever they appear, ignoring case. | `<NAME_n>` | `/clients/<NAME_1>` |
 
 **Learn once, replace everywhere.** Once a value is found anywhere in a recording (for example a password at a prompt, or a username in the prompt), every other literal occurrence of it is replaced too. That covers the output and input streams, the title and the markers. It catches `echo $PASSWORD` output, the window title escape code, and usernames echoed back by the terminal. Values shorter than 3 characters are not spread this way.
+
+**Not covered by the inline rule** (still leaks unless another rule catches the value): unquoted SQL values (Oracle `IDENTIFIED BY pw`), a password piped into `--password-stdin` (`echo pw | docker login …`), commands nested inside a quoted string other than SQL (`sh -c "curl -u …"`), shell variables and command substitutions that expand to a password, and tools not listed above.
 
 ### Deliberately kept (and why)
 
@@ -72,7 +74,7 @@ The scrubbed `.cast` header gets:
 
 ## 5. Acceptance test: planted-secret test set
 
-[`capture/scrubbing/planted_set.py`](../capture/scrubbing/planted_set.py) builds **14 synthetic recordings** that look like real sessions: coloured prompts with window titles, keystroke-by-keystroke input with echo, no-echo password prompts, and output split across events. **73 fake values** (secrets and identifiers) are planted in them. One recording, `hard_negatives`, contains only things that must **not** be scrubbed. The secrets are random values generated at test time from a fixed seed, so nothing secret-shaped is committed to the repo.
+[`capture/scrubbing/planted_set.py`](../capture/scrubbing/planted_set.py) builds **14 synthetic recordings** that look like real sessions: coloured prompts with window titles, keystroke-by-keystroke input with echo, no-echo password prompts, and output split across events. **78 fake values** (secrets and identifiers) are planted in them. One recording, `hard_negatives`, contains only things that must **not** be scrubbed. The secrets are random values generated at test time from a fixed seed, so nothing secret-shaped is committed to the repo.
 
 | Recording | What is planted |
 |---|---|
@@ -85,11 +87,11 @@ The scrubbed `.cast` header gets:
 | `network` | IPv4, IPv6 link-local, broadcast, internal k8s node hostname |
 | `git_https_prompts` | git credential username (echoed) and password (hidden) |
 | `home_paths_and_terms` | usernames in Linux, macOS and Windows home paths; a customer name passed as an extra term |
-| `inline_credentials` | SQL `ALTER USER … WITH PASSWORD`, `CREATE ROLE … PASSWORD`, MySQL `IDENTIFIED BY` (typed and in a query log), `curl -u` and `--user user:pass`, `docker login -p`, `podman login -p` |
+| `inline_credentials` | SQL `ALTER USER … WITH PASSWORD`, `CREATE ROLE … PASSWORD`, MySQL `IDENTIFIED BY` (typed and in a query log), `IDENTIFIED WITH caching_sha2_password BY`, `SET PASSWORD FOR … =`, `curl -u`, `-ksSu` and `--user user:pass`, `docker login -p VALUE` and `-pVALUE`, `podman login -p` |
 | `vim_env` | a password in a `.env` file shown in vim, drawn in three pieces with cursor moves |
 | `less_pem` | a private key paged with `less`, each line drawn right half first |
 | `htop_token` | a GitHub token in a process list, redrawn in four pieces out of order with other cells updated in between |
-| `hard_negatives` | git SHAs, sha256 digest, UUID, kernel and package versions, pod names, `0.0.0.0:80`, `localhost`, GitHub URL, `PasswordAuthentication no`, `DB_PASSWORD=$(…)`, `/etc/passwd` lines, `mkdir -p`/`cp -p`/`ssh -p`, `curl -u admin` with no password, `docker login --password-stdin`, `PASSWORD NULL`, `PASSWORD_REUSE_TIME`, a vim screen of an nginx config with no secrets |
+| `hard_negatives` | git SHAs, sha256 digest, UUID, kernel and package versions, pod names, `0.0.0.0:80`, `localhost`, GitHub URL, `PasswordAuthentication no`, `DB_PASSWORD=$(…)`, `/etc/passwd` lines, `mkdir -p`/`cp -p`/`ssh -p`, `curl -u admin` with no password, `docker login --password-stdin`, `PASSWORD NULL`, `PASSWORD_REUSE_TIME`, `-u uid:gid` / `-p` of another command on a curl or `login` line (`docker exec -u root:root web curl`, `docker login …; ssh -p 2222`, `… && docker run -p`, `helm registry login …; mkdir -p`), `ls -ld /root` output, `grep "password 'reset'"` and other SQL-like prose, a vim screen of an nginx config with no secrets |
 
 **Pass criteria** (`pytest`, all must hold for every recording):
 
@@ -103,7 +105,7 @@ The scrubbed `.cast` header gets:
 | A6 | Codes and timestamps are unchanged; the only events removed are the keystrokes of a secret typed at a no-echo prompt (section 3). |
 | A7 | `hard_negatives` comes out byte-for-byte unchanged, with zero replacements. |
 
-**Current result:** all pass. Recall is 73/73 (100%) with 0 false positives on the hard-negative set. The same set was also regenerated with 300 different seeds (4,200 recordings): 0 leaks and 0 over-scrubbed strings.
+**Current result:** all pass. Recall is 78/78 (100%) with 0 false positives on the hard-negative set. The same set was also regenerated with 300 different seeds (4,200 recordings): 0 leaks and 0 over-scrubbed strings. These numbers measure the syntax listed in section 2 and planted here, not every way a credential can be typed: see "Not covered by the inline rule" above.
 
 ```
 pip install -r capture/requirements.txt              # pytest, and pyte for full-screen programs
