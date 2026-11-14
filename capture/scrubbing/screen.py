@@ -125,18 +125,27 @@ if HAVE_PYTE:
             return self._entry(line)[2]
 
         def draw(self, data: str) -> None:
+            pos, entries, draw = self.pos - 1, self._origin, super().draw
             for ch in data:
-                super().draw(ch)
+                pos += 1  # data is one character, or a run of plain text that starts at self.pos
+                draw(ch)
                 x = self.cursor.x - 1
                 if 0 <= x < self.columns:
-                    _, origins, history = self._entry(self.buffer[self.cursor.y])
+                    line = self.buffer[self.cursor.y]
+                    entry = entries.get(id(line))
+                    if entry is None or entry[0] is not line:
+                        entry = self._entry(line)
+                    origins = entry[1]
                     old = origins.get(x)
-                    if old is not None and old != self.pos:
-                        h = history.setdefault(x, [])
-                        if len(h) >= _HISTORY:
-                            del h[0]
-                        h.append(old)
-                    origins[x] = self.pos
+                    if old is not None and old != pos:
+                        h = entry[2].get(x)
+                        if h is None:
+                            entry[2][x] = [old]
+                        else:
+                            if len(h) >= _HISTORY:
+                                del h[0]
+                            h.append(old)
+                    origins[x] = pos
 
         def reset(self) -> None:
             super().reset()
@@ -393,15 +402,29 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
         return good
 
     pending = sorted(resizes)
-    k = 0
-    for i in range(start, end):
+    stops = sorted({e for e in ends if start < e < end} | {off for off, _, _ in pending if start < off < end} | {end})
+    text_run = getattr(type(stream), "_text_pattern", None)
+    k = s = 0
+    i = start
+    while i < end:
         while k < len(pending) and pending[k][0] <= i:
             _, c, r = pending[k]
             screen.resize(max(r, 1), max(c, 1))
             k += 1
+        while stops[s] <= i:
+            s += 1
+        # Plain text is fed a run at a time (pyte draws it in one call, and the
+        # screen numbers its characters from screen.pos); anything else one
+        # character at a time, so every cell knows the raw offset that drew it.
+        j = i + 1
+        if text_run is not None and getattr(stream, "_taking_plain_text", False):
+            m = text_run.match(raw, i, stops[s])
+            if m:
+                j = m.end()
         screen.pos = i
-        stream.feed(raw[i])
-        if i + 1 in ends or i + 1 == end:
+        stream.feed(raw[i:j])
+        i = j
+        if i in ends or i == end:
             if screen.dirty:
                 ok = scan() and ok
                 screen.dirty.clear()
