@@ -153,3 +153,55 @@ def test_a_copy_of_a_session_is_read_once(tmp_path):
     from web.dashboard.pages import render_home
 
     assert render_home(store).count('href="/session/') == 1
+
+
+def _alive(pid):
+    if os.name == "nt":  # os.kill(pid, 0) would terminate it on Windows
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    try:  # a killed process nobody reaped yet is a zombie: gone for this test
+        return Path(f"/proc/{pid}/stat").read_text().split()[2] != "Z"
+    except OSError:
+        return True
+
+
+def test_a_killed_daemon_still_writes_its_session_to_the_store(tmp_path):
+    """KAN-124 with KAN-139: after a daemon crash, stop rebuilds the session from the live file and the
+    hooks it missed. That session goes to <store>/<id>.events.jsonl like any other, not into the
+    capture folder, and the capture folder is removed. The daemon keeps the store in .spool/store.json,
+    since its state was only in memory."""
+    import signal
+    import time
+
+    store = tmp_path / "store"
+    env = {**os.environ, "PYTHONPATH": str(REPO), session_store.ENV: str(store)}
+    env.pop("CAPTURE_DIR", None)
+    r = _cli(env, "start", "--shell", "bash", *PROV)
+    assert r.returncode == 0, r.stderr
+    exports = dict(line[len("export "):].split("=", 1) for line in r.stdout.splitlines() if line.startswith("export "))
+    capture_dir = Path(shlex.split(exports["CAPTURE_DIR"])[0])
+    env["CAPTURE_DIR"] = str(capture_dir)
+    pid = json.loads((capture_dir / ".spool" / "daemon.json").read_text(encoding="utf-8"))["pid"]
+    try:
+        assert _cli(env, "hook", "pre", "--dir", str(capture_dir), "--cwd", str(tmp_path), "--cmd=echo one").returncode == 0
+        assert _cli(env, "hook", "post", "--dir", str(capture_dir), "--exit", "0").returncode == 0
+        os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
+        deadline = time.monotonic() + 15
+        while _alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not _alive(pid), "the daemon wasn't killed"
+        assert _cli(env, "hook", "pre", "--dir", str(capture_dir), "--cwd", str(tmp_path), "--cmd=echo two").returncode == 0
+        assert _cli(env, "hook", "post", "--dir", str(capture_dir), "--exit", "4").returncode == 0
+    finally:
+        r = _cli(env, "stop")
+    assert r.returncode == 0, r.stderr
+    out = Path(json.loads(r.stdout)["events"])
+    h, evs = loads_session(out.read_text(encoding="utf-8"))
+    assert out == session_store.session_path(store.resolve(), h["id"]) and validate_session(h, evs) == []
+    assert h["capture"]["daemon_lost"] is True
+    assert [(e["command"], e["exit_code"]) for e in evs if e["type"] == "command"] == [("echo one", 0), ("echo two", 4)]
+    assert not capture_dir.exists() and session_store.finished_files(store) == [out]

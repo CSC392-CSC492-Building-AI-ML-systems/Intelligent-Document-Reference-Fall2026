@@ -4,8 +4,9 @@ SESSIONS_DIR defaults to the session store ($AUTODOCS_SESSIONS, else
 ~/.autodocs/sessions; contracts/store.py). Every finished session under it is
 read, the store's flat files and per-capture folders alike, never a live stream.
 
-Sessions that aren't scrubbed, or whose consent/license isn't allowed, are
-skipped and listed on stderr (ids and reasons only).
+Sessions that aren't scrubbed, can't be read, aren't valid events-v1, or whose consent/license isn't
+allowed, are skipped and listed on stderr (ids and reasons only); damaged lines skipped inside a
+session are counted there too.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import json
 import sys
 from pathlib import Path
 
-from contracts import loads_session
+from contracts import read_session
 from contracts import store as session_store
 
 from .core import CONTEXT_EVENTS, allowed, export_preferences, export_sft, validate_record
@@ -51,24 +52,33 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({k: m[k] for k in ("splits", "skipped", "duplicates_dropped", "conflicts")}), file=sys.stderr)
         return 0
 
-    records, skipped = [], []
+    records, skipped, damaged = [], [], []
     for path in session_store.finished_files(a.sessions):
-        header, events = loads_session(path.read_text(encoding="utf-8"), strict=False)
+        try:
+            header, events = read_session(path)
+        except (OSError, ValueError) as e:
+            skipped.append({"session": path.name, "reason": str(e)})
+            continue
+        if header.get("_skipped_lines"):
+            damaged.append({"session": header["id"], "skipped_lines": header["_skipped_lines"]})
         ok, why = allowed(header)
         if not ok:
             skipped.append({"session": header.get("id", path.name), "reason": why})
             continue
-        if a.kind in ("sft", "both"):
-            records += export_sft(header, events, a.context)
-        if a.kind in ("pref", "both"):
-            records += export_preferences(header, events, a.context)
+        try:  # not valid events-v1 raises ValueError: the session is left out and listed, the rest go on
+            sft = export_sft(header, events, a.context) if a.kind in ("sft", "both") else []
+            pref = export_preferences(header, events, a.context) if a.kind in ("pref", "both") else []
+        except ValueError as e:
+            skipped.append({"session": header["id"], "reason": str(e)})
+            continue
+        records += sft + pref
     bad = [(r["id"], validate_record(r)) for r in records if validate_record(r)]
     if bad:
         print(json.dumps({"invalid": bad[:5]}), file=sys.stderr)
         return 1
     a.output.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
     counts = {k: sum(r["kind"] == k for r in records) for k in ("sft", "preference")}
-    print(json.dumps({"output": str(a.output), **counts, "skipped": skipped}), file=sys.stderr)
+    print(json.dumps({"output": str(a.output), **counts, "skipped": skipped, "damaged": damaged}), file=sys.stderr)
     return 0
 
 

@@ -1,39 +1,123 @@
 # The "why?" interviewer (2.1.28)
 
-Jira: epic [KAN-10](https://alexsworkspace-43428909.atlassian.net/browse/KAN-10) · questions on fixtures [KAN-58](https://alexsworkspace-43428909.atlassian.net/browse/KAN-58)
-Code: [`understanding/interview/`](../understanding/interview) · Tests: [`understanding/interview/tests/test_interview.py`](../understanding/interview/tests/test_interview.py)
-Not done here: consented clips (KAN-57), Whisper transcription (KAN-59).
+Jira: epic [KAN-10](https://alexsworkspace-43428909.atlassian.net/browse/KAN-10) · design and fixtures KAN-57 · questions and typed answers [KAN-58](https://alexsworkspace-43428909.atlassian.net/browse/KAN-58) · Whisper KAN-59 · integration KAN-60 · one implementation [KAN-141](https://alexsworkspace-43428909.atlassian.net/browse/KAN-141)
+Code: [`understanding/interview/`](../understanding/interview) · Fixtures: [`data/samples/interview/`](../data/samples/interview)
+Tests: [`test_interview_acceptance.py`](../understanding/interview/tests/test_interview_acceptance.py) (A1–A8), [`test_interview.py`](../understanding/interview/tests/test_interview.py), [`test_interview_fixtures.py`](../understanding/interview/tests/test_interview_fixtures.py)
+
+This is the one design doc for the interviewer. Until KAN-141 there were two: this one (written with the code, PR #32) and `KAN-10-voice-interviewer.md` (written with the fixtures, PR #40, before schema v1 and the capture scrubber were on `main`). That file is now a pointer here. Where they disagreed, this doc describes what the code does, and the differences are listed at the end.
 
 ## Why
 
-A recording shows *what* someone typed. A learner gets most from *why*: what they expected when it broke, and how they worked out the fix. Only the person who did the work can say that, so we ask them, briefly, about a few moments.
+A recording shows *what* someone typed. A learner gets most from *why*: what they expected when it broke, and how they worked out the fix. Only the person who did the work can say that, so we ask them, briefly, about a few moments. It isn't a chatbot or an evaluation: at most five short questions, templates by default, and never a question about a moment that already has an answer.
 
 ## Which moments
 
-For each incident chain (the same chains as the post-mortems):
+For each incident chain (the same chains as the post-mortems, `artifacts.postmortem.find_chains`):
 
 | Kind | Step | Question template |
 |---|---|---|
 | mistake | the root cause (a failed command or a mistaken edit) | "When you ran `X`, what did you expect to happen, and why do you think it failed?" / "When you made the edit to `f`, what were you trying to change, and what did you miss?" |
-| discovery | the first diagnostic after the failure (`ls`, `git status`, …) | "After `X` failed, you ran `Y`. What were you looking for?" |
-| discovery | the first state-changing fix | "How did you figure out that `Z` was the fix?" |
+| discovery | the first diagnostic after the failure (a read-only step: `ls`, `grep`, `journalctl`, `git status`, …) | "After `X` failed, you ran `Y`. What were you looking for?" |
+| discovery | the first state-changing fix (any edit, or a command not on the read-only list) | "How did you figure out that `Z` was the fix?" |
 
-The interviewer asks at most 5 questions per session (`--max`), most important first. Moments that already have an answer aren't asked again. A session with no failures gets no questions; asking about every step would be noise.
+Rules, all checked by the acceptance tests below:
 
-An optional model can rephrase a question through the runtime interface. The rephrasing is kept only if it is still a single question of 30 words or fewer, otherwise the template is used.
+* **At most `--max` questions, default 5.** Chains in order of their root failure, and inside a chain mistake, then diagnostic, then fix. "Most important first" means "earliest failure first" for now.
+* **Never asked twice.** A target that already has an `explanation` is skipped, so a second run asks only what's left.
+* **No failures, no questions.** Asking about every step would be noise.
+* **Never a secret.** A step whose annotation lists `secrets` (a password prompt or a credential in the output) is never a target, and a question about the step after it says "the step before it" instead of quoting the command.
+* **Unresolved chains are still asked about.** A chain with no fix still gets its mistake and diagnostic questions.
+
+An optional model can rephrase a question through the runtime interface. The rephrasing is kept only if it is still a single question of 30 words or fewer with no `#`; otherwise the template is used.
+
+Worked example, `data/samples/mock_events/sessions/nginx.json` (acceptance test A1):
+
+| # | Target | Kind | Why |
+|---|---|---|---|
+| q1 | `evt_nginx_04` | mistake | root of chain 1 (`sudo nginx -t`, exit 1, certificate path typo) |
+| q2 | `evt_nginx_05` | discovery | `ls /etc/ssl/certs …` piped into `grep`, read-only |
+| q3 | `evt_nginx_06` | discovery | edit of the vhost, state-changing |
+| q4 | `evt_nginx_08` | mistake | root of chain 2 (`systemctl restart`, exit 1, log dir owner) |
+| q5 | `evt_nginx_09` | discovery | `journalctl`, read-only |
+| — | `evt_nginx_10` | discovery | sixth candidate, dropped by `--max 5` |
+
+## Input
+
+The interviewer reads schema-v1 sessions (`contracts/events.py`). Group 6's mock sessions, which the fixtures and A1–A6 are written against, are converted by `understanding.interview.mock.from_mock` (the reverse of `contracts/group6.py`): each event gets an annotation whose goal is the last entry of `goal_path`, a `mistake` tag or non-zero exit code makes it a failure, and a `secret` tag becomes `secrets: ["credential_in_output"]`. Event ids are kept, so the answer key still names the same events.
 
 ## Answers
 
 ```bash
-python -m understanding.interview questions session.events.jsonl
+python -m understanding.interview questions session.events.jsonl [--max 5] [--json]
 python -m understanding.interview answer session.events.jsonl --target f5 --question "..." --text "..." --author phuc
 ```
 
-An answer is an `explanation` event (schema v1): `target`, `question`, `answer`, `source` (`typed` now, `voice` for Whisper later, with `confidence`), `author` (a handle) and `t_created`.
+An answer is an `explanation` event (schema v1), appended to the session file: `target`, `question`, `answer`, `source` (`typed` now, `voice` for Whisper later, with `confidence`), `author` (a handle matching `^[A-Za-z0-9_.-]{1,40}$`, never a full name) and `t_created`. Nothing is edited in place.
 
-* **Scrubbed before it's stored.** The numbering continues after every placeholder already in the session, the recording's and earlier answers' (`PlaceholderMap.after`), so a new host becomes `<HOST_3>`, not a second meaning of `<HOST_1>`, and two answers with different passwords get different placeholders.
+* **Scrubbed before it's stored**, with the capture scrubber (`capture.scrubbing.Scrubber`). The numbering continues after every placeholder already in the session, the recording's and earlier answers' (`PlaceholderMap.after`), so a new host becomes `<HOST_3>`, not a second meaning of `<HOST_1>`, and two answers with different passwords get different placeholders.
 * **Post-mortems quote it** under "In the author's words", cited (`[session#e1]`). It passes the same citation guard as everything else.
 
-## Next (KAN-59)
+## Voice (KAN-59)
 
-Record the answer as audio, transcribe it locally with Whisper, then call `interview.answer(..., source="voice", confidence=…)`. Everything downstream already handles it.
+```
+clip.wav (local, consented) -> transcribe() [local Whisper, CPU, no network]
+                            -> text + confidence -> answer(..., source="voice", confidence=...)
+```
+
+Requirements on KAN-59: local, CPU, no network at run time (download the model once, then load with `local_files_only=True`); an open-source engine and weights (`faster-whisper` or `whisper.cpp`, KAN-59 decides); one scalar `confidence` in the record, per-segment numbers only in a local transcript file; audio read from a path the user gives and never copied into the repository. Recording the microphone is out of scope: the operator records with `sox`/`arecord`. Everything after `answer()` already handles voice answers.
+
+## Privacy and consent
+
+* **No audio in git, ever**, in any format, scrubbed or not. Real clips stay on the capture machine (`~/.autodocs/interview/audio/`, to confirm with the mentors); real transcripts go under `data/private/interview/` (gitignored). The fixture checks fail if an audio file appears anywhere under `data/`.
+* **Consent record**: one JSON file per clip, outside git, at `~/.autodocs/interview/consent/<clip_id>.json`. A clip with no consent record isn't used. `data/samples/interview/consent/*.json` pins the format, filled in for clips that don't exist:
+
+| Field | What a real consented clip must carry |
+|---|---|
+| `record_version` | `1` |
+| `clip_id` | stable id, also the audio filename stem; not derived from a name |
+| `session_id` | the session the clip is about |
+| `speaker_handle`, `recorded_by` | handles, never real names; the speaker's handle is also `explanation.author` |
+| `recorded_at` | ISO 8601 |
+| `consent.term`, `consent.vocabulary`, `consent.vocabulary_version` | a word from the agreed consent vocabulary, which doesn't exist yet. Fail-closed: only `synthetic` may be written today |
+| `consent.scope` | what the speaker agreed to: teaching material, public release, model training, quoting verbatim, each separately |
+| `consent.evidence` | where the consent itself is recorded (signed form, recorded statement), never its text |
+| `license` | the licence the clip and transcript are usable under |
+| `storage_path` | absolute path on the capture machine, never inside the repository |
+| `audio_present` | always `false` in anything committed |
+| `sha256` | of the audio file, to tie a transcript to its clip |
+| `duration_s`, `language` | for costing transcription and choosing the model |
+| `redaction_version` | which scrubber version processed the transcript, so a re-scrub can be detected |
+
+The synthetic transcripts (four files, one per mock session) and the planted values in them are described in [`data/samples/interview/README.md`](../data/samples/interview/README.md).
+
+## Acceptance tests
+
+All in `understanding/interview/tests/test_interview_acceptance.py`, run by CI with the other pipeline tests (`pipeline-tests.yml`, folder `understanding/interview`).
+
+| # | Check | State |
+|---|---|---|
+| A1 | On `nginx.json` with `--max 5`, the questions target exactly `evt_nginx_04, 05, 06, 08, 09` in that order, the two mistakes are the answer key's chain roots, and each question is the one the synthetic answer was written to | passes |
+| A2 | A session with no mistake tag and no non-zero exit code gets zero questions | passes |
+| A3 | Never more than `--max`; a smaller `--max` is a prefix of a larger one; earliest failure first | passes |
+| A4 | An answered target is not asked again; a second run asks only what's left | passes |
+| A5 | Each planted value (an IP, an internal host, a quoted SQL password) is absent from the stored session file, stdout, stderr and logs after `answer` | IP and host pass. The SQL password (`PASSWORD 'swordfish-fake'` in prose) is an expected failure until KAN-145 (PR #67) adds SQL credentials to the scrubber; the bare username `deployer` is a documented gap |
+| A6 | `evt_pg_03` (secret-tagged) is never a target and `example-password` never appears in a question or CLI output, including when that step is made the root of a chain | passes |
+| A7 | A voice answer is stored with `source: "voice"` and its `confidence` | storage passes; transcribing a generated WAV skips until KAN-59 |
+| A8 | Questions, answer, stored explanation, quoted with a citation in the post-mortem | typed round trip passes; the spoken one on a real session skips until KAN-101 (consented clips) and KAN-59 |
+
+## Open questions
+
+1. **The consent and licence vocabulary doesn't exist** (KAN-116 / KAN-28). The validator accepts `synthetic` only.
+2. **No consented clips exist, and none can be committed** (KAN-101). Still needed from the mentors: which labelling-session audio may be used, under which consent wording, and where the files may live.
+3. **A1–A8 haven't been signed off** by the runtime owner, Nathan (mock sessions) and Richelle (tags).
+4. **"Most important first" is "earliest failure first".** If the team wants real ranking (longest chain, unresolved first), A1 and A3 change with it.
+5. **One answer per target.** A follow-up conversation on the same event would need a `parent` field in schema v1.
+
+## What changed from the KAN-57 design
+
+The fixture design (PR #40) was written before schema v1, the capture scrubber's text API and a session-file writer were on `main`. KAN-141 kept `understanding/interview` and changed the design to match it:
+
+* **Input:** schema v1 directly, with `mock.from_mock` for Group 6's mock sessions, instead of a separate step model with two adapters.
+* **Storage:** answers are appended to the session file, like every other annotation, instead of a sidecar under `~/.autodocs/interview/`.
+* **Scrubbing:** the capture scrubber with continuing `<KIND_n>` numbering, instead of the router's `RegexScrubber`. It also removes the bare internal hostname (`edge-01.internal`) the router's scrubber missed, so that value moved from `known_gap` to `must_not_survive`.
+* **Fixture checks** moved from `runtime/interview/` (which `runtime/`'s pytest never collected, and which failed on `main`: it counted the golden `.cast` recordings as audio) to `understanding/interview/fixtures.py`, using `contracts.validate_event` instead of a local copy.

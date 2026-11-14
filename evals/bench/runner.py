@@ -19,7 +19,9 @@ from contracts import loads_session
 
 from .metrics import descriptions, segmentation, tagging
 
-# Pass rules: placeholders until the team freezes them on the dev set (KAN-64).
+# Smoke thresholds for CI on the synthetic fixtures, not the pass rules. The pass rules are evals/rules.json
+# (KAN-64): relative to the no-model floor on real data, applied by `python -m evals.bench compare` to the
+# candidate file `run --candidate-out` writes. Absolute numbers on fixtures can't decide a model (rules.json, "floor").
 DEFAULT_RULES = {
     "segmentation.f1": 0.80,
     "tagging.result_macro_f1": 0.60,
