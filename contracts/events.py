@@ -457,6 +457,15 @@ def loads_session(text: str, *, strict: bool = True) -> tuple[dict, list[dict]]:
     return header, events
 
 
+def every_object(path: str | Path) -> list[dict]:
+    """Every JSON object after a session file's header line, including events ``read_session`` skips.
+
+    For writers that append to a session (review, interview): a new id or placeholder number must not
+    collide with one a damaged event already uses, even though readers ignore that event."""
+    text = Path(path).read_bytes().decode("utf-8", errors="replace")
+    return [obj for _, obj in list(iter_lines(text))[1:] if isinstance(obj, dict)]
+
+
 def read_session(path: str | Path) -> tuple[dict, list[dict]]:
     """Read a session file leniently, the way every reader should (KAN-137).
 

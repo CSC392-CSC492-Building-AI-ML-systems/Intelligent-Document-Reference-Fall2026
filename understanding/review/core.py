@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from contracts import read_session, validate_event
+from contracts import every_object, read_session, validate_event
 from contracts.events import CORRECTABLE, MISTAKES, RESULTS, annotation_errors, apply_corrections, is_mistake
 
 FIELDS = CORRECTABLE  # every AnnotationStandard field, plus `reviewed`
@@ -120,9 +120,12 @@ def make_corrections(path: Path, annotation_id: str, changes: dict[str, Any], au
     if annotation_id not in current:
         raise ReviewError(f"{annotation_id!r} is not an annotation in this session")
     stamp = now or dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    # Ids and placeholder numbers come from every object in the file, not only the events
+    # read_session keeps: a damaged event a reader skips still owns its id and its <IP_1>.
+    every = every_object(path)
     # Free text from a person is scrubbed before it is stored: a pasted token
     # must not reach the session file, the dashboard or training data.
-    scrubber = _scrubber(header, events)
+    scrubber = _scrubber(header, every)
     new_values = {f: coerce(f, raw, events) for f, raw in changes.items()}
     text = [f for f in new_values if f in _TEXT and isinstance(new_values[f], str)]
     for f, clean in zip(text, scrubber.scrub_texts([new_values[f] for f in text]) if text else []):
@@ -137,7 +140,7 @@ def make_corrections(path: Path, annotation_id: str, changes: dict[str, Any], au
     if errs:  # the corrected annotation as a whole must still be valid
         raise ReviewError("; ".join(errs))
     written = []
-    all_events = list(events)
+    all_events = list(every)
     for field, new in new_values.items():
         old = current[annotation_id].get(field)
         if isinstance(old, str) and field in _TEXT:

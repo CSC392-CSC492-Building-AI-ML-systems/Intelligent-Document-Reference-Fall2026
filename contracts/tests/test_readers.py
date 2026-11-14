@@ -14,6 +14,9 @@ Readers, each called the way its users call it:
 * training export: ``python -m artifacts.trainrec export DIR`` and ``dataset DIR``;
 * procedures: ``python -m understanding.procedures merge SESSION --json``;
 * review: ``python -m understanding.review list SESSION --json``.
+
+The writers that append to a session (review's ``correct``, the interview's ``answer``) are checked too: they must
+not reuse an id or a placeholder number that a damaged event, skipped by readers, already holds.
 """
 
 from __future__ import annotations
@@ -220,3 +223,78 @@ def test_reader_never_crashes(reader, case, data, tmp_path, caplog):
         assert got.message.strip(), f"{reader} used {case} without saying it skipped damaged lines"
     elif not got.used:
         assert got.message.strip(), f"{reader} refused {case} without saying why"
+
+
+# -- writers that append to a session with lines readers skip (review R6-security-5/6) ---------------
+
+
+def _damaged_session(tmp: Path, damage: Callable[[dict], None]) -> tuple[Path, str, str]:
+    """A session whose one command holds <IP_1>, with one event damaged so read_session skips it."""
+    from contracts.fixtures.build import S
+
+    s = S("rv")
+    c = s.cmd("ssh admin@<IP_1> uptime", "up 3 days", 0)
+    a = s.ann(c, "Check the server", "ssh", "success", "Checked uptime on the server")
+    s.correct(a, "summary", "Checked uptime on the server", "Checked uptime")
+    lines = []
+    for line in s.dumps().splitlines():
+        ev = json.loads(line)
+        damage(ev)
+        lines.append(json.dumps(ev))
+    path = tmp / "rv.events.jsonl"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path, a, c
+
+
+def _ids(path: Path) -> list[str]:
+    return [json.loads(line).get("id") for line in path.read_text(encoding="utf-8").splitlines()[1:]]
+
+
+def _correct(path: Path, annotation: str, value: str) -> None:
+    from understanding.review.__main__ import main
+
+    code, _, err = _cli(main, ["correct", str(path), annotation, "--author", "reviewer-2", "--set", value])
+    assert code == 0, err
+
+
+def test_review_never_reuses_the_id_of_a_skipped_event(tmp_path):
+    def bad_author(ev):  # the earlier correction has a wrong type: readers skip it, but it keeps id x1
+        if ev.get("type") == "correction":
+            ev["author"], ev["id"] = 7, "x1"
+
+    path, a, _ = _damaged_session(tmp_path, bad_author)
+    _correct(path, a, "goal=Check the box")
+    ids = _ids(path)
+    assert len(ids) == len(set(ids)), ids
+
+
+def test_review_never_reuses_a_placeholder_number_a_skipped_event_holds(tmp_path):
+    def bad_time(ev):  # the command holding <IP_1> has a damaged time, and the header counts nothing
+        if ev.get("type") == "command":
+            ev["t"] = "3.0"
+        if ev.get("type") == "session":
+            ev["redaction"]["replaced"] = {}
+
+    path, a, _ = _damaged_session(tmp_path, bad_time)
+    _correct(path, a, "summary=Checked db7.fakeSensitiveMarker123.example.com and 10.9.8.7")
+    new = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])["new"]
+    assert "10.9.8.7" not in new and "<IP_1>" not in new, new
+
+
+def test_interview_never_reuses_an_id_or_placeholder_a_skipped_event_holds(tmp_path):
+    from understanding.interview.core import answer
+
+    def damage(ev):
+        if ev.get("type") == "command":
+            ev["t"] = "3.0"
+        if ev.get("type") == "session":
+            ev["redaction"]["replaced"] = {}
+
+    path, _, c = _damaged_session(tmp_path, damage)
+    with path.open("a", encoding="utf-8") as fh:  # an earlier explanation, damaged: it keeps id e1
+        fh.write(json.dumps({"type": "explanation", "id": "e1", "target": 5, "question": "q", "answer": "a"}) + "\n")
+        fh.write(json.dumps({"type": "command", "id": "c9", "t": 9.0, "t_end": 10.0, "duration": 1.0, "command": "ls",
+                             "cwd": "/", "exit_code": 0, "output": "", "output_truncated": False}) + "\n")
+    ev = answer(path, "c9", "why?", "to check 10.9.8.7", "me")
+    ids = _ids(path)
+    assert len(ids) == len(set(ids)) and "<IP_1>" not in ev["answer"] and "10.9.8.7" not in ev["answer"], (ids, ev)
