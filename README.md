@@ -23,6 +23,17 @@ Each group sets up its own folder however it likes, with its own README and requ
 2. Open a pull request into `main`.
 3. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs every folder's tests and a Gitleaks secret scan on the pull request; a red check must be fixed before merging.
 
+## Running every test
+
+One venv and one command, from the repo root (Python 3.11 or newer):
+
+```bash
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest            # every folder; add a folder name, e.g. `capture`, to run one
+```
+
+On Windows the venv's Python is `.venv\Scripts\python`. CI runs the same command one folder per job. Tests that need zsh, GNU `patch` or Docker skip when those are missing. Details: [docs/KAN-22-testing-and-ci.md](docs/KAN-22-testing-and-ci.md).
+
 Nobody pushes straight to `main`.
 
 ## Safety rules

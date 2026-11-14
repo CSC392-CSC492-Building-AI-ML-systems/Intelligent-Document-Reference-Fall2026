@@ -13,10 +13,14 @@ Safety rules for generated code (see docs/KAN-14-automation.md):
 * scrubbed values (``<HOST_1>``) become required variables, never guesses.
   They expand once, inside ``eval``, always double-quoted, so a value is data
   (``$(...)`` in a password stays text) and is never printed: the step log
-  shows ``${PASSWORD_1}``, not the password. Bash re-evaluates values used
-  in arithmetic (``declare -i``, ``$((...))``, ``[[ -eq ]]``, array
-  subscripts) whatever the quoting, so a step that puts a scrubbed value
-  there is not automated (it becomes a comment);
+  shows ``${PASSWORD_1}``, not the password. That holds only for the shell
+  that runs the step. Two things parse a value again whatever its quoting,
+  and a step that does either is not automated (it becomes a comment):
+  bash arithmetic (``declare -i``, ``$((...))``, ``[[ -eq ]]``, array
+  subscripts), and any command that parses its arguments as code (``eval``,
+  ``bash -c``, ``source``, ``xargs``, ``trap``, ``awk``, ``python -c``, ...).
+  A value that could run code in arithmetic set up by an earlier step is
+  also refused before any step runs (``check_value``);
 * interactive programs (editors, pagers, htop, ssh) are never executed:
   they become comments;
 * file edits are applied as patches that must apply exactly: every hunk at
@@ -26,7 +30,9 @@ Safety rules for generated code (see docs/KAN-14-automation.md):
 
 from __future__ import annotations
 
+import base64
 import re
+import unicodedata
 from typing import Sequence
 
 _PLACEHOLDER = re.compile(r"<([A-Z]+(?:_[A-Z]+)*)_(\d+)>")
@@ -35,7 +41,13 @@ INTERACTIVE = frozenset({"vim", "vi", "nvim", "nano", "emacs", "less", "more", "
 NOT_IN_CONTAINERS = frozenset({"systemctl", "service", "reboot", "shutdown", "journalctl", "docker", "podman"})
 SAFE_HEREDOC = "CSC398_PATCH_EOF"
 _WRAPPERS = ("sudo", "doas", "env", "time", "nohup")
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\u0085  ]")
+# Every control and format character except tab and newline: C0 and C1 controls (an 8-bit CSI
+# is \x9b), line and paragraph separators, bidi marks and overrides that make text display
+# differently from what it holds (CVE-2021-42574, "Trojan Source"), and zero-width characters.
+# Unicode categories Cc, Cf, Zl and Zp, the same set str.isprintable() rejects for hint lines.
+_CONTROL = re.compile("[" + "".join(
+    re.escape(c) for c in map(chr, range(0x110000))
+    if c not in "\t\n" and unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp")) + "]")
 
 
 def _words_after_wrappers(cmd: str) -> list[str]:
@@ -132,6 +144,29 @@ def _diff_body(st: dict) -> str:
     return diff if diff.endswith("\n") else diff + "\n"
 
 
+def _diff_base64(st: dict) -> str:
+    """A diff that holds control characters, as base64 lines: written raw, it would reach the
+    terminal of whoever reads the script (OSC 52 writes the clipboard)."""
+    diff = st["diff"] if st["diff"].endswith("\n") else st["diff"] + "\n"
+    return base64.encodebytes(diff.encode("utf-8")).decode("ascii").rstrip("\n")
+
+
+def _hidden_controls(st: dict) -> bool:
+    """True if a step's command or directory holds control characters (an escape sequence, a bidi
+    override). Those can't be written into a script or Dockerfile line without reaching the
+    reader's terminal, so the step is not automated. A diff with them is encoded instead, unless
+    it also uses a scrubbed value (encoded text can't take ${VAR})."""
+    if _CONTROL.search(st.get("command") or "") or _CONTROL.search(st.get("cwd") or ""):
+        return True
+    diff = st.get("diff") or ""
+    return bool(_CONTROL.search(diff) and _PLACEHOLDER.search(diff))
+
+
+def _control_note(st: dict) -> str:
+    where = f" (in {st['cwd']})" if st.get("cwd") else ""
+    return f"contains terminal control characters, not automated: {st.get('command') or st.get('path')}{where}"
+
+
 def _vars_in_patch(diff: str) -> str:
     # inside an unquoted heredoc ${VAR} expands (once, as data); everything else must stay literal
     escaped = diff.replace("\\", "\\\\").replace("$", "\\$").replace("`", "\\`")
@@ -144,10 +179,11 @@ _PRELUDE = r"""# sh_run CMD: CMD is the step as recorded, still unexpanded. The 
 # that way (scrubbed values stay ${NAME}); eval expands each value once, as data.
 # eval, not a subshell: `source`, `export` and `cd` in a step must affect the steps after it.
 sh_run() { printf '+ %s\n' "$1" >&2; if [ "${DRY_RUN:-0}" != 1 ]; then eval "$1"; fi; }
-# apply_patch DIR LEVEL NAME SUDO < diff: refuse unless every hunk applies exactly as recorded.
+# apply_patch DIR LEVEL NAME SUDO [base64] < diff: refuse unless every hunk applies exactly as recorded.
 apply_patch() {
   local diff out
   diff=$(cat)
+  if [ "${5:-}" = base64 ]; then diff=$(printf '%s\n' "$diff" | base64 -d); fi
   printf '+ patch %s\n' "$3" >&2
   if [ "${DRY_RUN:-0}" = 1 ]; then return 0; fi
   if ! out=$(printf '%s\n' "$diff" | patch --dry-run --forward --fuzz=0 -p"$2" -d "$1" 2>&1); then
@@ -159,6 +195,27 @@ apply_patch() {
   if [ "$4" = 1 ]; then printf '%s\n' "$diff" | sudo patch --forward --fuzz=0 -p"$2" -d "$1"
   else printf '%s\n' "$diff" | patch --forward --fuzz=0 -p"$2" -d "$1"; fi
 }"""
+
+
+# The shell running a step expands a supplied value once, as data. Commands that
+# parse their arguments again (eval, bash -c, source, ...) are refused per step
+# (reparse_risk), and so are steps that use a value in arithmetic (arithmetic_risk).
+# What no step's text shows: a variable made an integer by an earlier step, or by a
+# flag held in a variable, evaluates a value assigned to it as arithmetic, and an
+# array subscript inside the value then runs: x='a[$(cmd)]'. So the value itself
+# is checked too. A subscript runs code only through '$(', '${' or '`' (a plain
+# '$x' only reads a variable, and every supplied value is checked the same way).
+_VALUE_GUARD = r"""check_value() {
+  case "${!1}" in *\[*) case "${!1}" in *'$('*|*'${'*|*\`*)
+    echo "$1 contains '[' with '\$(', '\${' or '\`': bash could run part of it as code. Do these steps by hand." >&2; exit 2;; esac;; esac
+}""".splitlines()
+
+
+def _one_line_function(lines: list[str]) -> str:
+    """A multi-line bash function as one line (a Dockerfile RUN): the closing brace
+    needs a ';' before it once the newline is gone."""
+    body = " ".join(ln.strip() for ln in lines[:-1])
+    return body + "; " + lines[-1].strip()
 
 
 _ARITH = re.compile(
@@ -175,6 +232,42 @@ def arithmetic_risk(cmd: str) -> bool:
     return bool(_PLACEHOLDER.search(cmd)) and bool(_ARITH.search(cmd))
 
 
+# Commands that parse their arguments (or their input) again as code: a value in
+# them is code, not data, whatever the quoting. Matched as words after quotes and
+# backslashes are removed, so "ba""sh", \eval and /bin/sh count too.
+_REPARSE_WORDS = frozenset({
+    "eval", "source", "alias", "trap", "xargs", "su", "runuser", "flock", "script", "parallel", "busybox",
+    "sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "yash", "fish", "csh", "tcsh",
+    "awk", "gawk", "mawk", "nawk", "sed",  # system(...) and sed's e command run shell
+})
+_INTERPRETER_CODE = re.compile(  # code given on the command line: python -c, perl -e, node -e, ...
+    r"(?:^|/)(?:python[\d.]*|pypy[\d.]*|perl[\d.]*|ruby[\d.]*|node(?:js)?|php[\d.]*|lua[\d.]*|tclsh[\d.]*|"
+    r"pwsh|powershell|osascript|Rscript)$")
+_CODE_FLAG = re.compile(r"^-(?:c|e|E|r|-eval|-command|Command|-exec)$|^-[A-Za-z]*[ce]$")
+_WORD_SPLIT = re.compile(r"[\s;&|(){}<>`]+|\$\(")
+
+
+def reparse_risk(cmd: str) -> bool:
+    """True if ``cmd`` hands a scrubbed value to something that parses it again
+    as code (a nested shell, ``eval``, ``source``, an interpreter's ``-c``):
+    there ``$(cmd)`` or ``; cmd`` in the value runs, whatever the quoting.
+    Also true when the command word is itself a variable (``$SHELL -c``),
+    since what it runs can't be read from the text."""
+    if not _PLACEHOLDER.search(cmd):
+        return False
+    flat = re.sub(r"[\"'\\]", "", cmd)
+    if re.search(r"(?:^|[;&|(`{]|\$\()\s*(?:\.\s|\$)", flat):  # `. file` or `$cmd ...` as a command
+        return True
+    words = [w for w in _WORD_SPLIT.split(flat) if w]
+    for i, w in enumerate(words):
+        base = w.rsplit("/", 1)[-1]
+        if base in _REPARSE_WORDS or base.startswith("PROMPT_COMMAND="):
+            return True
+        if _INTERPRETER_CODE.search(w) and any(_CODE_FLAG.match(a) for a in words[i + 1:]):
+            return True
+    return False
+
+
 def _interactive(cmd: str) -> bool:
     words = _words_after_wrappers(cmd)
     return bool(words) and (words[0] in INTERACTIVE or " ".join(words[:2]) in INTERACTIVE)
@@ -189,11 +282,16 @@ def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> s
     if vs:
         out.append("# Values that were scrubbed from the recording: you must provide them.")
         out += [f': "${{{v}:?set {v} (scrubbed from the recording)}}"' for v in vs]
+        out += _VALUE_GUARD + [f"check_value {v}" for v in vs]
         out.append("")
     out += [_PRELUDE, ""]
     cwd = None
     for st in procedure:
         out += comment(f"Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]")
+        if _hidden_controls(st):
+            out += comment(_control_note(st))
+            out.append("")
+            continue
         if st.get("cwd") and st["cwd"] != cwd and "command" in st:
             cwd = st["cwd"]
             out.append("sh_run " + _sq("cd " + shell_vars(_shell_path(cwd))))
@@ -203,13 +301,17 @@ def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> s
                 out += comment(f"interactive, not automated: {cmd}")
             elif arithmetic_risk(cmd):
                 out += comment(f"uses a scrubbed value where bash evaluates arithmetic, do this by hand: {cmd}")
+            elif reparse_risk(cmd):
+                out += comment(f"passes a scrubbed value to a command that parses it again as code, do this by hand: {cmd}")
             else:
                 out.append("sh_run " + _sq(shell_vars(cmd)))
         elif st.get("diff"):
             d, p = _patch_target(st)
             target = "/" if d == "/" else shell_vars(_shell_path(d))  # a shell word: ~ and ${VAR} expand, nothing else
-            out.append(f"apply_patch {target} {p} {_sq(_one_line(st['path']))} {1 if d == '/' else 0} <<{SAFE_HEREDOC}")
-            out.append(_diff_body(st).rstrip("\n"))
+            encoded = bool(_CONTROL.search(st["diff"]))
+            out.append(f"apply_patch {target} {p} {_sq(_one_line(st['path']))} {1 if d == '/' else 0}"
+                       f"{' base64' if encoded else ''} <<{SAFE_HEREDOC}")
+            out.append(_diff_base64(st) if encoded else _diff_body(st).rstrip("\n"))
             out.append(SAFE_HEREDOC)
         else:
             out += comment(f"{st['path']} changed but no diff was recorded (binary or too large): do this by hand")
@@ -280,9 +382,13 @@ def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: 
         "SHELL [\"/bin/bash\", \"-euo\", \"pipefail\", \"-c\"]",
     ]
     out += [f"ARG {v}" for v in vs]
+    if vs:
+        # the same check as the script's: a build arg is a supplied value, and bash runs
+        # the RUN steps, so one shaped like a[$(cmd)] is refused before any step
+        out.append("RUN " + "; ".join([_one_line_function(_VALUE_GUARD), *(f"check_value {v}" for v in vs)]))
     if any(st.get("diff") for st in procedure):
         out.append("RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*")
-    cwd = next((st["cwd"] for st in procedure if st.get("cwd")), None)
+    cwd = next((st["cwd"] for st in procedure if st.get("cwd") and not _hidden_controls(st)), None)
     if cwd:
         # the recorded steps ran inside a project directory: build with that project as the context,
         # copied before any step so the first patch already has its file
@@ -290,6 +396,9 @@ def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: 
         out.append("COPY . .")
     for st in procedure:
         out += comment(f"Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]")
+        if _hidden_controls(st):
+            out += comment(_control_note(st))
+            continue
         if st.get("cwd") and st["cwd"] != cwd and "command" in st:
             cwd = st["cwd"]
             out.append(f"WORKDIR {_one_line(_docker_value(cwd))}")
@@ -312,6 +421,8 @@ def _docker_patch(st: dict) -> list[str]:
              f"if printf '%s\\n' \"$out\" | grep -qiE 'offset|fuzz'; then printf '%s\\n' \"$out\" >&2; "
              f"echo 'patch would land somewhere else than recorded: refusing' >&2; exit 1; fi; "
              f"patch --forward --fuzz=0 -p{p} -d \"$d\" < {f} && rm -f {f}")
+    if _CONTROL.search(st["diff"]):  # see _diff_base64
+        return [f"RUN <<{SAFE_HEREDOC} base64 -d > {f}", _diff_base64(st), SAFE_HEREDOC, f"RUN {check}"]
     return [f"RUN <<{SAFE_HEREDOC} cat > {f}", _diff_body(st).rstrip("\n"), SAFE_HEREDOC, f"RUN {check}"]
 
 
@@ -320,6 +431,8 @@ def _docker_step(recorded: str, cwd: str | None) -> list[str]:
         return comment(f"multi-line command, not automated: {recorded}")
     if arithmetic_risk(recorded):
         return comment(f"uses a scrubbed value where bash evaluates arithmetic, do this by hand: {recorded}")
+    if reparse_risk(recorded):
+        return comment(f"passes a scrubbed value to a command that parses it again as code, do this by hand: {recorded}")
     user, cmd = _privilege(recorded)
     if cmd is None:
         return comment(f"sudo with options that a build can't reproduce, not automated: {recorded}")

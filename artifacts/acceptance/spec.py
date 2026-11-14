@@ -48,6 +48,9 @@ SANDBOX_FLAGS: tuple[str, ...] = (
 BUILD_TIMEOUT = 600
 RUN_TIMEOUT = 120
 HEREDOC = "AUTODOCS_PATCH_EOF"
+#: Terminators a generator may use for a patch heredoc. The reviewed fixtures use HEREDOC; the shipped
+#: renderer (artifacts/generate, KAN-75) uses CSC398_PATCH_EOF.
+HEREDOCS = (HEREDOC, "CSC398_PATCH_EOF")
 
 # --- the input contract ----------------------------------------------------
 
@@ -178,17 +181,19 @@ def step_ids(procedure: list[dict]) -> list[str]:
 
 def run_lines(dockerfile: str) -> list[str]:
     """The shell commands a Dockerfile actually runs, heredoc bodies excluded."""
-    out, in_heredoc = [], False
+    out, in_heredoc, terminator = [], False, HEREDOC
     for line in dockerfile.splitlines():
         if in_heredoc:
-            in_heredoc = line.strip() != HEREDOC
+            in_heredoc = line.strip() != terminator
             continue
         if not line.startswith("RUN "):
             continue
         body = line[4:].strip()
-        if body.startswith(f"<<{HEREDOC}"):
-            in_heredoc = True
-            body = body[len(HEREDOC) + 2:].strip()
+        for terminator in HEREDOCS:
+            if body.startswith(f"<<{terminator}"):
+                in_heredoc = True
+                body = body[len(terminator) + 2:].strip()
+                break
         out.append(body)
     return out
 

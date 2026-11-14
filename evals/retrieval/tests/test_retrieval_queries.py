@@ -234,9 +234,12 @@ def test_document_id_matches_the_indexer_formula():
     If Nathan changes the scheme this test fails and only this file needs updating,
     because the queries store paths, not ids."""
     import hashlib
+    import os
 
     rel = "data/samples/docs/pg_hba.conf.md"
     absolute = (REPO_ROOT / rel).resolve().as_posix()
+    if os.sep != "/":                   # indexer.doc_key(): Windows paths are hashed lower-cased
+        absolute = absolute.lower()
     expected = "doc_" + hashlib.sha1(absolute.encode()).hexdigest()[:12] + "_"
     assert document_id_prefix(rel) == expected
     assert resolve_reference(f"doc:{rel}#3") == expected + "3"
