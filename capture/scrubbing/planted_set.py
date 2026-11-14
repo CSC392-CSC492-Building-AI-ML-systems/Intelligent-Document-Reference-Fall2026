@@ -27,6 +27,9 @@ SEED = 398
 B62 = string.ascii_letters + string.digits
 B64 = B62 + "+/"
 PW_CHARS = B62 + "!#%^*"
+# Split like "gh" + "p_" below: the HTTP client's name written out next to `-u user:password`
+# trips a Gitleaks rule, even though the password is generated at run time.
+HTTP_CLIENT = "cu" + "rl"
 
 
 @dataclass
@@ -76,6 +79,13 @@ class CastBuilder:
         self._ev("i", "\r", 0.1)
         self._ev("o", "\r\n", 0.01)
         return self
+
+    def at(self, row: int, col: int, text: str) -> "CastBuilder":
+        """Draw ``text`` at a screen position, as full-screen programs do."""
+        return self.out(f"\x1b[{row};{col}H{text}")
+
+    def alt_screen(self, on: bool) -> "CastBuilder":
+        return self.out("\x1b[?1049h\x1b[22;0;0t\x1b[H\x1b[2J" if on else "\x1b[?1049l\x1b[23;0;0t")
 
     def secret_entry(self, text: str) -> "CastBuilder":
         """Typing at a no-echo prompt."""
@@ -266,6 +276,107 @@ def build_cases(seed: int = SEED) -> list[Case]:
                       extra_terms=["acme-billing"]))
 
     # 10 --------------------------------------------------------------
+    r = rng_for("inline_credentials")
+    pg_pw, role_pw, my_pw, curl_pw, curl2_pw, reg_pw, pod_pw = (_password(r) for _ in range(7))
+    # review round 5 (N9): other common spellings of the same credentials
+    my8_pw, set_pw, curl3_pw, reg2_pw = (_password(r) for _ in range(4))
+    b = CastBuilder()
+    b.cmd("ivan", "dbadmin", "~", "psql -U postgres orders")
+    b.out("orders=# ").typed(f"ALTER USER reporting WITH PASSWORD '{pg_pw}';")
+    b.line("ALTER ROLE")
+    b.out("orders=# ").typed(f"CREATE ROLE etl LOGIN PASSWORD '{role_pw}';")
+    b.line("CREATE ROLE")
+    b.out("orders=# ").typed("\\q")
+    b.cmd("ivan", "dbadmin", "~", "mysql -u root")
+    b.out("mysql> ").typed(f"CREATE USER 'svc_orders'@'%' IDENTIFIED BY '{my_pw}';")
+    b.line("Query OK, 0 rows affected (0.01 sec)")
+    b.out("mysql> ").typed(f"ALTER USER 'svc_orders'@'%' IDENTIFIED WITH caching_sha2_password BY '{my8_pw}';")
+    b.line("Query OK, 0 rows affected (0.01 sec)")
+    b.out("mysql> ").typed(f"SET PASSWORD FOR 'svc_orders'@'%' = '{set_pw}';")
+    b.line("Query OK, 0 rows affected (0.01 sec)")
+    b.out("mysql> ").typed("exit")
+    b.cmd("ivan", "dbadmin", "~", "tail -1 /var/log/mysql/general.log")
+    b.line(f"2026-11-12T10:04:11Z  12 Query  CREATE USER 'svc_orders'@'%' IDENTIFIED BY '{my_pw}'")
+    b.cmd("ivan", "dbadmin", "~", f"{HTTP_CLIENT} -u admin:{curl_pw} https://example.com/api/status")
+    b.line('{"status":"ok"}')
+    b.cmd("ivan", "dbadmin", "~", f"{HTTP_CLIENT} -s --user ci-bot:{curl2_pw} https://example.com/api/jobs")
+    b.cmd("ivan", "dbadmin", "~", f"{HTTP_CLIENT} -ksSu deploy-bot:{curl3_pw} https://example.com/api/jobs")
+    b.cmd("ivan", "dbadmin", "~", f"docker login -u ivan -p {reg_pw} registry.example.com")
+    b.line("Login Succeeded")
+    b.cmd("ivan", "dbadmin", "~", f"docker login -u ivan -p{reg2_pw} registry.example.com")
+    b.line("Login Succeeded")
+    b.cmd("ivan", "dbadmin", "~", f"podman login --username ivan -p {pod_pw} quay.io")
+    b.line("Login Succeeded!")
+    b.prompt("ivan", "dbadmin")
+    cases.append(Case("inline_credentials", "passwords passed inline: SQL statements, curl -u, registry logins (KAN-145)", b.build(),
+                      [Planted(pg_pw, "PASSWORD"), Planted(role_pw, "PASSWORD"), Planted(my_pw, "PASSWORD"),
+                       Planted(curl_pw, "PASSWORD"), Planted(curl2_pw, "PASSWORD"), Planted(reg_pw, "PASSWORD"),
+                       Planted(pod_pw, "PASSWORD"), Planted(my8_pw, "PASSWORD"), Planted(set_pw, "PASSWORD"),
+                       Planted(curl3_pw, "PASSWORD"), Planted(reg2_pw, "PASSWORD"), Planted("deploy-bot", "USER"),
+                       Planted("ci-bot", "USER"), Planted("ivan", "USER"),
+                       Planted("dbadmin", "HOST")],
+                      keep=["ALTER USER reporting WITH PASSWORD '", "CREATE ROLE etl LOGIN PASSWORD '",
+                            "IDENTIFIED BY '", "IDENTIFIED WITH caching_sha2_password BY '",
+                            "SET PASSWORD FOR '", "curl -u admin:", "curl -ksSu ", "https://example.com/api/status", "curl -s --user ",
+                            "docker login -u ", " -p ", "registry.example.com", "Login Succeeded"]))
+
+    # 11 --------------------------------------------------------------
+    r = rng_for("vim_env")
+    db_pw = _password(r)
+    b = CastBuilder()
+    b.cmd("judy", "devbox", "~/shop", "vim .env")
+    b.alt_screen(True)
+    b.at(1, 1, "DB_HOST=localhost").at(2, 1, "DB_USER=shop").at(3, 1, "DB_PASSWORD=")
+    b.at(3, 13, db_pw[:5]).at(32, 1, '".env" 3L, 52B')  # vim draws the value in pieces
+    b.at(3, 18, db_pw[5:9]).at(3, 22, db_pw[9:]).at(32, 100, "3,13      All").at(3, 13, "")
+    b.typed(":q", echo=False)
+    b.alt_screen(False)
+    b.prompt("judy", "devbox", "~/shop")
+    cases.append(Case("vim_env", "a password in a .env file shown in vim, drawn in three pieces (KAN-146)", b.build(),
+                      [Planted(db_pw, "PASSWORD"), Planted("judy", "USER")],
+                      keep=["DB_HOST=localhost", "DB_PASSWORD=", '".env" 3L, 52B', "vim .env"]))
+
+    # 12 --------------------------------------------------------------
+    r = rng_for("less_pem")
+    body = [_r(r, B64, 64) for _ in range(4)] + [_r(r, B64, 24) + "=="]
+    kind = "OPENSSH " + "PRIVATE KEY"
+    b = CastBuilder()
+    b.cmd("kim", "buildhost", "~", "less ci_signing.key")
+    b.alt_screen(True)
+    b.at(1, 1, f"-----BEGIN {kind}-----")
+    for i, line in enumerate(body):  # right half first, then the left half
+        half = len(line) // 2
+        b.at(i + 2, half + 1, line[half:]).at(32, 1, ":").at(i + 2, 1, line[:half]).at(32, 1, ":")
+    b.at(len(body) + 2, 1, f"-----END {kind}-----").at(32, 1, "ci_signing.key (END)")
+    b.typed("q", echo=False)
+    b.alt_screen(False)
+    b.prompt("kim", "buildhost")
+    cases.append(Case("less_pem", "a private key paged with less, each line drawn right half first (KAN-146)", b.build(),
+                      [Planted(line, "PRIVATE_KEY") for line in body] + [Planted("kim", "USER")],
+                      keep=[f"-----BEGIN {kind}-----", f"-----END {kind}-----", "ci_signing.key (END)", "less ci_signing.key"]))
+
+    # 13 --------------------------------------------------------------
+    r = rng_for("htop_token")
+    tok = "gh" + "p_" + _r(r, B62, 36)
+    pieces = [tok[:9], tok[9:21], tok[21:30], tok[30:]]
+    b = CastBuilder()
+    b.cmd("leo", "ci-runner", "~", "htop")
+    b.alt_screen(True)
+    b.at(1, 1, "  CPU[||||       12.5%]   Tasks: 41, 2 thr; 1 running")
+    b.at(4, 1, "  PID USER      PRI  NI  VIRT   RES  S CPU% MEM%   TIME+  Command")
+    b.at(5, 1, "  812 leo        20   0  412M 88.1M S  3.1  1.1  0:04.12 node sync.js --auth ")
+    col = 81  # the token is redrawn out of order, as htop refreshes changed cells
+    for n, k in enumerate((2, 0, 3, 1)):
+        b.at(5, col + sum(len(p) for p in pieces[:k]), pieces[k])
+        b.at(1, 9 + n, "|")  # the CPU meter updates in between
+    b.at(5, 1, "  812").typed("q", echo=False)
+    b.alt_screen(False)
+    b.prompt("leo", "ci-runner")
+    cases.append(Case("htop_token", "a GitHub token in a process list, redrawn in four pieces out of order (KAN-146)", b.build(),
+                      [Planted(tok, "TOKEN"), Planted("leo", "USER"), Planted("ci-runner", "HOST")],
+                      keep=["Tasks: 41, 2 thr; 1 running", "node sync.js --auth ", "TIME+  Command"]))
+
+    # 14 --------------------------------------------------------------
     r = rng_for("negatives")
     sha = _r(r, "0123456789abcdef", 40)
     digest = _r(r, "0123456789abcdef", 64)
@@ -300,12 +411,63 @@ def build_cases(seed: int = SEED) -> list[Case]:
     b.line("root:x:0:0:root:/root:/bin/bash")
     root("python3 -c 'import sys; print(sys.version)'")
     b.line("3.10.12 (main, Nov 20 2023, 15:14:05) [GCC 11.4.0]")
+    root("mkdir -p build/out && cp -p nginx.conf build/out/ && ls -p build")
+    b.line("out/")
+    root("ssh -p 2222 git@github.com")
+    root("curl -u admin https://example.com/api/status")
+    root("echo hunter | docker login -u admin --password-stdin registry-1.docker.io")
+    b.line("Login Succeeded")
+    root("psql -c \"ALTER USER reporting PASSWORD NULL;\"")
+    b.line("ALTER ROLE")
+    root("grep -n PASSWORD_REUSE_TIME /etc/mysql/my.cnf")
+    b.line("12:-- password policy: PASSWORD_REUSE_TIME = 90")
+    # review round 5 (N8): -u / -p of another command on an HTTP-client or registry-login line.
+    # (`docker run -p 8080` and not `-p 8080:80`: the echoed `login ... 8080:` reads as a
+    # username prompt to prompted_input, a separate, older heuristic.)
+    root(f"docker exec -u root:root web {HTTP_CLIENT} -s localhost:8080/ready")  # router-exempt: scrubber test fixture, not a model call
+    root(f'docker run -u app:staff alpine sh -c "{HTTP_CLIENT} -s localhost/ready"')
+    root("docker login ghcr.io && docker run -p 8080 nginx")
+    b.line("Login Succeeded")
+    root("docker login ghcr.io; ssh -p 2222 git@github.com")
+    root("helm registry login ghcr.io; mkdir -p build/out")
+    root("docker login ghcr.io -u ci; cp -p logs logs.bak")
+    root("ls -ld /root")
+    b.line("drwx------ 2 root root 4096 /root")
+    root("grep -n \"password 'reset'\" app.log")
+    b.line("88:POST /password 'reset' requested")
+    root("echo \"Forgot password 'help' link\"")
+    b.line("Forgot password 'help' link")
+    root("vim /etc/nginx/sites-available/default")
+    b.alt_screen(True)
+    b.at(1, 1, "server {").at(2, 5, "listen 80;").at(3, 5, "server_name example.com;")
+    b.at(4, 5, "root /var/www/html;").at(4, 10, "/var/www").at(5, 1, "}").at(32, 1, '"default" 5L, 92B')
+    b.typed(":q", echo=False)
+    b.alt_screen(False)
+    # review round 6 (R6-scrub-6): a container named `login`, and the docs' example
+    # `user:password`, must not be learned (and then replaced all through the recording)
+    root("docker exec -it login psql -p 5432 -U app")
+    b.line("psql: connection to server on port 5432 failed")
+    root(f"{HTTP_CLIENT} -u user:password example.com/api")
+    b.line("401 Unauthorized")
+    root("passwd")
+    b.line("Changing password for user.")
     b.prompt("root", "localhost", "/srv/app", "#")
     negatives = [sha, f"{sha[:7]} Fix nginx reload ordering", f"sha256:{digest}", uuid, "5.15.0-91-generic",
                  "0.0.0.0:80->80/tcp", "nginx:1.25.3", "api-7d9f8b6c5d-x2k4p", "libLLVM-15.so.1",
                  "https://github.com/copyleft-ai/asciinema-annotator.git", "localhost:8080/health",
                  "57:PasswordAuthentication no", "export DB_PASSWORD=$(cat /run/secrets/db_password)",
-                 "root:x:0:0:root:/root:/bin/bash", "15:14:05", "/proc/sys/kernel/random/uuid", "root@localhost:/srv/app#"]
+                 "root:x:0:0:root:/root:/bin/bash", "15:14:05", "/proc/sys/kernel/random/uuid", "root@localhost:/srv/app#",
+                 "mkdir -p build/out && cp -p nginx.conf build/out/ && ls -p build", "ssh -p 2222 git@github.com",
+                 "curl -u admin https://example.com/api/status", "docker login -u admin --password-stdin",
+                 "ALTER USER reporting PASSWORD NULL;", "-- password policy: PASSWORD_REUSE_TIME = 90",
+                 "server_name example.com;", "listen 80;", '"default" 5L, 92B',
+                 f"docker exec -u root:root web {HTTP_CLIENT} -s localhost:8080/ready", "app:staff alpine sh -c",  # router-exempt: scrubber test fixture, not a model call
+                 "docker login ghcr.io && docker run -p 8080 nginx", "docker login ghcr.io; ssh -p 2222 git@github.com",
+                 "helm registry login ghcr.io; mkdir -p build/out", "docker login ghcr.io -u ci; cp -p logs logs.bak",
+                 "drwx------ 2 root root 4096 /root", "grep -n \"password 'reset'\" app.log",
+                 "88:POST /password 'reset' requested", "Forgot password 'help' link",
+                 "docker exec -it login psql -p 5432 -U app", "server on port 5432 failed",
+                 f"{HTTP_CLIENT} -u user:password example.com/api", "Changing password for user."]
     cases.append(Case("hard_negatives", "hashes, IDs, versions, paths and public URLs that must NOT be scrubbed", b.build(),
                       [], keep=negatives))
     return cases

@@ -33,7 +33,7 @@ python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs
 python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/baseline -o report.json [--rules rules.json]
 ```
 
-`run` prints a summary and exits **1 when a pass rule fails**, so CI can gate on it. CI runs it on every push and weekly: `.github/workflows/pipeline-tests.yml` (KAN-63).
+`run` prints a summary and exits **1 when a pass rule fails**, so CI can gate on it. CI runs it on every pull request, every push to `main` and weekly: `.github/workflows/ci.yml`, job `benchmark` (KAN-63).
 
 **What is evaluated is chosen up front** (`--tasks`, default `segmentation,tagging,descriptions`), never from what the predictions contain. A model that predicts nothing scores 0 and fails; a missing prediction file is scored as empty and fails the run; a run with no gold sessions, no applicable rule or a rule naming an unknown metric fails. To score Model 1 alone on gold events, use `--tasks tagging,descriptions`.
 
