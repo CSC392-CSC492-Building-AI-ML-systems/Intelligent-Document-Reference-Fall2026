@@ -312,6 +312,13 @@ def test_plain_uses_of_values_are_still_automated():
     assert "sh_run" in to_script([{**_STEP, "n": 1, "command": "echo $((1+2))"}]).split("# Step 1", 1)[1]  # no value
 
 
+def test_comments_drop_c1_controls_and_bidi_overrides():
+    """KAN-140: an 8-bit CSI or a bidi override in recorded text can't reach a reviewer's terminal or editor."""
+    from artifacts.generate.core import comment
+
+    assert comment("a\x9b2Jb\x85c\u202ed\u2066e\u200ff") == ["# a?2Jb?c?d?e?f"]
+
+
 @pytest.mark.skipif(not BASH, reason="bash not installed")
 @pytest.mark.parametrize("value,refused", [("a[$(printf proof > marker)]", True), ("a[`printf proof > marker`]", True),
                                            ("fake[pass]word", False), ("fake$ecret!", False)])

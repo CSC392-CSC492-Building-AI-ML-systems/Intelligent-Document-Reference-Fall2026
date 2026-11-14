@@ -30,7 +30,9 @@ Safety rules for generated code (see docs/KAN-14-automation.md):
 
 from __future__ import annotations
 
+import base64
 import re
+import unicodedata
 from typing import Sequence
 
 _PLACEHOLDER = re.compile(r"<([A-Z]+(?:_[A-Z]+)*)_(\d+)>")
@@ -39,7 +41,13 @@ INTERACTIVE = frozenset({"vim", "vi", "nvim", "nano", "emacs", "less", "more", "
 NOT_IN_CONTAINERS = frozenset({"systemctl", "service", "reboot", "shutdown", "journalctl", "docker", "podman"})
 SAFE_HEREDOC = "CSC398_PATCH_EOF"
 _WRAPPERS = ("sudo", "doas", "env", "time", "nohup")
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\u0085  ]")
+# Every control and format character except tab and newline: C0 and C1 controls (an 8-bit CSI
+# is \x9b), line and paragraph separators, bidi marks and overrides that make text display
+# differently from what it holds (CVE-2021-42574, "Trojan Source"), and zero-width characters.
+# Unicode categories Cc, Cf, Zl and Zp, the same set str.isprintable() rejects for hint lines.
+_CONTROL = re.compile("[" + "".join(
+    re.escape(c) for c in map(chr, range(0x110000))
+    if c not in "\t\n" and unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp")) + "]")
 
 
 def _words_after_wrappers(cmd: str) -> list[str]:
@@ -136,6 +144,29 @@ def _diff_body(st: dict) -> str:
     return diff if diff.endswith("\n") else diff + "\n"
 
 
+def _diff_base64(st: dict) -> str:
+    """A diff that holds control characters, as base64 lines: written raw, it would reach the
+    terminal of whoever reads the script (OSC 52 writes the clipboard)."""
+    diff = st["diff"] if st["diff"].endswith("\n") else st["diff"] + "\n"
+    return base64.encodebytes(diff.encode("utf-8")).decode("ascii").rstrip("\n")
+
+
+def _hidden_controls(st: dict) -> bool:
+    """True if a step's command or directory holds control characters (an escape sequence, a bidi
+    override). Those can't be written into a script or Dockerfile line without reaching the
+    reader's terminal, so the step is not automated. A diff with them is encoded instead, unless
+    it also uses a scrubbed value (encoded text can't take ${VAR})."""
+    if _CONTROL.search(st.get("command") or "") or _CONTROL.search(st.get("cwd") or ""):
+        return True
+    diff = st.get("diff") or ""
+    return bool(_CONTROL.search(diff) and _PLACEHOLDER.search(diff))
+
+
+def _control_note(st: dict) -> str:
+    where = f" (in {st['cwd']})" if st.get("cwd") else ""
+    return f"contains terminal control characters, not automated: {st.get('command') or st.get('path')}{where}"
+
+
 def _vars_in_patch(diff: str) -> str:
     # inside an unquoted heredoc ${VAR} expands (once, as data); everything else must stay literal
     escaped = diff.replace("\\", "\\\\").replace("$", "\\$").replace("`", "\\`")
@@ -148,10 +179,11 @@ _PRELUDE = r"""# sh_run CMD: CMD is the step as recorded, still unexpanded. The 
 # that way (scrubbed values stay ${NAME}); eval expands each value once, as data.
 # eval, not a subshell: `source`, `export` and `cd` in a step must affect the steps after it.
 sh_run() { printf '+ %s\n' "$1" >&2; if [ "${DRY_RUN:-0}" != 1 ]; then eval "$1"; fi; }
-# apply_patch DIR LEVEL NAME SUDO < diff: refuse unless every hunk applies exactly as recorded.
+# apply_patch DIR LEVEL NAME SUDO [base64] < diff: refuse unless every hunk applies exactly as recorded.
 apply_patch() {
   local diff out
   diff=$(cat)
+  if [ "${5:-}" = base64 ]; then diff=$(printf '%s\n' "$diff" | base64 -d); fi
   printf '+ patch %s\n' "$3" >&2
   if [ "${DRY_RUN:-0}" = 1 ]; then return 0; fi
   if ! out=$(printf '%s\n' "$diff" | patch --dry-run --forward --fuzz=0 -p"$2" -d "$1" 2>&1); then
@@ -256,6 +288,10 @@ def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> s
     cwd = None
     for st in procedure:
         out += comment(f"Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]")
+        if _hidden_controls(st):
+            out += comment(_control_note(st))
+            out.append("")
+            continue
         if st.get("cwd") and st["cwd"] != cwd and "command" in st:
             cwd = st["cwd"]
             out.append("sh_run " + _sq("cd " + shell_vars(_shell_path(cwd))))
@@ -272,8 +308,10 @@ def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> s
         elif st.get("diff"):
             d, p = _patch_target(st)
             target = "/" if d == "/" else shell_vars(_shell_path(d))  # a shell word: ~ and ${VAR} expand, nothing else
-            out.append(f"apply_patch {target} {p} {_sq(_one_line(st['path']))} {1 if d == '/' else 0} <<{SAFE_HEREDOC}")
-            out.append(_diff_body(st).rstrip("\n"))
+            encoded = bool(_CONTROL.search(st["diff"]))
+            out.append(f"apply_patch {target} {p} {_sq(_one_line(st['path']))} {1 if d == '/' else 0}"
+                       f"{' base64' if encoded else ''} <<{SAFE_HEREDOC}")
+            out.append(_diff_base64(st) if encoded else _diff_body(st).rstrip("\n"))
             out.append(SAFE_HEREDOC)
         else:
             out += comment(f"{st['path']} changed but no diff was recorded (binary or too large): do this by hand")
@@ -350,7 +388,7 @@ def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: 
         out.append("RUN " + "; ".join([_one_line_function(_VALUE_GUARD), *(f"check_value {v}" for v in vs)]))
     if any(st.get("diff") for st in procedure):
         out.append("RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*")
-    cwd = next((st["cwd"] for st in procedure if st.get("cwd")), None)
+    cwd = next((st["cwd"] for st in procedure if st.get("cwd") and not _hidden_controls(st)), None)
     if cwd:
         # the recorded steps ran inside a project directory: build with that project as the context,
         # copied before any step so the first patch already has its file
@@ -358,6 +396,9 @@ def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: 
         out.append("COPY . .")
     for st in procedure:
         out += comment(f"Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]")
+        if _hidden_controls(st):
+            out += comment(_control_note(st))
+            continue
         if st.get("cwd") and st["cwd"] != cwd and "command" in st:
             cwd = st["cwd"]
             out.append(f"WORKDIR {_one_line(_docker_value(cwd))}")
@@ -380,6 +421,8 @@ def _docker_patch(st: dict) -> list[str]:
              f"if printf '%s\\n' \"$out\" | grep -qiE 'offset|fuzz'; then printf '%s\\n' \"$out\" >&2; "
              f"echo 'patch would land somewhere else than recorded: refusing' >&2; exit 1; fi; "
              f"patch --forward --fuzz=0 -p{p} -d \"$d\" < {f} && rm -f {f}")
+    if _CONTROL.search(st["diff"]):  # see _diff_base64
+        return [f"RUN <<{SAFE_HEREDOC} base64 -d > {f}", _diff_base64(st), SAFE_HEREDOC, f"RUN {check}"]
     return [f"RUN <<{SAFE_HEREDOC} cat > {f}", _diff_body(st).rstrip("\n"), SAFE_HEREDOC, f"RUN {check}"]
 
 
