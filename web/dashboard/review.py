@@ -196,9 +196,12 @@ def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: s
 
 
 def render_review(path: Path, step: str | None = None, *, csrf: str = "", author: str = "",
-                  saved: bool = False, problem: str | None = None) -> str:
-    """The whole screen. ``step`` is an event id; an unknown one shows the first step and says so."""
-    file = path.name
+                  saved: bool = False, problem: str | None = None, name: str | None = None) -> str:
+    """The whole screen. ``step`` is an event id; an unknown one shows the first step and says so.
+
+    ``name`` is the session's name in the URL (its path inside the sessions folder); default: the file name.
+    """
+    file = name or path.name
     try:
         h, evs, steps = _steps(path)
     except (OSError, ValueError) as e:

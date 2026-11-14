@@ -21,7 +21,7 @@ from understanding.review.core import load
 
 from . import router_policy
 from . import settings as settings_mod
-from .generator import KINDS, NotGenerated, generate, render_generator
+from .generator import KINDS, NotGenerated, generate, render_generator, session_files, session_name
 from .pages import cloud_from_form, page, render_home, render_privacy, settings_from_form
 from .review import changes_from_form, render_review
 
@@ -59,11 +59,13 @@ def make_handler(sessions_dir: Path, settings_path: Path):
                                   problem=problem)
 
         def _session_file(self, name: str) -> Path | None:
-            """A session file directly inside the sessions folder, or None (traversal, wrong suffix, missing)."""
+            """One of the folder's session files (``generator.session_files``), or None: traversal, wrong suffix
+            and missing files are all simply not in that list."""
             f = (sessions_dir / name).resolve()
-            if f.parent != sessions_dir.resolve() or not f.name.endswith(".events.jsonl") or not f.exists():
-                return None
-            return f
+            return f if f in {p.resolve() for p in session_files(sessions_dir)} else None
+
+        def _name(self, f: Path) -> str:
+            return session_name(sessions_dir, f)
 
         def _send(self, code: int, html: str, headers: dict | None = None) -> None:
             data = html.encode("utf-8")
@@ -92,7 +94,7 @@ def make_handler(sessions_dir: Path, settings_path: Path):
                     return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
                 one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
                 return self._send(200, render_review(f, one("step"), csrf=csrf, author=one("author") or "",
-                                                     saved="saved" in q))
+                                                     saved="saved" in q, name=self._name(f)))
             if u.path == "/generate":
                 return self._send(200, render_generator(sessions_dir, (q.get("session") or [None])[0],
                                                         (q.get("kind") or [None])[0]))
@@ -105,7 +107,7 @@ def make_handler(sessions_dir: Path, settings_path: Path):
             if f is None or kind not in KINDS:
                 return self._send(404, page("Not found", "generate", "<h1>Not found</h1>"))
             try:
-                art = generate(f, kind)
+                art = generate(f, kind, self._name(f))
             except NotGenerated as e:
                 return self._send(409, page("Can't generate", "generate", f"<h1>Can't generate</h1><p>{escape(str(e))}</p>"))
             data = art.text.encode("utf-8")
@@ -153,8 +155,9 @@ def make_handler(sessions_dir: Path, settings_path: Path):
                             raise ReviewError("nothing changed: edit a field, or press “Tags are right”")
                         make_corrections(f, ann_id, changes, author)
             except ReviewError as e:
-                return self._send(400, render_review(f, step, csrf=csrf, author=author, problem=f"Not saved: {e}"))
-            where = f"/session/{quote(f.name)}?step={quote(step or '')}&saved=1&author={quote(author)}#detail"
+                return self._send(400, render_review(f, step, csrf=csrf, author=author, problem=f"Not saved: {e}",
+                                                     name=self._name(f)))
+            where = f"/session/{quote(self._name(f))}?step={quote(step or '')}&saved=1&author={quote(author)}#detail"
             self._send(303, "", {"Location": where})
 
         def do_POST(self) -> None:  # noqa: N802

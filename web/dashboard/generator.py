@@ -52,11 +52,26 @@ def is_reviewed(events: list[dict]) -> bool:
     return any(e.get("type") == "correction" for e in events)
 
 
+def session_files(sessions_dir: Path) -> list[Path]:
+    """Every session file the Review and Generate screens offer.
+
+    The one place that knows the folder layout: when KAN-124's session store lands (per-capture folders, each
+    with a ``session.events.jsonl``), only this body changes, to ``contracts.store.finished_files``.
+    """
+    return sorted(Path(sessions_dir).glob("*.events.jsonl"))
+
+
+def session_name(sessions_dir: Path, path: Path) -> str:
+    """The name a URL uses for a session: its path inside the folder, ``/``-separated."""
+    return Path(path).resolve().relative_to(Path(sessions_dir).resolve()).as_posix()
+
+
 def _safe_name(stem: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]", "_", stem)[:80].strip("._") or "session"
 
 
-def generate(path: Path, kind: str) -> Artifact:
+def generate(path: Path, kind: str, name: str | None = None) -> Artifact:
+    """``name`` is the session's name in its folder (see ``session_name``); it sets the download filename."""
     if kind not in KINDS:
         raise NotGenerated(f"unknown output type {kind!r}")
     try:
@@ -68,7 +83,7 @@ def generate(path: Path, kind: str) -> Artifact:
     if not is_reviewed(evs):
         raise NotGenerated("nobody has reviewed this session's tags yet: open it in Session review, check the "
                            "tags and correct them or press “Tags are right” first")
-    stem = _safe_name(path.name.removesuffix(".events.jsonl"))
+    stem = _safe_name((name or path.name).removesuffix(".events.jsonl").replace("/", "-"))
     _, media, suffix = KINDS[kind]
     title = f"Procedure from {h.get('id', stem)}"
     if kind == "postmortem":
@@ -92,14 +107,15 @@ def generate(path: Path, kind: str) -> Artifact:
 
 def _session_options(sessions_dir: Path, selected: str | None) -> tuple[str, dict[str, bool]]:
     opts, reviewed = [], {}
-    for p in sorted(Path(sessions_dir).glob("*.events.jsonl")):
+    for p in session_files(sessions_dir):
+        name = session_name(sessions_dir, p)
         try:
             _, evs = loads_session(p.read_text(encoding="utf-8"), strict=False)
-            reviewed[p.name] = is_reviewed(evs)
+            reviewed[name] = is_reviewed(evs)
         except (OSError, ValueError):
             continue
-        label = p.name.removesuffix(".events.jsonl") + ("" if reviewed[p.name] else " (not reviewed)")
-        opts.append(f'<option value="{escape(p.name, quote=True)}"{" selected" if p.name == selected else ""}>'
+        label = name.removesuffix(".events.jsonl") + ("" if reviewed[name] else " (not reviewed)")
+        opts.append(f'<option value="{escape(name, quote=True)}"{" selected" if name == selected else ""}>'
                     f"{escape(label)}</option>")
     return "".join(opts), reviewed
 
@@ -122,7 +138,7 @@ def render_generator(sessions_dir: Path, session: str | None, kind: str | None) 
         return page("Generate", "generate", body + "<div class=err>That session is not in this folder.</div>")
     review = f"/session/{quote(session)}"
     try:
-        art = generate(Path(sessions_dir) / session, kind)
+        art = generate(Path(sessions_dir) / session, kind, session)
     except NotGenerated as e:
         body += (f"<div class=err>Can't generate: {escape(str(e))}.</div>"
                  f'<p><a href="{escape(review, quote=True)}">Open it in Session review</a></p>')

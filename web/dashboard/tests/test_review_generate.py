@@ -219,3 +219,25 @@ def test_download_headers(server):
     assert _req(f"{base}/generate/download?session={DOCKER}&kind=script")[0] == 409  # not reviewed
     assert _req(f"{base}/generate/download?session={quote('../README.md')}&kind=script")[0] == 404
     assert _req(f"{base}/generate/download?session={NGINX}&kind=exe")[0] == 404
+
+
+def test_per_capture_folders_work_when_the_layout_changes(server, monkeypatch):
+    """KAN-124's session store keeps one folder per capture, each with a ``session.events.jsonl``. The screens
+    only learn the layout from ``generator.session_files``; swap it and names become ``<folder>/<file>``."""
+    base, d = server
+    (d / "cap1").mkdir()
+    shutil.copy(d / NGINX, d / "cap1" / "session.events.jsonl")
+    nested = lambda root: sorted(Path(root).glob("*/session.events.jsonl"))  # noqa: E731
+    monkeypatch.setattr("web.dashboard.generator.session_files", nested)
+    monkeypatch.setattr("web.dashboard.server.session_files", nested)
+
+    code, html, _ = _req(f"{base}/session/cap1/session.events.jsonl")
+    assert code == 200 and "/session/cap1/session.events.jsonl?step=" in html
+    assert 'action="/session/cap1/session.events.jsonl/correct"' in html
+    code, html, _ = _req(f"{base}/generate?session=cap1/session.events.jsonl&kind=script")
+    assert code == 200 and 'value="cap1/session.events.jsonl" selected' in html
+    code, _, headers = _req(f"{base}/generate/download?session=cap1/session.events.jsonl&kind=script")
+    assert code == 200 and headers["Content-Disposition"] == 'attachment; filename="cap1-session.sh"'
+    # a flat file is no longer a session under this layout, and traversal is still refused
+    assert _req(f"{base}/session/{NGINX}")[0] == 404
+    assert _req(f"{base}/session/cap1/{quote('../../privacy.json')}")[0] == 404
