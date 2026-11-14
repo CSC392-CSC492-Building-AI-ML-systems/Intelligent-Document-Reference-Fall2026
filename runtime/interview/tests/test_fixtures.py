@@ -113,7 +113,11 @@ def test_mistake_tagged_events_each_have_an_answer(sessions, transcripts):
 
 def test_fixtures_hold_no_audio_and_no_cast_file():
     assert no_audio_under(FIXTURES_DIR) == []
-    assert no_audio_under(REPO_ROOT / "data") == []
+    # data/samples/golden/ holds KAN-109's invented terminal recording and its expected output: synthetic
+    # .cast files that the golden test replays. They are not interview clips; audio is still banned there.
+    golden = REPO_ROOT / "data" / "samples" / "golden"
+    found = [p for p in no_audio_under(REPO_ROOT / "data") if not (p.suffix == ".cast" and golden in p.parents)]
+    assert found == []
 
 
 def test_speaker_handles_are_handles_not_names(transcripts):

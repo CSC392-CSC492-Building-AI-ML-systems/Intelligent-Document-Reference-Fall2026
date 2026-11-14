@@ -112,7 +112,7 @@ AT-1 to AT-4 must fail if any single safety rule is removed. KAN-56 checks this 
 
 ## Results (KAN-56, Nov 2)
 
-**Acceptance and deployment tests pass:** `runtime/tests/test_acceptance.py` and `test_deployment.py`. Each
+**Acceptance and deployment tests pass:** `runtime/tests/test_router_acceptance.py` and `test_deployment.py`. Each
 safety rule was then removed in turn, and AT-1 to AT-4 plus DT-1 were rerun:
 
 | Rule removed | Tests failing |

@@ -21,4 +21,4 @@ model = ReplayModel()
 model.complete("annotate", ["mock-docker-build#c2"])   # recorded JSON reply, KeyError if none
 ```
 
-To change a fixture, edit `contracts/fixtures/build.py`, then run `python -m contracts.fixtures build`. `contracts/fixtures/tests/test_fixtures.py` fails if the committed files are stale.
+To change a fixture, edit `contracts/fixtures/build.py`, then run `python -m contracts.fixtures build`. `contracts/fixtures/tests/test_contract_fixtures.py` fails if the committed files are stale.

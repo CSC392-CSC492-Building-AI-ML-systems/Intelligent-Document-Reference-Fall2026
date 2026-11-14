@@ -77,7 +77,7 @@ python -m capture.live stop
 ## 6. Open issues (what's not done)
 
 1. **Real recordings (KAN-28, KAN-32):** everything has been tested on synthetic recordings only. The integration checks on the mentors' real DocStream recordings still need running, and they need the recordings and permissions (KAN-101). Expect prompt-shape misses in the importer; see the `--prompt` row above.
-2. **zsh hooks:** `test_zsh_hooks_end_to_end` runs in CI (`.github/workflows/pipeline-tests.yml` installs zsh) and skips on machines without zsh.
+2. **zsh hooks:** `test_zsh_hooks_end_to_end` runs in CI (`.github/workflows/ci.yml` installs zsh) and skips on machines without zsh.
 3. **Raw data after a crash.** By default the capture daemon keeps state in memory, so between hooks only asciinema's `raw.cast` is on disk (it has to be). A crash leaves that, and in `--spool` mode `.spool/state.json`, until `stop` or `purge`. The daemon's one limit: a value recognised as secret only later (for example typed in a command, then entered at a password prompt) can't be pulled back from events already streamed; the final files are re-scrubbed. `.gitignore` doesn't ignore capture directories yet (see `docs/KAN-2-live-capture.md`).
 4. **Remote edits** (`ssh` then vim on the server) aren't captured. The options are in `docs/KAN-3-file-edit.md` §9.
 5. **Full-screen programs:** secrets shown only on a redrawn screen (vim, less) can slip past the stream-based scrubber. Sessions that include these shouldn't be used for training until a render-then-scan pass exists (`docs/KAN-4-scrubbing.md` §6).
