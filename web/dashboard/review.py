@@ -1,0 +1,242 @@
+"""Session review screen (KAN-112): goal tree, terminal output, mistakes and fixes, tag correction.
+
+Pure functions: data in, HTML out (everything escaped). No JavaScript (the dashboard's CSP forbids
+it): selecting a step is a link, correcting a tag is a form posted to the server, which appends
+``correction`` events through ``understanding.review`` (KAN-39), never editing the model's
+annotation in place.
+
+What counts as a mistake and what counts as a fix comes from the post-mortem generator's own step
+logic (``artifacts.postmortem``), so this screen and the generated post-mortems always agree.
+"""
+
+from __future__ import annotations
+
+from html import escape
+from pathlib import Path
+from urllib.parse import quote
+
+from contracts import loads_session, parse_evidence_id, validate_session
+from contracts.annotation_v1 import goal_tree
+from contracts.events import MISTAKES, RESULTS
+
+from .pages import _date, page
+
+REVIEW_CSS = """
+.review{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+@media (max-width:820px){.review{grid-template-columns:minmax(0,1fr)}}
+ul.tree{list-style:none;margin:0;padding:0}ul.tree ul{list-style:none;margin:4px 0 4px 14px;padding:0 0 0 10px;border-left:1px solid var(--line)}
+.goal{font-weight:600;margin:8px 0 2px}.steps{list-style:none;margin:0;padding:0}
+.steps a{display:block;padding:4px 8px;border-radius:6px;text-decoration:none;color:var(--fg);border-left:3px solid transparent;overflow-wrap:anywhere}
+.steps a:hover{background:var(--bg)}.steps a.sel{background:var(--bg);outline:1px solid var(--line)}
+.steps a.mistake{border-left-color:var(--bad)}.steps a.fix{border-left-color:var(--ok)}
+.steps code{font-size:12px}.tag{font-size:11px;font-weight:600;margin-left:6px}
+dl.tags{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:8px 0}dl.tags dt{color:var(--muted)}dl.tags dd{margin:0;overflow-wrap:anywhere}
+pre.term{background:#0c0a09;color:#e7e5e4;padding:10px 12px;border-radius:6px;max-height:420px;overflow:auto;white-space:pre-wrap}
+form.fix-tags{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;align-items:center}
+form.fix-tags input,form.fix-tags select{font:inherit;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+form.fix-tags .row{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.err{padding:10px 14px;border-radius:6px;border:1px solid var(--bad);color:var(--bad);margin-bottom:16px}
+"""
+
+TEXT_FIELDS = ("goal", "tool", "subtools", "summary", "mistake_note", "secrets", "depth")
+
+
+def _steps(path: Path):
+    """(header, raw events, steps): steps carry corrected annotations, ordered like the post-mortems."""
+    from artifacts.postmortem.core import build_steps
+
+    h, evs = loads_session(path.read_text(encoding="utf-8"), strict=False)
+    return h, evs, build_steps(h.get("id", path.stem), evs)
+
+
+def highlights(header: dict, events: list[dict], steps) -> tuple[set[str], set[str]]:
+    """(mistake event ids, fix event ids), from the post-mortem generator's incident chains."""
+    from artifacts.postmortem import postmortems
+
+    mistakes = {s.ev["id"] for s in steps if s.failed}
+    fixes: set[str] = set()
+    try:
+        reports = postmortems(header, events)
+    except Exception:  # a damaged session still gets a review screen, just without fix links
+        reports = []
+    for r in reports:
+        for item in r.get("fix", []):
+            for eid in item.get("evidence", []):
+                fixes.add(parse_evidence_id(eid)[1])
+    return mistakes, fixes - mistakes
+
+
+def _step_line(s) -> str:
+    if s.kind == "file_edit":
+        return f"{escape(s.ev.get('change', 'edit'))} <code>{escape(str(s.ev.get('path', '')))}</code>"
+    return f"<code>{escape(str(s.ev.get('command', '')))}</code>"
+
+
+def _step_link(file: str, s, selected: str | None, mistakes: set[str], fixes: set[str]) -> str:
+    eid = s.ev["id"]
+    cls = " ".join(c for c, on in (("mistake", eid in mistakes), ("fix", eid in fixes), ("sel", eid == selected)) if on)
+    tag = ('<span class="tag bad">mistake</span>' if eid in mistakes
+           else '<span class="tag ok">fix</span>' if eid in fixes else "")
+    reviewed = '<span class="tag muted">reviewed</span>' if (s.ann or {}).get("reviewed") else ""
+    href = f"/session/{quote(file)}?step={quote(eid)}#detail"
+    return (f'<li id="{escape(eid, quote=True)}"><a class="{cls}" href="{escape(href, quote=True)}">'
+            f"{_step_line(s)}{tag}{reviewed}</a></li>")
+
+
+def render_tree(file: str, steps, selected: str | None, mistakes: set[str], fixes: set[str]) -> str:
+    annotated = [s for s in steps if s.ann is not None]
+    nodes, node_of = goal_tree([s.ann for s in annotated])
+    steps_of: dict[str, list] = {}
+    for s in annotated:
+        steps_of.setdefault(node_of[s.ann["id"]], []).append(s)
+    children: dict[str | None, list[dict]] = {}
+    for n in nodes:
+        children.setdefault(n["parent"], []).append(n)
+
+    def branch(parent: str | None) -> str:
+        out = []
+        for n in children.get(parent, []):
+            items = "".join(_step_link(file, s, selected, mistakes, fixes) for s in steps_of.get(n["id"], []))
+            out.append(f'<li><div class=goal>{escape(n["goal"] or "(no goal)")}</div><ul class=steps>{items}</ul>'
+                       f"{branch(n['id'])}</li>")
+        return f"<ul class=tree>{''.join(out)}</ul>" if out else ""
+
+    html = branch(None)
+    loose = [s for s in steps if s.ann is None]
+    if loose:
+        items = "".join(_step_link(file, s, selected, mistakes, fixes) for s in loose)
+        html += f"<div class='goal muted' style='margin-top:12px'>Not annotated</div><ul class=steps>{items}</ul>"
+    return html or "<p class=muted>This session has no commands or file edits.</p>"
+
+
+def _tags(ann: dict) -> str:
+    changed = set(ann.get("changed_fields") or [])
+    rows = []
+    for f in ("goal", "tool", "subtools", "result", "mistake", "mistake_note", "summary", "secrets", "depth"):
+        v = ann.get(f)
+        if v in (None, [], ""):
+            continue
+        shown = ", ".join(map(str, v)) if isinstance(v, list) else str(v)
+        cls = " class=bad" if (f == "mistake" and v not in ("none", False)) or (f == "result" and v == "failure") else ""
+        mark = ' <span class="tag warn">corrected</span>' if f in changed else ""
+        rows.append(f"<dt>{escape(f)}</dt><dd{cls}>{escape(shown)}{mark}</dd>")
+    who = escape(str(ann.get("model") or "unknown model"))
+    state = '<span class="chip ok">reviewed</span>' if ann.get("reviewed") else '<span class="chip muted">not reviewed</span>'
+    return f"<p class=muted>Tagged by <code>{who}</code> {state}</p><dl class=tags>{''.join(rows)}</dl>"
+
+
+def _form_value(ann: dict, f: str) -> str:
+    v = ann.get(f)
+    if v is None:
+        return ""
+    return ", ".join(map(str, v)) if isinstance(v, list) else str(v)
+
+
+def _correction_form(file: str, ann: dict, csrf: str, author: str) -> str:
+    def options(values, current) -> str:
+        return "".join(f'<option{" selected" if v == current else ""}>{escape(v)}</option>' for v in values)
+
+    inputs = []
+    for f in ("goal", "tool", "subtools", "summary", "mistake_note", "depth"):
+        inputs.append(f'<label for="f-{f}">{escape(f)}</label><input id="f-{f}" name="{f}" '
+                      f'value="{escape(_form_value(ann, f), quote=True)}" autocomplete=off spellcheck=false>')
+    action = escape(f"/session/{quote(file)}/correct", quote=True)
+    return (f'<form class=fix-tags method=post action="{action}">'
+            f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
+            f'<input type=hidden name=annotation value="{escape(ann["id"], quote=True)}">'
+            f'<label for=f-result>result</label><select id=f-result name=result>{options(sorted(RESULTS), ann.get("result"))}</select>'
+            f'<label for=f-mistake>mistake</label><select id=f-mistake name=mistake>{options(MISTAKES, ann.get("mistake"))}</select>'
+            + "".join(inputs)
+            + f'<label for=f-author>your handle</label><input id=f-author name=author required pattern="[A-Za-z0-9_.\\-]{{1,40}}" '
+              f'value="{escape(author, quote=True)}" placeholder="e.g. jack" autocomplete=off>'
+            '<div class=row><button name=action value=correct>Save correction</button>'
+            '<button class=secondary name=action value=accept>Tags are right</button></div></form>'
+            "<p class=muted>Corrections are appended to the session file with your handle and the time; "
+            "the model's original tags are kept. Free text is scrubbed before it is stored.</p>")
+
+
+def _history(events: list[dict], ann_id: str) -> str:
+    rows = [e for e in events if e.get("type") == "correction" and e.get("target") == ann_id]
+    if not rows:
+        return ""
+    trs = "".join(f"<tr><td>{escape(str(e.get('field')))}</td><td>{escape(str(e.get('old')))}</td>"
+                  f"<td>{escape(str(e.get('new')))}</td><td>{escape(str(e.get('author')))}</td>"
+                  f"<td class=muted>{escape(str(e.get('t_created') or ''))}</td></tr>" for e in rows)
+    return ("<h2 style='margin-top:16px'>Correction history</h2><div class=wrap><table><tr><th>Field</th><th>Was</th>"
+            f"<th>Now</th><th>By</th><th>When</th></tr>{trs}</table></div>")
+
+
+def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: set[str], csrf: str, author: str) -> str:
+    ev = s.ev
+    head = ('<span class="chip bad">mistake</span>' if ev["id"] in mistakes
+            else '<span class="chip ok">fix</span>' if ev["id"] in fixes else "")
+    if s.kind == "command":
+        code = ev.get("exit_code")
+        meta = (f"<p class=muted>at {float(ev.get('t') or 0):.1f}s · in <code>{escape(str(ev.get('cwd') or '?'))}</code>"
+                f" · exit <span class={'bad' if code not in (0, None, 130) else 'ok'}>{escape(str(code))}</span></p>")
+        out = ev.get("output") or ""
+        trunc = "<p class=muted>Output was truncated at capture time.</p>" if ev.get("output_truncated") else ""
+        body = (f"<pre class=term>$ {escape(str(ev.get('command', '')))}\n{escape(out)}</pre>{trunc}" if out
+                else f"<pre class=term>$ {escape(str(ev.get('command', '')))}</pre><p class=muted>No output was recorded.</p>")
+    else:
+        meta = (f"<p class=muted>at {float(ev.get('t') or 0):.1f}s · {escape(str(ev.get('change', '')))} "
+                f"<code>{escape(str(ev.get('path', '')))}</code> with {escape(str(ev.get('tool') or '?'))}</p>")
+        body = f"<pre class=term>{escape(ev.get('diff') or '(binary or too large to diff)')}</pre>"
+    if s.ann is None:
+        tags = "<p class=muted>No tags on this step yet: the annotation model has not labelled it.</p>"
+    else:
+        tags = _tags(s.ann) + _correction_form(file, s.ann, csrf, author) + _history(events, s.ann["id"])
+    return f"<section id=detail><h2>Step {escape(ev['id'])} {head}</h2>{meta}{body}<h2 style='margin-top:16px'>Tags</h2>{tags}</section>"
+
+
+def render_review(path: Path, step: str | None = None, *, csrf: str = "", author: str = "",
+                  saved: bool = False, problem: str | None = None) -> str:
+    """The whole screen. ``step`` is an event id; an unknown one shows the first step and says so."""
+    file = path.name
+    try:
+        h, evs, steps = _steps(path)
+    except (OSError, ValueError) as e:
+        body = (f"<p><a href='/'>← Sessions</a></p><h1>{escape(file)}</h1>"
+                f"<div class=err>This session file can't be read ({escape(type(e).__name__)}). Nothing was changed.</div>")
+        return page("Unreadable session", "home", body)
+    mistakes, fixes = highlights(h, evs, steps)
+    notes = ""
+    if saved:
+        notes += "<div class=note>Saved.</div>"
+    if problem:
+        notes += f"<div class=err>{escape(problem)}</div>"
+    if validate_session(h, evs) or h.get("_skipped_lines"):
+        notes += ("<div class=err>This session has format problems (schema events-v1); some events may be "
+                  "missing from the review.</div>")
+    by_id = {s.ev["id"]: s for s in steps}
+    if step is not None and step not in by_id:
+        notes += f"<div class=err>Step {escape(step)} is not in this session; showing the first step instead.</div>"
+        step = None
+    if step is None and steps:
+        first_mistake = next((s for s in steps if s.ev["id"] in mistakes), None)
+        step = (first_mistake or steps[0]).ev["id"]
+    detail = (render_detail(file, by_id[step], evs, mistakes, fixes, csrf, author) if step
+              else "<section><p class=muted>Nothing to review yet.</p></section>")
+    n_ann = sum(1 for s in steps if s.ann is not None)
+    n_rev = sum(1 for s in steps if (s.ann or {}).get("reviewed"))
+    gen = f"/generate?session={quote(file)}"
+    body = (f"<style>{REVIEW_CSS}</style><p><a href='/'>← Sessions</a></p><h1>{escape(str(h.get('id', file)))}</h1>"
+            f"<p class=sub>{_date(h.get('started'))} · {len(steps)} steps · {n_ann} tagged · {n_rev} reviewed · "
+            f"<span class=bad>{len(mistakes)} mistake(s)</span> · <span class=ok>{len(fixes)} fix(es)</span> · "
+            f"<a href=\"{escape(gen, quote=True)}\">Generate an artifact</a></p>{notes}"
+            f"<div class=review><section><h2>Goals</h2>{render_tree(file, steps, step, mistakes, fixes)}</section>"
+            f"{detail}</div>")
+    return page(str(h.get("id", "Session")), "home", body)
+
+
+def changes_from_form(form: dict[str, list[str]], current: dict) -> dict[str, str]:
+    """Only the fields the reviewer actually changed, as text for ``understanding.review.coerce``."""
+    changes = {}
+    for f in ("result", "mistake") + TEXT_FIELDS:
+        if f not in form:
+            continue
+        new = (form[f] or [""])[0].strip()
+        if new != _form_value(current, f).strip():
+            changes[f] = new
+    return changes
