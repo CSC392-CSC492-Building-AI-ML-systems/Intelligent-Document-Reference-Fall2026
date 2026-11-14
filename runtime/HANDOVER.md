@@ -93,7 +93,7 @@ On Nov 2 the only bypass in the repo was Model 1's in-process vLLM, on the KAN-3
 ## 5. Check the privacy guarantee
 
 ```sh
-python -m pytest tests/test_acceptance.py tests/test_deployment.py -v
+python -m pytest tests/test_router_acceptance.py tests/test_deployment.py -v
 ```
 
 - **AT-1:** across all 240 combinations of flag, approval, local-only, task scope and classifier outcome, the cloud is reached only when every approval holds.
@@ -166,4 +166,4 @@ What the results show:
 | `model_router/client.py`, `integrations/model1.py` | How other groups call the router |
 | `model_router/check_calls.py` | The bypass check |
 | `eval/` | Test sets, the eval runner and the Laya results |
-| `tests/test_acceptance.py`, `tests/test_deployment.py` | AT-1 to AT-4 and DT-1 |
+| `tests/test_router_acceptance.py`, `tests/test_deployment.py` | AT-1 to AT-4 and DT-1 |

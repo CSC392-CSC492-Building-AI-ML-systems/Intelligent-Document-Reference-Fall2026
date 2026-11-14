@@ -119,13 +119,13 @@ keep in sync. Confirm with Richelle (tags), Phuc (reference) and Group 4.
 ## 6. Freezing, and how a later run proves it used the frozen rules
 
 1. The numbers are agreed and written into `parameters` with `agreed_on` + `agreed_by`.
-2. `bench.rules.freeze(doc, at_commit=..., on=..., signed_off_by=[...])` produces the frozen file. It
+2. `evals.bench.rules.freeze(doc, at_commit=..., on=..., signed_off_by=[...])` produces the frozen file. It
    refuses while any slot is unset or any decision is open, and refuses without a sign-off list.
 3. `freeze.content_hash` is a sha256 over the canonical JSON of the whole file with that one field
    removed - so the margins, the freeze date, the freeze commit and the sign-off list are all covered.
-   `bench.rules.load_rules` recomputes it on every load: an in-place edit after the freeze fails with
+   `evals.bench.rules.load_rules` recomputes it on every load: an in-place edit after the freeze fails with
    `FreezeViolationError`, naming both hashes.
-4. `bench.rules.verify_freeze` additionally checks `freeze.at_commit` is an ancestor of `HEAD`. A
+4. `evals.bench.rules.verify_freeze` additionally checks `freeze.at_commit` is an ancestor of `HEAD`. A
    checkout that does not contain the commit reports `ancestry: "unverified"` - never a pass.
 5. Every evaluation and every comparison embeds a `rules` provenance block (version, frozen flag,
    freeze commit, content hash). `check_provenance(report["rules"], load_rules(path))` is what proves
@@ -139,13 +139,20 @@ can see that it moved.
 ## 7. The comparison procedure
 
 ```bash
-cd evals
-python -m bench.compare --rules rules.json \
+# one candidate file per run, straight from the harness (KAN-141)
+python -m evals.bench run --gold DEV --pred runs/model1.rule_v1 \
+  --candidate-out runs/model1.rule_v1/dev.json --candidate-id model1.rule_v1 --kind rule-floor
+python -m evals.bench compare --rules evals/rules.json \
   --candidate runs/model1.rule_v1/dev.json \
   --candidate runs/model0.lines_v1/dev.json \
   --candidate runs/model1.prompt_r4/dev.json \
-  --split dev --out-md results/dev_comparison.md --out-json results/dev_comparison.json
+  --split dev --out-md evals/results/dev_comparison.md --out-json evals/results/dev_comparison.json
 ```
+
+`run --candidate-out` (`evals/bench/candidate.py`) writes the metric ids of the catalog: `tags.*` from
+`understanding/tagging/score.py` (the canonical tag scorer, with the mistake field as the category enum),
+`model0.boundary_f1` from the harness's segmentation F1, and the reported-only `tree.*` and
+`descriptions.*`. `model0.windowdiff` is not computed yet (KAN-61), so its rule shows `n/a`, which fails.
 
 Input is metrics only (contract in `evals/results/README.md`); no recording text, no predictions and
 no prompts reach the script, which is why its output is safe to commit and to paste into a PR. Rows
@@ -168,10 +175,11 @@ Guards:
 * A gated metric a candidate did not produce is `n/a`, which **fails**; it is never a silent skip.
 * A missing session fails the candidate (same contract as the runner).
 * Two candidates with the same `predictions_sha256` are flagged as the same run.
+* Candidates scored on different gold data (`gold_sha256`, or `n_sessions` and `n_events` when a row has no hash) are refused.
 * A candidate marked `fixture: true` raises a warning, so hand-written test input cannot be published
   as a result.
 * The held-out split is refused unless `--final-audit` is given **and** the rules are frozen; the
-  refusal is logged. `bench.rules.guard_split` enforces it, so `compare`, the runner and any future
+  refusal is logged. `evals.bench.rules.guard_split` enforces it, so `compare`, the runner and any future
   caller inherit the same rule.
 
 Exit codes: 0 report written; 1 gating and no candidate passed; 2 refused (split guard, unset
@@ -196,7 +204,7 @@ rows has nothing to recommend and would exit 1 by design.
 | R11 | `dev_comparison.{md,json}` covers every available candidate on dev | **not done** - no candidate result exists (KAN-61 + KAN-101 + KAN-67/68/50) |
 | R12 | `bench-gate` blocking in CI with the frozen rules | **not done** - the job block is KAN-63; flipping it to blocking requires R10 |
 
-`cd evals && python -m pytest bench/tests -q` - 64 passed.
+`python -m pytest evals/bench -q` from the repo root - 81 passed (KAN-141: one import root, `evals.bench`).
 
 ## 9. Plan and change log
 
