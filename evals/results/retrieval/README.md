@@ -1,33 +1,69 @@
 # evals/results/retrieval/
 
-Committed retrieval-eval reports. **Empty on purpose.**
-
-Producing recall@k and MRR is
-[KAN-71](https://alexsworkspace-43428909.atlassian.net/browse/KAN-71), not
-KAN-70. KAN-70 delivered the query set and the corpus manifest in
-[`../../retrieval/`](../../retrieval/); no score belongs here until KAN-71 runs
-a named searcher and can say which one it was.
-
-When KAN-71 lands, one file per run:
+Committed retrieval-eval reports for epic
+[KAN-13](https://alexsworkspace-43428909.atlassian.net/browse/KAN-13), produced by
+[KAN-71](https://alexsworkspace-43428909.atlassian.net/browse/KAN-71)'s scorer
+([`../../retrieval/score.py`](../../retrieval/score.py)) over the query set and frozen corpus in
+[`../../retrieval/`](../../retrieval/). One file per run:
 
 ```
 <date>-<searcher>[-<embedder>].json
 ```
 
-each holding the full `score()` output plus the corpus version, the git sha, the
-searcher name and the embedder name, with a table of headline numbers added to
-this README. KAN-72 then runs the keyword searcher in CI against a floor taken
-from the first committed result.
+Each holds the full `score()` output — overall, per `difficulty`, `kind`, `source`, `split` and
+`family`, and every query's returned references and expected ranks — plus the corpus version, the git
+sha of the code that produced it (`git_dirty: false`), the searcher, the embedder and the Python
+version. Returned records are stored as references (`evt_*`, `doc:<path>#<chunk>`), not as
+checkout-specific `doc_…` ids, so a file is comparable across machines.
 
-## Not a result: the difficulty calibration from KAN-70
+```bash
+# from the repo root; nothing is downloaded, the index is built in memory
+python -m evals.retrieval.score --searcher unified --embedder hash -o evals/results/retrieval/<date>-unified-hash-64.json
+python -m evals.retrieval.score --searcher keyword                 -o evals/results/retrieval/<date>-keyword.json
+```
 
-KAN-70 ran a keyword-only index (Group 6's `Index` with no embedder, over the
-mock events and `data/samples/docs/`) once, to check that the query set is not
-solvable by string matching — a set that a keyword index aces would make
-KAN-71's numbers meaningless. It separates cleanly by difficulty tier
-(`verbatim` MRR 0.91, `semantic` MRR 0.37). The numbers and the reproduction
-command are in
-[`docs/KAN-13-retrieval-eval.md`](../../../docs/KAN-13-retrieval-eval.md)
-("Is the set honest?"), deliberately not in a result file: that run used neither
-the integrated search (KAN-94) nor a committed scorer, so it is a property of
-the query set, not a score for Group 6's search.
+## Headline numbers (`autodocs-local@v1`, 114 queries, k = 10)
+
+All runs are deterministic: identical rankings on a rerun and on Python 3.11 and 3.12.
+Recall counts `expected` only; MRR (MRR@10) counts the first `expected` **or** `also_relevant` hit.
+
+| run | slice | n | recall@1 | recall@3 | recall@5 | recall@10 | MRR |
+|---|---|---|---|---|---|---|---|
+| [`2026-11-14-unified-hash-64`](2026-11-14-unified-hash-64.json) | all | 114 | 0.27 | 0.53 | 0.66 | 0.75 | 0.58 |
+| | `verbatim` | 26 | 0.44 | 0.67 | 0.85 | 0.88 | 0.78 |
+| | `paraphrase` | 48 | 0.30 | 0.59 | 0.76 | 0.86 | 0.62 |
+| | `semantic` | 40 | 0.11 | 0.35 | 0.41 | 0.54 | 0.42 |
+| | `test` split | 22 | 0.25 | 0.50 | 0.61 | 0.75 | 0.60 |
+| [`2026-11-14-keyword`](2026-11-14-keyword.json) | all | 114 | 0.34 | 0.65 | 0.78 | 0.87 | 0.70 |
+| | `verbatim` | 26 | 0.56 | 0.77 | 0.81 | 0.88 | 0.89 |
+| | `paraphrase` | 48 | 0.43 | 0.72 | 0.87 | 0.95 | 0.74 |
+| | `semantic` | 40 | 0.08 | 0.50 | 0.65 | 0.76 | 0.52 |
+| | `test` split | 22 | 0.27 | 0.57 | 0.78 | 0.91 | 0.69 |
+
+What the two runs are:
+
+- **`unified-hash-64`** is Group 6's integrated endpoint (KAN-94): `agent.knowledge.Knowledge.search`,
+  the function behind the MCP `search` tool, over the 34 non-secret mock events and the 85 chunks of
+  the 19 corpus documents in one index, with the full hybrid path (keyword + vectors + label vote, RRF)
+  and the deterministic 64-dimension `HashEmbedder`.
+- **`keyword`** is the same index's keyword ranking alone (`search.index.Index.search` with no
+  embedder). `unified` with `--embedder none` returns exactly the same rankings (tested).
+
+**Read the unified number with care.** `HashEmbedder` is a hashed bag of words, the embedder Group 6's
+own tests use; it is not a semantic model. Fusing its ranking with the keyword one *lowers* every
+headline number here (MRR 0.70 → 0.58), and lowers `semantic` most. That is a finding about the
+toy embedder, not about the endpoint's production configuration, which uses `bge-small-en-v1.5`. A
+`bge-small` run needs a ~130 MB model download, which this repository's tests and CI never do; it is
+the next result to commit (`--embedder bge-small`, run once on a machine with the model cached), and
+it is the number that answers "is hybrid better than keyword".
+
+Per-kind and per-family numbers are in the files (`by.kind`, `by.family`); for example keyword
+`how_did_i_fix` has recall@1 0.06, because a fix rarely shares words with the failure it fixes.
+
+## Not a result: the KAN-70 calibration
+
+KAN-70 ran a keyword-only index once to check that the query set is not solvable by string matching
+(MRR 0.63 overall, `verbatim` 0.91, `semantic` 0.37). KAN-71's scorer reproduces that table exactly
+on the code it was run on; see "Is the set honest?" in the KAN-13 doc. Today's `keyword` run is
+higher (0.70) because Group 6's index has changed since: every record now carries a label (a file's
+name, an event's command and goal) weighted 4x in BM25, and stopwords are dropped from keyword queries.

@@ -2,9 +2,11 @@
 
 The retrieval eval **query set** for epic
 [KAN-13](https://alexsworkspace-43428909.atlassian.net/browse/KAN-13).
-This folder is [KAN-70](https://alexsworkspace-43428909.atlassian.net/browse/KAN-70)
-(the queries, the corpus manifest and the validator). The scorer, the searcher
-adapters and the reports are KAN-71; the CI job is KAN-72. Neither is here yet.
+[KAN-70](https://alexsworkspace-43428909.atlassian.net/browse/KAN-70) made the
+queries, the corpus manifest and the validator;
+[KAN-71](https://alexsworkspace-43428909.atlassian.net/browse/KAN-71) added the
+scorer and the searcher adapters (`score.py`), whose reports are committed in
+[`../results/retrieval/`](../results/retrieval/) with a headline table.
 
 Design and the decisions behind the format: [`docs/KAN-13-retrieval-eval.md`](../../docs/KAN-13-retrieval-eval.md).
 
@@ -20,6 +22,34 @@ retrieval/.venv/bin/python -m retrieval.schema --counts        # validate, print
 retrieval/.venv/bin/python -m retrieval.build_corpus --check   # the corpus files are unchanged
 ```
 
+## Scoring a searcher (KAN-71)
+
+From the repo root, in the root venv (`requirements-dev.txt`). The adapters import Group 6's
+`knowledge/` code; `keyword` needs only `pydantic`, the hybrid `unified` path also needs `sqlite-vec`
+(`knowledge/requirements.txt`), and in the KAN-70 venv above those tests skip.
+
+```bash
+python -m evals.retrieval.score --searcher unified                  # the KAN-94 endpoint, HashEmbedder
+python -m evals.retrieval.score --searcher keyword --by difficulty,kind
+python -m evals.retrieval.score --searcher unified --split dev -o runs/retrieval.json
+```
+
+| `--searcher` | What it scores |
+|---|---|
+| `unified` | `agent.knowledge.Knowledge.search`, the function behind the MCP `search` tool (KAN-94), over the mock events and the manifest's documents in one in-memory index. `--embedder hash` (default) runs the hybrid path with the deterministic `HashEmbedder`; `none` turns vectors off; `bge-small` / `granite-small` download a model on first use and are never used by tests or CI |
+| `keyword` | the same records, ranked by Group 6's `Index` keyword search alone (FTS5/BM25) |
+| `empty` | returns nothing; proves a gate fails a broken searcher |
+
+`recall@k` (k = 1, 3, 5, 10) is the share of a query's `expected` references in the top k, averaged
+over queries; MRR is MRR@10 over `expected` **or** `also_relevant`. A file-level reference
+(`doc:<path>`) is found by any chunk of the file and counts once. Every slice (`difficulty`, `kind`,
+`source`, `split`, `family`) is in the report. The adapter checks that each document id the index
+returns is the id `schema.resolve_reference` derives from its path and chunk, and stops with
+`IdSchemeMismatch` if not, so a change to Group 6's id scheme cannot quietly score zero. Before
+scoring, the corpus files are checked against `corpus.json`. Do not tune anything on the `test` split.
+
+## Dependencies of the validator
+
 `pydantic` and `pytest` are the only dependencies: validating the set must need no
 model, no network and no SQLite extension. `conftest.py` puts `evals/` and
 `knowledge/` on `sys.path`, so `sessions.mock` is imported from Group 6's code
@@ -33,7 +63,8 @@ rather than copied.
 | `corpus.json` | the frozen file list the labels were made against (path, size, sha256) |
 | `schema.py` | the format, the validator, and reference → record-id resolution |
 | `build_corpus.py` | `--check` / `--write` the manifest |
-| `tests/` | the acceptance test: 100+ queries, every reference resolves, no secret ids, honest difficulty mix |
+| `score.py` | the scorer, the searcher adapters and the `--floor` gate (KAN-71) |
+| `tests/` | `test_retrieval_queries.py`: the KAN-70 acceptance test (100+ queries, every reference resolves, no secret ids, honest difficulty mix); `test_retrieval_score.py`: the scorer's math on hand-made rankings and an end-to-end run on the real set |
 
 ## Query format
 

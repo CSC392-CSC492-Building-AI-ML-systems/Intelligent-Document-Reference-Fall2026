@@ -2,10 +2,10 @@
 
 Epic [KAN-13](https://alexsworkspace-43428909.atlassian.net/browse/KAN-13).
 This document covers the query set — [KAN-70](https://alexsworkspace-43428909.atlassian.net/browse/KAN-70),
-delivered in [`evals/retrieval/`](../evals/retrieval/) — and records the format
-that [KAN-71](https://alexsworkspace-43428909.atlassian.net/browse/KAN-71)
-(scoring) and [KAN-72](https://alexsworkspace-43428909.atlassian.net/browse/KAN-72)
-(CI) build on. KAN-69's other half, "agree the query/answer format with Group 6",
+delivered in [`evals/retrieval/`](../evals/retrieval/) — the format that
+[KAN-71](https://alexsworkspace-43428909.atlassian.net/browse/KAN-71) (scoring) and
+[KAN-72](https://alexsworkspace-43428909.atlassian.net/browse/KAN-72) (CI) build on, and the first
+KAN-71 results ("Results on Group 6's search"). KAN-69's other half, "agree the query/answer format with Group 6",
 is proposed here; see "Still to agree".
 
 ## Goal
@@ -29,7 +29,11 @@ invented:
 | Part | Where | Size |
 |---|---|---|
 | terminal sessions | `data/samples/mock_events/sessions/*.json` (Group 6, KAN-89) | 4 sessions, 35 events |
-| documents | `data/samples/docs/` (new, KAN-70) | 19 files, 119 chunks |
+| documents | `data/samples/docs/` (new, KAN-70) | 19 files, 85 chunks |
+
+The index built from it holds **119 records**: the 34 events that are not secret-tagged (31 commands,
+3 file edits; `evt_pg_03` is never stored) plus the 85 document chunks. Earlier versions of this
+table said "119 chunks", which conflated the two counts.
 
 The documents deliberately shadow the sessions — nginx with TLS, the Postgres
 application database, the Python search service, the Docusaurus docs site — so a
@@ -179,8 +183,8 @@ importable. The checks that matter:
 ## Is the set honest?
 
 A difficulty calibration, run once by KAN-70 and **not** a KAN-71 result: Group
-6's `Index` with no embedder (keyword/FTS5 only) over the 35 mock events plus the
-119 document chunks, 119 records, k = 10.
+6's `Index` with no embedder (keyword/FTS5 only) over the 34 non-secret mock events plus the
+85 document chunks, 119 records, k = 10.
 
 | slice | recall@1 | recall@3 | recall@5 | recall@10 | MRR |
 |---|---|---|---|---|---|
@@ -199,10 +203,61 @@ real headroom for the hybrid index and the integrated endpoint to show up in. No
 result file was committed, because this run used neither the integrated search
 nor a reviewed scorer; see `evals/results/retrieval/README.md`.
 
-Reproduce it with KAN-71's scorer once that exists. The throwaway script used
-here is not committed; it built an `Index()` with no embedder, added
-`Event.to_record()` for every mock event and one `Record` per document chunk
-using the indexer's own id formula, and scored with `schema.matches`.
+**Reproduced by KAN-71's scorer, cell for cell.** KAN-70's throwaway script built an `Index()`
+with no embedder, added `Event.to_record()` for every mock event and one `Record` per document chunk
+using the indexer's own id formula. Running `evals/retrieval/score.py`'s `score()` over exactly that —
+`knowledge/search` and `knowledge/sessions` as of `12bd282` (KAN-90, the index KAN-70 used: no
+record labels, no stopword list), the KAN-86 chunker (`ffedd48:knowledge/idr/chunk.py`, which chunks
+this corpus identically to today's) — gives every number in the table above (overall 0.29 / 0.55 /
+0.69 / 0.82 / MRR 0.63; `verbatim` MRR 0.91, `semantic` 0.37; `how_did_i_fix` recall@1 0.00). That
+check was run once from a `git archive` of those commits and is not committed: it is a property of
+old code. It confirms the scorer's semantics (recall over `expected`, MRR over `expected` or
+`also_relevant`, file-level references counted once) are the ones the calibration used.
+
+## Results on Group 6's search (KAN-71)
+
+`python -m evals.retrieval.score --searcher unified|keyword` from the repo root. Result files and the
+headline table: [`evals/results/retrieval/`](../evals/results/retrieval/). Both runs on 2026-11-14,
+code at `b4c388c`, all 114 queries, deterministic (identical rankings on a rerun, on Python 3.11 and
+3.12):
+
+| run | slice | recall@1 | recall@3 | recall@5 | recall@10 | MRR |
+|---|---|---|---|---|---|---|
+| `unified` (KAN-94 endpoint, `HashEmbedder`) | all 114 | 0.27 | 0.53 | 0.66 | 0.75 | 0.58 |
+| | `verbatim` (26) | 0.44 | 0.67 | 0.85 | 0.88 | 0.78 |
+| | `paraphrase` (48) | 0.30 | 0.59 | 0.76 | 0.86 | 0.62 |
+| | `semantic` (40) | 0.11 | 0.35 | 0.41 | 0.54 | 0.42 |
+| `keyword` (same index, keyword ranking only) | all 114 | 0.34 | 0.65 | 0.78 | 0.87 | 0.70 |
+| | `verbatim` (26) | 0.56 | 0.77 | 0.81 | 0.88 | 0.89 |
+| | `paraphrase` (48) | 0.43 | 0.72 | 0.87 | 0.95 | 0.74 |
+| | `semantic` (40) | 0.08 | 0.50 | 0.65 | 0.76 | 0.52 |
+
+How the adapters meet the endpoint:
+
+- **`unified` calls `agent.knowledge.Knowledge.search`**, the function the MCP `search` tool wraps,
+  on a `Knowledge` built in memory from `sessions.mock.load_sessions()` and every document in
+  `corpus.json` (each must come back `indexed`). Not the MCP transport: the tool only caps `k` at 50
+  and relabels hits, neither of which changes the ranking.
+- **Record ids map one to one; KAN-94 introduced no composite id.** Events keep their `evt_*` id and
+  document chunks keep `doc_<sha1(absolute path)[:12]>_<chunk>`. The adapter does not trust that: it
+  reads each document record's `path` and `chunk` from the index and requires
+  `schema.resolve_reference("doc:<path>#<chunk>")` to equal the record id, raising `IdSchemeMismatch`
+  otherwise (tested by faking a changed scheme). The risk listed under "Open risks" is therefore a
+  loud failure now, not a silent zero. Reports store references, not `doc_…` ids.
+- **The embedder is the honest boundary.** The endpoint's production embedder is `bge-small-en-v1.5`,
+  a ~130 MB download; the tests and CI never download a model, so the committed `unified` number uses
+  `HashEmbedder`, a hashed bag of words with no semantics. Fusing it into the ranking costs 0.12 MRR
+  against keyword alone, most of it on `semantic` queries — evidence that a lexical "vector" half only
+  adds noise, and **not** a measurement of the hybrid search users get. The `bge-small` number is the
+  open item: run `python -m evals.retrieval.score --searcher unified --embedder bge-small -o …` once on
+  a machine with the model cached and commit the file; it is what answers "is hybrid better than
+  keyword".
+- Today's `keyword` (0.70) is above the KAN-70 calibration (0.63) because the index changed in
+  between: every record now carries a label (a file's name, an event's command and goal) weighted 4x
+  in BM25, and stopwords are dropped from keyword queries.
+
+Nothing was tuned: no code, label or parameter was changed in response to these numbers, on either
+split. The `test` split (22 queries) scores within 0.03 MRR of `dev` on both runs.
 
 ## Labelling protocol, and what is missing
 
@@ -258,7 +313,7 @@ ids rather than index ids.
 |---|---|---|
 | 2 | KAN-69 format + first 20 queries | format proposed here; the 20 queries are subsumed by the 114 |
 | 2 | **KAN-70** 100+ queries with expected ids | **done**: 114 queries, corpus manifest, validator, tests |
-| 3 | KAN-71 recall@k and MRR on the integrated search | not started; blocked on KAN-94 for the *integrated* number, not for an interim one |
+| 3 | **KAN-71** recall@k and MRR on the integrated search | **done** for the deterministic configurations: scorer + adapters in `evals/retrieval/score.py`, results for `unified` (KAN-94, `HashEmbedder`) and `keyword` committed; the `bge-small` run is still to commit |
 | 3 | KAN-72 the eval runs in CI | not started; needs KAN-107's `ci.yml` first |
 
 ## Open risks
@@ -269,7 +324,9 @@ ids rather than index ids.
   two separately rather than merging them.
 - **KAN-94 may introduce a new composite record id.** Path-and-chunk references
   and event ids survive that; a stored `doc_…` id would not. That is the main
-  reason for decision 1.
+  reason for decision 1. *KAN-71:* KAN-94 kept the ids unchanged, and the scorer's
+  adapter now fails with `IdSchemeMismatch` if they ever stop matching
+  `schema.resolve_reference`.
 - **Document ids depend on the absolute checkout path** until Nathan changes the
   scheme. Nothing in this set depends on it, but anything that caches resolved
   ids between machines would be wrong.
