@@ -11,11 +11,13 @@ takes it, into a session store (KAN-124):
 That store is indexed into a knowledge SQLite file and read by every reader. No planted value,
 and no 8-character piece of a planted secret, may appear in:
 
+* the stored session files, including the live stream (``live.events.jsonl``) read before ``stop``
+  deletes it;
 * the SQLite file's bytes (and its -wal / -shm files);
 * any MCP tool result on agent.server (which carries the session tools too), including searches
   for the planted values themselves;
 * the prompts ``ask`` and ``generate_runbook`` send to the model;
-* hint lines;
+* hint lines, from the finished sessions and from the live stream while the capture still runs;
 * the dashboard's HTML;
 * logs: capture's CLI output and everything logged while indexing and answering.
 
@@ -95,7 +97,24 @@ def import_case(case, store: Path, work: Path, logs: list[str]) -> None:
     out.write_text(dumps_session(header, events + annotations), encoding="utf-8")
 
 
-def live_case(case, store: Path, work: Path) -> None:
+def read_live(store: Path) -> tuple[str, list[str]]:
+    """While the capture runs: the live stream as stored, and the hints the hint API gives from it."""
+    from copilot.hints import Hinter
+    from copilot.live import LiveSessions
+
+    (live_file,) = session_store.live_files(store)
+    text = live_file.read_text(encoding="utf-8")
+    live = LiveSessions(store)
+    hinter = Hinter(live.tools, live=live)
+    hints = []
+    for e in (e for e in live.tools.events if e.kind == "command" and e.exit_code not in (0, None)):
+        for error in ("", e.output_tail):
+            hint = hinter.hint(e.command, e.exit_code, cwd=e.cwd, error=error)
+            hints += [hint.text] if hint else []
+    return text, hints
+
+
+def live_case(case, store: Path, work: Path) -> tuple[str, list[str]]:
     s = Session.start(session_store.new_capture_dir(store), source="test", consent="synthetic", license="CC0-1.0",
                       extra_terms=case.extra_terms, cols=120, rows=32, memory=True, store=store)
     s.raw_cast_path.write_text(case.cast, encoding="utf-8")
@@ -114,9 +133,11 @@ def live_case(case, store: Path, work: Path) -> None:
         if edit:
             (work / ".env").write_text("".join(f"VALUE_{i}={x.value}\n" for i, x in enumerate(case.planted)), encoding="utf-8")
         send(s.dir, {"op": "post", "exit": code, "t": 100.5 + n})
+    live = read_live(store)  # stop deletes the live stream: check what readers saw while it ran (R6-store-10)
     reply = send(s.dir, {"op": "stop"})
     t.join(5)
     assert reply["ok"], reply
+    return live
 
 
 def query_everything(server, events, planted: list[str]) -> list[str]:
@@ -184,7 +205,7 @@ def sinks(request, tmp_path_factory):
     logging.getLogger().setLevel(logging.DEBUG)
     try:
         import_case(case, store, work, logs)
-        live_case(case, store, work)
+        live_text, live_hints = live_case(case, store, work)
         assert len(session_store.finished_files(store)) == 2 and session_store.live_files(store) == []
 
         db = root / "knowledge.db"
@@ -212,14 +233,16 @@ def sinks(request, tmp_path_factory):
 
     if case.planted:  # every sink was really exercised
         assert hints, "no hint at all: the hint sink wasn't exercised"
+        assert live_hints, "no hint from the live stream: that path wasn't exercised"
+        assert "release" in live_text, "the live stream doesn't hold the commands"
         assert tasks == {"qa", "generate_artifact"}, f"model prompts sent only for {tasks}"
         assert b"release" in db_bytes, "the index doesn't hold the live session"
     return case, {
-        "stored session files": "".join(f.read_text(encoding="utf-8") for f in store.rglob("*") if f.is_file()),
+        "stored session files": "".join(f.read_text(encoding="utf-8") for f in store.rglob("*") if f.is_file()) + live_text,
         "sqlite bytes": db_bytes.decode("latin-1"),
         "MCP tool results": "\n".join(tool_results),
         "model prompts": "\n".join(prompts),
-        "hint lines": "\n".join(hints),
+        "hint lines": "\n".join(hints + live_hints),
         "dashboard HTML": "\n".join(html),
         "logs": "\n".join(logs + recorder.lines),
     }
