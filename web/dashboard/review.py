@@ -29,6 +29,7 @@ ul.tree{list-style:none;margin:0;padding:0}ul.tree ul{list-style:none;margin:4px
 .steps a{display:block;padding:4px 8px;border-radius:6px;text-decoration:none;color:var(--fg);border-left:3px solid transparent;overflow-wrap:anywhere}
 .steps a:hover{background:var(--bg)}.steps a.sel{background:var(--bg);outline:1px solid var(--line)}
 .steps a.mistake{border-left-color:var(--bad)}.steps a.fix{border-left-color:var(--ok)}
+.steps li:target a{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .steps code{font-size:12px}.tag{font-size:11px;font-weight:600;margin-left:6px}
 dl.tags{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:8px 0}dl.tags dt{color:var(--muted)}dl.tags dd{margin:0;overflow-wrap:anywhere}
 pre.term{background:#0c0a09;color:#e7e5e4;padding:10px 12px;border-radius:6px;max-height:420px;overflow:auto;white-space:pre-wrap}
