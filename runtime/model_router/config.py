@@ -31,9 +31,14 @@ class Settings(BaseSettings):
     jev_api_key: SecretStr = Field(
         default=SecretStr("local"), validation_alias=AliasChoices("jev_api_key", "typesafe_api_key")
     )
+    # Laya reads a Jev id such as "jev-latest" as "let the router choose" (laya.serve._resolve_model in
+    # laya 0.4.13 and 0.4.31), so this one default works for Laya and for hosted Jev.
     jev_model: str = "jev-latest"
     jev_timeout_s: float = 2.0
-    jev_compression: bool = True
+    # Off by default because Laya can't read zstd request bodies: it has no request decompression, and
+    # typesafe-sdk zstd-compresses bodies of 1 KB or more whenever zstd is available (Python 3.14+, or
+    # the sdk's zstd extra). Hosted Jev accepts them: set JEV_COMPRESSION=true there.
+    jev_compression: bool = False
     # Sending prompts to a non-local Jev endpoint (e.g. api.typesafe.ai) must be opted into.
     jev_allow_remote: bool = False
     # Max characters of conversation sent to the classifier (taken from the end).

@@ -44,8 +44,20 @@ runs it uses 11436:
 - the recorded eval runs in `runtime/eval/results/*.json` (`"base_url": "http://localhost:11436"`).
 
 So the code default moved to 11436, and starting the router without a `.env` now finds the classifier
-the docs tell you to start. One note for whoever owns `model_router/check_calls.py`: its "direct local
-model port" rule lists 11435, not 11436.
+the docs tell you to start. `model_router/check_calls.py` flags 11436 like 11435 since #66.
+
+The other Jev defaults had to work with Laya too. Checked in Laya's own code (laya 0.4.13 and 0.4.31,
+`laya.serve._resolve_model`):
+- **`JEV_MODEL=jev-latest` works.** Laya treats a Jev id it doesn't know as "let the router choose" and
+  picks a checkpoint itself, falling back to `LAYA_DEFAULT_MODEL` (`english` in the demo). It refuses
+  only a path or a Hugging Face id it can't load. So one default serves Laya and hosted Jev.
+- **`JEV_COMPRESSION` now defaults to `false`.** Laya has no request decompression, and typesafe-sdk
+  zstd-compresses any body of 1 KB or more whenever zstd is available (Python 3.14+, or the sdk's
+  `zstd` extra). With the old `true`, every longer classification sent to Laya on Python 3.14 would
+  fail and fall back to local. Hosted Jev accepts zstd, so set `JEV_COMPRESSION=true` there.
+
+`JEV_TIMEOUT_S=2.0` and `JEV_MAX_CHARS=8000` are still tuned for hosted Jev. Laya on CPU answers in about
+1 s and reads about 512 tokens, so they work but aren't ideal; `runtime/.env.example` has Laya's values.
 
 ## Settings
 

@@ -5,6 +5,7 @@ import pytest
 
 from conftest import make_settings
 from model_router.classifier import JevClassifier, conversation_text
+from model_router.config import Settings
 
 JEV_RESPONSE = {
     "model": "jev-1.13.0",
@@ -41,6 +42,17 @@ def test_classify_sends_three_questions_and_parses_answers():
     assert (sig.complexity, sig.complexity_confidence, sig.task_type, sig.sensitive) == (1.7, 0.85, "generate_artifact", 0.12)
     assert sig.complexity_probabilities == {0: 0.05, 1: 0.2, 2: 0.75}
     assert sig.classifier_model == "jev-1.13.0"
+
+
+def test_the_default_settings_suit_laya():
+    """KAN-133: the default JEV_BASE_URL is Laya, so the other defaults must work with Laya.
+    Laya can't read zstd bodies, and typesafe-sdk compresses whenever zstd is available
+    (Python 3.14+), so compression is off unless JEV_COMPRESSION=true. Laya auto-routes a
+    Jev id such as jev-latest, so the model default can stay."""
+    fields = Settings.model_fields
+    assert fields["jev_base_url"].default == "http://localhost:11436"
+    assert fields["jev_compression"].default is False
+    assert "/" not in fields["jev_model"].default  # Laya refuses a path or Hub id, but not a Jev id
 
 
 def test_server_error_raises():
