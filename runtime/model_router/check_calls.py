@@ -12,12 +12,31 @@ import re
 import sys
 from pathlib import Path
 
+# addresses a local model server listens on: loopback, IPv6 loopback, any interface
+_LOCAL = r"(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])"
+
 RULES: list[tuple[str, re.Pattern[str]]] = [
     ("hosted LLM endpoint", re.compile(
         r"api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|openrouter\.ai"
         r"|api\.together\.(?:ai|xyz)|api\.groq\.com|api\.mistral\.ai|api\.typesafe\.ai")),
     ("tunnel / notebook endpoint", re.compile(r"ngrok(?:-free)?\.(?:io|app|dev)|\.trycloudflare\.com|colab\.research")),
-    ("direct local model port", re.compile(r"localhost:(?:8080|11434|11435)|127\.0\.0\.1:(?:8080|11434|11435)")),
+    # 11434 is Ollama's port and 11435/11436 the Jev classifier's (old and current default, Laya), so any use
+    # is a model call. 8080 is llama.cpp's default but also every demo web server's (the nginx fixtures,
+    # golden script, planted-secret set), so it counts when
+    #  - a llama-server API path follows it: /v1 (the router's own local_base_url), /completion(s),
+    #    /chat/completions, /generate, /infill, /tokenize, /detokenize, /embedding(s), /rerank(ing),
+    #    /apply-template, /api/; or
+    #  - the address is a whole value, i.e. a base URL stored for later. It starts after a quote, `=`,
+    #    a backtick, `:-` or a YAML `key: `, and ends at a quote, `}`, a backtick or the end of the line:
+    #    "http://localhost:8080", BASE='127.0.0.1:8080', ${LLAMA_URL:-http://localhost:8080},
+    #    LLAMA_URL=http://localhost:8080 (.env, export), base_url: http://localhost:8080 (YAML), and a JS
+    #    `http://localhost:8080`. A demo `curl http://localhost:8080 | head` uses the address inside a
+    #    command, so it isn't one.
+    ("direct local model port", re.compile(
+        _LOCAL + r":(?:11434|11435|11436)\b"
+        r"|" + _LOCAL + r":8080/(?:v1\b|completions?\b|chat/completions\b|generate\b|infill\b|(?:de)?tokenize\b"
+        r"|embeddings?\b|rerank(?:ing)?\b|apply-template\b|api/)"
+        r"|(?:[\"'=`]|:-|:[ \t]+)(?:https?://)?" + _LOCAL + r":8080/?(?:[\"'}`]|[ \t]*(?:#.*)?$)")),
     ("LLM SDK client", re.compile(
         r"\b(?:Async)?(?:OpenAI|AzureOpenAI|Anthropic|TypeSafeClient)\s*\(|\blitellm\.(?:a?completion)\b"
         r"|\bollama\.(?:chat|generate)\b")),

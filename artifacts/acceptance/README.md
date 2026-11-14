@@ -19,14 +19,14 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 The first two report-header lines say which mode and whether Docker was found:
 
 ```
-KAN-73 acceptance: mode=fixture (reviewed fixtures (no generator in the repo yet - KAN-74))
+KAN-73 acceptance: mode=module (artifacts.generate.core.to_dockerfile)
 KAN-73 acceptance: docker=yes
 ```
 
 | Mode | When | What a pass means |
 |---|---|---|
-| `fixture` | `artifacts/dockerize` does not exist yet | the criteria are executable and satisfiable: a real Dockerfile really builds, really runs under the sandbox flags, and the reviewed procedures really satisfy the input contract. It says nothing about autodocs code, because there is none yet. |
-| `module` | `artifacts/dockerize` is importable | the same checks run against the real renderer's output. This is the mode that gates KAN-74. |
+| `fixture` | no renderer is importable, or `AUTODOCS_ACCEPTANCE_MODE=fixture` | the criteria are executable and satisfiable: a real Dockerfile really builds, really runs under the sandbox flags, and the reviewed procedures really satisfy the input contract. It says nothing about autodocs code, because there is none yet. |
+| `module` | `artifacts.generate.core` (KAN-75, on `main`) or `artifacts/dockerize` (KAN-74) is importable | the same checks run against the real renderer's output. This is the default on `main`, whatever directory pytest starts from. |
 
 `AUTODOCS_ACCEPTANCE_MODE=fixture|module|auto` forces a mode (default `auto`).
 `AUTODOCS_MODEL2_ADAPTER=/path/to/adapter` turns on the Model 2 checks in `test_model2.py`.
@@ -60,7 +60,7 @@ pass: `pytest -rs` prints every one.
 | File | What it is |
 |---|---|
 | `spec.py` | the criteria, the sandbox flag list, the input-contract rules and the Model 2 assessment facts, as data. No generator imports. |
-| `generators.py` | mode resolution: reviewed fixtures, or `artifacts/dockerize`'s `to_dockerfile` once it exists |
+| `generators.py` | mode resolution: reviewed fixtures, or the shipped renderer's `to_dockerfile` (`artifacts.generate.core`, else `artifacts/dockerize`) |
 | `conftest.py` | `docker`, `build_context`, `procedures`, `rendered` fixtures; `skip_if_offline` |
 | `test_acceptance.py` | one test per D-id |
 | `test_model2.py` | the checks option A (reviving `bria7801/model-3`) would have to pass |

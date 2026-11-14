@@ -16,7 +16,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .core import PLACEHOLDER, REDACTION_VERSION, PlaceholderMap, Scrubber, only_placeholders
-from .detect import _KEYWORD, PASSWORD, SECRET, USER, Finding, strip_controls
+from .detect import _KEYWORD, PASSWORD, SECRET, SECRET_KINDS, USER, Finding, strip_controls
+from .screen import Cover, scan_alt_screens
 
 # Output that ends with one of these means the next line typed is secret.
 PASSWORD_PROMPT = re.compile(
@@ -167,12 +168,19 @@ def scrub_recording(
     leaves = list(_string_leaves(header))
     marker_idx = [i for i, ev in enumerate(events) if len(ev) >= 3 and ev[1] == "m" and isinstance(ev[2], str)]
 
+    # Full-screen programs (vim, less, htop) draw in pieces: render them and
+    # learn what's on screen (KAN-146).
+    cols, rows = _term_size(header)
+    screen = scan_alt_screens(out_text, out_bounds, cols, rows, _resizes(events))
+
     texts = [out_text, in_text] + [v for _, _, v, _ in leaves] + [events[i][2] for i in marker_idx]
-    extra: list[list[Finding]] = [[], typed]
+    extra: list[list[Finding]] = [list(screen.findings), typed]
     for _, _, v, key in leaves:
         whole = isinstance(key, str) and _SECRET_KEY.search(key) and v.strip() and not only_placeholders(v)
         extra.append([Finding(0, len(v), PASSWORD if _PASS_KEY.search(key) else SECRET, v, 0)] if whole else [])
     spans = scrubber.find_spans(texts, extra=extra)
+    if screen.covers:
+        spans[0] = _merge_covers(spans[0], screen.covers, scrubber.map, out_text)
 
     for idx, bounds, text, sp in ((out_idx, out_bounds, out_text, spans[0]), (in_idx, in_bounds, in_text, spans[1])):
         for i, new in zip(idx, scrubber.rewrite(text, bounds, sp)):
@@ -191,7 +199,77 @@ def scrub_recording(
 
 _SECRET_KEY = re.compile(r"(?i)" + _KEYWORD)
 _PASS_KEY = re.compile(r"(?i)pass|pwd")
-_NUMERIC_HEADER_KEYS = frozenset({"version"})
+
+
+def _term_size(header: dict) -> tuple[int, int]:
+    """Terminal columns and rows: v2 has width/height, v3 has term.cols/rows."""
+    term = header.get("term") if isinstance(header.get("term"), dict) else {}
+    cols = term.get("cols", header.get("width", 80))
+    rows = term.get("rows", header.get("height", 24))
+    ok = lambda v, d: v if isinstance(v, int) and not isinstance(v, bool) and 0 < v <= 1000 else d  # noqa: E731
+    return ok(cols, 80), ok(rows, 24)
+
+
+_RESIZE = re.compile(r"\s*(\d{1,4})\s*x\s*(\d{1,4})\s*")
+
+
+def _resizes(events: list[list[Any]]) -> list[tuple[int, int, int]]:
+    """(offset in the joined output, columns, rows) for each resize ("r") event:
+    the size the terminal had from that point of the output on."""
+    out, pos = [], 0
+    for ev in events:
+        if len(ev) < 3 or not isinstance(ev[2], str):
+            continue
+        if ev[1] == "o":
+            pos += len(ev[2])
+        elif ev[1] == "r":
+            m = _RESIZE.fullmatch(ev[2])
+            if m and 0 < int(m.group(1)) <= 1000 and 0 < int(m.group(2)) <= 1000:
+                out.append((pos, int(m.group(1)), int(m.group(2))))
+    return out
+
+
+def _merge_covers(spans: list, covers: list[Cover], mapping: PlaceholderMap, raw: str) -> list:
+    """Combine the contiguous spans with the full-screen covers.
+
+    A cover removes scattered raw positions (a secret drawn in pieces). The
+    result is non-overlapping spans with their finished replacement text: each
+    run of removed positions gets the placeholders anchored inside it, so the
+    first piece of a secret carries its placeholder and the other pieces go.
+    """
+    covered: set[int] = set()
+    anchors: dict[int, list[tuple[str, str]]] = {}
+    cells = [(set(c.positions), c.kind) for c in covers]
+    printable = set(strip_controls(raw)[1])
+    for a, b, kind, value in spans:
+        covered.update(range(a, b))
+        # the contiguous pass saw only part of a secret drawn in pieces
+        # (DB_PASSWORD= plus its first few characters): the screen cover has it whole
+        # escape codes and punctuation between the pieces don't count
+        shown = {p for p in set(range(a, b)) & printable if raw[p].isalnum()}
+        if shown and any(k in (kind, *SECRET_KINDS) and shown <= c for c, k in cells):
+            continue
+        anchors.setdefault(a, []).append((kind, value))
+    for c in covers:
+        covered.update(c.positions)
+        anchors.setdefault(c.anchor, []).append((c.kind, c.value))
+    out = []
+    order = sorted(covered)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and order[j + 1] == order[j] + 1:
+            j += 1
+        a, b = order[i], order[j] + 1
+        text: list[str] = []
+        for pos in sorted(p for p in anchors if a <= p < b):
+            for kind, value in anchors[pos]:
+                ph = mapping.get(kind, value)
+                if ph not in text:
+                    text.append(ph)
+        out.append((a, b, None, "".join(text)))
+        i = j + 1
+    return out
 
 
 def _string_leaves(obj: Any, name: Any = None):
@@ -199,14 +277,17 @@ def _string_leaves(obj: Any, name: Any = None):
 
     ``name`` is the nearest dict key, except that a secret-looking key is
     inherited by everything below it: every string in
-    ``{"password": ["a", {"value": "b"}]}`` is known to sit under ``password``."""
+    ``{"password": ["a", {"value": "b"}]}`` is known to sit under ``password``.
+
+    No key is exempt: asciicast's own ``version`` is an integer, so it is never
+    yielded, and a ``version`` string at any level (``provenance.version``, or a
+    top-level one in a damaged file) is ordinary recorded text."""
     items = obj.items() if isinstance(obj, dict) else enumerate(obj) if isinstance(obj, list) else ()
     secret_above = isinstance(name, str) and bool(_SECRET_KEY.search(name))
     for k, v in items:
         here = k if isinstance(obj, dict) and not secret_above else name
         if isinstance(v, str):
-            if not (isinstance(obj, dict) and k in _NUMERIC_HEADER_KEYS):
-                yield obj, k, v, here
+            yield obj, k, v, here
         elif isinstance(v, (dict, list)):
             yield from _string_leaves(v, here)
 

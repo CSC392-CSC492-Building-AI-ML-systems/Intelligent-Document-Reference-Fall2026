@@ -13,10 +13,14 @@ Safety rules for generated code (see docs/KAN-14-automation.md):
 * scrubbed values (``<HOST_1>``) become required variables, never guesses.
   They expand once, inside ``eval``, always double-quoted, so a value is data
   (``$(...)`` in a password stays text) and is never printed: the step log
-  shows ``${PASSWORD_1}``, not the password. Bash re-evaluates values used
-  in arithmetic (``declare -i``, ``$((...))``, ``[[ -eq ]]``, array
-  subscripts) whatever the quoting, so a step that puts a scrubbed value
-  there is not automated (it becomes a comment);
+  shows ``${PASSWORD_1}``, not the password. That holds only for the shell
+  that runs the step. Two things parse a value again whatever its quoting,
+  and a step that does either is not automated (it becomes a comment):
+  bash arithmetic (``declare -i``, ``$((...))``, ``[[ -eq ]]``, array
+  subscripts), and any command that parses its arguments as code (``eval``,
+  ``bash -c``, ``source``, ``xargs``, ``trap``, ``awk``, ``python -c``, ...).
+  A value that could run code in arithmetic set up by an earlier step is
+  also refused before any step runs (``check_value``);
 * interactive programs (editors, pagers, htop, ssh) are never executed:
   they become comments;
 * file edits are applied as patches that must apply exactly: every hunk at
@@ -161,6 +165,27 @@ apply_patch() {
 }"""
 
 
+# The shell running a step expands a supplied value once, as data. Commands that
+# parse their arguments again (eval, bash -c, source, ...) are refused per step
+# (reparse_risk), and so are steps that use a value in arithmetic (arithmetic_risk).
+# What no step's text shows: a variable made an integer by an earlier step, or by a
+# flag held in a variable, evaluates a value assigned to it as arithmetic, and an
+# array subscript inside the value then runs: x='a[$(cmd)]'. So the value itself
+# is checked too. A subscript runs code only through '$(', '${' or '`' (a plain
+# '$x' only reads a variable, and every supplied value is checked the same way).
+_VALUE_GUARD = r"""check_value() {
+  case "${!1}" in *\[*) case "${!1}" in *'$('*|*'${'*|*\`*)
+    echo "$1 contains '[' with '\$(', '\${' or '\`': bash could run part of it as code. Do these steps by hand." >&2; exit 2;; esac;; esac
+}""".splitlines()
+
+
+def _one_line_function(lines: list[str]) -> str:
+    """A multi-line bash function as one line (a Dockerfile RUN): the closing brace
+    needs a ';' before it once the newline is gone."""
+    body = " ".join(ln.strip() for ln in lines[:-1])
+    return body + "; " + lines[-1].strip()
+
+
 _ARITH = re.compile(
     r"\$\(\(|\(\(|\$\[|\blet\b|\[\["
     r"|\b(?:declare|typeset|local|readonly|export)\s+(?:-[A-Za-z]*\s+)*-[A-Za-z]*[iaA]"
@@ -173,6 +198,42 @@ def arithmetic_risk(cmd: str) -> bool:
     evaluates it as an arithmetic expression: there a value like
     ``a[$(cmd)]`` runs ``cmd`` no matter how it is quoted."""
     return bool(_PLACEHOLDER.search(cmd)) and bool(_ARITH.search(cmd))
+
+
+# Commands that parse their arguments (or their input) again as code: a value in
+# them is code, not data, whatever the quoting. Matched as words after quotes and
+# backslashes are removed, so "ba""sh", \eval and /bin/sh count too.
+_REPARSE_WORDS = frozenset({
+    "eval", "source", "alias", "trap", "xargs", "su", "runuser", "flock", "script", "parallel", "busybox",
+    "sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "yash", "fish", "csh", "tcsh",
+    "awk", "gawk", "mawk", "nawk", "sed",  # system(...) and sed's e command run shell
+})
+_INTERPRETER_CODE = re.compile(  # code given on the command line: python -c, perl -e, node -e, ...
+    r"(?:^|/)(?:python[\d.]*|pypy[\d.]*|perl[\d.]*|ruby[\d.]*|node(?:js)?|php[\d.]*|lua[\d.]*|tclsh[\d.]*|"
+    r"pwsh|powershell|osascript|Rscript)$")
+_CODE_FLAG = re.compile(r"^-(?:c|e|E|r|-eval|-command|Command|-exec)$|^-[A-Za-z]*[ce]$")
+_WORD_SPLIT = re.compile(r"[\s;&|(){}<>`]+|\$\(")
+
+
+def reparse_risk(cmd: str) -> bool:
+    """True if ``cmd`` hands a scrubbed value to something that parses it again
+    as code (a nested shell, ``eval``, ``source``, an interpreter's ``-c``):
+    there ``$(cmd)`` or ``; cmd`` in the value runs, whatever the quoting.
+    Also true when the command word is itself a variable (``$SHELL -c``),
+    since what it runs can't be read from the text."""
+    if not _PLACEHOLDER.search(cmd):
+        return False
+    flat = re.sub(r"[\"'\\]", "", cmd)
+    if re.search(r"(?:^|[;&|(`{]|\$\()\s*(?:\.\s|\$)", flat):  # `. file` or `$cmd ...` as a command
+        return True
+    words = [w for w in _WORD_SPLIT.split(flat) if w]
+    for i, w in enumerate(words):
+        base = w.rsplit("/", 1)[-1]
+        if base in _REPARSE_WORDS or base.startswith("PROMPT_COMMAND="):
+            return True
+        if _INTERPRETER_CODE.search(w) and any(_CODE_FLAG.match(a) for a in words[i + 1:]):
+            return True
+    return False
 
 
 def _interactive(cmd: str) -> bool:
@@ -189,6 +250,7 @@ def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> s
     if vs:
         out.append("# Values that were scrubbed from the recording: you must provide them.")
         out += [f': "${{{v}:?set {v} (scrubbed from the recording)}}"' for v in vs]
+        out += _VALUE_GUARD + [f"check_value {v}" for v in vs]
         out.append("")
     out += [_PRELUDE, ""]
     cwd = None
@@ -203,6 +265,8 @@ def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> s
                 out += comment(f"interactive, not automated: {cmd}")
             elif arithmetic_risk(cmd):
                 out += comment(f"uses a scrubbed value where bash evaluates arithmetic, do this by hand: {cmd}")
+            elif reparse_risk(cmd):
+                out += comment(f"passes a scrubbed value to a command that parses it again as code, do this by hand: {cmd}")
             else:
                 out.append("sh_run " + _sq(shell_vars(cmd)))
         elif st.get("diff"):
@@ -280,6 +344,10 @@ def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: 
         "SHELL [\"/bin/bash\", \"-euo\", \"pipefail\", \"-c\"]",
     ]
     out += [f"ARG {v}" for v in vs]
+    if vs:
+        # the same check as the script's: a build arg is a supplied value, and bash runs
+        # the RUN steps, so one shaped like a[$(cmd)] is refused before any step
+        out.append("RUN " + "; ".join([_one_line_function(_VALUE_GUARD), *(f"check_value {v}" for v in vs)]))
     if any(st.get("diff") for st in procedure):
         out.append("RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*")
     cwd = next((st["cwd"] for st in procedure if st.get("cwd")), None)
@@ -320,6 +388,8 @@ def _docker_step(recorded: str, cwd: str | None) -> list[str]:
         return comment(f"multi-line command, not automated: {recorded}")
     if arithmetic_risk(recorded):
         return comment(f"uses a scrubbed value where bash evaluates arithmetic, do this by hand: {recorded}")
+    if reparse_risk(recorded):
+        return comment(f"passes a scrubbed value to a command that parses it again as code, do this by hand: {recorded}")
     user, cmd = _privilege(recorded)
     if cmd is None:
         return comment(f"sudo with options that a build can't reproduce, not automated: {recorded}")

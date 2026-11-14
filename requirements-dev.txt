@@ -7,6 +7,7 @@
 # (knowledge/requirements-docling.txt, runtime/requirements-laya.txt) pull torch and no test needs them.
 # evals/integration/test_repo_layout.py fails if a folder's requirements.txt is missing here.
 -r artifacts/requirements.txt
+-r capture/requirements.txt
 -r evals/flywheel/requirements.txt
 -r evals/retrieval/requirements.txt
 -r knowledge/requirements.txt
