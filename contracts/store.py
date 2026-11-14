@@ -23,6 +23,7 @@ knowledge/ can't import this package (it runs from its own folder), so
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import secrets
@@ -70,12 +71,72 @@ def _excluded(path: Path, root: Path) -> bool:
     return SPOOL in parts
 
 
+def _session_id(path: Path) -> str | None:
+    """The id in a session file's header line, or None when it can't be read."""
+    try:
+        with path.open(encoding="utf-8") as fh:
+            header = json.loads(fh.readline())
+    except (OSError, ValueError):
+        return None
+    sid = header.get("id") if isinstance(header, dict) else None
+    return sid if isinstance(sid, str) else None
+
+
 def finished_files(directory: str | os.PathLike) -> list[Path]:
-    """Every finished session file under a folder: not a live stream, nothing in a spool. Sorted."""
+    """Every finished session file under a folder: not a live stream, nothing in a spool. Sorted.
+
+    One file per session id: a copy of a session (a backup folder inside the store, an ``-o``
+    into it) is read once, the first in path order, as knowledge's loader does. A file whose
+    header can't be read is kept, so the dashboard can show it as broken."""
     root = Path(directory)
     if not root.is_dir():
         return []
-    return sorted(p for p in root.rglob("*" + SUFFIX) if p.is_file() and p.name != LIVE_FILE and not _excluded(p, root))
+    out, seen = [], set()
+    for p in sorted(p for p in root.rglob("*" + SUFFIX) if p.is_file() and p.name != LIVE_FILE and not _excluded(p, root)):
+        sid = _session_id(p)
+        if sid is not None and sid in seen:
+            continue
+        seen.add(sid)
+        out.append(p)
+    return out
+
+
+def make_private_dir(path: str | os.PathLike) -> Path:
+    """``mkdir -p`` where every folder this creates, and the folder itself, is 0700: sessions are
+    scrubbed but still hold commands, paths, output and diffs (POSIX only; a no-op elsewhere)."""
+    path = Path(path)
+    created, p = [], path
+    while not p.exists() and p != p.parent:
+        created.append(p)
+        p = p.parent
+    path.mkdir(parents=True, exist_ok=True)
+    for d in created or [path]:
+        private(d, 0o700)
+    return path
+
+
+def write_private(path: str | os.PathLike, text: str) -> None:
+    """Write a text file that only its owner can read (0600 from the moment it exists, on POSIX)."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(text.encode("utf-8"))
+    private(path)
+
+
+def write_atomic(path: str | os.PathLike, text: str) -> None:
+    """``write_private`` to a temporary name, then rename: a reader never sees half a file."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    write_private(tmp, text)
+    os.replace(tmp, path)
+
+
+def private(path: str | os.PathLike, mode: int = 0o600) -> None:
+    """Owner-only permissions on a file the store writes (0600), or a folder (0700)."""
+    try:
+        os.chmod(path, mode)
+    except OSError:
+        pass
 
 
 def live_files(directory: str | os.PathLike) -> list[Path]:
