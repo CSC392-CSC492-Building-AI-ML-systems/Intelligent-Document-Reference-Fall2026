@@ -78,6 +78,17 @@ def _redact_fragments(text: str, value: str, placeholder: str) -> str:
             i += 1
     return "".join(out)
 
+def _outside_placeholders(text: str, fn: Callable[[str], str]) -> str:
+    """Apply ``fn`` to the text between placeholders, never inside one: a secret
+    containing "PASSWORD" must not turn "<PASSWORD_1>" into "<<PASSWORD_1>_1>"."""
+    out, i = [], 0
+    for m in PLACEHOLDER.finditer(text):
+        out += [fn(text[i : m.start()]), m.group()]
+        i = m.end()
+    out.append(fn(text[i:]))
+    return "".join(out)
+
+
 DAEMON_FILE = "daemon.json"
 LIVE_FILE = "live.events.jsonl"
 
@@ -209,7 +220,7 @@ class CaptureDaemon:
         arrived ("Read ghp_A1b2C3d4") holds no full value for the scrubber to find."""
         text = self.scrubber.scrub_text(text)
         for ph, value in secrets:
-            text = _redact_fragments(text, value, ph)
+            text = _outside_placeholders(text, lambda part: _redact_fragments(part, value, ph))
         return text
 
     def _scrub_label(self, ev: dict, secrets: list[tuple[str, str]] | None = None) -> dict:

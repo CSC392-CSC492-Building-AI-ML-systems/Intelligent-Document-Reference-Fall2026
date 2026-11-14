@@ -134,9 +134,9 @@ jobs:
 
   # --- begin KAN-107 (router bypass check, advisory) ---
   # Group 3's check for model calls that go around the router (Danny, PRs #11/#13).
-  # ADVISORY: it exits 1 today on understanding/tagging/model1.py (five vllm imports), so it runs
-  # with continue-on-error and MUST NOT be added to the required checks — doing so blocks every PR.
-  # When and how it goes strict: docs/KAN-22-testing-and-ci.md.
+  # ADVISORY: it runs with continue-on-error and is not a required check. It exits 0 on main since
+  # model1.py's vllm imports were marked router-exempt and the 8080 rule stopped matching demo web
+  # servers; promoting it is the owners' call. When and how: docs/KAN-22-testing-and-ci.md.
   router-bypass-check:
     name: router bypass check (advisory)
     runs-on: ubuntu-latest
