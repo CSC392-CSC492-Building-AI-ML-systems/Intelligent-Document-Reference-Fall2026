@@ -35,7 +35,9 @@ INTERACTIVE = frozenset({"vim", "vi", "nvim", "nano", "emacs", "less", "more", "
 NOT_IN_CONTAINERS = frozenset({"systemctl", "service", "reboot", "shutdown", "journalctl", "docker", "podman"})
 SAFE_HEREDOC = "CSC398_PATCH_EOF"
 _WRAPPERS = ("sudo", "doas", "env", "time", "nohup")
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\u0085  ]")
+# C0 and C1 controls (an 8-bit CSI is \x9b), line separators, and bidi overrides that make a
+# comment display differently from what it holds (CVE-2021-42574, "Trojan Source")
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200e\u200f\u2028-\u202e\u2066-\u2069]")
 
 
 def _words_after_wrappers(cmd: str) -> list[str]:

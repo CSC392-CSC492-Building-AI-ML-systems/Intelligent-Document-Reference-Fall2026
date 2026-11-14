@@ -279,3 +279,10 @@ def test_plain_uses_of_values_are_still_automated():
     for cmd in ('printf "%s" "<PASSWORD_1>" > v', "curl https://<HOST_1>/v2", "[ -n \"<HOST_1>\" ] && echo ok"):
         assert "sh_run" in to_script([{**_STEP, "n": 1, "command": cmd}]).split("# Step 1", 1)[1], cmd
     assert "sh_run" in to_script([{**_STEP, "n": 1, "command": "echo $((1+2))"}]).split("# Step 1", 1)[1]  # no value
+
+
+def test_comments_drop_c1_controls_and_bidi_overrides():
+    """KAN-140: an 8-bit CSI or a bidi override in recorded text can't reach a reviewer's terminal or editor."""
+    from artifacts.generate.core import comment
+
+    assert comment("a\x9b2Jb\x85c\u202ed\u2066e\u200ff") == ["# a?2Jb?c?d?e?f"]
