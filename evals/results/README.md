@@ -30,6 +30,7 @@ One small JSON per candidate per split. Produced by the candidate's owner, from
   "split": "dev",
   "n_sessions": 2,
   "n_events": 9,
+  "gold_sha256": "<sha256 of the gold files it was scored on>",
   "predictions_sha256": "<sha256 of the prediction file, which stays private>",
   "missing_sessions": [],
   "provides_baseline": "batch",
@@ -50,6 +51,12 @@ One small JSON per candidate per split. Produced by the candidate's owner, from
   against (the batch-mode run for KAN-44's streaming rule).
 * `predictions_sha256` ties the row to one specific run. KAN-118's freeze
   manifest records it; two candidates sharing a hash are flagged as the same run.
+* `gold_sha256` names the gold data the row was scored on (same scheme as
+  `predictions_sha256`, over the gold folder's `*.events.jsonl`). The comparison
+  refuses rows scored on different gold, so a candidate can't beat a floor by
+  being scored on an easier subset. A row without it (an older or hand-written
+  file) must at least match the others' `n_sessions` and `n_events`, and gets a
+  warning. Fixture rows are exempt.
 * `fixture: true` marks a hand-written test input. The comparison warns about any
   such row so it cannot be published as a result.
 
@@ -80,7 +87,7 @@ One small JSON per candidate per split. Produced by the candidate's owner, from
 ```
 
 The `rules` block is how a later reader proves which rules the run used:
-`bench.rules.check_provenance(report["rules"], load_rules("evals/rules.json"))`
+`evals.bench.rules.check_provenance(report["rules"], load_rules("evals/rules.json"))`
 fails if the rules file has changed since the report was written. KAN-118's
 freeze manifest records `rules.version` + `rules.content_hash` next to the chosen
 candidate id and its prediction hash.

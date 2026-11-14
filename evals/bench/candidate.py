@@ -25,21 +25,37 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from contracts.annotation_v1 import to_standard
+from contracts import evidence_id
+from contracts.annotation_v1 import command_order, to_standard
 from contracts.events import apply_corrections
 
 from .runner import load_dir
 
 
 def _standard(sessions: dict[str, tuple[dict, list[dict]]]) -> list[dict]:
+    """One AnnotationStandard record per (recording, command idx): the unit the tag scorer aligns on.
+
+    A file edit's annotation maps to the idx of the command that made it, so a session that annotates both
+    a command and its edit has two records for one key. ``tagging.score`` would compare both gold rows with
+    the one prediction it keeps per key, and identical gold and predictions would score below 1.0. The
+    command's own annotation wins; with none, the last annotation on one of its edits does. Gold and
+    predictions go through the same rule.
+    """
     out = []
     for sid, (_, events) in sessions.items():
         evs = apply_corrections(events)
+        order = command_order(evs)
+        by_idx: dict[int, tuple[bool, dict]] = {}
         for a in (e for e in evs if e.get("type") == "annotation"):
             try:
-                out.append(to_standard(sid, a, evs))
+                rec = to_standard(sid, a, evs)
             except (ValueError, KeyError):
                 continue  # an annotation on nothing the gold can be lined up with
+            on_command = rec["event_id"] == evidence_id(sid, order[rec["idx"]])
+            kept = by_idx.get(rec["idx"])
+            if kept is None or on_command or not kept[0]:
+                by_idx[rec["idx"]] = (on_command, rec)
+        out.extend(rec for _, (_, rec) in sorted(by_idx.items()))
     return out
 
 
@@ -56,12 +72,21 @@ def tag_scores(gold_dir: Path, pred_dir: Path) -> dict:
     return out
 
 
-def predictions_sha256(pred_dir: Path) -> str:
-    """One hash over every prediction file (name and bytes), so two rows from the same run are caught."""
+def _sessions_sha256(folder: Path) -> str:
     h = hashlib.sha256()
-    for p in sorted(Path(pred_dir).glob("*.events.jsonl")):
+    for p in sorted(Path(folder).glob("*.events.jsonl")):
         h.update(p.name.encode() + b"\0" + p.read_bytes() + b"\0")
     return h.hexdigest()
+
+
+def predictions_sha256(pred_dir: Path) -> str:
+    """One hash over every prediction file (name and bytes), so two rows from the same run are caught."""
+    return _sessions_sha256(pred_dir)
+
+
+def gold_sha256(gold_dir: Path) -> str:
+    """The same hash over the gold files, so ``compare`` can refuse rows scored on different gold."""
+    return _sessions_sha256(gold_dir)
 
 
 def to_candidate(report: dict, gold_dir: Path, pred_dir: Path, *, candidate_id: str, split: str = "dev",
@@ -82,6 +107,7 @@ def to_candidate(report: dict, gold_dir: Path, pred_dir: Path, *, candidate_id: 
         "split": split,
         "n_sessions": report["sessions"],
         "n_events": n_events,
+        "gold_sha256": gold_sha256(gold_dir),
         "predictions_sha256": predictions_sha256(pred_dir),
         "missing_sessions": list(report["missing_predictions"]),
         "metrics": metrics,

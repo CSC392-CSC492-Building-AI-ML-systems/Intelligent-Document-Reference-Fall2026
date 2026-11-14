@@ -23,7 +23,7 @@ Two modes, and the mode is not a matter of taste:
   afterwards, so report mode says so on the page.
 
 The test split is refused unless ``--final-audit`` is given *and* the rules are
-frozen (``bench.rules.guard_split``).
+frozen (``evals.bench.rules.guard_split``).
 """
 
 from __future__ import annotations
@@ -51,6 +51,7 @@ CANDIDATE_KEYS = {
     "metrics",
     "n_sessions",
     "n_events",
+    "gold_sha256",
     "predictions_sha256",
     "missing_sessions",
     "provides_baseline",
@@ -159,10 +160,11 @@ def compare(
                 f"candidate {c['candidate_id']!r} was scored on {c['split']!r}, not {split!r}"
             )
 
+    warnings: list[str] = []
+    _check_same_gold(candidates, warnings)
     bases = baseline_values(candidates, rs)
     floor_ids = rs.floor_candidate_ids
     metrics = _gated_metrics(rs, split, final_audit=final_audit)
-    warnings: list[str] = []
     missing_floors = [
         fid for fid in floor_ids if fid not in {c["candidate_id"] for c in candidates}
     ]
@@ -248,6 +250,39 @@ def compare(
         "recommendation_reason": reason,
         "warnings": warnings,
     }
+
+
+def _check_same_gold(candidates: Sequence[Mapping], warnings: list[str]) -> None:
+    """Refuse a table whose rows were scored on different gold data.
+
+    A floor measured on all dev sessions says nothing about a candidate scored on an easier subset, and the
+    split name alone can't tell them apart. Rows with a ``gold_sha256`` must all share it; rows without one
+    (older or hand-written files) must at least agree on ``n_sessions`` and ``n_events``. Fixtures are left
+    out: they already carry a warning that they must not appear in a published comparison.
+    """
+    real = [c for c in candidates if not c.get("fixture")]
+    groups: dict[str, list[str]] = {}
+    for c in real:
+        if c.get("gold_sha256"):
+            groups.setdefault(c["gold_sha256"], []).append(c["candidate_id"])
+    if len(groups) > 1:
+        raise CandidateError(
+            "candidates were scored on different gold data: "
+            + "; ".join(f"{who} on gold {h[:12]}" for h, who in groups.items())
+            + ". Score them all on the same gold folder."
+        )
+    sizes = {c["candidate_id"]: (c.get("n_sessions"), c.get("n_events")) for c in real}
+    if len(set(sizes.values())) > 1:
+        raise CandidateError(
+            "candidates were scored on different amounts of gold data (n_sessions, n_events): "
+            + ", ".join(f"{cid} {n}" for cid, n in sizes.items())
+        )
+    for c in real:
+        if not c.get("gold_sha256"):
+            warnings.append(
+                f"candidate {c['candidate_id']!r} has no gold_sha256, so only its session and event counts "
+                "could be checked against the other rows"
+            )
 
 
 def _recommend(rows: Sequence[Mapping], rs: R.RuleSet, *, mode: str) -> tuple[str | None, str]:
