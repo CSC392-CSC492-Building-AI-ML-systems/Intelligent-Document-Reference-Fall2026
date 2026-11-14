@@ -63,8 +63,6 @@ def _load_capture() -> tuple[type, type]:
     return CaptureCore, Finding
 
 
-_PLACEHOLDER = re.compile(r"<[A-Z]+(?:_[A-Z]+)*_\d+>")
-
 
 class CaptureScrubber:
     """capture's scrubber behind the router's `Scrubber` interface.
@@ -81,21 +79,10 @@ class CaptureScrubber:
         self._core, self._finding = _load_capture()
         self.extra_terms = [t.strip() for t in extra_terms if t and t.strip()]
 
-    def _sql_passwords(self, text: str) -> list[Any]:
-        """SQL password literals (PASSWORD 'x', IDENTIFIED BY 'x'), which capture's detector
-        doesn't find yet. The quotes stay; the value becomes a <PASSWORD_n> placeholder."""
-        out = []
-        for m in _KEYWORD_QUOTED.finditer(text):
-            start, end = m.start(3) + 1, m.end(3) - 1
-            value = text[start:end]
-            if value and not _PLACEHOLDER.fullmatch(value):
-                out.append(self._finding(start, end, "PASSWORD", value, 0))
-        return out
-
     def scrub_many(self, texts: Sequence[str]) -> list[str]:
         texts = list(texts)
         core = self._core(self.extra_terms)
-        spans = core.find_spans(texts, extra=[self._sql_passwords(t) for t in texts])
+        spans = core.find_spans(texts)  # SQL passwords included: capture detects them since KAN-145
         return [core.rewrite(t, [(0, len(t))], s)[0] for t, s in zip(texts, spans)]
 
     def scrub(self, text: str) -> str:
