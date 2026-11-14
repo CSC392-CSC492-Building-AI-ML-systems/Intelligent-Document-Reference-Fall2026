@@ -20,30 +20,34 @@ on:
     branches: [main]
   push:
     branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC: benchmark reports (KAN-63)
   workflow_dispatch:
 
 # Quick checks only read the repo.
 permissions:
   contents: read
 
-# A force-push supersedes the previous run instead of queueing a second one.
+# A force-push supersedes the previous run instead of queueing a second one. The event is part of the
+# group so a push to main never cancels the weekly or manual run that uploads the benchmark reports.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
-  # --- begin KAN-107 (per-folder pytest) ---
-  # One job per group folder: install that folder's requirements, then run its suite from inside
-  # the folder the way its README documents. Python 3.12. Required checks:
-  # "tests (knowledge)", "tests (understanding)", "tests (runtime)", "tests (capture)".
+  # --- begin KAN-107, KAN-130 (per-folder pytest) ---
+  # One job per top-level folder, each run from the repo root in one venv built from
+  # requirements-dev.txt, so the cross-group tests (evals/integration imports capture, knowledge and
+  # artifacts) run here too. Python 3.12. The job name is the required-check name: "tests (<folder>)".
+  # evals/integration/test_repo_layout.py fails if a folder with tests is missing from the matrix.
   tests:
     name: tests (${{ matrix.folder }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        folder: [knowledge, understanding, runtime, capture]
+        folder: [knowledge, understanding, runtime, capture, contracts, artifacts, evals, web]
     steps:
       - uses: actions/checkout@v4
 
@@ -68,38 +72,63 @@ jobs:
         with:
           python-version: '3.12'
 
-      # Not setup-python's `cache: pip`: it fails the step when its dependency glob matches nothing,
-      # and capture/ has no requirements file. An empty hashFiles result is a valid key here.
       - name: Cache pip downloads
         if: steps.detect.outputs.present == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: pip-3.12-${{ matrix.folder }}-${{ hashFiles(format('{0}/requirements.txt', matrix.folder)) }}
+          key: pip-3.12-${{ hashFiles('requirements-dev.txt', '**/requirements.txt') }}
           restore-keys: |
-            pip-3.12-${{ matrix.folder }}-
+            pip-3.12-
 
-      - name: Install ${{ matrix.folder }} dependencies
+      # zsh and GNU patch: capture's hook tests and the generated-script tests in artifacts run them.
+      - name: Install dependencies
         if: steps.detect.outputs.present == 'true'
-        working-directory: ${{ matrix.folder }}
         run: |
+          sudo apt-get update -q && sudo apt-get install -y -q zsh patch
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            # requirements.txt only: the optional extras (requirements-docling.txt,
-            # requirements-laya.txt) pull torch and no test needs them.
-            pip install -r requirements.txt
-          else
-            # capture/ has no requirements file: stdlib plus pytest (verified: 14 passed).
-            pip install 'pytest>=8'
-          fi
+          pip install -r requirements-dev.txt
 
-      - name: pytest (${{ matrix.folder }})
+      - name: pytest ${{ matrix.folder }}
         if: steps.detect.outputs.present == 'true'
-        working-directory: ${{ matrix.folder }}
         env:
           PYTHONDONTWRITEBYTECODE: '1'
-        run: python -m pytest -q -p no:cacheprovider
-  # --- end KAN-107 (per-folder pytest) ---
+        run: python -m pytest -q -rs -p no:cacheprovider ${{ matrix.folder }}
+  # --- end KAN-107, KAN-130 (per-folder pytest) ---
+
+  # --- begin KAN-130 (whole suite on Python 3.11, published commands) ---
+  # The README says Python 3.11 or newer: run the one local command, unchanged, on the oldest version.
+  all-tests-311:
+    name: all tests (Python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-3.11-${{ hashFiles('requirements-dev.txt', '**/requirements.txt') }}
+          restore-keys: |
+            pip-3.11-
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q zsh patch
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: python -m pytest (every folder, from the repo root)
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python -m pytest -q -rs -p no:cacheprovider
+      - name: Every published command answers --help
+        run: |
+          for m in capture.live capture.scrubbing contracts.fixtures understanding.procedures understanding.review \
+                   understanding.interview artifacts.postmortem artifacts.trainrec artifacts.generate evals.bench web.dashboard; do
+            python -m $m --help > /dev/null || { echo "python -m $m --help failed"; exit 1; }
+          done
+  # --- end KAN-130 (whole suite on Python 3.11, published commands) ---
 
   # --- begin KAN-107 (gitleaks) ---
   # Secret scan over the full history of the branch, config .gitleaks.toml. Required check:
@@ -191,3 +220,60 @@ jobs:
   # fence. Expected: KAN-63 (benchmark gate), KAN-72 (retrieval eval gate), KAN-110 (weekly full
   # run, which also adds a `schedule:` trigger above). See docs/KAN-22-testing-and-ci.md.
   # =============================================================================================
+
+  # --- begin KAN-63 (benchmark gate, moved here from pipeline-tests.yml by KAN-130) ---
+  # Quick gate on the synthetic sessions on every PR; weekly and manual runs upload the reports for
+  # 90 days. The full ~8 hour run needs the mentors' self-hosted runner: set the repository variables
+  # FULL_BENCH_ENABLED=true and FULL_BENCH_GOLD=/path/to/labelled/sessions. Until then it is skipped.
+  benchmark:
+    name: benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Benchmark gate (rule baseline must pass the pass rules)
+        run: |
+          python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs/pred-rules --model rules
+          python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/pred-rules -o runs/bench-rules.json
+      - name: The gate fails a model that predicts nothing
+        run: |
+          mkdir -p runs/pred-empty
+          for f in data/samples/schema_v1_sessions/*.events.jsonl; do head -n 1 "$f" > "runs/pred-empty/$(basename "$f")"; done
+          if python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/pred-empty; then
+            echo "empty predictions passed the gate"; exit 1
+          fi
+      - name: Benchmark (replay upper bound)
+        run: |
+          python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs/pred-replay --model replay
+          python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/pred-replay -o runs/bench-replay.json
+      - name: Upload reports (weekly / manual runs)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-reports
+          path: runs/*.json
+          retention-days: 90
+
+  full-benchmark:
+    name: full benchmark
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.FULL_BENCH_ENABLED == 'true'
+    runs-on: [self-hosted, mentors]
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v4
+      - name: Full benchmark on the labelled sessions
+        env:
+          GOLD: ${{ vars.FULL_BENCH_GOLD }}
+        run: |
+          test -d "$GOLD" || { echo "FULL_BENCH_GOLD is not a directory on this runner"; exit 1; }
+          python -m evals.bench baseline --gold "$GOLD" --out runs/full-pred-rules --model rules
+          python -m evals.bench run --gold "$GOLD" --pred runs/full-pred-rules -o runs/full-bench-rules.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-benchmark-reports
+          path: runs/full-*.json
+          retention-days: 90
+  # --- end KAN-63 ---

@@ -1,0 +1,17 @@
+# Everything the whole test suite needs, so one venv runs every folder's tests (KAN-130):
+#
+#   python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+#   .venv/bin/python -m pytest
+#
+# CI installs this same file. One line per folder requirements file; the optional extras
+# (knowledge/requirements-docling.txt, runtime/requirements-laya.txt) pull torch and no test needs them.
+# evals/integration/test_repo_layout.py fails if a folder's requirements.txt is missing here.
+-r artifacts/requirements.txt
+-r evals/flywheel/requirements.txt
+-r evals/retrieval/requirements.txt
+-r knowledge/requirements.txt
+-r runtime/requirements.txt
+-r understanding/requirements.txt
+# contracts/ has no requirements file; its schema tests use jsonschema.
+jsonschema>=4.18
+pytest>=8

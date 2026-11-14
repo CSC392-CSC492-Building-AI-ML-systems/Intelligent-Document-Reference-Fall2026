@@ -6,7 +6,8 @@ to take. [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) is the implem
 only a pointer back here, so there is one copy of every decision.
 
 Tickets: [KAN-107](https://alexsworkspace-43428909.atlassian.net/browse/KAN-107) (this workflow — quick
-checks on every PR), KAN-63 (benchmark gate), KAN-72 (retrieval eval gate), KAN-110 (weekly full run),
+checks on every PR), [KAN-130](https://alexsworkspace-43428909.atlassian.net/browse/KAN-130) (one workflow
+for every folder, one local command), KAN-63 (benchmark gate), KAN-72 (retrieval eval gate), KAN-110 (weekly full run),
 KAN-28 / KAN-32 (contract and integration tests that will run here once they exist).
 
 ## Goal
@@ -21,22 +22,35 @@ PR turns safety rule 2 from a review habit into a mechanical check.
 
 ## Approach: one workflow file, one job per group folder
 
-Each group folder is self-contained — its own README, its own requirements file, tests run from inside
-the folder. There is no root test runner and no root `requirements.txt`, and CI does not add one. So CI
-does literally what the READMEs say: `cd <folder> && python -m pytest -q`. One job per folder means a
-red check names the folder that broke.
+Each group folder keeps its own README and requirements file. Since KAN-130 the whole suite also runs
+as one command from the repo root, and CI runs that same command one folder per job:
 
-Triggers: `pull_request` into `main`, `push` to `main`, and `workflow_dispatch`.
+```bash
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest              # everything; `-m pytest capture` runs one folder
+```
+
+`requirements-dev.txt` pulls in every folder's `requirements.txt`. One venv for everything is what lets
+the cross-group tests (`evals/integration` imports `capture`, `knowledge`'s packages and `artifacts`)
+run at all. One job per folder means a red check still names the folder that broke.
+`evals/integration/test_repo_layout.py` fails when a folder with tests is missing from the matrix, when
+a folder's `requirements.txt` is missing from `requirements-dev.txt`, or when two test files outside a
+package share a name (pytest then stops collecting from the root).
+
+`pipeline-tests.yml` (PR #35) is folded into this file: its folders are matrix entries here, its
+Python 3.11 run is `all tests (Python 3.11)`, and its `benchmark` and `full-benchmark` jobs moved over
+unchanged.
+
+Triggers: `pull_request` into `main`, `push` to `main`, `workflow_dispatch`, and a Monday 06:00 UTC
+`schedule` for the benchmark reports.
 
 | Job (and required-check name) | What it does | Owner |
 |---|---|---|
-| `tests (knowledge)` | Python 3.12 · pip cache · `pip install -r knowledge/requirements.txt` · `cd knowledge && python -m pytest -q` | KAN-107 |
-| `tests (understanding)` | same, `understanding/requirements.txt`, tests collected from `understanding/tagging/tests/` | KAN-107 |
-| `tests (runtime)` | same, `runtime/requirements.txt` | KAN-107 |
-| `tests (capture)` | no requirements file in that folder, so `pip install 'pytest>=8'` · `cd capture && python -m pytest -q` | KAN-107 |
+| `tests (<folder>)` for knowledge, understanding, runtime, capture, contracts, artifacts, evals, web | Python 3.12 · pip cache · zsh and GNU patch · `pip install -r requirements-dev.txt` · `python -m pytest <folder>` from the repo root | KAN-107, KAN-130 |
+| `all tests (Python 3.11)` | `python -m pytest` over the whole repo on the oldest supported Python, then every published `python -m <module> --help` | KAN-130 |
 | `gitleaks` | `fetch-depth: 0`, `gitleaks/gitleaks-action@v2`, config [`.gitleaks.toml`](../.gitleaks.toml) | KAN-107 |
 | `router bypass check (advisory)` | `cd runtime && python -m model_router.check_calls .. --exclude .` — **advisory, must not be required**, see [below](#the-advisory-bypass-check-do-not-make-it-required) | Danny (job content), KAN-107 (wiring) |
-| `benchmark gate` | added by KAN-63 as a fenced job block in the same file | KAN-63 |
+| `benchmark`, `full benchmark` | the KAN-63 gate on the synthetic sessions; reports uploaded on weekly and manual runs; the full run waits for the mentors' runner | KAN-63 |
 | `retrieval eval gate` | added by KAN-72, same way | KAN-72 |
 | `weekly full run` | added by KAN-110 (adds a `schedule:` trigger) | KAN-110 |
 
@@ -89,11 +103,12 @@ or simply the first run on GitHub. Tracked in `docs/jira-handoffs/BLOCKERS.md`
 
 ## Adding your folder to CI
 
-1. Put tests in `<folder>/tests/` (or anywhere under the folder) as `test_*.py` files that pass when run
-   from inside the folder: `cd <folder> && python -m pytest -q`.
-2. If they need more than pytest, add `<folder>/requirements.txt`. Keep heavyweight optional extras in a
-   separate `requirements-<name>.txt`; CI installs `requirements.txt` only.
-3. Add the folder to the `matrix.folder` list in `ci.yml`.
+1. Put tests in `<folder>/tests/` (or anywhere under the folder) as `test_*.py` files that pass from the
+   repo root: `python -m pytest <folder>`. Give each test file a name no other test folder uses.
+2. If they need more than pytest, add `<folder>/requirements.txt` and a `-r` line for it in
+   `requirements-dev.txt`. Keep heavyweight optional extras in a separate `requirements-<name>.txt`; CI
+   installs `requirements.txt` files only.
+3. Add a new top-level folder to the `matrix.folder` list in `ci.yml`.
 4. Tell the admin to add the new `tests (<folder>)` check to the required list — a new job is not
    required automatically.
 
@@ -165,9 +180,9 @@ routes Model 1 through `model_router.client.RouterClient` or marks those lines
 
 ## Design decisions, and why
 
-1. **Python 3.12, one version, no matrix.** The folder READMEs say "3.11 or newer"; 3.12.13 is the
-   version the four suites were actually verified on. These are quick checks, not a compatibility sweep,
-   and the reference repo's 3.10/3.12 matrix buys nothing here.
+1. **Python 3.12 per folder, plus one whole run on 3.11.** The READMEs say "3.11 or newer". The folder
+   jobs use 3.12; `all tests (Python 3.11)` keeps the 3.11 coverage `pipeline-tests.yml` had, in one job
+   instead of doubling every folder job.
 2. **No `paths-ignore`.** GitHub reports a required check that never ran as *pending*, which would block
    docs-only PRs forever. Running four small jobs on a README change is the cheaper mistake.
 3. **A folder with no tests reports green, it does not skip.** A *skipped* required check blocks merging
@@ -177,9 +192,9 @@ routes Model 1 through `model_router.client.RouterClient` or marks those lines
    mergeable once the four checks are required.
 4. **pip cache via `actions/cache@v4`, not `setup-python`'s `cache: pip`.** `capture/` ships no
    requirements file, and setup-python's built-in cache fails the step when its dependency glob matches
-   nothing — `tests (capture)` would go red for a reason that has nothing to do with capture. One
-   `actions/cache` step keyed on `hashFiles(format('{0}/requirements.txt', matrix.folder))` covers all
-   four; an empty hash is a valid key and the restore-key reuses the last cache.
+   nothing — `tests (capture)` would go red for a reason that has nothing to do with capture. Every
+   job installs the same `requirements-dev.txt`, so one cache key,
+   `hashFiles('requirements-dev.txt', '**/requirements.txt')`, serves all of them.
    `knowledge/requirements.txt` pulls `fastembed` (and transitively onnxruntime), the slowest install in
    the repo, which is what makes the cache worth a step.
 5. **Optional extras are never installed.** `knowledge/requirements-docling.txt` and
