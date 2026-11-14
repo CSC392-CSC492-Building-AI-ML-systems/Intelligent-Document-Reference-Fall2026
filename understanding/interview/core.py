@@ -25,6 +25,8 @@ from typing import Any
 from contracts import evidence_id, loads_session, validate_event
 from artifacts.postmortem.core import Step, _read_only, build_steps, find_chains
 from capture.scrubbing import PlaceholderMap, Scrubber
+from capture.scrubbing.core import PLACEHOLDER
+from capture.scrubbing.detect import SECRET_KINDS, detect_all, strip_controls
 
 MAX_QUESTIONS = 5
 _AUTHOR = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
@@ -51,10 +53,28 @@ def _q_fix(s: Step) -> str:
     return f"How did you figure out that {_what(s)} was the fix?"
 
 
+# Words that mark a command as carrying a credential. Deliberately wider than the scrubber's rules: a false
+# positive only costs one question (or its quote), a miss quotes a secret back to the person (A6).
+_CREDENTIAL_WORDS = re.compile(
+    r"(?i)pass(?:word|wd|phrase)|\bpwd\b|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential"
+    r"|identified\s+(?:with\s+\S+\s+)?by|authorization|bearer")
+
+
+def _looks_secret(text: str) -> bool:
+    """Whether text (a command, a question) looks like it carries a credential.
+
+    Placeholders are left out first: ``mysql -p<PASSWORD_1>`` is already scrubbed and safe to quote."""
+    text = PLACEHOLDER.sub(" ", text)
+    if _CREDENTIAL_WORDS.search(text):
+        return True
+    return any(f.kind in SECRET_KINDS for f in detect_all(strip_controls(text)[0]))
+
+
 def _secret(s: Step) -> bool:
-    """A step whose annotation saw a password prompt or a credential is never asked about:
-    the question would quote the command, and with it whatever the scrubber missed (A6)."""
-    return bool((s.ann or {}).get("secrets"))
+    """A step that is never asked about or quoted: the question would quote the command, and with it whatever
+    the scrubber missed (A6). Its annotation saw a password prompt or a credential, or, when there is no
+    annotation tag to go on (the annotation stage was down, KAN-139), the command itself looks like one."""
+    return bool((s.ann or {}).get("secrets")) or _looks_secret(_what(s))
 
 
 def explained_targets(events: list[dict]) -> set[str]:
@@ -86,6 +106,21 @@ def questions(header: dict, events: list[dict], model: Any = None, max_questions
     if model is not None:
         for q in out:
             q["question"] = _rephrase(model, sid, q)
+    # Last line of defence before the text is shown or printed. Not the full scrubber: the session is already
+    # scrubbed, and its host and name rules would rewrite public hosts in quoted commands. Only the secret check.
+    return [q for q in out if not _looks_secret(q["question"])]
+
+
+_LITERAL = re.compile(r"`[^`]*`|[^\s`]+")
+
+
+def _new_literals(text: str, template: str) -> list[str]:
+    """Tokens of text that look like data (a backtick span, digits, paths, symbols) and aren't in the template."""
+    out = []
+    for tok in _LITERAL.findall(text):
+        tok = tok.strip(".,;:!?\"'()")
+        if tok and (tok.startswith("`") or re.search(r"[^A-Za-z'’-]", tok)) and tok not in template:
+            out.append(tok)
     return out
 
 
@@ -97,6 +132,9 @@ def _rephrase(model: Any, sid: str, q: dict) -> str:
     except Exception:
         return q["question"]
     ok = text.endswith("?") and text.count("?") == 1 and len(text.split()) <= 30 and "#" not in text
+    # The model is handed the step's evidence, so it could pull output, error lines or a credential into the
+    # question. Keep its wording only: no command text, value or placeholder the template didn't already have.
+    ok = ok and not _new_literals(text, q["question"]) and not _looks_secret(text)
     return text if ok else q["question"]
 
 
