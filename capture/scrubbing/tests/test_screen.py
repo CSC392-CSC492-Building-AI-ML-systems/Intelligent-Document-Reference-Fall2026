@@ -225,4 +225,108 @@ def test_rescrub_of_an_overdrawn_value_is_a_no_op():
     assert read_cast(twice).events == read_cast(once).events
     assert read_cast(twice).header["redaction"] == read_cast(once).header["redaction"]
     assert read_cast(once).header["redaction"]["replaced"] == {"PASSWORD": 1}
-    assert "Se<PASSWORD_1>" not in _output(once) and "\x1b[3;21H<PASSWORD_1>" in _output(once)
+    # Review round 6 (R6-scrub-9): the placeholder goes where the value starts on screen now,
+    # after its key; the suffix drawn first at column 21 is only removed.
+    assert "Se<PASSWORD_1>" not in _output(once) and "\x1b[3;21H\x1b[3;1HDB_PASSWORD=<PASSWORD_1>" in _output(once)
+
+
+# Review round 6 (R6-scrub-9..12). Fake values only.
+
+_V = "fakeQvXr7mTzK2pLw9"
+
+
+def _cup(r: int, c: int) -> str:
+    return f"\x1b[{r};{c}H"
+
+
+def _once_twice(*outs: str, width: int = 40, height: int = 6):
+    once = scrub_cast_text(_cast(*outs, width=width, height=height))
+    return once, scrub_cast_text(once)
+
+
+def test_value_drawn_before_its_key_then_redrawn_is_removed():
+    # R6-scrub-9 O1: the value is drawn first, then the whole line over it. The first draw
+    # is no longer on screen, but it is in the recording.
+    once, twice = _once_twice(ALT_ON, _cup(2, 17) + _V[4:], _cup(2, 1) + "DB_PASSWORD=" + _V, ALT_OFF)
+    assert all(_V[i:i + 4] not in _output(once) for i in range(len(_V) - 3))
+    assert read_cast(twice).events == read_cast(once).events
+    assert read_cast(twice).header["redaction"] == read_cast(once).header["redaction"] == {
+        "version": read_cast(once).header["redaction"]["version"], "replaced": {"PASSWORD": 1}}
+
+
+def test_rescrub_with_a_placeholder_drawn_over_in_part_is_a_no_op():
+    # R6-scrub-9 O3: a re-render shows the tail of one placeholder next to another
+    once, twice = _once_twice(ALT_ON, _cup(2, 32) + "mTzK2pLw9", _cup(2, 11) + "DB_PASS", _cup(2, 18) + "WORD=fakeQvXr7",
+                              _cup(3, 18) + "  ", _cup(2, 11) + "DB_PASSWORD=" + _V, ALT_OFF + "$ ")
+    assert read_cast(twice).events == read_cast(once).events
+    assert read_cast(twice).header["redaction"] == read_cast(once).header["redaction"]
+
+
+def test_overdraw_fuzz_leaves_no_piece_and_rescrub_is_a_no_op():
+    # R6-scrub-9: the reviewer's fuzzer (fixed seed). DB_PASSWORD=<V> is cut into 2-4 pieces drawn
+    # in random order with filler drawn over them, then the whole line is redrawn.
+    rng = random.Random(1234)
+    pieces6 = {_V[i:i + 6] for i in range(len(_V) - 5)}
+    bad = []
+    for t in range(300):
+        w, line = 40, "DB_PASSWORD=" + _V
+        col = rng.randint(1, w - len(line) + 1)
+        cuts = sorted(rng.sample(range(1, len(line)), rng.randint(1, 3)))
+        segs, prev = [], 0
+        for c in cuts + [len(line)]:
+            segs.append((prev, line[prev:c]))
+            prev = c
+        rng.shuffle(segs)
+        evs = ["\x1b[?1049h"]
+        for off, s in segs:
+            evs.append(_cup(2, col + off) + s)
+            if rng.random() < 0.4:
+                fc = rng.randint(1, w - 3)
+                evs.append(_cup(2 if rng.random() < 0.5 else 3, fc) + rng.choice(["ab", "xyz", "  ", "QQQQ"]))
+        evs += [_cup(2, col) + line, ALT_OFF + "$ "]
+        once, twice = _once_twice(*evs, width=w)
+        out = _output(once)
+        if any(p in out for p in pieces6) or read_cast(twice).events != read_cast(once).events \
+                or read_cast(twice).header["redaction"] != read_cast(once).header["redaction"]:
+            bad.append(t)
+    assert bad == []
+
+
+_ROW = "# prod settings: DB_PASSWORD=fakeVal9xyz"  # fills the row exactly
+
+
+def test_full_row_followed_by_another_line_is_not_joined():
+    # R6-scrub-10 W4b: the next row is a different line (reached with CRLF); it stays, and the
+    # value on the full row is learned and replaced on the main screen too
+    after = "$ echo $DB_PASSWORD\r\nfakeVal9xyz\r\n"
+    text = _output(scrub_cast_text(_cast(ALT_ON, _cup(1, 1) + _ROW + "\r\nStatus:ok", ALT_OFF, after, width=len(_ROW), height=10)))
+    assert "Status:ok" in text and "fakeVal9xyz" not in text
+    # W4: the same reached with a cursor move; the value is still learned on its own
+    text = _output(scrub_cast_text(_cast(ALT_ON, _cup(1, 1) + _ROW + _cup(2, 1) + "Status:ok", ALT_OFF, after,
+                                         width=len(_ROW), height=10)))
+    assert "fakeVal9xyz" not in text
+
+
+def test_two_secrets_on_the_same_cells_are_both_learned_on_the_fallback():
+    # R6-scrub-11 W5: one secret cleared and another drawn on the same cells, then an ICH forces
+    # the blanking fallback. Both values are learned, so the first one echoed later is replaced.
+    a, b = "fakeAlpha1x", "fakeBravoLonger22zz"
+    text = _output(scrub_cast_text(_cast(
+        ALT_ON, _cup(1, 13) + a + _cup(1, 1) + "DB_PASSWORD=", _cup(1, 1) + "\x1b[2K",
+        _cup(1, 14) + b + _cup(1, 1) + "API_PASSWORD=", _cup(1, 30) + "\x1b[@q", ALT_OFF,
+        "$ echo $DB_PASSWORD\r\n" + a + "\r\n", width=60, height=10)))
+    assert a not in text and b not in text and "<SCREEN_1>" in text
+
+
+def test_value_wrapped_behind_a_number_gutter_or_showbreak():
+    # R6-scrub-12: vim :set number (blank gutter on the continuation row) and showbreak="> "
+    v = "fakeScreenSecret42QwXyZ9876543mnop"
+    w = 40
+    head = "  1 DB_PASSWORD="
+    text = _output(scrub_cast_text(_cast(
+        ALT_ON, _cup(1, 1) + head + v[: w - len(head)] + _cup(2, 1) + "    " + v[w - len(head):], ALT_OFF, width=w, height=10)))
+    assert _no_fragment(text, v)
+    head = "DB_PASSWORD="
+    text = _output(scrub_cast_text(_cast(
+        ALT_ON, _cup(1, 1) + head + v[: w - len(head)] + _cup(2, 1) + "> " + v[w - len(head):], ALT_OFF, width=w, height=10)))
+    assert _no_fragment(text, v)

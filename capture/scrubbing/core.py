@@ -24,6 +24,23 @@ def only_placeholders(value: str) -> bool:
     return bool(_ONLY_PLACEHOLDERS.fullmatch(value))
 
 
+# Around a placeholder on a re-scrub: a key that ran into it once text between was
+# removed ("DB_PASS" + "WORD=" + "<PASSWORD_2>"), or the visible rest of another
+# placeholder drawn over in part ("<PASSWORD_2>WORD_1>"). Neither is a new secret.
+_SCRUBBED_REST = re.compile(r"(?:[A-Za-z_][\w.-]*\s*[=:]\s*|[<>A-Z0-9_\s:@/.,;'\"])*")
+
+# The head or tail of a placeholder whose other end was drawn over: "<PASSWO", "ECRET_1>".
+_PLACEHOLDER_PART = re.compile(r"<[A-Z]+(?:_[A-Z]*)*\d*|[A-Z]*(?:_[A-Z]*)*_?\d+>")
+
+
+def scrubbed_already(value: str) -> bool:
+    """Only placeholders, or placeholders with only key names or placeholder
+    leftovers next to them (review R6-scrub-9: re-scrub must be a no-op)."""
+    if _ONLY_PLACEHOLDERS.fullmatch(value) or _PLACEHOLDER_PART.fullmatch(value.strip()):
+        return True
+    return bool(PLACEHOLDER.search(value)) and _SCRUBBED_REST.fullmatch(PLACEHOLDER.sub("", value)) is not None
+
+
 def placeholder_counts(*values) -> dict[str, int]:
     """Highest placeholder number per kind in any string inside ``values`` (nested dicts/lists too)."""
     out: dict[str, int] = {}
@@ -168,7 +185,7 @@ class Scrubber:
         clean, index = strip_controls(raw)
         # already-scrubbed values (`-p<PASSWORD_1>`, a PEM body of `<PRIVATE_KEY_1>`) are not secrets:
         # scrubbing must be idempotent, or the prompt guard refuses every scrubbed session
-        found = [_to_raw(f, index) for f in detect_all(clean) if not _ONLY_PLACEHOLDERS.fullmatch(f.value)]
+        found = [_to_raw(f, index) for f in detect_all(clean) if not scrubbed_already(f.value)]
         for term in self.extra_terms:
             for m in re.finditer(r"(?i)(?<![A-Za-z0-9])" + re.escape(term) + r"(?![A-Za-z0-9])", raw):
                 found.append(Finding(m.start(), m.end(), NAME, term, 1))
