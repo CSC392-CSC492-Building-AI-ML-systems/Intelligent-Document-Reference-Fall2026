@@ -55,14 +55,23 @@ template. It holds working values for the Laya demo (`JEV_MODEL=english`, `JEV_T
 rather than the code defaults.
 
 What the test checks:
-1. Every variable read in Python (`os.environ.get`, `os.getenv`, `os.environ[...]`, an `*_ENV = "NAME"`
-   constant), every router `Settings` field (and its alias), and every `${NAME:-default}` in a shell
-   hook is listed in `.env.example`. Nothing in the file is unused.
+1. Every variable the code reads is listed in `.env.example`, and nothing in the file is unused. Python is
+   read with `ast`: `os.environ.get`, `os.getenv`, `os.environ.setdefault`/`.pop`, `os.environ[...]`,
+   `"NAME" in os.environ`, an `*_ENV = "NAME"` constant, and a name held in a constant
+   (`NAME = "X"; os.getenv(NAME)`). Shell scripts: `$NAME`, `${NAME}`, `${NAME:-default}` and
+   `${NAME:=default}` (upper-case names, minus the shell's own). PowerShell: `$env:NAME` reads, minus the
+   ones the script sets itself. Every router `Settings` field (and its alias) counts too.
 2. Where the code's default is a literal, the file shows the same value.
 3. Every port a service listens on by default, and every port in a default URL, has a row in the table
-   above, and that row names the file. No two rows share a port. Every file a row names contains its
+   above, and that row names the file. A listen default is a `port=<int>` keyword in any call, the
+   `default=` of an `add_argument` for `--port` or `-p`, a `(host, <int>)` address given to a
+   `*Server(...)` class, a module constant whose name contains `PORT`, or the `else` of an
+   `int(sys.argv[1]) if ... else <int>` (port 0, any free port, doesn't count). No two rows share a port. Every file a row names contains its
    port.
 
 Not listed in `.env.example`: variables the OS or shell provides (`HOME`, `SHELL`, `COLUMNS`, `PYTHONPATH`,
-...), `DRY_RUN` (read by generated scripts, not by AutoDocs), and Laya's own `LAYA_*` settings, which
-`scripts/start-demo.ps1` sets.
+...), `DRY_RUN` (read by generated scripts, not by AutoDocs), Laya's own `LAYA_*` settings, which
+`scripts/start-demo.ps1` sets, `CAPTURE_DIR` and `CAPTURE_PY`, which `python -m capture.live start`
+exports for its own hooks, and the parameters of test harnesses under `evals/install/` (KAN-142's
+`clean_install.sh` takes `REPO_URL`, `REF`, `WORK` and `GH_TOKEN`). Those configure the harness, not
+AutoDocs, so that folder isn't scanned.
