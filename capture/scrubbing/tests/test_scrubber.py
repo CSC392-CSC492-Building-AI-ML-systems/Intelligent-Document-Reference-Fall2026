@@ -251,7 +251,7 @@ _CLIENT = "cu" + "rl"  # split so a Gitleaks rule doesn't flag the fake user:pas
 def test_flags_of_other_commands_are_not_learned_or_spread():
     rec = read_cast(_cast(
         ("o", "$ "),
-        ("o", f"docker exec -u root:root web {_CLIENT} -s localhost:8080/health\r\n"),
+        ("o", f"docker exec -u root:root web {_CLIENT} -s localhost:8080/health\r\n"),  # router-exempt: scrubber test fixture, not a model call
         ("o", "ok\r\n$ "),
         ("o", "docker login ghcr.io && docker run -p 8080:80 nginx\r\n"),
         ("o", "Login Succeeded\r\n$ "),
@@ -272,7 +272,7 @@ def test_inline_rule_false_positives_from_review_are_kept():
         f'docker run -u app:staff img sh -c "{_CLIENT} -s localhost/health"',
         f"docker run -u 1000:1000 alpine {_CLIENT} https://example.com",
         f"sudo -u deploy {_CLIENT} https://example.com",
-        f"{_CLIENT} -s http://localhost:8080 | sort -u",
+        f"{_CLIENT} -s http://localhost:8080 | sort -u",  # router-exempt: scrubber test fixture, not a model call
         f"{_CLIENT} -o out.tar.gz https://example.com/a:b",
         f'{_CLIENT} -d "-u bob:fakePw7731" https://example.com',
         "sshpass -f pwfile ssh -p 2222 git@github.com",

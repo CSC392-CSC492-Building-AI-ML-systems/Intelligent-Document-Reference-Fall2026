@@ -361,7 +361,7 @@ def build_cases(seed: int = SEED) -> list[Case]:
     # review round 5 (N8): -u / -p of another command on an HTTP-client or registry-login line.
     # (`docker run -p 8080` and not `-p 8080:80`: the echoed `login ... 8080:` reads as a
     # username prompt to prompted_input, a separate, older heuristic.)
-    root(f"docker exec -u root:root web {HTTP_CLIENT} -s localhost:8080/ready")
+    root(f"docker exec -u root:root web {HTTP_CLIENT} -s localhost:8080/ready")  # router-exempt: scrubber test fixture, not a model call
     root(f'docker run -u app:staff alpine sh -c "{HTTP_CLIENT} -s localhost/ready"')
     root("docker login ghcr.io && docker run -p 8080 nginx")
     b.line("Login Succeeded")
@@ -383,7 +383,7 @@ def build_cases(seed: int = SEED) -> list[Case]:
                  "mkdir -p build/out && cp -p nginx.conf build/out/ && ls -p build", "ssh -p 2222 git@github.com",
                  "curl -u admin https://example.com/api/status", "docker login -u admin --password-stdin",
                  "ALTER USER reporting PASSWORD NULL;", "-- password policy: PASSWORD_REUSE_TIME = 90",
-                 f"docker exec -u root:root web {HTTP_CLIENT} -s localhost:8080/ready", "app:staff alpine sh -c",
+                 f"docker exec -u root:root web {HTTP_CLIENT} -s localhost:8080/ready", "app:staff alpine sh -c",  # router-exempt: scrubber test fixture, not a model call
                  "docker login ghcr.io && docker run -p 8080 nginx", "docker login ghcr.io; ssh -p 2222 git@github.com",
                  "helm registry login ghcr.io; mkdir -p build/out", "docker login ghcr.io -u ci; cp -p logs logs.bak",
                  "drwx------ 2 root root 4096 /root", "grep -n \"password 'reset'\" app.log",
