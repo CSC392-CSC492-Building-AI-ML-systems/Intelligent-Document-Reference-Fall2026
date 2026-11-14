@@ -1,6 +1,6 @@
 # Tests + benchmark gate for the capture -> annotation -> artifacts pipeline (KAN-63).
 #
-# * every push / PR: pipeline tests on Python 3.11 and 3.12 (the root README says 3.11+), plus the quick
+# * every PR and every push to main: pipeline tests on Python 3.11 and 3.12 (the root README says 3.11+), plus the quick
 #   benchmark gate on the synthetic test sessions;
 # * weekly + manual: the same quick reports uploaded for 90 days, and the FULL benchmark on the mentors'
 #   machine (a self-hosted runner labelled `mentors`) once it is set up: set the repository variables
@@ -13,8 +13,11 @@
 # this file can become jobs of that workflow once it lands.
 name: pipeline-tests
 
+# push only on main: a PR branch is already tested by its pull_request run, so a bare `push:` ran
+# every PR commit twice (KAN-107 / KAN-63 overlap). Same push/PR triggers as ci.yml.
 on:
   push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: "0 6 * * 1" # Mondays 06:00 UTC
@@ -22,6 +25,12 @@ on:
 
 permissions:
   contents: read
+
+# One group per event and ref: a new commit cancels the superseded run for the same PR (or main push),
+# but a push to main can never cancel the weekly/manual run that uploads the benchmark reports.
+concurrency:
+  group: pipeline-tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 env:
   PIPELINE_TESTS: >-
