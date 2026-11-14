@@ -1,9 +1,11 @@
 # Clean-machine install test (KAN-142): from an empty python:3.12 container, clone the repo, follow the
 # root README's "## Install" steps exactly as written, and check a sample session goes through capture,
 # search and a generated script. The steps live in the README and evals/install/clean_install.sh; this file
-# only schedules them. Weekly and on demand, and on a pull request only when it changes the install steps or
-# what they install: a full install takes several minutes and depends on PyPI. The cheap half
-# (the README's steps name files that exist) runs on every PR in evals/install/tests/test_readme_steps.py.
+# only schedules them. Weekly, on demand, and on a pull request or a push to main that changes the install
+# steps, what they install, or the code the README's try-it block runs (capture import, session search, the
+# script generator, and what they import). Changes that only touch tests don't trigger it: a full install takes
+# several minutes and depends on PyPI. The cheap half (the README's steps name files that exist) runs on every
+# PR in evals/install/tests/test_readme_steps.py, which also checks this filter covers the try-it code.
 #
 # Left for KAN-51: once the stack has a compose file, switch this job to start it with compose instead.
 name: clean-install
@@ -18,6 +20,31 @@ on:
       - "*/requirements*.txt"
       - evals/install/**
       - .github/workflows/clean-install.yml
+      # What the try-it block runs: capture.live import (with capture/scrubbing, capture/fileedit and the
+      # optional web/dashboard settings), knowledge sessions.tools search, artifacts.generate script, and
+      # the contracts and understanding code they import.
+      - capture/**
+      - knowledge/**
+      - artifacts/**
+      - understanding/**
+      - contracts/**
+      - web/dashboard/**
+      - "!**/tests/**"
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - "*/requirements*.txt"
+      - evals/install/**
+      - .github/workflows/clean-install.yml
+      # Same list as pull_request (kept in sync by evals/install/tests/test_readme_steps.py).
+      - capture/**
+      - knowledge/**
+      - artifacts/**
+      - understanding/**
+      - contracts/**
+      - web/dashboard/**
+      - "!**/tests/**"
   workflow_dispatch:
     inputs:
       ref:
