@@ -22,14 +22,20 @@ fail() { printf '\nFAIL: %s\n' "$*" >&2; exit 1; }
 
 step "clone $REPO_URL at $REF"
 rm -rf "$WORK"
-url=$REPO_URL
-if [ -n "${GH_TOKEN:-}" ]; then url=${REPO_URL/https:\/\//https:\/\/x-access-token:${GH_TOKEN}@}; fi
 git init -q "$WORK"
-git -C "$WORK" remote add origin "$url"
-git -C "$WORK" fetch -q --depth 1 origin "$REF" || fail "could not fetch $REF"
+git -C "$WORK" remote add origin "$REPO_URL"
+# The token never goes in the remote URL, .git/config or any process's argv (where ps can see it). It
+# reaches the fetch only as an HTTP header in git's GIT_CONFIG_* environment (git >= 2.31), exported by
+# shell builtins inside a subshell, so a failed fetch leaves nothing behind either.
+(
+  if [ -n "${GH_TOKEN:-}" ]; then
+    basic=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+    export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: basic $basic"
+  fi
+  git -C "$WORK" fetch -q --depth 1 origin "$REF"
+) || fail "could not fetch $REF"
 git -C "$WORK" checkout -q FETCH_HEAD
-git -C "$WORK" remote set-url origin "$REPO_URL"  # the token doesn't stay in the clone
-unset GH_TOKEN url
+unset GH_TOKEN
 cd "$WORK"
 echo "at $(git rev-parse --short HEAD)"
 
