@@ -33,6 +33,7 @@ from .importer import import_cast
 from .session import Session
 
 HOOKS = Path(__file__).resolve().parent / "hooks"
+HOOK_TIMEOUT_S = 5.0  # the longest a hook waits for the daemon; its model calls are bounded well below this
 REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 
 
@@ -132,11 +133,21 @@ def cmd_hook(a: argparse.Namespace) -> int:
     try:
         running, send = _daemon_client()
         if running(a.dir):
+            from .recover import daemon_lost, note_missed
+
             if a.phase == "pre":
-                send(a.dir, {"op": "pre", "cmd": a.cmd, "cwd": a.cwd})
+                msg = {"op": "pre", "cmd": a.cmd, "cwd": a.cwd}
             else:
-                send(a.dir, {"op": "post", "exit": a.exit, "jobs": (a.jobs or "").split(),
-                             "cols": a.cols, "rows": a.rows})
+                msg = {"op": "post", "exit": a.exit, "jobs": (a.jobs or "").split(), "cols": a.cols, "rows": a.rows}
+            if daemon_lost(a.dir):
+                note_missed(a.dir, msg)
+                return 0
+            try:
+                send(a.dir, msg, timeout=HOOK_TIMEOUT_S)
+            except TimeoutError:  # alive but stuck: the shell can't wait longer; this one hook is lost
+                print("capture hook: TimeoutError", file=sys.stderr)
+            except OSError:  # the daemon died (KAN-139): keep the event for stop, and don't wait for it again
+                note_missed(a.dir, msg)
             return 0
         s = Session.load(a.dir)
         if a.phase == "pre":
@@ -154,12 +165,23 @@ def cmd_stop(a: argparse.Namespace) -> int:
     running, send = _daemon_client()
     try:
         if running(a.dir):
-            reply = send(a.dir, {"op": "stop"}, timeout=120)
-            if not reply.get("ok"):
+            from .recover import daemon_lost, recover
+
+            reply = None
+            if not daemon_lost(a.dir):
+                try:
+                    reply = send(a.dir, {"op": "stop"}, timeout=120)
+                except OSError:
+                    reply = None
+            if reply is None:  # the daemon is gone: rebuild from the live file and the hooks it missed
+                out = recover(a.dir, _terms(argparse.Namespace(term=[])))
+                print(f"# capture: the capture daemon had stopped; rebuilt {out} from the live file", file=sys.stderr)
+            elif not reply.get("ok"):
                 print(f"stop failed: {reply.get('error')}; raw data is still in {Path(a.dir) / '.spool'} "
                       f"(`python -m capture.live purge --dir {a.dir}` deletes it)", file=sys.stderr)
                 return 1
-            out = Path(reply["events"])
+            else:
+                out = Path(reply["events"])
         else:
             out = Session.load(a.dir).stop(cast_path=a.cast)
     except RawDataLeft as e:
