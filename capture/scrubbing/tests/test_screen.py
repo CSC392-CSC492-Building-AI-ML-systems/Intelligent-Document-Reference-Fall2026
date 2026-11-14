@@ -139,3 +139,90 @@ def test_rescrub_after_screen_pass_is_a_no_op(rows):
     once = scrub_cast_text(_cast(ALT_ON, f"\x1b[3;21H{tok[20:]}", "\x1b[1;1H|", f"\x1b[3;1H{tok[:20]}", ALT_OFF))
     twice = scrub_cast_text(once)
     assert read_cast(twice).events == read_cast(once).events
+
+
+# Review round 5. Fake values only.
+_TYPED = "hunt3r" + "Passw0rd"  # split so the generic-api-key rule of Gitleaks does not flag the fake value
+
+def _typed_in_vim(value: str, fix: str = "") -> list[str]:
+    """DB_PASSWORD= drawn, then the value one key per event, as vim echoes typing."""
+    outs = [ALT_ON, "\x1b[1;1HDB_PASSWORD="]
+    outs += [f"\x1b[1;{13 + k}H{ch}" for k, ch in enumerate(value)]
+    return outs + ([fix] if fix else [])
+
+
+def _learned(outputs: list[str], width: int = 60, height: int = 10):
+    raw = "".join(outputs)
+    bounds, pos = [], 0
+    for o in outputs:
+        bounds.append((pos, pos + len(o)))
+        pos += len(o)
+    scan = screen_mod.scan_alt_screens(raw, bounds, width, height)
+    return sorted((f.kind, f.value) for f in scan.findings), scan
+
+
+def test_screen_pass_learns_only_the_finished_value():
+    # N10: every intermediate screen (hunt, hunt3r, ...) is a finding; only the full value is learned
+    learned, scan = _learned(_typed_in_vim("hunt3rPassw0rd") + [ALT_OFF])
+    assert learned == [("PASSWORD", _TYPED)]
+    assert not any(c.kind == "SCREEN" for c in scan.covers)
+
+
+def test_blanking_fallback_learns_one_value_per_secret():
+    # N10 (review G5): a missed letter inserted mid-line with ICH (CSI @) makes the cell
+    # mapping unsafe, so the segment is blanked. Still learn the value, once, in full.
+    outs = _typed_in_vim("hunt3rPssw0rd", "\x1b[1;20H\x1b[@a") + [ALT_OFF]
+    learned, scan = _learned(outs)
+    assert learned == [("PASSWORD", _TYPED)]
+    assert any(c.kind == "SCREEN" for c in scan.covers)
+
+
+def test_unrelated_text_sharing_a_prefix_survives_the_fallback():
+    after = "\r\n$ echo hunting season; ls hunt3r-notes/\r\nhunting season\r\n$ echo hunt3rPassw0rd\r\n"
+    text = _output(scrub_cast_text(_cast(*_typed_in_vim("hunt3rPssw0rd", "\x1b[1;20H\x1b[@a"), ALT_OFF, after, width=60, height=10)))
+    assert "<SCREEN_1>" in text
+    assert "echo hunting season; ls hunt3r-notes/\r\nhunting season" in text
+    assert "hunt3rPassw0rd" not in text and "$ echo <PASSWORD_" in text  # the value learned on screen spreads
+
+
+def test_unrelated_text_sharing_a_prefix_survives_the_mapped_path():
+    after = "\r\n$ echo hunting season; ls hunt3r-notes/\r\nhunting season\r\n"
+    text = _output(scrub_cast_text(_cast(*_typed_in_vim("hunt3rPassw0rd"), ALT_OFF, after, width=60, height=10)))
+    assert "echo hunting season; ls hunt3r-notes/\r\nhunting season" in text
+    assert "hunt3rPassw0rd" not in text and "<SCREEN_" not in text
+
+
+_WRAP_ROW = "# padding text ab DB_PASSWORD=fakeScre"  # fills the row: the value wraps after "fakeScre"
+
+
+def _no_fragment(text: str, value: str = "fakeScreenSecret42") -> bool:
+    return all(value[i:i + 6] not in text for i in range(len(value) - 5))
+
+
+def test_value_wrapped_at_the_right_edge_drawn_bottom_up():
+    # N11 (review C2): less scrolling back: the continuation row is drawn first, ESC M
+    # (reverse index) scrolls it down, then the first row is drawn above it
+    w = len(_WRAP_ROW)
+    text = _output(scrub_cast_text(_cast(ALT_ON, "\x1b[1;1HenSecret42", "\x1b[1;1H\x1bM\x1b[1;1H" + _WRAP_ROW, ALT_OFF,
+                                         width=w, height=10)))
+    assert _no_fragment(text) and text.count("<PASSWORD_1>") == 1 and "<PASSWORD_2>" not in text
+    assert "# padding text ab DB_PASSWORD=" in text and "<SCREEN_" not in text
+
+
+def test_value_wrapped_with_crlf_at_the_right_edge():
+    # N11 (review D): the program writes CRLF where the row is full instead of relying on autowrap
+    w = len(_WRAP_ROW)
+    text = _output(scrub_cast_text(_cast(ALT_ON, "\x1b[1;1H" + _WRAP_ROW + "\r\nenSecret42", ALT_OFF, width=w, height=10)))
+    assert _no_fragment(text) and "<PASSWORD_1>" in text and "<PASSWORD_2>" not in text and "<SCREEN_" not in text
+
+
+def test_rescrub_of_an_overdrawn_value_is_a_no_op():
+    # N13: Secret42 drawn at column 21, then DB_PASSWORD=fakeScreen from column 1 hides its "Se".
+    # The hidden "Se" is removed too, so a second scrub finds nothing new.
+    w = len(_WRAP_ROW)
+    once = scrub_cast_text(_cast(ALT_ON, "\x1b[3;21HSecret42", "\x1b[3;1HDB_PASSWORD=fakeScreen", ALT_OFF, width=w, height=10))
+    twice = scrub_cast_text(once)
+    assert read_cast(twice).events == read_cast(once).events
+    assert read_cast(twice).header["redaction"] == read_cast(once).header["redaction"]
+    assert read_cast(once).header["redaction"]["replaced"] == {"PASSWORD": 1}
+    assert "Se<PASSWORD_1>" not in _output(once) and "\x1b[3;21H<PASSWORD_1>" in _output(once)

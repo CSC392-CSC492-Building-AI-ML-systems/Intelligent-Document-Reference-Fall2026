@@ -30,6 +30,7 @@ from __future__ import annotations
 import re
 from bisect import bisect_right
 from functools import lru_cache
+from itertools import accumulate
 from dataclasses import dataclass, field
 
 from .detect import Finding, detect_all
@@ -197,11 +198,69 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
     screen = _TrackingScreen(max(columns, 1), max(lines, 1))
     stream = pyte.Stream(screen)
     covers: list[Cover] = []
-    found: list[Finding] = []
+    found: list[Finding] = []  # every finding of every scan: what the fallback learns from
+    found_cells: list[frozenset] = []  # the screen cells (row, column) of each finding
     seen_screens: set[str] = set()
     ok = True
+    plain: bytearray | None = None
 
     rows = [""] * screen.lines
+
+    def is_plain(q: int) -> bool:
+        """raw[q] is a printable character, not part of an escape code."""
+        nonlocal plain
+        if plain is None:
+            plain = bytearray(b"\x01") * len(raw)
+            for m in _ESCAPE.finditer(raw):
+                plain[m.start() : m.end()] = bytes(m.end() - m.start())
+        return plain[q] == 1 and " " < raw[q] < "\x7f"
+
+    def overdrawn_neighbours(placed: list[tuple[int, int, int]]) -> list[int]:
+        """Raw characters written in the same run as a secret's visible cells and
+        then drawn over (``Secret42`` at column 21, then ``…=fakeScreen`` up to
+        column 22 hides its ``Se``). They are no longer on screen, but they are
+        still in the recording, and a re-scrub would see them next to the
+        placeholder. Visible text, spaces and escape codes end the run."""
+        have = {p for p, _, _ in placed}
+        extra = []
+        for p, y, x in placed:
+            origins = screen.origins(screen.buffer[y])
+            for step in (-1, 1):
+                q, cx = p + step, x + step
+                while (0 <= q < len(raw) and 0 <= cx < screen.columns and q not in have
+                       and is_plain(q) and origins.get(cx) != q):
+                    extra.append(q)
+                    have.add(q)
+                    q, cx = q + step, cx + step
+        return extra
+
+    def place(f: Finding, text: str, row_starts: list[int], row_of) -> bool:
+        """Map a finding on the rendered text back to the raw offsets that drew
+        its cells. False when that can't be done exactly."""
+        placed, cells, mapped = [], set(), True
+        for i in range(f.start, f.end):
+            ch = text[i]
+            if ch == "\n":
+                continue  # the row break inside a multi-row finding (a PEM body)
+            y, x = _cell_at(row_starts, i)
+            y = row_of[y]
+            cells.add((y, x))
+            if not mapped:
+                continue
+            origin = screen.origins(screen.buffer[y]).get(x)
+            if origin is None:
+                if ch != " ":  # padding never drawn, e.g. between PEM rows, is fine
+                    mapped = False
+            elif raw[origin] != ch:
+                mapped = False  # cell moved (insert/delete chars): mapping is unsafe
+            else:
+                placed.append((origin, y, x))
+        found.append(Finding(0, 0, f.kind, f.value, f.priority))
+        found_cells.append(frozenset(cells))
+        if mapped and placed:
+            positions = [p for p, _, _ in placed] + overdrawn_neighbours(placed)
+            covers.append(Cover(sorted(set(positions)), min(positions), f.kind, f.value, f.priority))
+        return mapped
 
     def scan() -> bool:
         if len(rows) != screen.lines:
@@ -217,27 +276,22 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
         for r in rows:
             row_starts.append(pos)
             pos += len(r) + 1
+        good = True
+        all_rows = range(len(rows))
         for f in detect_all(text):
-            if not f.value.strip() or _ONLY_PLACEHOLDERS.fullmatch(f.value):
-                continue
-            positions = []
-            for i in range(f.start, f.end):
-                ch = text[i]
-                if ch == "\n":
-                    continue  # the row break inside a multi-row finding (a PEM body)
-                y, x = _cell_at(row_starts, i)
-                origin = screen.origins(screen.buffer[y]).get(x)
-                if origin is None:
-                    if ch == " ":
-                        continue  # padding never drawn, e.g. between PEM rows
-                    return False
-                if raw[origin] != ch:
-                    return False  # cell moved (insert/delete chars): mapping is unsafe
-                positions.append(origin)
-            found.append(Finding(0, 0, f.kind, f.value, f.priority))
-            if positions:
-                covers.append(Cover(sorted(set(positions)), min(positions), f.kind, f.value, f.priority))
-        return True
+            if f.value.strip() and not _ONLY_PLACEHOLDERS.fullmatch(f.value):
+                good = place(f, text, row_starts, all_rows) and good
+        # A value that wraps at the right edge sits on two rows. Rows that fill the
+        # last column and run into a non-blank next row are also read joined,
+        # without the row break; only findings across the join are new.
+        for group in _wrapped_rows(rows, screen.columns):
+            joined = "".join(rows[y] for y in group)
+            starts = list(accumulate([0] + [len(rows[y]) for y in group[:-1]]))
+            for f in detect_all(joined):
+                if (any(f.start < j < f.end for j in starts[1:]) and f.value.strip()
+                        and not _ONLY_PLACEHOLDERS.fullmatch(f.value)):
+                    good = place(f, joined, starts, group) and good
+        return good
 
     pending = sorted(resizes)
     k = 0
@@ -253,10 +307,46 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
                 ok = scan() and ok
                 screen.dirty.clear()
     if not ok:
-        return [], found, False
+        # the segment is blanked; learn one value per secret, as the mapped path
+        # does, not every prefix seen while it was typed
+        return [], _learnable(found, found_cells), False
     covers = _consolidate(covers)
     # learn only the full values: a prefix seen mid-draw would get its own placeholder
     return covers, [Finding(0, 0, c.kind, c.value, c.priority) for c in covers], True
+
+
+def _wrapped_rows(rows: list[str], columns: int) -> list[list[int]]:
+    """Runs of rows y, y+1, ... where each row but the last fills the last column
+    and the next row starts with a non-blank character."""
+    groups, y = [], 0
+    while y < len(rows) - 1:
+        group = [y]
+        while y < len(rows) - 1 and len(rows[y]) == columns and rows[y + 1][:1] not in ("", " "):
+            y += 1
+            group.append(y)
+        if len(group) > 1:
+            groups.append(group)
+        else:
+            y += 1
+    return groups
+
+
+def _learnable(found: list[Finding], cells: list[frozenset]) -> list[Finding]:
+    """On the blanking path: one value per secret. Findings of the same kind on
+    shared screen cells are one secret seen at several moments (typed key by
+    key, a typo fixed); keep its longest value, as ``_consolidate`` does."""
+    merged: list[tuple[set, Finding]] = []
+    for f, c in sorted(zip(found, cells), key=lambda t: -len("".join(t[0].value.split()))):
+        for i, (big, k) in enumerate(merged):
+            if k.kind == f.kind and big & c:
+                merged[i] = (big | c, k)
+                break
+        else:
+            merged.append((set(c), f))
+    out: dict[tuple[str, str], Finding] = {}
+    for _, f in merged:
+        out.setdefault((f.kind, f.value), f)
+    return list(out.values())
 
 
 def _consolidate(covers: list[Cover]) -> list[Cover]:
