@@ -6,7 +6,9 @@ The retrieval eval **query set** for epic
 queries, the corpus manifest and the validator;
 [KAN-71](https://alexsworkspace-43428909.atlassian.net/browse/KAN-71) added the
 scorer and the searcher adapters (`score.py`), whose reports are committed in
-[`../results/retrieval/`](../results/retrieval/) with a headline table.
+[`../results/retrieval/`](../results/retrieval/) with a headline table;
+[KAN-72](https://alexsworkspace-43428909.atlassian.net/browse/KAN-72) runs it in CI as the
+`retrieval eval gate` job against `floors.json`.
 
 Design and the decisions behind the format: [`docs/KAN-13-retrieval-eval.md`](../../docs/KAN-13-retrieval-eval.md).
 
@@ -48,6 +50,14 @@ returns is the id `schema.resolve_reference` derives from its path and chunk, an
 `IdSchemeMismatch` if not, so a change to Group 6's id scheme cannot quietly score zero. Before
 scoring, the corpus files are checked against `corpus.json`. Do not tune anything on the `test` split.
 
+The CI gate (KAN-72) is the same command with `--floor`:
+
+```bash
+python -m evals.retrieval.score --searcher keyword --floor                     # exit 1 below a floor
+python -m evals.retrieval.score --searcher empty --floor --floor-of keyword    # must exit 1
+python -m evals.retrieval.score --write-floors evals/results/retrieval/<new result>.json ...   # move the floors
+```
+
 ## Dependencies of the validator
 
 `pydantic` and `pytest` are the only dependencies: validating the set must need no
@@ -63,8 +73,9 @@ rather than copied.
 | `corpus.json` | the frozen file list the labels were made against (path, size, sha256) |
 | `schema.py` | the format, the validator, and reference → record-id resolution |
 | `build_corpus.py` | `--check` / `--write` the manifest |
-| `score.py` | the scorer, the searcher adapters and the `--floor` gate (KAN-71) |
-| `tests/` | `test_retrieval_queries.py`: the KAN-70 acceptance test (100+ queries, every reference resolves, no secret ids, honest difficulty mix); `test_retrieval_score.py`: the scorer's math on hand-made rankings and an end-to-end run on the real set |
+| `score.py` | the scorer, the searcher adapters and the `--floor` gate (KAN-71, KAN-72) |
+| `floors.json` | the CI gate's floors, generated from the committed results by `--write-floors`; never edited by hand (KAN-72) |
+| `tests/` | `test_retrieval_queries.py`: the KAN-70 acceptance test (100+ queries, every reference resolves, no secret ids, honest difficulty mix); `test_retrieval_score.py`: the scorer's math on hand-made rankings and an end-to-end run on the real set; `test_retrieval_gate.py`: the floors follow their rule, today's search passes, an empty or reversed searcher fails |
 
 ## Query format
 

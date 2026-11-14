@@ -60,6 +60,15 @@ it is the number that answers "is hybrid better than keyword".
 Per-kind and per-family numbers are in the files (`by.kind`, `by.family`); for example keyword
 `how_did_i_fix` has recall@1 0.06, because a fix rarely shares words with the failure it fixes.
 
+## The CI gate (KAN-72)
+
+`retrieval eval gate` in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) reruns both
+committed searchers on every CI run and fails if an overall `mrr`, `recall@5` or `recall@10` falls below
+[`../../retrieval/floors.json`](../../retrieval/floors.json). The floors are derived from the files
+above, not chosen: see [`docs/KAN-13-retrieval-eval.md`](../../../docs/KAN-13-retrieval-eval.md),
+"The CI gate". A deliberate change to Group 6's search that moves these numbers commits a new result
+file and regenerates the floors from it in the same pull request.
+
 ## Not a result: the KAN-70 calibration
 
 KAN-70 ran a keyword-only index once to check that the query set is not solvable by string matching

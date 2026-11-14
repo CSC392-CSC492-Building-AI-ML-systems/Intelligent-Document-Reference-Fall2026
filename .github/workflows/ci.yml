@@ -280,3 +280,55 @@ jobs:
           path: runs/full-*.json
           retention-days: 90
   # --- end KAN-63 ---
+
+  # --- begin KAN-72 (retrieval eval gate) ---
+  # Group 6's search scored on the retrieval eval set (KAN-70 queries, KAN-71 scorer) on every run: in
+  # memory, deterministic, no model download. Fails if an overall mrr, recall@5 or recall@10 is below
+  # evals/retrieval/floors.json, which is the first committed KAN-71 result minus 0.03 (rule, margin and
+  # how to move the floors: docs/KAN-13-retrieval-eval.md, "The CI gate"). Required-check name:
+  # "retrieval eval gate". The reports go to the job summary and a 30-day artifact.
+  retrieval-eval:
+    name: retrieval eval gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Cache pip downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          # Its own key: under the folder jobs' key this smaller install would be saved first and stop
+          # them from ever saving their full one. The fallback still restores theirs.
+          key: pip-3.12-retrieval-${{ hashFiles('evals/retrieval/requirements.txt', 'knowledge/requirements.txt') }}
+          restore-keys: |
+            pip-3.12-
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r evals/retrieval/requirements.txt -r knowledge/requirements.txt
+      - name: Gate the unified endpoint (KAN-94, HashEmbedder)
+        run: |
+          set -o pipefail
+          python -m evals.retrieval.score --searcher unified --embedder hash --floor --by difficulty,kind \
+            -o runs/retrieval-unified-hash-64.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Gate the keyword index
+        run: |
+          set -o pipefail
+          python -m evals.retrieval.score --searcher keyword --floor --by difficulty,kind \
+            -o runs/retrieval-keyword.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The gate fails a searcher that returns nothing
+        run: |
+          if python -m evals.retrieval.score --searcher empty --floor --floor-of keyword; then
+            echo "a searcher that returns nothing passed the gate"; exit 1
+          fi
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-eval-reports
+          path: runs/retrieval-*.json
+          retention-days: 30
+  # --- end KAN-72 ---

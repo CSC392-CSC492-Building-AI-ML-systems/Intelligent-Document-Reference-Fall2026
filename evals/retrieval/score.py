@@ -308,11 +308,16 @@ def write_floors(result_paths: Sequence[Path], path: Path = FLOORS, margin: floa
     return floors
 
 
-def check_floors(result: dict, floors: dict) -> list[str]:
-    """Every gated overall metric below its floor, as a line; empty means the gate passes."""
-    entry = floors.get(result["label"])
+def check_floors(result: dict, floors: dict, as_label: Optional[str] = None) -> list[str]:
+    """Every gated overall metric below its floor, as a line; empty means the gate passes.
+
+    ``as_label`` holds the run to another searcher's floors (CI checks ``empty`` against ``keyword``'s).
+    """
+    name = as_label or result["label"]
+    entry = floors.get(name)
     if entry is None:
-        return [f"no floor for {result['label']!r} in floors.json (have: {sorted(k for k in floors if not k.startswith('_'))})"]
+        have = sorted(k for k in floors if not k.startswith("_"))
+        return [f"no floor for {name!r} in floors.json (have: {have})"]
     if result["split"] != "all":
         return [f"floors apply to the full set; this run is split {result['split']!r}"]
     return [f"{m} = {result['overall'][m]:.4f} is below the floor {entry[m]:.2f} (from {entry['from']})"
@@ -345,6 +350,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("-o", "--output", type=Path, help="write the full report here (JSON)")
     parser.add_argument("--floor", type=Path, nargs="?", const=FLOORS,
                         help=f"exit 1 if an overall metric is below its floor (default file {FLOORS.name})")
+    parser.add_argument("--floor-of", metavar="LABEL",
+                        help="with --floor: use this searcher's floors instead of the run's own (e.g. keyword)")
     parser.add_argument("--by", default="difficulty", help="comma-separated slices for the printed table")
     parser.add_argument("--write-floors", type=Path, nargs="+", metavar="RESULT",
                         help=f"regenerate {FLOORS.name} from these committed result files, then exit")
@@ -362,11 +369,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     print(f"{result['label']} on {result['corpus']} ({result['overall']['n']} queries, split {args.split})")
     print(table(result, [f for f in args.by.split(",") if f]))
     if args.floor:
-        failures = check_floors(result, json.loads(args.floor.read_text(encoding="utf-8")))
+        failures = check_floors(result, json.loads(args.floor.read_text(encoding="utf-8")), args.floor_of)
         if failures:
             print("\n".join(["FAIL: retrieval eval gate", *failures]), file=sys.stderr)
             return 1
-        print(f"ok: {result['label']} is at or above every floor in {args.floor.name}")
+        print(f"ok: {result['label']} is at or above every {args.floor_of or result['label']} floor in {args.floor.name}")
     return 0
 
 

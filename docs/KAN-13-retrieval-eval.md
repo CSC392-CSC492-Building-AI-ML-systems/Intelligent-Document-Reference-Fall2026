@@ -259,6 +259,51 @@ How the adapters meet the endpoint:
 Nothing was tuned: no code, label or parameter was changed in response to these numbers, on either
 split. The `test` split (22 queries) scores within 0.03 MRR of `dev` on both runs.
 
+## The CI gate (KAN-72)
+
+The `retrieval eval gate` job in `.github/workflows/ci.yml` runs on every CI run:
+
+```bash
+python -m evals.retrieval.score --searcher unified --embedder hash --floor   # KAN-94 endpoint
+python -m evals.retrieval.score --searcher keyword --floor                   # its keyword ranking
+python -m evals.retrieval.score --searcher empty --floor --floor-of keyword  # must fail, or the job fails
+```
+
+Each run exits 1 if its overall `mrr`, `recall@5` or `recall@10` is below
+`evals/retrieval/floors.json`. Both reports go to the job summary and a 30-day artifact.
+
+**The floors are derived, not chosen.** Each is the first committed KAN-71 result's overall number
+minus **0.03**, rounded down to two decimals, written by
+`python -m evals.retrieval.score --write-floors <result files>`; a test fails if the file and the rule
+disagree.
+
+| searcher | metric | committed | floor |
+|---|---|---|---|
+| `unified-hash-64` | MRR | 0.585 | 0.55 |
+| | recall@5 | 0.656 | 0.62 |
+| | recall@10 | 0.753 | 0.72 |
+| `keyword` | MRR | 0.696 | 0.66 |
+| | recall@5 | 0.779 | 0.74 |
+| | recall@10 | 0.868 | 0.83 |
+
+Why 0.03. The run is deterministic (identical rankings on reruns and on Python 3.11 and 3.12), so
+the margin is not there to absorb noise; a margin of zero would pass today. It is a tolerance for
+deliberate trade-offs: one query whose first relevant hit falls out of the top 10 costs 1/114 ≈ 0.009
+MRR, so 0.03 lets Group 6 land a ranking change that loses about three queries' worth somewhere and
+gains elsewhere, without a floor edit. Anything larger, or a broken index (an empty searcher scores 0
+and fails all three, as the job's third step proves), fails. Overall numbers only: the slices are too
+small to gate on (`cross_source` has 12 queries, so one query moves it by 0.08), but they are in the
+reports.
+
+Gated metrics are `mrr`, `recall@5` and `recall@10`. `recall@1` and `recall@3` are the most sensitive
+to small reorderings near the top, and a regression big enough to matter also shows in MRR.
+
+**Moving a floor** is a reviewed change, never an edit to `floors.json`: a pull request that changes
+Group 6's search on purpose commits a new result file
+(`python -m evals.retrieval.score ... -o evals/results/retrieval/<date>-<label>.json`), regenerates the
+floors from it, and says in its description why the number moved. The `bge-small` result, when it is
+committed, gets no floor: CI cannot run it.
+
 ## Labelling protocol, and what is missing
 
 Each query's `expected` set was derived from the corpus itself: the answer key
@@ -305,7 +350,7 @@ ids rather than index ids.
    carries `recall@5 = 0.80`, `MRR@5 = 0.60` marked "TBD with Jack", and the
    reference gates at MRR ≥ 0.8 on a different corpus; neither is a number for
    this set. KAN-72's floor should be taken from the first committed KAN-71
-   result, not from an aspiration.
+   result, not from an aspiration. *Done that way by KAN-72; see "The CI gate".*
 
 ## Plan by sprint
 
@@ -314,7 +359,7 @@ ids rather than index ids.
 | 2 | KAN-69 format + first 20 queries | format proposed here; the 20 queries are subsumed by the 114 |
 | 2 | **KAN-70** 100+ queries with expected ids | **done**: 114 queries, corpus manifest, validator, tests |
 | 3 | **KAN-71** recall@k and MRR on the integrated search | **done** for the deterministic configurations: scorer + adapters in `evals/retrieval/score.py`, results for `unified` (KAN-94, `HashEmbedder`) and `keyword` committed; the `bge-small` run is still to commit |
-| 3 | KAN-72 the eval runs in CI | not started; needs KAN-107's `ci.yml` first |
+| 3 | **KAN-72** the eval runs in CI | **done**: `retrieval eval gate` job, floors from the first KAN-71 results, proven to fail an empty searcher |
 
 ## Open risks
 

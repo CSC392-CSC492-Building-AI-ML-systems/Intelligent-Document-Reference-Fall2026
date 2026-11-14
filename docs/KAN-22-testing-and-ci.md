@@ -53,7 +53,7 @@ and a Monday 06:00 UTC `schedule` for the benchmark reports.
 | `gitleaks` | `fetch-depth: 0`, `gitleaks/gitleaks-action@v2`, config [`.gitleaks.toml`](../.gitleaks.toml) | KAN-107 |
 | `router bypass check (advisory)` | `cd runtime && python -m model_router.check_calls .. --exclude .` — **advisory, must not be required**, see [below](#the-advisory-bypass-check-do-not-make-it-required) | Danny (job content), KAN-107 (wiring) |
 | `benchmark`, `full-benchmark` | the KAN-63 gate on the synthetic sessions; reports uploaded on weekly and manual runs; the full run waits for the mentors' runner | KAN-63 |
-| `retrieval eval gate` | added by KAN-72, same way | KAN-72 |
+| `retrieval eval gate` | Python 3.12 · `pip install -r evals/retrieval/requirements.txt -r knowledge/requirements.txt` (own pip cache key) · `python -m evals.retrieval.score --floor` for the unified endpoint (`HashEmbedder`) and the keyword index, then proves an `empty` searcher fails · reports to the job summary and a 30-day artifact. Floors and margin: [`docs/KAN-13-retrieval-eval.md`](KAN-13-retrieval-eval.md#the-ci-gate-kan-72) | KAN-72 |
 | `weekly full run` | added by KAN-110 (adds a `schedule:` trigger) | KAN-110 |
 
 The reference repo's `.github/workflows/eval.yml` (phintruong/CSC398, `kan-102-event-schema`) is **not**
@@ -153,6 +153,9 @@ gh api -X PUT repos/pyturtle/autodocs/branches/main/protection \
 
 Then confirm with
 `gh api repos/pyturtle/autodocs/branches/main/protection --jq .required_status_checks.contexts`.
+
+Once `retrieval eval gate` (KAN-72) has run green on `main`, add it to the list too; until it is
+required, a pull request that breaks retrieval shows a red check but can still merge.
 
 Two things that will bite whoever does this:
 
@@ -278,7 +281,7 @@ New allowlist entries in `.gitleaks.toml` are append-only, one commit per batch,
   job and config, the advisory bypass job, this doc, one line in the root README.
 - **Sprint 2/3, admin:** branch protection with the five required checks ([runbook](#admin-runbook-making-checks-block-merging)).
   Until then "failing checks block merging" is not satisfied and KAN-107 is not done.
-- **Sprint 3:** KAN-63 benchmark gate and KAN-72 retrieval gate as fenced jobs; KAN-110 adds the weekly
-  schedule and, if a self-hosted runner is used, the hardware notes.
+- **Sprint 3:** KAN-63 benchmark gate and KAN-72 retrieval gate as fenced jobs (both landed); KAN-110 adds
+  the weekly schedule and, if a self-hosted runner is used, the hardware notes.
 - **Later:** KAN-28/KAN-32 contract and integration tests join the folder jobs; the bypass check goes
   strict once the owners agree (the `vllm` precondition was met on 2026-11-12, see above).
