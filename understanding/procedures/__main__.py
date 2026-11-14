@@ -8,7 +8,7 @@ import json
 import sys
 from pathlib import Path
 
-from contracts import loads_session
+from contracts import read_session
 
 from .core import canonical_procedure, make_run, same_task_score
 
@@ -22,7 +22,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true")
     p.add_argument("--min-support", type=float, default=0.5)
     a = p.parse_args(argv)
-    runs = [make_run(*loads_session(f.read_text(encoding="utf-8"), strict=False)) for f in a.sessions]
+    runs = []
+    for f in a.sessions:
+        try:
+            h, evs = read_session(f)
+        except (OSError, ValueError) as e:
+            print(f"error: {f.name}: {e}", file=sys.stderr)
+            return 2
+        if h.get("_skipped_lines"):
+            print(f"warning: {f.name}: skipped {h['_skipped_lines']} damaged line(s)", file=sys.stderr)
+        if "version" not in (h.get("redaction") or {}):  # the same rule as artifacts.generate
+            print(f"refusing {f.name}: not scrubbed", file=sys.stderr)
+            return 1
+        runs.append(make_run(h, evs))
     sys.stdout.reconfigure(encoding="utf-8")
     if a.cmd == "same-task":
         rows = [{"a": x.session, "b": y.session, "score": same_task_score(x, y),

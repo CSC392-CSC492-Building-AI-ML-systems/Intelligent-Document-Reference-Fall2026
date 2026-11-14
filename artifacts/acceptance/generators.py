@@ -10,8 +10,9 @@ Two modes:
   the reviewed goldens in ``fixtures/``. This proves the criteria are
   executable and satisfiable (a real Dockerfile really builds and really
   runs under the sandbox flags), not that any autodocs code is correct.
-* **module** - ``artifacts/dockerize`` exists (KAN-74). The same checks run
-  against its output, and a golden also acts as a diff target.
+* **module** - a renderer is importable: ``artifacts.generate.core`` (KAN-75,
+  on main) or ``artifacts/dockerize`` (KAN-74). The same checks run against
+  its output, and a golden also acts as a diff target.
 
 ``AUTODOCS_ACCEPTANCE_MODE=fixture|module|auto`` overrides the choice;
 the default is ``auto`` (module when importable, else fixture).
@@ -76,10 +77,21 @@ class ModuleGenerator:
 
 
 def _import_render():
-    """``to_dockerfile`` from KAN-74's port, under either import path."""
-    import importlib
+    """``to_dockerfile`` from the shipped renderer (``artifacts/generate``, KAN-75) or KAN-74's port.
 
-    for mod, cli in (("artifacts.dockerize.render", ["-m", "artifacts.dockerize"]),
+    The repository root goes on ``sys.path`` first, so the mode does not depend on the directory pytest was
+    started from (the README runs it from ``artifacts/``, where ``artifacts.generate`` is not otherwise
+    importable and the suite would silently fall back to fixtures).
+    """
+    import importlib
+    import sys
+
+    root = str(Path(__file__).resolve().parents[2])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+
+    for mod, cli in (("artifacts.generate.core", ["-m", "artifacts.generate", "dockerfile"]),
+                     ("artifacts.dockerize.render", ["-m", "artifacts.dockerize"]),
                      ("dockerize.render", ["-m", "dockerize"])):
         try:
             m = importlib.import_module(mod)

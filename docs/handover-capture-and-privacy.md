@@ -46,7 +46,7 @@ python -m capture.live stop
 | Module | Responsibility | Where to start reading |
 |---|---|---|
 | `capture/scrubbing/` | find secrets/PII, assign `<KIND_n>` placeholders, rewrite casts | `capture/scrubbing/core.py` (`Scrubber`), `capture/scrubbing/detect.py` (detectors), `capture/scrubbing/cast.py` |
-| `capture/fileedit/` | which files a command edits; before/after snapshots; diffs; cross-session history | `capture/fileedit/detect.py` (`targets_for_command`), `capture/fileedit/snapshot.py`, `capture/fileedit/history.py` |
+| `capture/fileedit/` | which files a command edits; before/after snapshots; diffs (cross-session history is `get_file_history` in `knowledge/sessions/tools.py`, KAN-141) | `capture/fileedit/detect.py` (`targets_for_command`), `capture/fileedit/snapshot.py` |
 | `capture/live/` | hooks, the capture daemon, stop-time scrubbing, importer | `capture/live/daemon.py`, `capture/live/session.py`, `capture/live/importer.py` |
 | `contracts/` | the schema everything writes | `contracts/events.py` |
 
@@ -56,7 +56,8 @@ python -m capture.live stop
 |---|---|
 | Hook prints nothing and no events are recorded | `CAPTURE_DIR`/`CAPTURE_PY` aren't set in that shell (use `eval "$(… start …)"`, not `start` alone), or `PYTHONPATH` doesn't include the repo. Run `"$CAPTURE_PY" -m capture.live hook post --dir "$CAPTURE_DIR"` by hand; errors print their type only. |
 | `a capture is already running` | A previous session crashed. Run `python -m capture.live stop --dir <dir>` to scrub and finish it (a cast cut off mid-line is fine). If you don't need the session, `python -m capture.live purge --dir <dir>` deletes the raw data. |
-| Every command is recorded twice, or empty Enter creates events | Another tool also uses the bash `DEBUG` trap (for example an older `bash-preexec`). Load ours last, or switch to bash-preexec's hook arrays. |
+| Every command is recorded twice, or empty Enter creates events | Another tool replaced or wraps the bash `DEBUG` trap in a way the hook doesn't expect. The hook joins bash-preexec's `preexec_functions`/`precmd_functions` when bash-preexec is loaded first, and otherwise keeps any DEBUG trap already set (KAN-135, `evals/integration/test_hooks_together.py`). Load the other tool first, or move it to bash-preexec's hook arrays. |
+| A command is missing from the session | Not recorded on purpose: a line typed with a leading space, and (bash) a line history didn't keep: `set +o history`, a `HISTIGNORE` match, or a repeated subshell `( … )` under `ignoredups`. Repeated ordinary commands under `ignoredups`/`ignoreboth` and subshells are recorded. Without bash-preexec the bash DEBUG trap is installed at the first prompt after `start` and runs any DEBUG trap set before it; one set later replaces it. |
 | Imported cast has 0 commands | The prompt shape isn't recognised. Pass `--prompt '^(?P<p>your-prompt-regex )'`. |
 | A secret survived scrubbing | **Add it to the planted set first** (`capture/scrubbing/planted_set.py`) or as a regression in `capture/scrubbing/tests/test_scrubber.py`, watch the test fail, then fix the detector, and bump `REDACTION_VERSION` in `capture/scrubbing/core.py`. Recordings with an older version should be re-scrubbed (re-scrubbing is a no-op on what's already replaced). |
 | `file_edit` missing for an edit | See the supported tools in `docs/KAN-3-file-edit.md` §3. Programs that write files themselves (`make`, IDEs) and remote edits over ssh aren't detected in v1. |
@@ -77,7 +78,7 @@ python -m capture.live stop
 ## 6. Open issues (what's not done)
 
 1. **Real recordings (KAN-28, KAN-32):** everything has been tested on synthetic recordings only. The integration checks on the mentors' real DocStream recordings still need running, and they need the recordings and permissions (KAN-101). Expect prompt-shape misses in the importer; see the `--prompt` row above.
-2. **zsh hooks:** `test_zsh_hooks_end_to_end` runs in CI (`.github/workflows/pipeline-tests.yml` installs zsh) and skips on machines without zsh.
+2. **zsh hooks:** `test_zsh_hooks_end_to_end` runs in CI (`.github/workflows/ci.yml` installs zsh) and skips on machines without zsh.
 3. **Raw data after a crash.** By default the capture daemon keeps state in memory, so between hooks only asciinema's `raw.cast` is on disk (it has to be). A crash leaves that, and in `--spool` mode `.spool/state.json`, until `stop` or `purge`. The daemon's one limit: a value recognised as secret only later (for example typed in a command, then entered at a password prompt) can't be pulled back from events already streamed; the final files are re-scrubbed. `.gitignore` doesn't ignore capture directories yet (see `docs/KAN-2-live-capture.md`).
 4. **Remote edits** (`ssh` then vim on the server) aren't captured. The options are in `docs/KAN-3-file-edit.md` §9.
 5. **Full-screen programs:** secrets shown only on a redrawn screen (vim, less) can slip past the stream-based scrubber. Sessions that include these shouldn't be used for training until a render-then-scan pass exists (`docs/KAN-4-scrubbing.md` §6).

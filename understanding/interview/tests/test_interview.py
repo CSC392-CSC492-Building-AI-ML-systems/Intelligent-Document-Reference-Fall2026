@@ -121,3 +121,54 @@ def test_each_new_secret_gets_its_own_placeholder(tmp_path):
     assert one["answer"] != two["answer"]
     assert "Planted" not in f.read_text(encoding="utf-8")
     assert one["id"] != two["id"]
+
+
+# --- R6-reconcile-3 and 4: secrets reach a question without a `secrets` tag, or through the rephrasing model ---
+
+MARK = "fakeSensitiveMarker123"
+SQL_PW = f"psql -c \"ALTER USER app PASSWORD '{MARK}'\""  # a form the scrubber misses (KAN-145)
+
+
+def _nginx_with(command: str, *, annotated: bool) -> tuple[dict, list[dict]]:
+    h, evs = S["mock-nginx-port"]
+    evs = [dict(e, command=command) if e.get("id") == "c7" else e for e in evs]
+    return h, evs if annotated else [e for e in evs if e["type"] != "annotation"]
+
+
+def test_an_unannotated_credential_command_is_never_quoted():
+    # The annotation stage was down (KAN-139), so no step has a `secrets` tag to go on.
+    h, evs = _nginx_with(SQL_PW, annotated=False)
+    qs = questions(h, evs, max_questions=20)  # before the fix: c7 is the chain's root and quoted verbatim
+    assert all(MARK not in q["question"] and "PASSWORD" not in q["question"] for q in qs)
+    assert "c7" not in {q["target"] for q in qs}
+
+
+def test_an_unannotated_ordinary_command_is_still_quoted():
+    h, evs = _nginx_with("sudo nginx -t", annotated=False)
+    assert any("`sudo nginx -t`" in q["question"] for q in questions(h, evs, max_questions=20))
+
+
+class _Says:
+    def __init__(self, text):
+        self.text = text
+
+    def complete(self, task, ids, prompt):
+        return self.text
+
+
+@pytest.mark.parametrize("reply", [
+    f"Was the password {MARK} the reason it failed?",  # a value pulled from the evidence
+    f"Did {MARK} have anything to do with it?",  # the same value with no credential word around it
+    "Did `cat /etc/nginx/nginx.conf` show you what was wrong?",  # a command the template never quoted
+    "Was it the token in the config that made you change it?",  # a credential the template never mentioned
+])
+def test_a_rephrasing_that_adds_data_is_rejected(reply):
+    h, evs = S["mock-nginx-port"]
+    base = questions(h, evs)
+    assert [q["question"] for q in questions(h, evs, model=_Says(reply))] == [q["question"] for q in base]
+
+
+def test_a_rephrasing_may_keep_the_templates_own_quote():
+    h, evs = S["mock-nginx-port"]
+    reply = "What were you hoping to change in the edit to `default`, and what slipped past you?"
+    assert questions(h, evs, model=_Says(reply))[0]["question"] == reply

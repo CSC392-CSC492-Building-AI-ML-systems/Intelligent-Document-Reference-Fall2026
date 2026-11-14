@@ -1,0 +1,5 @@
+# capture/ runtime dependencies. Installed by CI (KAN-107) with: pip install -r requirements.txt
+# pyte renders full-screen programs (vim, less, htop) so the scrubber can see what was on screen (KAN-146).
+# Without it, capture still scrubs, but blanks every full-screen segment instead.
+pyte==0.8.2
+pytest>=8
