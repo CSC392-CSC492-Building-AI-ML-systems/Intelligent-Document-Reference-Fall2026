@@ -10,9 +10,9 @@ Planted fake secrets must never reach **storage** (every file written) or
   recognisable because they were learned from the recording).
 
 Also: the spool (raw data) is gone after stop, and a failing hook doesn't
-echo its input. Prompts (Model 0/1 inputs) and search (Group 6 index) only
-ever read these files; when those components land in this repo, add them
-to ``SINKS`` below.
+echo its input. What reads these files later (the knowledge index's SQLite
+file, MCP tool results, ask and runbook prompts, hint lines, the dashboard
+and their logs) is covered by knowledge/tests/test_privacy_index.py (KAN-126).
 """
 
 from __future__ import annotations
