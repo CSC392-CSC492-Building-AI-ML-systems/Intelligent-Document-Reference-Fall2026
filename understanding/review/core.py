@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from contracts import loads_session, validate_event
+from contracts import read_session, validate_event
 from contracts.events import CORRECTABLE, MISTAKES, RESULTS, annotation_errors, apply_corrections, is_mistake
 
 FIELDS = CORRECTABLE  # every AnnotationStandard field, plus `reviewed`
@@ -27,7 +27,14 @@ class ReviewError(ValueError):
 
 
 def load(path: Path) -> tuple[dict, list[dict]]:
-    return loads_session(Path(path).read_text(encoding="utf-8"), strict=False)
+    """The session, or ReviewError if it can't be read or was never scrubbed (corrections must not be stored there)."""
+    try:
+        header, events = read_session(path)
+    except (OSError, ValueError) as e:
+        raise ReviewError(f"{Path(path).name}: {e}") from None
+    if "version" not in (header.get("redaction") or {}):
+        raise ReviewError(f"{Path(path).name}: not scrubbed (no redaction record)")
+    return header, events
 
 
 def coerce(field: str, value: Any, events: list[dict] | None = None) -> Any:

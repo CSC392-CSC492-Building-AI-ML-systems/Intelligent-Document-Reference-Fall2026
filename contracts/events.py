@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from pathlib import Path
 from typing import Any, Iterable, Iterator
 
 SCHEMA_VERSION = "events-v1"
@@ -407,16 +408,45 @@ def iter_lines(text: str) -> Iterator[tuple[int, Any]]:
             yield n, None
 
 
+# Fields that readers index without checking, per event type (KAN-137).
+_INDEXED = {"command": ("t", "command"), "file_edit": ("t", "path"), "resize": ("t", "cols", "rows"),
+            "annotation": ("target",), "explanation": ("target", "answer"), "correction": ("target", "field", "new")}
+
+
+def usable_event(ev: Any) -> bool:
+    """Whether a reader can use this event: an object with a string id and type, the fields readers index, and
+    every known field of the right type with finite times. Value rules (a goal's length, a known mistake
+    category) are left to ``validate_event``: a reader can still use an event that breaks them."""
+    if not isinstance(ev, dict) or not isinstance(ev.get("id"), str) or not isinstance(ev.get("type"), str):
+        return False
+    fields = EVENT_FIELDS.get(ev["type"])
+    if fields is None:
+        return True  # a type from a newer schema: readers pass over types they don't know
+    present = {k: (types, k in _INDEXED[ev["type"]]) for k, (types, _) in fields.items()}
+    return not _check(ev, present, "") and not _check_times(ev, "") and not _check_term(ev.get("term"), "")
+
+
+def _header_problem(h: dict) -> str | None:
+    if h.get("type") != "session" or not isinstance(h.get("id"), str):
+        return "the first line is not a session header"
+    present = {k: f for k, f in SESSION_FIELDS.items() if k in h}
+    errs = _check(h, present, "header") + _check_term(h.get("term"), "header")
+    return "; ".join(errs) or None
+
+
 def loads_session(text: str, *, strict: bool = True) -> tuple[dict, list[dict]]:
-    """Parse a session file. With ``strict=False`` broken lines are skipped
-    (and counted in ``header["_skipped_lines"]``) instead of raising."""
+    """Parse a session file. With ``strict=False`` broken lines, and events no reader can use
+    (``usable_event``), are skipped and counted in ``header["_skipped_lines"]`` instead of raising;
+    a missing or damaged header still raises ValueError, because then nothing in the file is usable."""
     items = list(iter_lines(text))
     if not items or not isinstance(items[0][1], dict):
         raise ValueError("session file has no header line")
     header = items[0][1]
+    if not strict and _header_problem(header):
+        raise ValueError(f"bad session header: {_header_problem(header)}")
     events, skipped = [], 0
     for n, obj in items[1:]:
-        if not isinstance(obj, dict):
+        if not isinstance(obj, dict) or (not strict and not usable_event(obj)):
             if strict:
                 raise ValueError(f"line {n}: not a JSON object")
             skipped += 1
@@ -425,3 +455,12 @@ def loads_session(text: str, *, strict: bool = True) -> tuple[dict, list[dict]]:
     if skipped:
         header = {**header, "_skipped_lines": skipped}
     return header, events
+
+
+def read_session(path: str | Path) -> tuple[dict, list[dict]]:
+    """Read a session file leniently, the way every reader should (KAN-137).
+
+    Bytes that aren't UTF-8 (a file cut inside a character, or not a session at all) become U+FFFD, so the
+    damage stays on its own line and is skipped there. Raises OSError if the file can't be read and
+    ValueError if it has no usable session header: a reader reports either one and goes on."""
+    return loads_session(Path(path).read_bytes().decode("utf-8", errors="replace"), strict=False)

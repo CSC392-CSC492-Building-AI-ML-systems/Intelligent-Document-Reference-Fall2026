@@ -37,7 +37,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if a.cmd == "list":
-            _, events = load(a.session)
+            h, events = load(a.session)
+            if h.get("_skipped_lines"):
+                print(f"warning: {a.session.name}: skipped {h['_skipped_lines']} damaged line(s)", file=sys.stderr)
             items = rows(events, unreviewed=a.unreviewed, mistakes=a.mistakes)
             if a.json:
                 print(json.dumps(items, indent=2, ensure_ascii=False))

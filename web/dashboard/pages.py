@@ -10,7 +10,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-from contracts import loads_session, validate_session
+from contracts import read_session, validate_session
 from contracts.events import finite
 
 
@@ -49,7 +49,7 @@ def page(title: str, active: str, body: str) -> str:
 
 def session_summary(path: Path) -> dict:
     try:
-        h, evs = loads_session(path.read_text(encoding="utf-8"), strict=False)
+        h, evs = read_session(path)
     except (OSError, ValueError) as e:
         return {"file": path.name, "broken": type(e).__name__}
     cmds = [e for e in evs if e.get("type") == "command"]
@@ -139,7 +139,11 @@ def render_home(directory: Path, sort: str = "date") -> str:
 
 def render_session(path: Path) -> str:
     """Minimal read-only view: the full Session review screen is KAN-112."""
-    h, evs = loads_session(path.read_text(encoding="utf-8"), strict=False)
+    try:
+        h, evs = read_session(path)
+    except (OSError, ValueError) as e:
+        return page("Unreadable session", "home", f"<p><a href='/'>← Sessions</a></p><h1>{escape(path.name)}</h1>"
+                    f"<p class=bad>This file can't be read as a session: {escape(str(e))}</p>")
     from artifacts.postmortem import postmortems, render_markdown
 
     rows = []
