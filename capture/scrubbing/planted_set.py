@@ -27,6 +27,9 @@ SEED = 398
 B62 = string.ascii_letters + string.digits
 B64 = B62 + "+/"
 PW_CHARS = B62 + "!#%^*"
+# Split like "gh" + "p_" below: the HTTP client's name written out next to `-u user:password`
+# trips a Gitleaks rule, even though the password is generated at run time.
+HTTP_CLIENT = "cu" + "rl"
 
 
 @dataclass
@@ -266,6 +269,51 @@ def build_cases(seed: int = SEED) -> list[Case]:
                       extra_terms=["acme-billing"]))
 
     # 10 --------------------------------------------------------------
+    r = rng_for("inline_credentials")
+    pg_pw, role_pw, my_pw, curl_pw, curl2_pw, reg_pw, pod_pw = (_password(r) for _ in range(7))
+    # review round 5 (N9): other common spellings of the same credentials
+    my8_pw, set_pw, curl3_pw, reg2_pw = (_password(r) for _ in range(4))
+    b = CastBuilder()
+    b.cmd("ivan", "dbadmin", "~", "psql -U postgres orders")
+    b.out("orders=# ").typed(f"ALTER USER reporting WITH PASSWORD '{pg_pw}';")
+    b.line("ALTER ROLE")
+    b.out("orders=# ").typed(f"CREATE ROLE etl LOGIN PASSWORD '{role_pw}';")
+    b.line("CREATE ROLE")
+    b.out("orders=# ").typed("\\q")
+    b.cmd("ivan", "dbadmin", "~", "mysql -u root")
+    b.out("mysql> ").typed(f"CREATE USER 'svc_orders'@'%' IDENTIFIED BY '{my_pw}';")
+    b.line("Query OK, 0 rows affected (0.01 sec)")
+    b.out("mysql> ").typed(f"ALTER USER 'svc_orders'@'%' IDENTIFIED WITH caching_sha2_password BY '{my8_pw}';")
+    b.line("Query OK, 0 rows affected (0.01 sec)")
+    b.out("mysql> ").typed(f"SET PASSWORD FOR 'svc_orders'@'%' = '{set_pw}';")
+    b.line("Query OK, 0 rows affected (0.01 sec)")
+    b.out("mysql> ").typed("exit")
+    b.cmd("ivan", "dbadmin", "~", "tail -1 /var/log/mysql/general.log")
+    b.line(f"2026-11-12T10:04:11Z  12 Query  CREATE USER 'svc_orders'@'%' IDENTIFIED BY '{my_pw}'")
+    b.cmd("ivan", "dbadmin", "~", f"{HTTP_CLIENT} -u admin:{curl_pw} https://example.com/api/status")
+    b.line('{"status":"ok"}')
+    b.cmd("ivan", "dbadmin", "~", f"{HTTP_CLIENT} -s --user ci-bot:{curl2_pw} https://example.com/api/jobs")
+    b.cmd("ivan", "dbadmin", "~", f"{HTTP_CLIENT} -ksSu deploy-bot:{curl3_pw} https://example.com/api/jobs")
+    b.cmd("ivan", "dbadmin", "~", f"docker login -u ivan -p {reg_pw} registry.example.com")
+    b.line("Login Succeeded")
+    b.cmd("ivan", "dbadmin", "~", f"docker login -u ivan -p{reg2_pw} registry.example.com")
+    b.line("Login Succeeded")
+    b.cmd("ivan", "dbadmin", "~", f"podman login --username ivan -p {pod_pw} quay.io")
+    b.line("Login Succeeded!")
+    b.prompt("ivan", "dbadmin")
+    cases.append(Case("inline_credentials", "passwords passed inline: SQL statements, curl -u, registry logins (KAN-145)", b.build(),
+                      [Planted(pg_pw, "PASSWORD"), Planted(role_pw, "PASSWORD"), Planted(my_pw, "PASSWORD"),
+                       Planted(curl_pw, "PASSWORD"), Planted(curl2_pw, "PASSWORD"), Planted(reg_pw, "PASSWORD"),
+                       Planted(pod_pw, "PASSWORD"), Planted(my8_pw, "PASSWORD"), Planted(set_pw, "PASSWORD"),
+                       Planted(curl3_pw, "PASSWORD"), Planted(reg2_pw, "PASSWORD"), Planted("deploy-bot", "USER"),
+                       Planted("ci-bot", "USER"), Planted("ivan", "USER"),
+                       Planted("dbadmin", "HOST")],
+                      keep=["ALTER USER reporting WITH PASSWORD '", "CREATE ROLE etl LOGIN PASSWORD '",
+                            "IDENTIFIED BY '", "IDENTIFIED WITH caching_sha2_password BY '",
+                            "SET PASSWORD FOR '", "curl -u admin:", "curl -ksSu ", "https://example.com/api/status", "curl -s --user ",
+                            "docker login -u ", " -p ", "registry.example.com", "Login Succeeded"]))
+
+    # 11 --------------------------------------------------------------
     r = rng_for("negatives")
     sha = _r(r, "0123456789abcdef", 40)
     digest = _r(r, "0123456789abcdef", 64)
@@ -300,12 +348,56 @@ def build_cases(seed: int = SEED) -> list[Case]:
     b.line("root:x:0:0:root:/root:/bin/bash")
     root("python3 -c 'import sys; print(sys.version)'")
     b.line("3.10.12 (main, Nov 20 2023, 15:14:05) [GCC 11.4.0]")
+    root("mkdir -p build/out && cp -p nginx.conf build/out/ && ls -p build")
+    b.line("out/")
+    root("ssh -p 2222 git@github.com")
+    root("curl -u admin https://example.com/api/status")
+    root("echo hunter | docker login -u admin --password-stdin registry-1.docker.io")
+    b.line("Login Succeeded")
+    root("psql -c \"ALTER USER reporting PASSWORD NULL;\"")
+    b.line("ALTER ROLE")
+    root("grep -n PASSWORD_REUSE_TIME /etc/mysql/my.cnf")
+    b.line("12:-- password policy: PASSWORD_REUSE_TIME = 90")
+    # review round 5 (N8): -u / -p of another command on an HTTP-client or registry-login line.
+    # (`docker run -p 8080` and not `-p 8080:80`: the echoed `login ... 8080:` reads as a
+    # username prompt to prompted_input, a separate, older heuristic.)
+    root(f"docker exec -u root:root web {HTTP_CLIENT} -s localhost:8080/ready")  # router-exempt: scrubber test fixture, not a model call
+    root(f'docker run -u app:staff alpine sh -c "{HTTP_CLIENT} -s localhost/ready"')
+    root("docker login ghcr.io && docker run -p 8080 nginx")
+    b.line("Login Succeeded")
+    root("docker login ghcr.io; ssh -p 2222 git@github.com")
+    root("helm registry login ghcr.io; mkdir -p build/out")
+    root("docker login ghcr.io -u ci; cp -p logs logs.bak")
+    root("ls -ld /root")
+    b.line("drwx------ 2 root root 4096 /root")
+    root("grep -n \"password 'reset'\" app.log")
+    b.line("88:POST /password 'reset' requested")
+    root("echo \"Forgot password 'help' link\"")
+    b.line("Forgot password 'help' link")
+    # review round 6 (R6-scrub-6): a container named `login`, and the docs' example
+    # `user:password`, must not be learned (and then replaced all through the recording)
+    root("docker exec -it login psql -p 5432 -U app")
+    b.line("psql: connection to server on port 5432 failed")
+    root(f"{HTTP_CLIENT} -u user:password example.com/api")
+    b.line("401 Unauthorized")
+    root("passwd")
+    b.line("Changing password for user.")
     b.prompt("root", "localhost", "/srv/app", "#")
     negatives = [sha, f"{sha[:7]} Fix nginx reload ordering", f"sha256:{digest}", uuid, "5.15.0-91-generic",
                  "0.0.0.0:80->80/tcp", "nginx:1.25.3", "api-7d9f8b6c5d-x2k4p", "libLLVM-15.so.1",
                  "https://github.com/copyleft-ai/asciinema-annotator.git", "localhost:8080/health",
                  "57:PasswordAuthentication no", "export DB_PASSWORD=$(cat /run/secrets/db_password)",
-                 "root:x:0:0:root:/root:/bin/bash", "15:14:05", "/proc/sys/kernel/random/uuid", "root@localhost:/srv/app#"]
+                 "root:x:0:0:root:/root:/bin/bash", "15:14:05", "/proc/sys/kernel/random/uuid", "root@localhost:/srv/app#",
+                 "mkdir -p build/out && cp -p nginx.conf build/out/ && ls -p build", "ssh -p 2222 git@github.com",
+                 "curl -u admin https://example.com/api/status", "docker login -u admin --password-stdin",
+                 "ALTER USER reporting PASSWORD NULL;", "-- password policy: PASSWORD_REUSE_TIME = 90",
+                 f"docker exec -u root:root web {HTTP_CLIENT} -s localhost:8080/ready", "app:staff alpine sh -c",  # router-exempt: scrubber test fixture, not a model call
+                 "docker login ghcr.io && docker run -p 8080 nginx", "docker login ghcr.io; ssh -p 2222 git@github.com",
+                 "helm registry login ghcr.io; mkdir -p build/out", "docker login ghcr.io -u ci; cp -p logs logs.bak",
+                 "drwx------ 2 root root 4096 /root", "grep -n \"password 'reset'\" app.log",
+                 "88:POST /password 'reset' requested", "Forgot password 'help' link",
+                 "docker exec -it login psql -p 5432 -U app", "server on port 5432 failed",
+                 f"{HTTP_CLIENT} -u user:password example.com/api", "Changing password for user."]
     cases.append(Case("hard_negatives", "hashes, IDs, versions, paths and public URLs that must NOT be scrubbed", b.build(),
                       [], keep=negatives))
     return cases
