@@ -17,6 +17,26 @@ AutoDocs captures terminal sessions and turns them into docs, scripts and search
 
 Each group sets up its own folder however it likes, with its own README and requirements file; the event format lives only in contracts/.
 
+## Install
+
+You need Linux or macOS (or WSL), Python 3.11 or newer, git and bash. From a clone of this repository, one venv holds every folder's requirements:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r capture/requirements.txt -r understanding/requirements.txt -r runtime/requirements.txt -r artifacts/requirements.txt -r knowledge/requirements.txt
+```
+
+Commands run from the repo root unless they `cd` somewhere. Try it on the sample recording: import it (capture scrubs it on the way in), search it, and turn it into a script.
+
+```bash
+python -m capture.live import data/samples/golden/nginx-fix.cast -o runs/nginx-fix.events.jsonl --source sample --consent synthetic --license CC0-1.0
+(cd knowledge && python -m sessions.tools --sessions ../runs search "nginx -t")
+python -m artifacts.generate script runs/nginx-fix.events.jsonl -o runs/nginx-fix.sh
+```
+
+Each folder's README covers the rest: live capture, the model router, the MCP server, the dashboard. `evals/install/clean_install.sh` runs exactly these two blocks in a fresh `python:3.12` container every week (KAN-142), so if a step here stops working, that run fails.
+
 ## Making a change
 
 1. Create a branch named after the Jira ticket, e.g. `KAN-86-idr-index`.
