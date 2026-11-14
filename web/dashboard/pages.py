@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from contracts import loads_session, validate_session
+from contracts import store as session_store
 from contracts.events import finite
 
 
@@ -108,15 +109,16 @@ def status_chips(s: dict) -> str:
 
 
 def render_home(directory: Path, sort: str = "date") -> str:
-    files = sorted(Path(directory).glob("*.events.jsonl"))
-    rows = [session_summary(p) for p in files]
+    files = session_store.finished_files(directory)
+    # the link is the path inside the folder: per-capture folders all hold a session.events.jsonl
+    rows = [{**session_summary(p), "file": p.relative_to(directory).as_posix()} for p in files]
     good = [r for r in rows if "broken" not in r]
     key = {"date": lambda r: r["started"] or "", "commands": lambda r: r["commands"], "incidents": lambda r: r["incidents"]}
     good.sort(key=key.get(sort, key["date"]), reverse=True)
     if not rows:
         body = (f"<h1>Sessions</h1><p class=sub>No sessions in <code>{escape(str(directory))}</code> yet.</p>"
-                "<section><h2>Record one</h2><pre>eval \"$(python -m capture.live start --dir runs/s1 --source laptop "
-                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop --dir runs/s1</pre></section>")
+                "<section><h2>Record one</h2><pre>eval \"$(python -m capture.live start --source laptop "
+                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop</pre></section>")
         return page("Sessions", "home", body)
     sort_links = " · ".join(f'<a href="/?sort={k}">{k}</a>' if k != sort else f"<b>{k}</b>" for k in ("date", "commands", "incidents"))
     trs = []

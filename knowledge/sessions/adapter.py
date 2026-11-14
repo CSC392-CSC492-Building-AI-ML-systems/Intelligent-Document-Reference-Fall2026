@@ -16,6 +16,7 @@ writes the commands and file edits, and tagging (Group 2) adds annotations.
 """
 import json
 import logging
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -28,6 +29,9 @@ log = logging.getLogger(__name__)
 SCHEMA = "events-v1"
 LIVE_FILE = "live.events.jsonl"  # what capture's daemon appends to while a session runs
 SPOOL = ".spool"
+# The session store (KAN-124): the same default as contracts/store.py, which knowledge/ can't import because it runs
+# from its own folder. contracts/tests/test_store.py checks the two agree.
+STORE_ENV = "AUTODOCS_SESSIONS"
 NO_START = datetime(1970, 1, 1, tzinfo=timezone.utc)  # times are then seconds from the start of the recording
 RESULT_TAGS = {"success": "successResult", "failure": "successFailure",
                "partial": "successUnknown", "unknown": "successUnknown"}
@@ -152,9 +156,24 @@ def load_event_sessions(directory: Path) -> list[Event]:
     return sorted(events, key=lambda e: (e.session_id, e.ts))
 
 
+def default_session_dir() -> Path:
+    """Where capture puts finished sessions unless told otherwise: $AUTODOCS_SESSIONS, else ~/.autodocs/sessions."""
+    env = os.environ.get(STORE_ENV)
+    return Path(env).expanduser() if env else Path.home() / ".autodocs" / "sessions"
+
+
+def resolve_session_dir(directory: Optional[Path] = None) -> Optional[Path]:
+    """The folder to read: the one given, else the session store if it exists, else None (the mock sessions)."""
+    if directory is not None:
+        return Path(directory)
+    store = default_session_dir()
+    return store if store.is_dir() else None
+
+
 def load_events(directory: Optional[Path] = None) -> list[Event]:
-    """Real sessions from a folder, or the mock sessions if none is given."""
+    """Real sessions from a folder (by default the session store), or the mock sessions if there is none."""
+    directory = resolve_session_dir(directory)
     if directory is None:
-        log.info("no session folder given, so using the mock sessions")
+        log.info("no session folder given and no session store at %s, so using the mock sessions", default_session_dir())
         return load_sessions()
     return load_event_sessions(directory)

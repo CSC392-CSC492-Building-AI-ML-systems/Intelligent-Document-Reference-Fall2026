@@ -11,9 +11,12 @@ scrubbed immediately with the session's map and:
   are appended to the same file.
 
 At ``stop`` the whole session is written again (``session.events.jsonl`` and
-``session.cast``) with the same map, so placeholders match the live stream,
-and every annotation, correction and explanation in the live file (from the
-annotator, a reviewer or the interviewer) is carried into the final file.
+``session.cast``, or ``<store>/<session id>.events.jsonl`` and ``.cast`` for a
+session started with a store, KAN-124) with the same map, so placeholders
+match the live stream, and every annotation, correction and explanation in the
+live file (from the annotator, a reviewer or the interviewer) is carried into
+the final file. With a store the live file is then deleted: one file per
+session, each event in it once.
 
 The cast is re-scrubbed **from the start** each time, never batch by batch: a
 secret whose characters arrive across two hook calls is still seen whole, so

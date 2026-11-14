@@ -90,7 +90,7 @@ def build_server(tools: SessionTools) -> MCPServer:
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m sessions.server", description=__doc__.split("\n")[0])
-    parser.add_argument("--sessions", type=Path, help="folder of *.events.jsonl files (default: the mock sessions)")
+    parser.add_argument("--sessions", type=Path, help="folder of session files (default: the session store, $AUTODOCS_SESSIONS or ~/.autodocs/sessions, else the mock sessions)")
     parser.add_argument("--http", action="store_true", help="serve streamable HTTP on 127.0.0.1 instead of stdio")
     parser.add_argument("--port", type=int, default=8767)
     parser.add_argument("--once", action="store_true", help="exit instead of serving")

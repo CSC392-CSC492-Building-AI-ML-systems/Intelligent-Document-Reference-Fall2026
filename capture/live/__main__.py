@@ -1,8 +1,16 @@
 """python -m capture.live <start|hook|stop|record|import|validate|purge> ...
 
-  eval "$(python -m capture.live start --dir runs/s1 --source laptop --consent recorded-by-owner --license CC-BY-SA-4.0)"
+  eval "$(python -m capture.live start --source laptop --consent recorded-by-owner --license CC-BY-SA-4.0)"
   ... work in this shell ...
-  python -m capture.live stop --dir runs/s1
+  python -m capture.live stop
+
+With no ``--dir``, a capture runs in ``<store>/live/<new folder>`` and ``stop``
+writes ``<store>/<session id>.events.jsonl``, the one file every stage reads
+(the session store, contracts/store.py, KAN-124; ``<store>`` is
+``$AUTODOCS_SESSIONS``, else ~/.autodocs/sessions, or ``--store``). ``stop``
+finds the capture through ``$CAPTURE_DIR``, which ``start`` exports. An
+explicit ``--dir runs/s1`` still writes ``runs/s1/session.events.jsonl``, as
+before, unless ``--store`` is given too.
 
 ``start`` uses the in-memory capture daemon when it is installed (KAN-27), so
 nothing raw is written between hooks. ``--spool`` (or no daemon) keeps raw
@@ -28,6 +36,7 @@ import sys
 from pathlib import Path
 
 from contracts import dumps_session, loads_session, validate_session
+from contracts import store as session_store
 
 from .importer import import_cast
 from .session import Session
@@ -79,6 +88,8 @@ def _spawn_daemon(a: argparse.Namespace, shell: str, cols: int, rows: int) -> No
     args = [sys.executable, "-m", "capture.live", "daemon", "--dir", str(a.dir), "--shell", shell,
             "--source", a.source, "--consent", a.consent, "--license", a.license,
             "--cols", str(cols), "--rows", str(rows)] + [x for t in _terms(a) for x in ("--term", t)]
+    if a.store:
+        args += ["--store", str(a.store)]
     if a.annotate:
         args += ["--annotate", a.annotate]
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(REPO), os.environ.get("PYTHONPATH")]))}
@@ -104,7 +115,15 @@ def _use_daemon(a: argparse.Namespace) -> bool:
     return False
 
 
+def _place(a: argparse.Namespace) -> None:
+    """No --dir: a new capture folder in the store, and the finished session goes to the store."""
+    if a.dir is None:
+        a.store = a.store or session_store.default_dir()
+        a.dir = session_store.new_capture_dir(a.store)
+
+
 def cmd_start(a: argparse.Namespace) -> int:
+    _place(a)
     shell = _shell_name(a.shell)
     cols, rows = shutil.get_terminal_size((0, 0))
     if _use_daemon(a):
@@ -114,7 +133,7 @@ def cmd_start(a: argparse.Namespace) -> int:
     else:
         s = Session.start(a.dir, source=a.source, consent=a.consent, license=a.license,
                           extra_terms=_terms(a), shell=shell, cols=cols or None, rows=rows or None,
-                          memory=False)  # spool mode: hooks are separate processes
+                          memory=False, store=a.store)  # spool mode: hooks are separate processes
         sid, raw_cast = s.state["id"], s.raw_cast_path
     d = str(Path(a.dir).resolve())
     lines = [
@@ -148,9 +167,17 @@ def cmd_hook(a: argparse.Namespace) -> int:
     return 0
 
 
+def _capture_dir(a: argparse.Namespace) -> None:
+    if a.dir is None:
+        a.dir = os.environ.get("CAPTURE_DIR")
+        if not a.dir:
+            raise SystemExit("no --dir and no $CAPTURE_DIR: which capture? (start exports CAPTURE_DIR in its shell)")
+
+
 def cmd_stop(a: argparse.Namespace) -> int:
     from .session import RawDataLeft
 
+    _capture_dir(a)
     running, send = _daemon_client()
     try:
         if running(a.dir):
@@ -175,7 +202,7 @@ def cmd_daemon(a: argparse.Namespace) -> int:
     from .daemon import CaptureDaemon, serve
 
     s = Session.start(a.dir, source=a.source, consent=a.consent, license=a.license, extra_terms=a.term,
-                      shell=a.shell, cols=a.cols or None, rows=a.rows or None, memory=True)
+                      shell=a.shell, cols=a.cols or None, rows=a.rows or None, memory=True, store=a.store)
     factory = None
     if a.annotate == "rules":
         from understanding.modelio import Guarded
@@ -191,6 +218,7 @@ def cmd_purge(a: argparse.Namespace) -> int:
     """Delete raw capture data (the spool) without writing a session."""
     from .session import RawDataLeft, remove_raw
 
+    _capture_dir(a)
     spool = Path(a.dir) / ".spool"
     running, send = _daemon_client()
     if running(a.dir):
@@ -213,6 +241,7 @@ def cmd_record(a: argparse.Namespace) -> int:
     if not asciinema:
         print("asciinema not found; use `start` + `stop` instead", file=sys.stderr)
         return 2
+    _place(a)
     shell = _shell_name(a.shell)
     if _use_daemon(a):
         cols, rows = shutil.get_terminal_size((0, 0))
@@ -221,7 +250,7 @@ def cmd_record(a: argparse.Namespace) -> int:
         raw_cast = Path(a.dir) / ".spool" / "raw.cast"
         return _record(a, asciinema, shell, raw_cast)
     s = Session.start(a.dir, source=a.source, consent=a.consent, license=a.license, extra_terms=_terms(a), shell=shell,
-                      memory=False)  # spool mode: hooks are separate processes
+                      memory=False, store=a.store)  # spool mode: hooks are separate processes
     return _record(a, asciinema, shell, s.raw_cast_path)
 
 
@@ -254,6 +283,9 @@ def cmd_import(a: argparse.Namespace) -> int:
     if errs:
         print("\n".join(errs[:20]), file=sys.stderr)
         return 1
+    if a.output is None:  # the session store, under the session id
+        a.output = session_store.session_path(a.store or session_store.default_dir(), header["id"])
+        a.output.parent.mkdir(parents=True, exist_ok=True)
     a.output.write_text(dumps_session(header, events), encoding="utf-8")
     if a.cast_out:
         a.cast_out.write_text(cast_text, encoding="utf-8")
@@ -280,7 +312,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     st = sub.add_parser("start", help="start a capture; prints shell lines to eval")
-    st.add_argument("--dir", required=True)
+    st.add_argument("--dir", help="capture folder (default: a new one under <store>/live/)")
+    st.add_argument("--store", type=Path, help="session store the finished session goes to "
+                    "(default with no --dir: $AUTODOCS_SESSIONS, else ~/.autodocs/sessions)")
     st.add_argument("--shell", choices=["bash", "zsh"])
     st.add_argument("--daemon", action="store_true", help="require the in-memory capture daemon (the default when installed)")
     st.add_argument("--spool", action="store_true", help="keep raw state in <dir>/.spool between hooks instead (no daemon)")
@@ -290,6 +324,7 @@ def main(argv: list[str] | None = None) -> int:
 
     dm = sub.add_parser("daemon", help="run the capture daemon in the foreground")
     dm.add_argument("--dir", required=True)
+    dm.add_argument("--store", type=Path)
     dm.add_argument("--shell", choices=["bash", "zsh"])
     dm.add_argument("--cols", type=int, default=0)
     dm.add_argument("--rows", type=int, default=0)
@@ -308,13 +343,14 @@ def main(argv: list[str] | None = None) -> int:
     hk.add_argument("--cmd", default="", help="the command line (pre); pass as --cmd=VALUE")
     hk.set_defaults(fn=cmd_hook)
 
-    sp = sub.add_parser("stop", help="scrub, write session.events.jsonl, delete the spool")
-    sp.add_argument("--dir", required=True)
+    sp = sub.add_parser("stop", help="scrub, write the finished session, delete the spool")
+    sp.add_argument("--dir", help="capture folder (default: $CAPTURE_DIR)")
     sp.add_argument("--cast", help="raw .cast recorded alongside (default: <dir>/.spool/raw.cast if present)")
     sp.set_defaults(fn=cmd_stop)
 
     rc = sub.add_parser("record", help="run asciinema with the hooks, then stop")
-    rc.add_argument("--dir", required=True)
+    rc.add_argument("--dir", help="capture folder (default: a new one under <store>/live/)")
+    rc.add_argument("--store", type=Path, help="session store the finished session goes to")
     rc.add_argument("--shell", choices=["bash", "zsh"])
     rc.add_argument("--daemon", action="store_true", help="require the in-memory capture daemon")
     rc.add_argument("--spool", action="store_true", help="keep raw state in <dir>/.spool between hooks")
@@ -323,14 +359,15 @@ def main(argv: list[str] | None = None) -> int:
 
     im = sub.add_parser("import", help="convert an old .cast into schema v1 events (scrubbed)")
     im.add_argument("input", type=Path)
-    im.add_argument("-o", "--output", type=Path, required=True)
+    im.add_argument("-o", "--output", type=Path, help="default: <store>/<session id>.events.jsonl")
+    im.add_argument("--store", type=Path, help="session store (default: $AUTODOCS_SESSIONS, else ~/.autodocs/sessions)")
     im.add_argument("--cast-out", type=Path, help="also write the scrubbed .cast")
     im.add_argument("--prompt", help="regex for an unusual shell prompt; must define a group named p")
     _prov(im)
     im.set_defaults(fn=cmd_import)
 
     pg = sub.add_parser("purge", help="delete raw capture data (.spool) without writing a session")
-    pg.add_argument("--dir", required=True)
+    pg.add_argument("--dir", help="capture folder (default: $CAPTURE_DIR)")
     pg.set_defaults(fn=cmd_purge)
 
     va = sub.add_parser("validate", help="check session files against schema v1")

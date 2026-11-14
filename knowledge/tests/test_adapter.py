@@ -258,6 +258,15 @@ def test_load_events_uses_the_folder_or_else_the_mock_sessions():
     assert len(load_events()) == len(load_sessions())
 
 
+def test_with_no_folder_the_session_store_is_read_when_it_exists(tmp_path, monkeypatch):
+    """KAN-124: the same default as capture, the dashboard and the artifacts ($AUTODOCS_SESSIONS)."""
+    monkeypatch.setenv("AUTODOCS_SESSIONS", str(tmp_path / "store"))
+    assert len(load_events()) == len(load_sessions())  # no store yet: the mock sessions
+    (tmp_path / "store").mkdir()
+    shutil.copy(DATA / "imported.events.jsonl", tmp_path / "store")
+    assert {e.session_id for e in load_events()} == {"test-imported"}
+
+
 def test_load_finds_sessions_in_subfolders(tmp_path):
     (tmp_path / "runs" / "s1").mkdir(parents=True)
     shutil.copy(DATA / "imported.events.jsonl", tmp_path / "runs" / "s1")

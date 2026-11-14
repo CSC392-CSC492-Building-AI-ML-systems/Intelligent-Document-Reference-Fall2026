@@ -280,7 +280,7 @@ def describe(event: Event) -> str:
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m sessions.tools", description=__doc__.split("\n")[0])
-    parser.add_argument("--sessions", type=Path, help="folder of *.events.jsonl files (default: the mock sessions)")
+    parser.add_argument("--sessions", type=Path, help="folder of session files (default: the session store, $AUTODOCS_SESSIONS or ~/.autodocs/sessions, else the mock sessions)")
     sub = parser.add_subparsers(dest="tool", required=True)
     search = sub.add_parser("search", help="search_events: find past commands, output and edits")
     search.add_argument("query")
