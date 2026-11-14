@@ -4,8 +4,10 @@
     python -m sessions.server --sessions runs/ --http # streamable HTTP on 127.0.0.1:8767/mcp
     python -m sessions.server --once --ask "QUERY"    # search once and exit
 
-It reads a folder of *.events.jsonl files, or the mock sessions if none is given. The
-tools are read-only, and secret-tagged events are never indexed, so none can return them.
+It reads a folder of *.events.jsonl files (by default the session store), or the mock sessions
+if there is none. A session file added, changed or removed while it runs is in the results of
+the next tool call (KAN-136). The tools are read-only, and secret-tagged events are never
+indexed, so none can return them.
 """
 import argparse
 import logging
@@ -21,7 +23,7 @@ from pydantic import BaseModel
 from llm import router_complete
 from search.records import SourceHit
 
-from .adapter import load_events
+from .adapter import load_events, resolve_session_dir
 from .tools import Fix, Runbook, SessionTools
 
 INSTRUCTIONS = (
@@ -41,8 +43,25 @@ class FileEdit(BaseModel):
     why: Optional[str]  # what the annotation says about this edit
 
 
-def register_tools(server: MCPServer, tools: SessionTools, lock: threading.Lock) -> None:
-    """Add the session tools to a server. lock serializes calls on the index's one SQLite connection."""
+def open_sessions(directory: Optional[Path] = None):
+    """The session tools, and what keeps them up to date with their folder (None for the mock sessions)."""
+    folder = resolve_session_dir(directory)
+    if folder is None:
+        return SessionTools(load_events(None)), None
+    from copilot.live import LiveSessions  # here: copilot imports this package
+
+    live = LiveSessions(folder)
+    return live.tools, live
+
+
+def register_tools(server: MCPServer, tools: SessionTools, lock: threading.Lock, live=None) -> None:
+    """Add the session tools to a server. lock serializes calls on the index's one SQLite connection.
+    live (copilot.live.LiveSessions over the same tools), if given, picks up session files that were
+    added, changed or removed since the last call, before each call."""
+
+    def fresh() -> None:  # call with lock held
+        if live is not None:
+            live.fresh()
 
     @server.tool(annotations=READ_ONLY)
     def search_events(query: str, k: int = 10, session_id: Optional[str] = None,
@@ -51,6 +70,7 @@ def register_tools(server: MCPServer, tools: SessionTools, lock: threading.Lock)
         each with its session and timestamp. Optionally limit to one session, or to events with all the
         given AnnotationStandard tags, such as "mistake" or "successResult"."""
         with lock:
+            fresh()
             hits = tools.search_events(query, k=min(k, 50), session_id=session_id, tags=tags)
         return [h.labeled() for h in hits]
 
@@ -59,6 +79,7 @@ def register_tools(server: MCPServer, tools: SessionTools, lock: threading.Lock)
         """Find a past mistake with this error and what fixed it: the next success in the same subgoal and
         the steps in between. Pass the failing command too if you have it. Returns null if it was never fixed."""
         with lock:
+            fresh()
             return tools.how_did_i_fix(error, command=command)
 
     @server.tool(annotations=READ_ONLY)
@@ -66,6 +87,7 @@ def register_tools(server: MCPServer, tools: SessionTools, lock: threading.Lock)
         """Recorded edits to a file, newest first, each with its diff, session and timestamp. An absolute path must
         match exactly. A relative path or a bare name like pg_hba.conf can match the end of a recorded path."""
         with lock:
+            fresh()
             hits = tools.get_file_history(path)
         return [FileEdit(record_id=h.record_id, citation=h.citation, session_id=h.metadata["session_id"],
                          timestamp=h.metadata["ts"], path=h.metadata["path"],
@@ -78,13 +100,15 @@ def register_tools(server: MCPServer, tools: SessionTools, lock: threading.Lock)
         """Numbered steps for a goal or subgoal, from its most recent session, with the events they came from. Mistakes
         and secret-tagged events are dropped. The local model writes the steps; if it isn't available they are the
         recorded commands, and written_by says "events". Returns null if no recorded goal matches."""
-        # No lock: this reads events already in memory, and a model can take minutes.
+        # No lock for the rest: this reads events already in memory, and a model can take minutes.
+        with lock:
+            fresh()
         return tools.generate_runbook(goal, complete=router_complete("generate_artifact"))
 
 
-def build_server(tools: SessionTools) -> MCPServer:
+def build_server(tools: SessionTools, live=None) -> MCPServer:
     server = MCPServer("autodocs-sessions", instructions=INSTRUCTIONS)
-    register_tools(server, tools, threading.Lock())
+    register_tools(server, tools, threading.Lock(), live)
     return server
 
 
@@ -99,13 +123,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(asctime)s %(name)s %(message)s")
     sys.stdout.reconfigure(errors="replace")
 
-    tools = SessionTools(load_events(args.sessions))
+    tools, live = open_sessions(args.sessions)
     if args.once:
         for n, hit in enumerate(tools.search_events(args.ask, k=5) if args.ask else [], 1):
             print(f"{n}. [{hit.source}] {hit.citation}\n   {' '.join(hit.excerpt.split())[:300]}")
         return 0
 
-    server = build_server(tools)
+    server = build_server(tools, live)
     if args.http:
         server.run("streamable-http", host="127.0.0.1", port=args.port)
     else:

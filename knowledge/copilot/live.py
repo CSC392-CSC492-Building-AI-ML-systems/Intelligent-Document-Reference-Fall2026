@@ -6,7 +6,14 @@ Only scrubbed session files are read, never the raw spool next to them.
 
 A file is read again only when it changes, and only its session is updated, so a
 hint stays fast with years of recordings while a session is being captured.
+
+The servers that answer from sessions (sessions.server, agent.server and the hint
+API) keep one of these and call ``fresh()`` before each request (KAN-136): a
+session that stops while they run, or a session file that is deleted, is in or out
+of their results by the next request, with no restart and no file-watching
+dependency. ``fresh()`` lists the folder at most once per ``min_interval`` seconds.
 """
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -19,15 +26,26 @@ Stamp = tuple[int, int]
 
 
 class LiveSessions:
-    def __init__(self, directory: Path, index: Optional[Index] = None):
+    def __init__(self, directory: Path, index: Optional[Index] = None, tools: Optional[SessionTools] = None,
+                 min_interval: float = 1.0):
+        """tools: keep these up to date (agent.server shares its tools' index with documents) instead of new ones."""
         self.directory = Path(directory)
-        self.tools = SessionTools([], index=index or Index())
+        self.tools = tools if tools is not None else SessionTools([], index=index or Index())
+        self.min_interval = min_interval
+        self.checked = 0.0  # time.monotonic() of the last refresh
         self.files: dict[Path, tuple[Stamp, Optional[tuple[str, list[Event]]]]] = {}  # stamp, (session id, events)
         self.current: dict[str, tuple[Path, Stamp]] = {}  # the file each session's events came from
         self.refresh()
 
+    def fresh(self) -> SessionTools:
+        """refresh(), unless the folder was listed less than min_interval seconds ago."""
+        if time.monotonic() - self.checked >= self.min_interval:
+            self.refresh()
+        return self.tools
+
     def refresh(self) -> SessionTools:
         """The tools, with any session file added, changed or removed since last time applied."""
+        self.checked = time.monotonic()
         seen: dict[Path, Stamp] = {}
         for path in session_files(self.directory):
             try:
