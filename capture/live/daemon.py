@@ -27,6 +27,13 @@ fragment stays on disk and live and final placeholders agree. Labels
 run of 8+ characters of a known secret removed, and so are the annotator's
 own history and labels, so a fragment can't reach a later prompt.
 
+A stopped or hung model (or router) never holds up a hook (KAN-139): the
+annotator's model calls are bounded (``understanding.modelio.Bounded``), an
+annotator error never stops the stream, and the final header lists the events
+left unannotated (``annotation.unannotated``) so they can be annotated later.
+If the daemon itself dies, hooks note what they would have sent and ``stop``
+rebuilds the session from the live file (``capture/live/recover.py``).
+
 Protocol: the hooks connect to 127.0.0.1:<port> and send one JSON line
 ``{"token": ..., "op": "pre"|"post"|"stop"|"ping", ...}``; the reply is one
 JSON line. Port and token are in ``<dir>/.spool/daemon.json`` (mode 0600).
@@ -94,7 +101,8 @@ LIVE_FILE = "live.events.jsonl"
 
 
 class CaptureDaemon:
-    def __init__(self, session: Session, annotator_factory: Callable[[dict], Any] | None = None) -> None:
+    def __init__(self, session: Session, annotator_factory: Callable[[dict], Any] | None = None,
+                 model_timeout_s: float | None = 2.0, model_retry_s: float = 30.0) -> None:
         self.session = session
         self.scrubber = Scrubber(session.state["extra_terms"])
         self.lock = threading.Lock()
@@ -105,6 +113,13 @@ class CaptureDaemon:
         self.header = self._header()
         self.live_path.write_text(json.dumps(self.header) + "\n", encoding="utf-8")
         self.annotator = annotator_factory(self.header) if annotator_factory else None
+        if model_timeout_s is not None and getattr(self.annotator, "model", None) is not None:
+            # every annotation happens inside a hook the shell is waiting for: bound it (KAN-139)
+            from understanding.modelio import Bounded
+
+            if not isinstance(self.annotator.model, Bounded):
+                self.annotator.model = Bounded(self.annotator.model, model_timeout_s, model_retry_s)
+        self.unannotated: list[str] = []  # events the annotator failed on (its own list is merged at stop)
         self.stopped: Path | None = None
         self.streamed: list[dict] = []  # session events streamed so far, time-shifted, unscrubbed (memory only)
         self.written: dict[str, dict] = {}  # id -> the scrubbed version currently in the live file
@@ -198,13 +213,26 @@ class CaptureDaemon:
         self._rewrite(changed)
         anns = []
         if self.annotator is not None:
-            self._refresh_annotator()
-            for ev in out:
-                anns += self.annotator.feed(ev)
-            anns += self.annotator.flush()
-            anns = [self._scrub_label(a) for a in anns]
+            try:
+                self._refresh_annotator()
+                for ev in out:
+                    anns += self.annotator.feed(ev)
+                anns += self.annotator.flush()
+                anns = [self._scrub_label(a) for a in anns]
+            except Exception:  # an annotator bug or outage must not cost the events themselves
+                annotated = {a.get("target") for a in anns}
+                self.unannotated += [e["id"] for e in out if e["type"] in ("command", "file_edit")
+                                     and e["id"] not in annotated]
+                anns = [self._scrub_label(a) for a in anns]
         self._append(out + anns)
         return out + anns
+
+    def _annotation_header(self) -> dict:
+        """``annotation`` for the final header: which model streamed labels and which events it skipped."""
+        if self.annotator is None:
+            return {}
+        missing = list(dict.fromkeys(self.unannotated + list(getattr(self.annotator, "unannotated", []))))
+        return {"annotation": {"model": getattr(self.annotator, "model_name", None), "unannotated": missing}}
 
     def _secret_values(self) -> list[tuple[str, str]]:
         """(placeholder, value) for secrets the map knows, longest first (memory only)."""
@@ -311,9 +339,13 @@ class CaptureDaemon:
             if op == "stop":
                 self._emit_new(final=True)  # reconcile even when no command closed since the last hook
                 if self.annotator is not None:
-                    self._append(self.annotator.flush())
+                    try:
+                        self._append([self._scrub_label(a) for a in self.annotator.flush()])
+                    except Exception:
+                        pass  # the held event stays unannotated; stop must finish
                 self._reserve_external_placeholders()
-                out = self.session.stop(t=msg.get("t"), scrubber=self.scrubber, carry=self._live_extras())
+                out = self.session.stop(t=msg.get("t"), scrubber=self.scrubber, carry=self._live_extras(),
+                                        header_extra=self._annotation_header())
                 self.stopped = out
                 return {"ok": True, "events": str(out), "replaced": self.scrubber.map.counts()}
         return {"ok": False, "error": "unknown op"}
