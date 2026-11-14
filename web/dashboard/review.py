@@ -51,17 +51,21 @@ def _steps(path: Path):
     return h, evs, build_steps(h.get("id", path.stem), evs)
 
 
-def highlights(header: dict, events: list[dict], steps) -> tuple[set[str], set[str]]:
-    """(mistake event ids, fix event ids), from the post-mortem generator's incident chains."""
+def incidents(header: dict, events: list[dict]) -> list[dict]:
+    """The post-mortem reports for this session; [] if the generator can't read it."""
     from artifacts.postmortem import postmortems
 
+    try:
+        return postmortems(header, events)
+    except Exception:  # a damaged session still gets a review screen, just without incidents and fix links
+        return []
+
+
+def highlights(header: dict, events: list[dict], steps, reports: list[dict] | None = None) -> tuple[set[str], set[str]]:
+    """(mistake event ids, fix event ids), from the post-mortem generator's incident chains."""
     mistakes = {s.ev["id"] for s in steps if s.failed}
     fixes: set[str] = set()
-    try:
-        reports = postmortems(header, events)
-    except Exception:  # a damaged session still gets a review screen, just without fix links
-        reports = []
-    for r in reports:
+    for r in incidents(header, events) if reports is None else reports:
         for item in r.get("fix", []):
             for eid in item.get("evidence", []):
                 fixes.add(parse_evidence_id(eid)[1])
@@ -201,7 +205,8 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
         body = (f"<p><a href='/'>← Sessions</a></p><h1>{escape(file)}</h1>"
                 f"<div class=err>This session file can't be read ({escape(type(e).__name__)}). Nothing was changed.</div>")
         return page("Unreadable session", "home", body)
-    mistakes, fixes = highlights(h, evs, steps)
+    reports = incidents(h, evs)
+    mistakes, fixes = highlights(h, evs, steps, reports)
     notes = ""
     if saved:
         notes += "<div class=note>Saved.</div>"
@@ -227,8 +232,27 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
             f"<span class=bad>{len(mistakes)} mistake(s)</span> · <span class=ok>{len(fixes)} fix(es)</span> · "
             f"<a href=\"{escape(gen, quote=True)}\">Generate an artifact</a></p>{notes}"
             f"<div class=review><section><h2>Goals</h2>{render_tree(file, steps, step, mistakes, fixes)}</section>"
-            f"{detail}</div>")
+            f"{detail}</div>{_incidents(file, reports)}")
     return page(str(h.get("id", "Session")), "home", body)
+
+
+def _incidents(file: str, reports: list[dict]) -> str:
+    """Each incident (a failure and what fixed it), linking to its step and to the full post-mortem."""
+    if not reports:
+        return ""
+    items = []
+    for r in reports:
+        cls = "bad" if r.get("status") == "unresolved" else "ok"
+        first = (r.get("summary") or {}).get("evidence") or []
+        step = parse_evidence_id(first[0])[1] if first else None
+        href = f"/session/{quote(file)}?step={quote(step)}#detail" if step else None
+        title = escape(str(r.get("title") or "Incident"))
+        items.append(f'<li><a href="{escape(href, quote=True)}">{title}</a>' if href else f"<li>{title}")
+        items[-1] += (f' <span class="chip {cls}">{escape(str(r.get("status")))}</span>'
+                      f'<div class=muted>{escape(str((r.get("summary") or {}).get("text") or ""))}</div></li>')
+    pm = escape(f"/generate?session={quote(file)}&kind=postmortem", quote=True)
+    return (f"<section style='margin-top:16px'><h2>Incidents</h2><ul>{''.join(items)}</ul>"
+            f'<p><a href="{pm}">Full post-mortem</a></p></section>')
 
 
 def changes_from_form(form: dict[str, list[str]], current: dict) -> dict[str, str]:

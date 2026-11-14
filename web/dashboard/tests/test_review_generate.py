@@ -85,6 +85,13 @@ def test_goal_tree_and_highlights_match_postmortem():
     assert "c2" in mistakes and fixes and not (mistakes & fixes)
 
 
+def test_incidents_listed_with_links():
+    html = render_review(FIX / NGINX, csrf="t")
+    assert "<h2>Incidents</h2>" in html and "Incident: Serve the site on port 8080" in html and "resolved" in html
+    assert "kind=postmortem" in html and "?step=f5#detail" in html
+    assert "<h2>Incidents</h2>" not in render_review(FIX / "mock-resize-htop.events.jsonl", csrf="t")
+
+
 def test_step_selection_and_unknown_step():
     html = render_review(FIX / DOCKER, "c1", csrf="t")
     assert "Step c1" in html and "cd ~/src/api" in html
