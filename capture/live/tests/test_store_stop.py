@@ -15,7 +15,7 @@ from contracts import loads_session, validate_session
 from contracts import store as session_store
 from understanding.modelio import Guarded
 from understanding.modelio.rules import RuleAnnotator
-from understanding.review import make_corrections, rows
+from understanding.review import ReviewError, make_corrections, rows
 from understanding.streaming import StreamingAnnotator
 
 
@@ -68,18 +68,18 @@ def test_a_writer_that_starts_after_stop_began_is_told(stored, monkeypatch):
     live = s.dir / LIVE_FILE
     ann = _annotation(live)
     real_stop = Session.stop
-    refused: list[type] = []
+    refused: list[Exception] = []
 
     def stop_with_a_late_writer(self, *a, **k):
         try:
             make_corrections(live, ann, {"summary": "too late"}, "rev-1")
-        except OSError as e:
-            refused.append(type(e))
+        except (OSError, ReviewError) as e:  # since KAN-137, review reports a missing file as a ReviewError
+            refused.append(e)
         return real_stop(self, *a, **k)
 
     monkeypatch.setattr(Session, "stop", stop_with_a_late_writer)
     reply = send(s.dir, {"op": "stop"}, timeout=30)
-    assert reply["ok"] and refused == [FileNotFoundError]
+    assert reply["ok"] and len(refused) == 1 and "No such file" in str(refused[0]), refused
     _, final = loads_session(Path(reply["events"]).read_text(encoding="utf-8"))
     assert "too late" not in str(final)
 

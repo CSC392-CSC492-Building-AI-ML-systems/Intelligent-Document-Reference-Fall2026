@@ -7,3 +7,7 @@ capture/live/hooks/zdotdir/.zshrc text eol=lf
 *.cast text eol=lf
 *.jsonl text eol=lf
 data/samples/golden/** text eol=lf
+# The retrieval eval's frozen corpus (evals/retrieval/corpus.json) pins each file's size and sha256.
+# Never convert line endings here, or a Windows checkout with core.autocrlf no longer matches (KAN-130).
+data/samples/docs/** -text
+data/samples/mock_events/** -text

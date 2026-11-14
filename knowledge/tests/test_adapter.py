@@ -4,6 +4,7 @@ tests/data/sessions/ holds synthetic sessions in that format. test_files_follow_
 checks them against contracts/events.py once that module is on main.
 """
 import asyncio
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -265,6 +266,27 @@ def test_with_no_folder_the_session_store_is_read_when_it_exists(tmp_path, monke
     (tmp_path / "store").mkdir()
     shutil.copy(DATA / "imported.events.jsonl", tmp_path / "store")
     assert {e.session_id for e in load_events()} == {"test-imported"}
+
+
+def test_a_damaged_file_loses_only_its_damaged_lines(tmp_path, caplog):
+    """KAN-137: wrongly typed events and a cut inside a UTF-8 character are skipped with a warning, not a crash."""
+    good = (DATA / "deploy.events.jsonl").read_bytes()
+    bad = [{"type": "command", "id": "x1", "t": "soon", "command": "ls"}, {"type": "command", "id": "x2", "t": 1.0},
+           {"type": "annotation", "id": "x3", "target": "x1", "goal": 5}, {"type": "file_edit", "t": 2.0, "path": "a"}]
+    cut = '{"type": "command", "output": "'.encode() + "×".encode()[:1]  # cut inside a two-byte character
+    damaged = good + b"".join(json.dumps(e).encode() + b"\n" for e in bad) + cut
+    (tmp_path / "deploy.events.jsonl").write_bytes(damaged)
+    expected = [e.id for e in load_event_sessions(DATA) if e.session_id == "test-deploy"]
+    assert [e.id for e in load_event_sessions(tmp_path)] == expected
+    assert "skipping 4 event(s)" in caplog.text and "skipping broken line" in caplog.text
+
+
+@pytest.mark.parametrize("header", [{"started": "yesterday"}, {"id": 7}, {"redaction": "version"}])
+def test_a_damaged_header_skips_the_file_with_a_warning(tmp_path, caplog, header):
+    lines = (DATA / "deploy.events.jsonl").read_text(encoding="utf-8").splitlines()
+    lines[0] = json.dumps({**json.loads(lines[0]), **header})
+    (tmp_path / "s.events.jsonl").write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    assert load_event_sessions(tmp_path) == [] and "skipping s.events.jsonl" in caplog.text
 
 
 def test_load_finds_sessions_in_subfolders(tmp_path):

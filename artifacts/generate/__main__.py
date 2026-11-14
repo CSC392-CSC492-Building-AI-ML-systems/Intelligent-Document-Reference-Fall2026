@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     title = "Procedure from " + ", ".join(r.session for r in runs)
     text = to_script(proc, title) if a.kind == "script" else to_dockerfile(proc, a.base, title)
     if a.output:
+        a.output.parent.mkdir(parents=True, exist_ok=True)
         a.output.write_text(text, encoding="utf-8", newline="\n")
     else:
         sys.stdout.reconfigure(encoding="utf-8")

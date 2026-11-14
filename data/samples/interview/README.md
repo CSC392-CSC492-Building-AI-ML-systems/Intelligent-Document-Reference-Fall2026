@@ -1,7 +1,7 @@
 # data/samples/interview/
 
 Synthetic fixtures for the voice interviewer (epic KAN-10, this folder is KAN-57). Design:
-[`docs/KAN-10-voice-interviewer.md`](../../../docs/KAN-10-voice-interviewer.md).
+[`docs/KAN-10-interviewer.md`](../../../docs/KAN-10-interviewer.md).
 
 **Everything here is invented.** Nobody said any of these sentences. There is no audio in this folder and
 there never will be: see [What may never be committed](#what-may-never-be-committed).
@@ -12,7 +12,7 @@ there never will be: see [What may never be committed](#what-may-never-be-commit
 | `consent/<clip_id>.json` | The consent-record shape, filled in for clips that do not exist |
 
 `data/samples/mock_events/` is read-only here. These fixtures reference its event ids; they never change it,
-and the interviewer never writes into it (answers go to a sidecar outside the repo — design doc §4).
+and the interviewer never writes into it (it converts a mock session to schema v1 and appends answers to that copy).
 
 ## transcripts/
 
@@ -60,20 +60,20 @@ Each entry in `answers`:
 
 ### The planted values
 
-`answer_text` is stored only after scrubbing (design doc §5). The designated scrubber today is the
-`Scrubber` protocol in `runtime/model_router/scrub.py` (Danny, KAN-9), whose `RegexScrubber` placeholder was
-run against these fixtures on 2026-11-05:
+`answer_text` is stored only after scrubbing. The designated scrubber is the one the interviewer's store uses,
+`capture.scrubbing.Scrubber` (KAN-34). Acceptance test A5 (`understanding/interview/tests/test_interview_acceptance.py`)
+stores every entry through `python -m understanding.interview answer` and checks each `must_not_survive` value is
+gone from the session file, stdout, stderr and logs. State on 2026-11-13:
 
-| Planted in | Value | Removed by `RegexScrubber`? |
+| Planted in | Value | Removed by the capture scrubber? |
 |---|---|---|
-| `nginx` `a3` | `203.0.113.47` (RFC 5737 documentation IP) | yes → `[REDACTED:ip]` |
-| `postgres` `a3` | `PASSWORD 'swordfish-fake'` | yes → `PASSWORD [REDACTED:secret]` |
-| `nginx` `a6` | `edge-01.internal` (bare internal host) | **no** — `expect.known_gap` |
-| `nginx` `a6` | `deployer` (bare username) | **no** — `expect.known_gap` |
+| `nginx` `a3` | `203.0.113.47` (RFC 5737 documentation IP) | yes |
+| `nginx` `a6` | `edge-01.internal` (bare internal host) | yes (the router's `RegexScrubber`, designated before KAN-141, missed it) |
+| `postgres` `a3` | `PASSWORD 'swordfish-fake'` | **no**: A5 marks it an expected failure until KAN-145 (PR #67) adds SQL credentials |
+| `nginx` `a6` | `deployer` (bare username) | **no**: `expect.known_gap` |
 
-The two gaps are why the design doc asks for KAN-34's detector (`capture/scrubbing/scrubber.py`, which does
-detect internal hosts and learned identities) to grow a plain-text entry point. Until it has one, A5 is
-satisfied for the first two rows only. Do not "fix" this by deleting the gap values: they are the evidence.
+Do not "fix" a gap by deleting the value: it is the evidence. When the scrubber starts removing a `known_gap`
+value, `test_the_known_scrubber_gaps_are_still_the_documented_ones` fails and tells you to move it.
 
 ## consent/
 
@@ -97,13 +97,12 @@ requirements for a real clip are in the design doc, §5.
 ## Checking the fixtures
 
 ```sh
-cd runtime
-python -m pytest interview/tests -q          # structural checks on every file here
-python -m interview.fixtures                 # same checks, printed (exit 1 on any error)
+python -m pytest understanding/interview -q        # from the repo root: fixture checks and A1-A8
+python -m understanding.interview.fixtures         # the fixture checks, printed (exit 1 on any error)
 ```
 
 The checks are: JSON parses; `session_id` matches the mock session's own `session_id`; every `target` exists in
 that session; no `target` is secret-tagged; `kind` ∈ {`mistake`, `discovery`}; `role` ∈ {`mistake`,
 `diagnostic`, `fix`}; `answer_text` non-empty; `speaker` matches the handle regex; `source` ∈ {`typed`,
 `voice`}; a `voice` entry carries a `clip`; `consent.term` is `synthetic`; no audio file anywhere under this
-folder. Entries are matched by `target`, never by position, so the KAN-58 picker's ordering is free to change.
+folder (and no `.cast` file here; the synthetic recordings elsewhere in `data/samples/` are fine). Entries are matched by `target`, never by position, so the KAN-58 picker's ordering is free to change.

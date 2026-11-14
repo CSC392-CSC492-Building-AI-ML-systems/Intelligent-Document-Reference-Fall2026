@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from contracts import loads_session
+from contracts import read_session
 from contracts import store as session_store
 
 from .core import postmortems, render
@@ -29,8 +29,14 @@ def main(argv: list[str] | None = None) -> int:
     except FileNotFoundError as e:
         print(str(e), file=sys.stderr)
         return 2
-    header, events = loads_session(a.session.read_text(encoding="utf-8"), strict=False)
-    if "version" not in header.get("redaction", {}):
+    try:
+        header, events = read_session(a.session)
+    except (OSError, ValueError) as e:
+        print(f"error: {a.session.name}: {e}", file=sys.stderr)
+        return 2
+    if header.get("_skipped_lines"):
+        print(f"warning: {a.session.name}: skipped {header['_skipped_lines']} damaged line(s)", file=sys.stderr)
+    if "version" not in (header.get("redaction") or {}):
         print("refusing: session was not scrubbed (no redaction block)", file=sys.stderr)
         return 1
     reports = postmortems(header, events)

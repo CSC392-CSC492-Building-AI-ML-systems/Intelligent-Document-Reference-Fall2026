@@ -18,6 +18,36 @@ BYPASSES = {
     "jev_direct.py": "from typesafe_sdk import TypeSafeClient\nc = TypeSafeClient()\n",
     "vllm_submodule.py": "from vllm.sampling_params import GuidedDecodingParams\n",
     "vllm_module.py": "    import vllm\n",
+    "llamacpp_completion.py": 'requests.post("http://127.0.0.1:8080/completion", json=body)\n',
+    "ollama_port.py": 'OLLAMA = "http://localhost:11434"\n',
+    # a llama.cpp base URL stored for later, with the path added at the call (round-5 N14)
+    "llamacpp_base.py": 'LLAMA = "http://localhost:8080"\nrequests.post(LLAMA + "/completion", json=body)\n',
+    "llamacpp_fstring.py": 'base = "127.0.0.1:8080"\nrequests.post(f"http://{base}/completion", json=body)\n',
+    "llamacpp_default.sh": 'LLAMA_URL=${LLAMA_URL:-http://localhost:8080}; curl "$LLAMA_URL/completion"\n',
+    "llamacpp_any_interface.py": "URL = 'http://0.0.0.0:8080/'\n",
+    # round 6 (R6-scrub-4): unquoted base URLs, JS templates and llama-server's routes without /v1
+    ".env": "LLAMA_URL=http://localhost:8080\n",
+    "llamacpp_export.sh": 'export LLAMA_URL=http://127.0.0.1:8080\ncurl "$LLAMA_URL/completion" -d @req.json\n',
+    "llamacpp_yaml.yaml": "llm:\n  base_url: http://localhost:8080  # llama-server\n",
+    "llamacpp_template.js": "const base = `http://localhost:8080`;\nfetch(`${base}/completion`, {method: 'POST'});\n",
+    "llamacpp_chat.py": 'requests.post("http://localhost:8080/chat/completions", json=body)\n',
+    "llamacpp_rerank.py": 'requests.post("http://localhost:8080/rerank", json=body)\n',
+    "llamacpp_detokenize.py": 'requests.post("http://127.0.0.1:8080/detokenize", json=body)\n',
+    # round 6 (R6-ci-9): Laya, the Jev-compatible classifier, on its current default port
+    "laya_direct.py": 'httpx.post("http://localhost:11436/v1/systemone", json=body)\n',
+}
+
+# Port 8080 is also every demo web server's port. None of these is a model call.
+NOT_MODEL_CALLS = {
+    "nginx_fixture.py": 'c_curl = s.cmd("curl -sI http://localhost:8080 | head -1", "HTTP/1.1 200 OK")\n',
+    "health.py": 'root("curl -s localhost:8080/health")\n',
+    "script.sh": "sh_run 'curl -sI http://localhost:8080 | head -1'\n",
+    # the other demo lines in the repo, as they are (planted set, golden script comment, procedures test)
+    "planted.py": '                 "https://github.com/copyleft-ai/asciinema-annotator.git", "localhost:8080/health",\n',
+    "golden_comment.sh": "# Step 4: Ran `curl -sI http://localhost:8080 | head -1`.  [imp-61f28cd04a26#c6]\n",
+    "procedures.py": '        "edit", "sudo nginx -t", "sudo systemctl reload nginx", "curl -sI http://localhost:8080 | head -1"]\n',
+    "docker_run.sh": "docker run -p 8080:80 nginx && curl -s localhost:8080/ | head\n",
+    "readme_note.sh": "# open http://localhost:8080 in a browser\n",
 }
 
 
@@ -27,6 +57,13 @@ def test_checker_flags_every_bypass(tmp_path):
     flagged = {path.name for path, *_ in scan(tmp_path, [])}
     assert flagged == set(BYPASSES)
     assert check_main([str(tmp_path)]) == 1
+
+
+def test_checker_ignores_port_8080_without_a_model_api_path(tmp_path):
+    for name, code in NOT_MODEL_CALLS.items():
+        (tmp_path / name).write_text(code)
+    assert scan(tmp_path, []) == []
+    assert check_main([str(tmp_path)]) == 0
 
 
 def test_checker_accepts_router_calls_and_exemptions(tmp_path):

@@ -260,13 +260,14 @@ class Session:
     # -- stop: scrub everything, write, delete the spool ------------------------
 
     def stop(self, cast_path: str | os.PathLike | None = None, t: float | None = None, scrubber: Scrubber | None = None,
-             carry: Sequence[dict] = (), cleanup: bool = True) -> Path:
+             carry: Sequence[dict] = (), cleanup: bool = True, header_extra: dict | None = None) -> Path:
         """Scrub everything, write the session, delete the spool.
 
         ``carry``: annotation / correction / explanation events already
         written (scrubbed) to the live file; kept when their target exists.
         ``cleanup=False``: leave the capture folder (and its live file) for
-        the caller, which merges what was appended meanwhile first (the daemon)."""
+        the caller, which merges what was appended meanwhile first (the daemon).
+        ``header_extra``: more header fields (ids and counts only, never recorded text)."""
         now = self._now(t)
         for s in self.state["suspended"]:
             self._finish_edits(s["pending"], now)
@@ -359,6 +360,8 @@ class Session:
         }
         if skipped:
             header["capture"] = {"cast_lines_skipped": skipped}
+        for key, value in (header_extra or {}).items():
+            header[key] = {**header[key], **value} if isinstance(header.get(key), dict) else value
         out = self._out(EVENTS_FILE)
         session_store.write_atomic(out, dumps_session(header, events))  # a reader never sees half a session
         remove_raw(self.spool)
