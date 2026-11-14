@@ -34,7 +34,7 @@ def test_classify_sends_three_questions_and_parses_answers():
         return httpx2.Response(200, json=JEV_RESPONSE)
 
     sig = make_classifier(handler).classify([{"role": "user", "content": "Generate a Dockerfile"}])
-    assert seen["url"] == "http://localhost:11435/v1/systemone"
+    assert seen["url"] == "http://localhost:11436/v1/systemone"
     assert set(seen["body"]["questions"]) == {"complexity", "task_type", "sensitive"}
     assert seen["body"]["questions"]["complexity"]["type"] == "score"
     assert "Generate a Dockerfile" in seen["body"]["state"]

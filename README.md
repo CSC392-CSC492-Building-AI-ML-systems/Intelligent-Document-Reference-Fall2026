@@ -28,7 +28,7 @@ Nobody pushes straight to `main`.
 ## Safety rules
 
 1. **No real data in git.** Recordings come from real customer deployments; only fake or scrubbed samples go in `data/samples/`.
-2. **No secrets in git.** Keys go in `.env`, which is gitignored; `.env.example` lists the names with empty values.
+2. **No secrets in git.** Keys go in `.env`, which is gitignored; `.env.example` lists every setting with its default and no real values. The one port table is [docs/KAN-133-settings-and-ports.md](docs/KAN-133-settings-and-ports.md).
 3. **No model weights or other large files.** They go on Hugging Face or the mentors' storage.
 4. **If git ignores a file you want to commit, ask before changing `.gitignore`.**
 5. **If a secret does get pushed, change it right away.** Deleting the file doesn't remove it from history.

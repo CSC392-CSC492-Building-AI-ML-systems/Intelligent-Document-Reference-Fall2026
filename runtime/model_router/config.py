@@ -25,8 +25,9 @@ class Settings(BaseSettings):
     # such as "summarize,generate_artifact" (the "Allow cloud for summaries" setting).
     cloud_tasks: str = "*"
 
-    # Jev classifier. Defaults to a local Jev-compatible server (e.g. ollaya serving Laya).
-    jev_base_url: str = "http://localhost:11435"
+    # Jev classifier. Defaults to a local Jev-compatible server: Laya, which scripts/start-demo.ps1 and
+    # HANDOVER.md start on 11436 (docs/KAN-133-settings-and-ports.md has every port).
+    jev_base_url: str = "http://localhost:11436"
     jev_api_key: SecretStr = Field(
         default=SecretStr("local"), validation_alias=AliasChoices("jev_api_key", "typesafe_api_key")
     )
