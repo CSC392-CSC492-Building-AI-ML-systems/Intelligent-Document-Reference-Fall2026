@@ -15,9 +15,10 @@
 
 name: CI
 
+# Pull requests into any branch, so stacked PRs are tested too; pushes only to main, so a PR branch
+# isn't run twice (once for the push, once for the PR).
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
   schedule:
@@ -39,7 +40,8 @@ jobs:
   # One job per top-level folder, each run from the repo root in one venv built from
   # requirements-dev.txt, so the cross-group tests (evals/integration imports capture, knowledge and
   # artifacts) run here too. Python 3.12. The job name is the required-check name: "tests (<folder>)".
-  # evals/integration/test_repo_layout.py fails if a folder with tests is missing from the matrix.
+  # evals/integration/test_repo_layout.py fails if a folder with tests is missing from the matrix, or if
+  # the matrix has `exclude:` or `include:` (they would drop or add jobs the folder list doesn't show).
   tests:
     name: tests (${{ matrix.folder }})
     runs-on: ubuntu-latest
@@ -58,7 +60,8 @@ jobs:
         run: |
           folder='${{ matrix.folder }}'
           if [ -d "$folder" ] \
-             && find "$folder" -name .venv -prune -o -name 'test_*.py' -type f -print -quit | grep -q .; then
+             && find "$folder" -name .venv -prune -o \( -name 'test_*.py' -o -name '*_test.py' \) -type f -print -quit \
+                | grep -q .; then
             echo "present=true" >> "$GITHUB_OUTPUT"
             echo "$folder has tests on this branch."
           else
@@ -258,7 +261,7 @@ jobs:
           retention-days: 90
 
   full-benchmark:
-    name: full benchmark
+    name: full-benchmark
     if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.FULL_BENCH_ENABLED == 'true'
     runs-on: [self-hosted, mentors]
     timeout-minutes: 600

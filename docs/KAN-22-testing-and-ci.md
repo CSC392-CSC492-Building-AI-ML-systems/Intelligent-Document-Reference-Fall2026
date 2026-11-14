@@ -33,16 +33,18 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 `requirements-dev.txt` pulls in every folder's `requirements.txt`. One venv for everything is what lets
 the cross-group tests (`evals/integration` imports `capture`, `knowledge`'s packages and `artifacts`)
 run at all. One job per folder means a red check still names the folder that broke.
-`evals/integration/test_repo_layout.py` fails when a folder with tests is missing from the matrix, when
-a folder's `requirements.txt` is missing from `requirements-dev.txt`, or when two test files outside a
-package share a name (pytest then stops collecting from the root).
+`evals/integration/test_repo_layout.py` fails when a folder with tests (`test_*.py` or `*_test.py`) is
+missing from the matrix or the matrix has `exclude:`/`include:`, when a folder's `requirements.txt` is
+missing from `requirements-dev.txt`, or when two test files would get the same module name (two
+`test_x.py` outside a package, or two `tests/test_x.py` in packages both called `tests`): pytest then
+stops collecting from the root.
 
 `pipeline-tests.yml` (PR #35) is folded into this file: its folders are matrix entries here, its
 Python 3.11 run is `all tests (Python 3.11)`, and its `benchmark` and `full-benchmark` jobs moved over
 unchanged.
 
-Triggers: `pull_request` into `main`, `push` to `main`, `workflow_dispatch`, and a Monday 06:00 UTC
-`schedule` for the benchmark reports.
+Triggers: `pull_request` into any branch (stacked PRs are tested too), `push` to `main`, `workflow_dispatch`,
+and a Monday 06:00 UTC `schedule` for the benchmark reports.
 
 | Job (and required-check name) | What it does | Owner |
 |---|---|---|
@@ -50,7 +52,7 @@ Triggers: `pull_request` into `main`, `push` to `main`, `workflow_dispatch`, and
 | `all tests (Python 3.11)` | `python -m pytest` over the whole repo on the oldest supported Python, then every published `python -m <module> --help` | KAN-130 |
 | `gitleaks` | `fetch-depth: 0`, `gitleaks/gitleaks-action@v2`, config [`.gitleaks.toml`](../.gitleaks.toml) | KAN-107 |
 | `router bypass check (advisory)` | `cd runtime && python -m model_router.check_calls .. --exclude .` — **advisory, must not be required**, see [below](#the-advisory-bypass-check-do-not-make-it-required) | Danny (job content), KAN-107 (wiring) |
-| `benchmark`, `full benchmark` | the KAN-63 gate on the synthetic sessions; reports uploaded on weekly and manual runs; the full run waits for the mentors' runner | KAN-63 |
+| `benchmark`, `full-benchmark` | the KAN-63 gate on the synthetic sessions; reports uploaded on weekly and manual runs; the full run waits for the mentors' runner | KAN-63 |
 | `retrieval eval gate` | added by KAN-72, same way | KAN-72 |
 | `weekly full run` | added by KAN-110 (adds a `schedule:` trigger) | KAN-110 |
 
