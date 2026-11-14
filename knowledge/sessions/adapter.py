@@ -35,8 +35,14 @@ SECRET_SIGN_TAGS = {"password_prompt": "passwordPrompt", "credential_in_output":
 
 
 def read_session(path: Path) -> Optional[tuple[dict, list[dict]]]:
-    """The header and events of one session file, or None if it must not or can't be used."""
-    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    """The header and events of one session file, or None if it must not or can't be used.
+    Lines no reader can use (broken JSON, an event with fields of the wrong type) are skipped with a warning."""
+    try:  # bytes that aren't UTF-8 (a file cut inside a character) only break their own line
+        text = path.read_bytes().decode("utf-8", errors="replace")
+    except OSError as exc:
+        log.warning("skipping %s: %s", path.name, exc)
+        return None
+    lines = [line for line in text.splitlines() if line.strip()]
     objects = []
     for n, line in enumerate(lines, 1):
         try:
@@ -44,15 +50,55 @@ def read_session(path: Path) -> Optional[tuple[dict, list[dict]]]:
         except json.JSONDecodeError:
             log.warning("%s: skipping broken line %d", path.name, n)
     header = objects[0] if objects else None
-    if not isinstance(header, dict) or header.get("type") != "session":
+    if not isinstance(header, dict) or header.get("type") != "session" or not isinstance(header.get("id"), str):
         log.warning("skipping %s: no session header", path.name)
     elif header.get("schema") != SCHEMA:
         log.warning("skipping %s: schema %r, not %s", path.name, header.get("schema"), SCHEMA)
-    elif "version" not in (header.get("redaction") or {}):
+    elif not isinstance(header.get("redaction"), dict) or "version" not in header["redaction"]:
         log.warning("skipping %s: it has no redaction record, so it was never scrubbed", path.name)
+    elif header.get("started") is not None and start_time(header) is None:
+        log.warning("skipping %s: its start time %r is not a date", path.name, header.get("started"))
     else:
-        return header, [o for o in objects[1:] if isinstance(o, dict) and "id" in o]
+        events = [o for o in objects[1:] if usable(o)]
+        if len(events) < len(objects) - 1:
+            log.warning("%s: skipping %d event(s) with missing or wrongly typed fields", path.name,
+                        len(objects) - 1 - len(events))
+        return header, events
     return None
+
+
+def start_time(header: dict) -> Optional[datetime]:
+    try:
+        return datetime.fromisoformat(header["started"])
+    except (TypeError, ValueError):
+        return None
+
+
+_TEXT = {"command": ("command", "cwd", "output"), "file_edit": ("path", "diff", "command"),
+         "annotation": ("target", "goal", "summary", "tool", "mistake_note"), "explanation": ("target", "answer")}
+_REQUIRED = {"command": ("command",), "file_edit": ("path",), "explanation": ("target", "answer")}
+_NOTES = ("goal", "summary", "tool", "mistake_note")  # annotation fields that become notes (text only)
+
+
+def usable(event) -> bool:
+    """Whether adapt() can read this event: the fields it uses have the right types. Value rules are not checked."""
+    if not isinstance(event, dict) or not isinstance(event.get("id"), str):
+        return False
+    kind = event.get("type")
+    if kind in ("command", "file_edit"):
+        t = event.get("t")
+        if not isinstance(t, (int, float)) or isinstance(t, bool) or not 0 <= t <= 1e9:  # also rules out NaN
+            return False
+        code = event.get("exit_code")
+        if code is not None and (not isinstance(code, int) or isinstance(code, bool)):
+            return False
+    if kind == "correction":
+        new = event.get("new")
+        return (isinstance(event.get("field"), str) and "new" in event
+                and (event["field"] not in _NOTES or new is None or isinstance(new, str)))
+    if any(not isinstance(event.get(f), str) for f in _REQUIRED.get(kind, ())):
+        return False
+    return all(event.get(f) is None or isinstance(event[f], str) for f in _TEXT.get(kind, ()))
 
 
 def corrected_annotations(events: list[dict]) -> dict[str, dict]:
@@ -109,7 +155,7 @@ def notes_for(annotation: dict, whys: list[str]) -> dict[str, str]:
 def adapt(header: dict, events: list[dict]) -> list[Event]:
     """The commands and file edits of one session, each with what its annotation says about it."""
     session_id = header["id"]
-    started = datetime.fromisoformat(header["started"]) if header.get("started") else NO_START
+    started = start_time(header) if header.get("started") else NO_START
     annotations = corrected_annotations(events)
     paths = goal_paths(annotations)
     by_target = {a["target"]: a for a in annotations.values() if a.get("target")}

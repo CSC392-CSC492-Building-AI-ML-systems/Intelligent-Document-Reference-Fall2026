@@ -188,7 +188,9 @@ def test_dashboard_escapes_fields_of_the_wrong_type(tmp_path, field):
     f.write_text(dumps_session(h, evs), encoding="utf-8")
     page = render_session(f)
     _check_html(page)
-    assert "&lt;" in page
+    # Shown escaped, or left out: since KAN-137 (#80) the dashboard reads with read_session, which drops an
+    # event whose fields have the wrong type. Either way no live markup reaches the page.
+    assert "&lt;" in page or "alert(1)" not in page
 
 
 # -- hint lines ------------------------------------------------------------------------

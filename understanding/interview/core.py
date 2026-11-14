@@ -22,7 +22,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from contracts import evidence_id, loads_session, validate_event
+from contracts import every_object, evidence_id, loads_session, validate_event
 from artifacts.postmortem.core import Step, _read_only, build_steps, find_chains
 from capture.scrubbing import PlaceholderMap, Scrubber
 
@@ -107,10 +107,11 @@ def answer(path: Path, target: str, question: str, text: str, author: str, sourc
         raise ValueError("answer is empty")
     # numbering continues after every placeholder already in the session (the recording's and
     # earlier answers'), so <PASSWORD_1> keeps its meaning and a new value gets a new number
-    scrub = Scrubber(mapping=PlaceholderMap.after(header, events))
+    every = every_object(path)  # damaged events readers skip still own their ids and placeholder numbers
+    scrub = Scrubber(mapping=PlaceholderMap.after(header, every))
     q_clean, a_clean = scrub.scrub_texts([question, text.strip()])
-    used = {e.get("id") for e in events}
-    n = sum(1 for e in events if e.get("type") == "explanation") + 1
+    used = {e.get("id") for e in every}
+    n = sum(1 for e in every if e.get("type") == "explanation") + 1
     while f"e{n}" in used:
         n += 1
     ev = {"type": "explanation", "id": f"e{n}", "target": target, "question": q_clean, "answer": a_clean,
