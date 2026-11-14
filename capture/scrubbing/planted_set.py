@@ -80,6 +80,13 @@ class CastBuilder:
         self._ev("o", "\r\n", 0.01)
         return self
 
+    def at(self, row: int, col: int, text: str) -> "CastBuilder":
+        """Draw ``text`` at a screen position, as full-screen programs do."""
+        return self.out(f"\x1b[{row};{col}H{text}")
+
+    def alt_screen(self, on: bool) -> "CastBuilder":
+        return self.out("\x1b[?1049h\x1b[22;0;0t\x1b[H\x1b[2J" if on else "\x1b[?1049l\x1b[23;0;0t")
+
     def secret_entry(self, text: str) -> "CastBuilder":
         """Typing at a no-echo prompt."""
         return self.typed(text, echo=False)
@@ -314,6 +321,62 @@ def build_cases(seed: int = SEED) -> list[Case]:
                             "docker login -u ", " -p ", "registry.example.com", "Login Succeeded"]))
 
     # 11 --------------------------------------------------------------
+    r = rng_for("vim_env")
+    db_pw = _password(r)
+    b = CastBuilder()
+    b.cmd("judy", "devbox", "~/shop", "vim .env")
+    b.alt_screen(True)
+    b.at(1, 1, "DB_HOST=localhost").at(2, 1, "DB_USER=shop").at(3, 1, "DB_PASSWORD=")
+    b.at(3, 13, db_pw[:5]).at(32, 1, '".env" 3L, 52B')  # vim draws the value in pieces
+    b.at(3, 18, db_pw[5:9]).at(3, 22, db_pw[9:]).at(32, 100, "3,13      All").at(3, 13, "")
+    b.typed(":q", echo=False)
+    b.alt_screen(False)
+    b.prompt("judy", "devbox", "~/shop")
+    cases.append(Case("vim_env", "a password in a .env file shown in vim, drawn in three pieces (KAN-146)", b.build(),
+                      [Planted(db_pw, "PASSWORD"), Planted("judy", "USER")],
+                      keep=["DB_HOST=localhost", "DB_PASSWORD=", '".env" 3L, 52B', "vim .env"]))
+
+    # 12 --------------------------------------------------------------
+    r = rng_for("less_pem")
+    body = [_r(r, B64, 64) for _ in range(4)] + [_r(r, B64, 24) + "=="]
+    kind = "OPENSSH " + "PRIVATE KEY"
+    b = CastBuilder()
+    b.cmd("kim", "buildhost", "~", "less ci_signing.key")
+    b.alt_screen(True)
+    b.at(1, 1, f"-----BEGIN {kind}-----")
+    for i, line in enumerate(body):  # right half first, then the left half
+        half = len(line) // 2
+        b.at(i + 2, half + 1, line[half:]).at(32, 1, ":").at(i + 2, 1, line[:half]).at(32, 1, ":")
+    b.at(len(body) + 2, 1, f"-----END {kind}-----").at(32, 1, "ci_signing.key (END)")
+    b.typed("q", echo=False)
+    b.alt_screen(False)
+    b.prompt("kim", "buildhost")
+    cases.append(Case("less_pem", "a private key paged with less, each line drawn right half first (KAN-146)", b.build(),
+                      [Planted(line, "PRIVATE_KEY") for line in body] + [Planted("kim", "USER")],
+                      keep=[f"-----BEGIN {kind}-----", f"-----END {kind}-----", "ci_signing.key (END)", "less ci_signing.key"]))
+
+    # 13 --------------------------------------------------------------
+    r = rng_for("htop_token")
+    tok = "gh" + "p_" + _r(r, B62, 36)
+    pieces = [tok[:9], tok[9:21], tok[21:30], tok[30:]]
+    b = CastBuilder()
+    b.cmd("leo", "ci-runner", "~", "htop")
+    b.alt_screen(True)
+    b.at(1, 1, "  CPU[||||       12.5%]   Tasks: 41, 2 thr; 1 running")
+    b.at(4, 1, "  PID USER      PRI  NI  VIRT   RES  S CPU% MEM%   TIME+  Command")
+    b.at(5, 1, "  812 leo        20   0  412M 88.1M S  3.1  1.1  0:04.12 node sync.js --auth ")
+    col = 81  # the token is redrawn out of order, as htop refreshes changed cells
+    for n, k in enumerate((2, 0, 3, 1)):
+        b.at(5, col + sum(len(p) for p in pieces[:k]), pieces[k])
+        b.at(1, 9 + n, "|")  # the CPU meter updates in between
+    b.at(5, 1, "  812").typed("q", echo=False)
+    b.alt_screen(False)
+    b.prompt("leo", "ci-runner")
+    cases.append(Case("htop_token", "a GitHub token in a process list, redrawn in four pieces out of order (KAN-146)", b.build(),
+                      [Planted(tok, "TOKEN"), Planted("leo", "USER"), Planted("ci-runner", "HOST")],
+                      keep=["Tasks: 41, 2 thr; 1 running", "node sync.js --auth ", "TIME+  Command"]))
+
+    # 14 --------------------------------------------------------------
     r = rng_for("negatives")
     sha = _r(r, "0123456789abcdef", 40)
     digest = _r(r, "0123456789abcdef", 64)
@@ -374,6 +437,12 @@ def build_cases(seed: int = SEED) -> list[Case]:
     b.line("88:POST /password 'reset' requested")
     root("echo \"Forgot password 'help' link\"")
     b.line("Forgot password 'help' link")
+    root("vim /etc/nginx/sites-available/default")
+    b.alt_screen(True)
+    b.at(1, 1, "server {").at(2, 5, "listen 80;").at(3, 5, "server_name example.com;")
+    b.at(4, 5, "root /var/www/html;").at(4, 10, "/var/www").at(5, 1, "}").at(32, 1, '"default" 5L, 92B')
+    b.typed(":q", echo=False)
+    b.alt_screen(False)
     # review round 6 (R6-scrub-6): a container named `login`, and the docs' example
     # `user:password`, must not be learned (and then replaced all through the recording)
     root("docker exec -it login psql -p 5432 -U app")
@@ -391,6 +460,7 @@ def build_cases(seed: int = SEED) -> list[Case]:
                  "mkdir -p build/out && cp -p nginx.conf build/out/ && ls -p build", "ssh -p 2222 git@github.com",
                  "curl -u admin https://example.com/api/status", "docker login -u admin --password-stdin",
                  "ALTER USER reporting PASSWORD NULL;", "-- password policy: PASSWORD_REUSE_TIME = 90",
+                 "server_name example.com;", "listen 80;", '"default" 5L, 92B',
                  f"docker exec -u root:root web {HTTP_CLIENT} -s localhost:8080/ready", "app:staff alpine sh -c",  # router-exempt: scrubber test fixture, not a model call
                  "docker login ghcr.io && docker run -p 8080 nginx", "docker login ghcr.io; ssh -p 2222 git@github.com",
                  "helm registry login ghcr.io; mkdir -p build/out", "docker login ghcr.io -u ci; cp -p logs logs.bak",

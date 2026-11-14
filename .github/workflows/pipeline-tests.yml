@@ -44,8 +44,10 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Shells and patch for the hook and script tests
         run: sudo apt-get update -q && sudo apt-get install -y -q zsh patch
-      - name: Test dependencies (the pipeline itself is standard library only)
-        run: pip install pytest "pydantic>=2.7" jsonschema
+      # The pipeline is standard library only, except pyte, which capture's scrubber uses to render
+      # full-screen programs (KAN-146, capture/requirements.txt).
+      - name: Test dependencies (the pipeline itself is standard library only, plus pyte)
+        run: pip install pytest "pydantic>=2.7" jsonschema -r capture/requirements.txt
       - name: Unit, acceptance, privacy, cross-group, integration and Docker sandbox tests
         run: python -m pytest -q -rs $PIPELINE_TESTS
       - name: Every published command answers --help
