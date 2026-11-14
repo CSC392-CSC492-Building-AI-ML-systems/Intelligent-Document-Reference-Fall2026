@@ -45,7 +45,7 @@ KAN-56 test set, deployment test and handover (#12).
 | `model_router/check_calls.py` | Flags model calls that bypass the router | KAN-55 |
 | `eval/routing_test_set.jsonl` | 69 requests from the mock sessions, labeled local or cloud from the policy | KAN-56 |
 | `eval/route_eval.py`, `eval/results/` | Accuracy and secret-leak report against a live classifier, and the Laya results | KAN-56 |
-| `tests/test_acceptance.py`, `tests/test_deployment.py` | AT-1 to AT-4, and DT-1 (the section 7 deployment test) | KAN-56 |
+| `tests/test_router_acceptance.py`, `tests/test_deployment.py` | AT-1 to AT-4, and DT-1 (the section 7 deployment test) | KAN-56 |
 | `HANDOVER.md` | Set up, run, connect and check the router from scratch | KAN-56 |
 
 Out of the box nothing leaves the machine: `ROUTING_ENABLED` and `CLOUD_ALLOWED` both default to `false`.
@@ -122,7 +122,7 @@ in-process (vLLM, llama.cpp, `transformers` text generation), unless the line ca
 ### Test set and evaluation
 
 ```sh
-python -m pytest tests/test_acceptance.py tests/test_deployment.py   # nothing reaches the cloud without approval
+python -m pytest tests/test_router_acceptance.py tests/test_deployment.py   # nothing reaches the cloud without approval
 python eval/make_test_set.py                                         # rebuild the routing test set
 python eval/route_eval.py                                            # live: needs the classifier running
 ```

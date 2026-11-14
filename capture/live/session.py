@@ -246,11 +246,12 @@ class Session:
     # -- stop: scrub everything, write, delete the spool ------------------------
 
     def stop(self, cast_path: str | os.PathLike | None = None, t: float | None = None, scrubber: Scrubber | None = None,
-             carry: Sequence[dict] = ()) -> Path:
+             carry: Sequence[dict] = (), header_extra: dict | None = None) -> Path:
         """Scrub everything, write the session, delete the spool.
 
         ``carry``: annotation / correction / explanation events already
-        written (scrubbed) to the live file; kept when their target exists."""
+        written (scrubbed) to the live file; kept when their target exists.
+        ``header_extra``: more header fields (ids and counts only, never recorded text)."""
         now = self._now(t)
         for s in self.state["suspended"]:
             self._finish_edits(s["pending"], now)
@@ -343,6 +344,8 @@ class Session:
         }
         if skipped:
             header["capture"] = {"cast_lines_skipped": skipped}
+        for key, value in (header_extra or {}).items():
+            header[key] = {**header[key], **value} if isinstance(header.get(key), dict) else value
         out = self.dir / EVENTS_FILE
         tmp = out.with_suffix(".tmp")
         tmp.write_text(dumps_session(header, events), encoding="utf-8")
