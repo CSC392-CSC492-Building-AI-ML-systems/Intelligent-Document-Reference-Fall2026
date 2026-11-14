@@ -102,12 +102,13 @@ if [[ -n ${bash_preexec_imported:-}${__bp_imported:-} ]]; then
 else
     _autodocs_histcmd=$HISTCMD
     _autodocs_prompt_command() {
-        local code=$? number command
+        local code=$? command
         if [[ $HISTCMD != "$_autodocs_histcmd" ]]; then  # false when history skipped the command
             _autodocs_histcmd=$HISTCMD
             if (( code != 0 )); then
-                read -r number command <<<"$(HISTTIMEFORMAT='' builtin history 1)"
-                _autodocs_after_command "$code" "$command"
+                command=$(HISTTIMEFORMAT='' builtin history 1)
+                # "  12  cmd": drop the number and the two characters after it, keeping a leading space
+                _autodocs_after_command "$code" "${command#*[[:digit:]][* ] }"
             else
                 _autodocs_after_command 0 ""
             fi
