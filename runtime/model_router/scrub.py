@@ -34,7 +34,7 @@ _ASSIGNMENT = re.compile(
     r"(\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|\S+)"
 )
 # SQL forms with no = or : before the quoted value: PASSWORD 'x', WITH PASSWORD "x", IDENTIFIED BY 'x'.
-_KEYWORD_QUOTED = re.compile(r"""(?i)\b(password|passwd|passphrase|identified\s+by)(\s+)('[^']*'|"[^"]*")""")
+_KEYWORD_QUOTED = re.compile(r"""(?i)\b(password|passwd|passphrase|identified\s+by)(\s+)(?:E(?='))?('[^']*'|"[^"]*")""")
 
 
 class RegexScrubber:
@@ -63,6 +63,16 @@ def _load_capture() -> tuple[type, type]:
     return CaptureCore, Finding
 
 
+_PLACEHOLDER = re.compile(r"<[A-Z]+(?:_[A-Z]+)*_\d+>")
+# Quoted values after "password" that are prose or examples, not secrets
+# ("the password 'reset' link", curl -u user:password in docs).
+_NOT_SECRET_VALUES = frozenset({
+    "reset", "help", "policy", "change", "changed", "expired", "required", "incorrect", "invalid",
+    "wrong", "forgot", "forgotten", "update", "updated", "manager", "field", "prompt", "strength",
+    "hint", "none", "null", "empty", "hidden", "redacted",
+    "password", "passwd", "passphrase", "secret", "changeme", "token", "mypassword", "yourpassword",
+})
+
 
 class CaptureScrubber:
     """capture's scrubber behind the router's `Scrubber` interface.
@@ -79,10 +89,29 @@ class CaptureScrubber:
         self._core, self._finding = _load_capture()
         self.extra_terms = [t.strip() for t in extra_terms if t and t.strip()]
 
+    def _keyword_passwords(self, text: str) -> list[Any]:
+        """PASSWORD 'x', PASSPHRASE 'x', IDENTIFIED BY 'x' anywhere in the text.
+
+        Capture finds these only inside a CREATE/ALTER USER or GRANT statement, so that a
+        recording keeps prose such as grep "password 'reset'". The router sends text to a
+        model that may be hosted, so it redacts them everywhere: gpg --passphrase 'x',
+        -- IDENTIFIED BY 'x', a statement split over lines (review R6-scrub-7). Values under
+        4 characters, placeholders and the common words above are kept. The quotes stay;
+        the value becomes a <PASSWORD_n> placeholder."""
+        out = []
+        for m in _KEYWORD_QUOTED.finditer(text):
+            start, end = m.start(3) + 1, m.end(3) - 1
+            value = text[start:end]
+            v = value.strip()
+            if len(v) < 4 or _PLACEHOLDER.fullmatch(v) or v.lower() in _NOT_SECRET_VALUES:
+                continue
+            out.append(self._finding(start, end, "PASSWORD", value, 0))
+        return out
+
     def scrub_many(self, texts: Sequence[str]) -> list[str]:
         texts = list(texts)
         core = self._core(self.extra_terms)
-        spans = core.find_spans(texts)  # SQL passwords included: capture detects them since KAN-145
+        spans = core.find_spans(texts, extra=[self._keyword_passwords(t) for t in texts])
         return [core.rewrite(t, [(0, len(t))], s)[0] for t, s in zip(texts, spans)]
 
     def scrub(self, text: str) -> str:

@@ -443,6 +443,14 @@ def build_cases(seed: int = SEED) -> list[Case]:
     b.at(4, 5, "root /var/www/html;").at(4, 10, "/var/www").at(5, 1, "}").at(32, 1, '"default" 5L, 92B')
     b.typed(":q", echo=False)
     b.alt_screen(False)
+    # review round 6 (R6-scrub-6): a container named `login`, and the docs' example
+    # `user:password`, must not be learned (and then replaced all through the recording)
+    root("docker exec -it login psql -p 5432 -U app")
+    b.line("psql: connection to server on port 5432 failed")
+    root(f"{HTTP_CLIENT} -u user:password example.com/api")
+    b.line("401 Unauthorized")
+    root("passwd")
+    b.line("Changing password for user.")
     b.prompt("root", "localhost", "/srv/app", "#")
     negatives = [sha, f"{sha[:7]} Fix nginx reload ordering", f"sha256:{digest}", uuid, "5.15.0-91-generic",
                  "0.0.0.0:80->80/tcp", "nginx:1.25.3", "api-7d9f8b6c5d-x2k4p", "libLLVM-15.so.1",
@@ -457,7 +465,9 @@ def build_cases(seed: int = SEED) -> list[Case]:
                  "docker login ghcr.io && docker run -p 8080 nginx", "docker login ghcr.io; ssh -p 2222 git@github.com",
                  "helm registry login ghcr.io; mkdir -p build/out", "docker login ghcr.io -u ci; cp -p logs logs.bak",
                  "drwx------ 2 root root 4096 /root", "grep -n \"password 'reset'\" app.log",
-                 "88:POST /password 'reset' requested", "Forgot password 'help' link"]
+                 "88:POST /password 'reset' requested", "Forgot password 'help' link",
+                 "docker exec -it login psql -p 5432 -U app", "server on port 5432 failed",
+                 f"{HTTP_CLIENT} -u user:password example.com/api", "Changing password for user."]
     cases.append(Case("hard_negatives", "hashes, IDs, versions, paths and public URLs that must NOT be scrubbed", b.build(),
                       [], keep=negatives))
     return cases

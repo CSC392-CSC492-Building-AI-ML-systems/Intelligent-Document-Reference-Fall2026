@@ -348,3 +348,98 @@ def test_other_inline_password_commands():
         assert Scrubber().scrub_text(text) == want, text
     for text in ("htpasswd -c /etc/nginx/.htpasswd bob", "mysqladmin -u bob -p status", "http -a bob https://example.com"):
         assert Scrubber().scrub_text(text) == text
+
+
+# Review round 6 (R6-scrub-5..8). Fake values only.
+
+def test_command_hint_cost_is_linear_on_long_lines():
+    """R6-scrub-5: a `tool ... login` hint was quadratic on one long line with many
+    registry-tool words and no `login` (40,000 words took 70+ s). Generous bound for CI."""
+    import time
+
+    lines = [
+        "docker " * 40000,
+        ('{"image":"docker.io/library/app:1.0","pad":"' + "z" * 480 + '"},') * 2000,  # ~1 MB minified JSON
+        (_CLIENT + " ") * 20000,
+        ("docker login " * 10000) + "-p fakePw7731",
+    ]
+    for line in lines:
+        start = time.perf_counter()
+        Scrubber().scrub_text(line)
+        assert time.perf_counter() - start < 10, line[:40]
+
+
+def test_registry_p_counts_only_after_the_login_subcommand():
+    """R6-scrub-6: a container or service named `login` is not the login subcommand."""
+    for text in (
+        "docker exec -it login psql -p 5432 -U app",
+        "docker run -d --name login -p 8080:80 nginx",
+        "docker compose run login -p 5432:5432",
+        "helm install login ./chart -p prod-values",
+        "podman run --rm login -p 9000",
+    ):
+        assert Scrubber().scrub_text(text) == text, text
+    cases = {
+        "docker --config /tmp/cfg login -u bob -p fakePw7731 ghcr.io":
+            "docker --config /tmp/cfg login -u bob -p <PASSWORD_1> ghcr.io",
+        "helm registry login ghcr.io -u bob -p fakePw7731": "helm registry login ghcr.io -u bob -p <PASSWORD_1>",
+        "sudo docker -H tcp://h:2375 login -p fakePw7731 ghcr.io": "sudo docker -H tcp://h:2375 login -p <PASSWORD_1> ghcr.io",
+    }
+    for text, want in cases.items():
+        assert Scrubber().scrub_text(text) == want, text
+
+
+def test_example_passwords_are_not_learned_or_spread():
+    """R6-scrub-6: `-u user:password` (docs, man pages) would turn every later
+    "password" in the recording into a placeholder."""
+    rec = read_cast(_cast(
+        ("o", f"$ {_CLIENT} -u user:password https://example.com/api\r\n"),
+        ("o", "401 Unauthorized\r\n$ docker exec -it login psql -p 5432 -U app\r\n"),
+        ("o", "psql: connection to server on port 5432 failed\r\n$ passwd\r\n"),
+        ("o", "Changing password for user.\r\n"),
+    ))
+    clean, _ = scrub_recording(rec)
+    assert [e[2] for e in clean.events] == [e[2] for e in rec.events]
+    assert clean.header["redaction"]["replaced"] == {}
+    for text in (f"{_CLIENT} -u admin:changeme https://example.com", "docker login -u bob -p secret ghcr.io",
+                 "sshpass -p password ssh host"):
+        assert Scrubber().scrub_text(text) == text, text
+
+
+def test_inline_credential_bypasses_from_round_6():
+    """R6-scrub-8: forms that leaked the literal password."""
+    m = "fakePw7731"
+    cases = {
+        f'{_CLIENT} -u "$USER:{m}" https://example.com': f'{_CLIENT} -u "$USER:<PASSWORD_1>" https://example.com',
+        f'{_CLIENT} -u "${{API_USER}}:{m}" https://example.com':
+            f'{_CLIENT} -u "${{API_USER}}:<PASSWORD_1>" https://example.com',
+        f'{_CLIENT} -u "${{API_USER:-bob}}:{m}" https://example.com':
+            f'{_CLIENT} -u "${{API_USER:-bob}}:<PASSWORD_1>" https://example.com',
+        f'{_CLIENT} -u "$(whoami):{m}" https://example.com': f'{_CLIENT} -u "$(whoami):<PASSWORD_1>" https://example.com',
+        f"{_CLIENT} -u $'bob:{m}' https://example.com": f"{_CLIENT} -u $'<USER_1>:<PASSWORD_1>' https://example.com",
+        f'{_CLIENT} -u $"bob:{m}" https://example.com': f'{_CLIENT} -u $"<USER_1>:<PASSWORD_1>" https://example.com',
+        f"\\{_CLIENT} -u bob:{m} https://example.com": f"\\{_CLIENT} -u <USER_1>:<PASSWORD_1> https://example.com",
+        f'"{_CLIENT}" -u bob:{m} https://example.com': f'"{_CLIENT}" -u <USER_1>:<PASSWORD_1> https://example.com',
+        f"sudo \\{_CLIENT} -u bob:{m} https://example.com": f"sudo \\{_CLIENT} -u <USER_1>:<PASSWORD_1> https://example.com",
+        f"out=`{_CLIENT} -u bob:{m} https://example.com`": f"out=`{_CLIENT} -u <USER_1>:<PASSWORD_1> https://example.com`",
+        f"{_CLIENT} -X POST -d '{{\n\"a\": 1\n}}' -u bob:{m} https://example.com":
+            f"{_CLIENT} -X POST -d '{{\n\"a\": 1\n}}' -u <USER_1>:<PASSWORD_1> https://example.com",
+        f"{_CLIENT} -E client.pem:{m} https://example.com": f"{_CLIENT} -E client.pem:<PASSWORD_1> https://example.com",
+        f"{_CLIENT} --cert 'C:\\certs\\c.pem:{m}' https://example.com":
+            f"{_CLIENT} --cert 'C:\\certs\\c.pem:<PASSWORD_1>' https://example.com",
+        f"{_CLIENT} --key k.pem --pass {m} https://example.com": f"{_CLIENT} --key k.pem --pass <PASSWORD_1> https://example.com",
+        f"gpg --batch --passphrase '{m}' -d backup.gpg": f"gpg --batch --passphrase '<PASSWORD_1>' -d backup.gpg",
+        f"CREATE\nUSER bob PASSWORD '{m}';": "CREATE\nUSER bob PASSWORD '<PASSWORD_1>';",
+        f"CREATE USER \"a;b\" PASSWORD '{m}';": "CREATE USER \"a;b\" PASSWORD '<PASSWORD_1>';",
+        f"ALTER ROLE bob PASSWORD E'{m}';": "ALTER ROLE bob PASSWORD E'<PASSWORD_1>';",
+    }
+    for text, want in cases.items():
+        out = Scrubber().scrub_text(text)
+        assert out == want, text
+        assert Scrubber().scrub_text(out) == out, text
+    for text in (
+        f'echo "{_CLIENT}" -u bob:{m}',  # a quoted word is a command only where a command starts
+        f"{_CLIENT} -E client.pem https://example.com",
+        f"{_CLIENT} -X POST -d 'it''s' https://example.com\nunrelated -u bob:{m}",
+    ):
+        assert Scrubber().scrub_text(text) == text, text
