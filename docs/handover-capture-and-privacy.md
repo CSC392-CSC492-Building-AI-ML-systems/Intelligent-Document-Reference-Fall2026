@@ -46,7 +46,7 @@ python -m capture.live stop
 | Module | Responsibility | Where to start reading |
 |---|---|---|
 | `capture/scrubbing/` | find secrets/PII, assign `<KIND_n>` placeholders, rewrite casts | `capture/scrubbing/core.py` (`Scrubber`), `capture/scrubbing/detect.py` (detectors), `capture/scrubbing/cast.py` |
-| `capture/fileedit/` | which files a command edits; before/after snapshots; diffs; cross-session history | `capture/fileedit/detect.py` (`targets_for_command`), `capture/fileedit/snapshot.py`, `capture/fileedit/history.py` |
+| `capture/fileedit/` | which files a command edits; before/after snapshots; diffs (cross-session history is `get_file_history` in `knowledge/sessions/tools.py`, KAN-141) | `capture/fileedit/detect.py` (`targets_for_command`), `capture/fileedit/snapshot.py` |
 | `capture/live/` | hooks, the capture daemon, stop-time scrubbing, importer | `capture/live/daemon.py`, `capture/live/session.py`, `capture/live/importer.py` |
 | `contracts/` | the schema everything writes | `contracts/events.py` |
 

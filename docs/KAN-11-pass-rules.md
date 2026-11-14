@@ -139,13 +139,20 @@ can see that it moved.
 ## 7. The comparison procedure
 
 ```bash
-cd evals
-python -m bench.compare --rules rules.json \
+# one candidate file per run, straight from the harness (KAN-141)
+python -m evals.bench run --gold DEV --pred runs/model1.rule_v1 \
+  --candidate-out runs/model1.rule_v1/dev.json --candidate-id model1.rule_v1 --kind rule-floor
+python -m evals.bench compare --rules evals/rules.json \
   --candidate runs/model1.rule_v1/dev.json \
   --candidate runs/model0.lines_v1/dev.json \
   --candidate runs/model1.prompt_r4/dev.json \
-  --split dev --out-md results/dev_comparison.md --out-json results/dev_comparison.json
+  --split dev --out-md evals/results/dev_comparison.md --out-json evals/results/dev_comparison.json
 ```
+
+`run --candidate-out` (`evals/bench/candidate.py`) writes the metric ids of the catalog: `tags.*` from
+`understanding/tagging/score.py` (the canonical tag scorer, with the mistake field as the category enum),
+`model0.boundary_f1` from the harness's segmentation F1, and the reported-only `tree.*` and
+`descriptions.*`. `model0.windowdiff` is not computed yet (KAN-61), so its rule shows `n/a`, which fails.
 
 Input is metrics only (contract in `evals/results/README.md`); no recording text, no predictions and
 no prompts reach the script, which is why its output is safe to commit and to paste into a PR. Rows
@@ -196,7 +203,7 @@ rows has nothing to recommend and would exit 1 by design.
 | R11 | `dev_comparison.{md,json}` covers every available candidate on dev | **not done** - no candidate result exists (KAN-61 + KAN-101 + KAN-67/68/50) |
 | R12 | `bench-gate` blocking in CI with the frozen rules | **not done** - the job block is KAN-63; flipping it to blocking requires R10 |
 
-`cd evals && python -m pytest bench/tests -q` - 64 passed.
+`python -m pytest evals/bench -q` from the repo root - 81 passed (KAN-141: one import root, `evals.bench`).
 
 ## 9. Plan and change log
 

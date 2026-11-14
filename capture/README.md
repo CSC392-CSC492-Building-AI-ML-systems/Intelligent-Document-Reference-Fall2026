@@ -11,7 +11,7 @@ Group 1 · Capture & Privacy: live capture, file-edit context, scrubbing
 | Path | What | Jira | Design |
 |---|---|---|---|
 | `scrubbing/` | secrets/PII → consistent placeholders (`<PASSWORD_1>`), planted-secret set (52/52) | KAN-33, KAN-34, KAN-35 | [KAN-4](../docs/KAN-4-scrubbing.md) |
-| `fileedit/` | which files a command edits; `file_edit` events with unified diffs; file history | KAN-30, KAN-31 | [KAN-3](../docs/KAN-3-file-edit.md) |
+| `fileedit/` | which files a command edits; `file_edit` events with unified diffs (file history across sessions: `get_file_history` in `knowledge/sessions`) | KAN-30, KAN-31 | [KAN-3](../docs/KAN-3-file-edit.md) |
 | `live/` | bash/zsh hooks, session recorder, `.cast` importer, capture daemon (live streaming) | KAN-26, KAN-27, KAN-35, KAN-36 | [KAN-2](../docs/KAN-2-live-capture.md) |
 
 ```bash

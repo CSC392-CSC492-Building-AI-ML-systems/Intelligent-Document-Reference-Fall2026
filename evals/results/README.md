@@ -13,15 +13,15 @@ Nothing but this file. No candidate has been scored yet:
 |---|---|---|
 | `baseline_m1.json` (tag floor + candidates) | KAN-61 | KAN-101 (labelled recordings, model access) |
 | `baseline_m0.json` (boundary floor) | KAN-61 | KAN-101, plus the WindowDiff unit decision |
-| `dev_comparison.md` / `dev_comparison.json` | KAN-64 (`bench.compare`) | the floor runs above, candidate predictions from KAN-67/KAN-68/KAN-50 and Richelle's dev-tuned prompt, and the agreed margins in `evals/rules.json` |
+| `dev_comparison.md` / `dev_comparison.json` | KAN-64 (`python -m evals.bench compare`) | the floor runs above, candidate predictions from KAN-67/KAN-68/KAN-50 and Richelle's dev-tuned prompt, and the agreed margins in `evals/rules.json` |
 
 No placeholder comparison is committed on purpose. A file here with invented
 numbers in it would be indistinguishable from a measurement a week later.
 
-## Candidate metrics file (input to `bench.compare`)
+## Candidate metrics file (input to `evals.bench compare`)
 
 One small JSON per candidate per split. Produced by the candidate's owner, from
-`bench run` (KAN-61) or from `tagging.score`.
+`python -m evals.bench run ... --candidate-out FILE --candidate-id ID` (`evals/bench/candidate.py`), or by hand from `tagging.score`.
 
 ```json
 {

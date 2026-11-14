@@ -110,6 +110,8 @@ def adapt(header: dict, events: list[dict]) -> list[Event]:
     """The commands and file edits of one session, each with what its annotation says about it."""
     session_id = header["id"]
     started = datetime.fromisoformat(header["started"]) if header.get("started") else NO_START
+    if started.tzinfo is None:  # no timezone means UTC; a naive time can't be sorted next to an aware one
+        started = started.replace(tzinfo=timezone.utc)
     annotations = corrected_annotations(events)
     paths = goal_paths(annotations)
     by_target = {a["target"]: a for a in annotations.values() if a.get("target")}

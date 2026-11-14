@@ -1,9 +1,12 @@
 """Compare candidate models on one split against the frozen pass rules (KAN-64).
 
-    python -m bench.compare --rules ../evals/rules.json \
+    python -m evals.bench compare --rules evals/rules.json \
         --candidate runs/floor/dev.json --candidate runs/prompt-v4/dev.json \
-        --split dev --out-md ../evals/results/dev_comparison.md \
-        --out-json ../evals/results/dev_comparison.json
+        --split dev --out-md evals/results/dev_comparison.md \
+        --out-json evals/results/dev_comparison.json
+
+A harness run becomes a candidate file with ``python -m evals.bench run ... --candidate-out``
+(``evals.bench.candidate``).
 
 Input is **metrics only**: one small JSON per candidate (the contract is in
 ``evals/results/README.md``). No recording text, no predictions, no prompts reach
@@ -381,7 +384,7 @@ def render_markdown(report: Mapping) -> str:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Exit 0 = report written; 1 = gated and nothing passed; 2 = refused."""
-    p = argparse.ArgumentParser(prog="python -m bench.compare", description=__doc__.split("\n")[0])
+    p = argparse.ArgumentParser(prog="python -m evals.bench compare", description=__doc__.split("\n")[0])
     p.add_argument("--rules", type=Path, required=True, help="path to evals/rules.json")
     p.add_argument(
         "--candidate",

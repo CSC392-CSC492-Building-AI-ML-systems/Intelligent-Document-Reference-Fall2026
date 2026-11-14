@@ -1,7 +1,11 @@
 """python -m evals.bench run --gold DIR --pred DIR [-o report.json] [--rules rules.json]
+                           [--candidate-out cand.json --candidate-id ID [--split dev] [--kind prompt]]
 python -m evals.bench baseline --gold DIR --out DIR [--model replay|rules]   # reference predictions
+python -m evals.bench compare --rules evals/rules.json --candidate cand.json ...   # KAN-64 pass rules
 
-Exit status 1 when a pass rule fails (so CI can gate on it, KAN-63)."""
+`run` exits 1 when a smoke threshold fails (so CI can gate on it, KAN-63). ``--candidate-out`` writes the
+run as a candidate metrics file for ``compare``, which applies the agreed pass rules in evals/rules.json.
+"""
 
 from __future__ import annotations
 
@@ -25,12 +29,24 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--rules", type=Path, help="JSON {metric: threshold}; default: bench.runner.DEFAULT_RULES")
     r.add_argument("--tasks", default=",".join(TASKS),
                    help="comma-separated subset of " + ",".join(TASKS) + " (default: all)")
+    r.add_argument("--candidate-out", type=Path, help="also write the run as a candidate metrics file for `compare`")
+    r.add_argument("--candidate-id", help="the candidate's id (a floor run uses the id in evals/rules.json)")
+    r.add_argument("--split", default="dev", help="which split --gold is (default: dev)")
+    r.add_argument("--kind", default="unknown", help="prompt | sft | dpo | quantized | rule-floor | fixture")
+    sub.add_parser("compare", add_help=False, help="compare candidates against evals/rules.json (see compare --help)")
     b = sub.add_parser("baseline")
     b.add_argument("--gold", type=Path, required=True)
     b.add_argument("--out", type=Path, required=True)
     b.add_argument("--model", choices=["replay", "rules"], default="replay",
                    help="replay = recorded replies (upper bound on fixtures); rules = no-model floor (understanding.modelio.rules)")
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["compare"]:
+        from .compare import main as compare_main
+
+        return compare_main(argv[1:])
     a = p.parse_args(argv)
+    if a.cmd == "run" and a.candidate_out and not a.candidate_id:
+        p.error("--candidate-out needs --candidate-id")
 
     if a.cmd == "baseline":
         from contracts.fixtures import ReplayModel
@@ -50,6 +66,12 @@ def main(argv: list[str] | None = None) -> int:
     report = run(a.gold, a.pred, rules, tasks=tuple(t.strip() for t in a.tasks.split(",") if t.strip()))
     if a.output:
         write_report(report, a.output)
+    if a.candidate_out:
+        from .candidate import to_candidate
+
+        cand = to_candidate(report, a.gold, a.pred, candidate_id=a.candidate_id, split=a.split, kind=a.kind)
+        a.candidate_out.parent.mkdir(parents=True, exist_ok=True)
+        a.candidate_out.write_text(json.dumps(cand, indent=2) + "\n", encoding="utf-8")
     summary = {k: report[k] for k in ("sessions", "tasks", "missing_predictions", "errors", "pass")}
     summary["checks"] = [f"{c['metric']}={c['value']} (>= {c['threshold']}) {'ok' if c['pass'] else 'FAIL'}" for c in report["checks"]]
     print(json.dumps(summary, indent=2))

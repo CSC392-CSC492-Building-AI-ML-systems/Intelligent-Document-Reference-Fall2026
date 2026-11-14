@@ -33,11 +33,13 @@ python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs
 python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/baseline -o report.json [--rules rules.json]
 ```
 
-`run` prints a summary and exits **1 when a pass rule fails**, so CI can gate on it. CI runs it on every push and weekly: `.github/workflows/pipeline-tests.yml` (KAN-63).
+`run` prints a summary and exits **1 when a smoke threshold fails**, so CI can gate on it. CI runs it on every push and weekly: `.github/workflows/pipeline-tests.yml` (KAN-63).
 
 **What is evaluated is chosen up front** (`--tasks`, default `segmentation,tagging,descriptions`), never from what the predictions contain. A model that predicts nothing scores 0 and fails; a missing prediction file is scored as empty and fails the run; a run with no gold sessions, no applicable rule or a rule naming an unknown metric fails. To score Model 1 alone on gold events, use `--tasks tagging,descriptions`.
 
-**Pass rules** (`bench.runner.DEFAULT_RULES`) are placeholders until the team freezes them on the dev set (KAN-64): segmentation F1 ≥ 0.80, result macro F1 ≥ 0.60, mistake F1 ≥ 0.50, tagging coverage ≥ 0.90, tree attachment ≥ 0.60, description overall ≥ 0.70. Rules for a task that isn't evaluated are left out; rules for an evaluated task always apply.
+**Smoke thresholds** (`evals.bench.runner.DEFAULT_RULES`) are what `run` gates on in CI over the synthetic fixtures: segmentation F1 ≥ 0.80, result macro F1 ≥ 0.60, mistake F1 ≥ 0.50, tagging coverage ≥ 0.90, tree attachment ≥ 0.60, description overall ≥ 0.70. Rules for a task that isn't evaluated are left out; rules for an evaluated task always apply. They catch a broken pipeline; they don't decide which model ships.
+
+**Pass rules** are `evals/rules.json` (KAN-64, [KAN-11-pass-rules.md](KAN-11-pass-rules.md)): margins over the no-model floor on the real dev split, still unset. `run --candidate-out FILE --candidate-id ID` writes the run as a candidate metrics file and `python -m evals.bench compare --rules evals/rules.json --candidate FILE ...` applies them (report mode until the rules are frozen). Until KAN-141 the harness and the rules were two halves of one package that never met: the runner gated on its own numbers, `compare` read hand-written files, and the rules half was imported as `bench` from inside `evals/` while the harness was `evals.bench` from the root.
 
 ## Current numbers on the fixtures
 

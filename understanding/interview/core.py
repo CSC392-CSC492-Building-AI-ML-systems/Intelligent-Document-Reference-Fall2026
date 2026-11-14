@@ -43,11 +43,18 @@ def _q_mistake(s: Step) -> str:
 
 
 def _q_diagnose(s: Step, fail: Step) -> str:
-    return f"After {_what(fail)} failed, you ran {_what(s)}. What were you looking for?"
+    failed = "the step before it" if _secret(fail) else _what(fail)  # never quote a secret-tagged command
+    return f"After {failed} failed, you ran {_what(s)}. What were you looking for?"
 
 
 def _q_fix(s: Step) -> str:
     return f"How did you figure out that {_what(s)} was the fix?"
+
+
+def _secret(s: Step) -> bool:
+    """A step whose annotation saw a password prompt or a credential is never asked about:
+    the question would quote the command, and with it whatever the scrubber missed (A6)."""
+    return bool((s.ann or {}).get("secrets"))
 
 
 def explained_targets(events: list[dict]) -> set[str]:
@@ -61,7 +68,7 @@ def questions(header: dict, events: list[dict], model: Any = None, max_questions
     out: list[dict] = []
 
     def add(step: Step, kind: str, text: str) -> None:
-        if step.ev["id"] in done or any(q["target"] == step.ev["id"] for q in out):
+        if step.ev["id"] in done or any(q["target"] == step.ev["id"] for q in out) or _secret(step):
             return
         out.append({"id": f"q{len(out) + 1}", "target": step.ev["id"], "kind": kind, "question": text,
                     "evidence": [step.eid]})
