@@ -10,9 +10,8 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from sessions.adapter import resolve_session_dir
+from sessions.adapter import default_session_dir
 from sessions.mock import load_sessions
-from sessions.tools import SessionTools
 
 from .api import DEFAULT_PORT, MIN_GAP_S, SAME_HINT_GAP_S, HintServer, RateLimit
 from .hints import Hinter
@@ -39,12 +38,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(asctime)s %(name)s %(message)s")
     sys.stdout.reconfigure(errors="replace")
 
-    sessions = resolve_session_dir(args.sessions)
-    if sessions is not None:
-        live = LiveSessions(sessions)
-        hinter = Hinter(live.tools, live=live)
+    # with no --sessions: the session store, watched even before it exists (the mock sessions until then)
+    if args.sessions is not None:
+        live = LiveSessions(args.sessions)
     else:
-        hinter = Hinter(SessionTools(load_sessions()))
+        live = LiveSessions(default_session_dir(), fallback=load_sessions())
+    hinter = Hinter(live.tools, live=live)
     if args.action == "check":
         hint = hinter.hint(args.command, args.exit_code, cwd=args.cwd, columns=args.columns, error=args.error)
         print(hint.text if hint else "No hint.")

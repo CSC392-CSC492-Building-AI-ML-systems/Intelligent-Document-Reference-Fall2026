@@ -30,7 +30,7 @@ from idr.server import register_tools as register_document_tools
 from idr.zones import DEFAULT_ZONES_FILE, Zones
 from search.embed import MODELS, FastEmbedder, HashEmbedder
 from search.records import SourceHit
-from sessions.adapter import load_events, resolve_session_dir
+from sessions.adapter import default_session_dir, load_events
 from sessions.server import register_tools as register_session_tools
 
 from .ask import Answer, ask
@@ -48,13 +48,14 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 
 
 def watch_sessions(knowledge: Knowledge, directory: Optional[Path]):
-    """What keeps knowledge's sessions up to date with their folder (KAN-136), or None for the mock sessions."""
-    folder = resolve_session_dir(directory)
-    if folder is None:
-        return None
+    """What keeps knowledge's sessions up to date with their folder (KAN-136). With no folder given, that is the
+    session store, watched even before it exists: the mock sessions answer only until it does (R6-store-7)."""
     from copilot.live import LiveSessions
+    from sessions.mock import load_sessions
 
-    return LiveSessions(folder, tools=knowledge.sessions)
+    if directory is not None:
+        return LiveSessions(Path(directory), tools=knowledge.sessions)
+    return LiveSessions(default_session_dir(), tools=knowledge.sessions, fallback=load_sessions())
 
 
 def build_server(knowledge: Knowledge, live=None) -> MCPServer:

@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from llm import router_complete
 from search.records import SourceHit
 
-from .adapter import load_events, resolve_session_dir
+from .adapter import default_session_dir
 from .tools import Fix, Runbook, SessionTools
 
 INSTRUCTIONS = (
@@ -44,13 +44,15 @@ class FileEdit(BaseModel):
 
 
 def open_sessions(directory: Optional[Path] = None):
-    """The session tools, and what keeps them up to date with their folder (None for the mock sessions)."""
-    folder = resolve_session_dir(directory)
-    if folder is None:
-        return SessionTools(load_events(None)), None
+    """The session tools, and what keeps them up to date with their folder. With no folder given, that is the
+    session store, watched even before it exists: the mock sessions answer only until it does (R6-store-7)."""
     from copilot.live import LiveSessions  # here: copilot imports this package
+    from .mock import load_sessions
 
-    live = LiveSessions(folder)
+    if directory is not None:
+        live = LiveSessions(Path(directory))
+    else:
+        live = LiveSessions(default_session_dir(), fallback=load_sessions())
     return live.tools, live
 
 

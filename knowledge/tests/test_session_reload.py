@@ -91,6 +91,9 @@ def test_servers_pick_up_a_stopped_session_and_drop_a_deleted_one(tmp_path, capt
     agent_server = build_agent_server(knowledge, watch_sessions(knowledge, None))
     hint_live = LiveSessions(store)
     hints = HintServer(Hinter(hint_live.tools, live=hint_live), port=0, rate=RateLimit(0, 0))
+    # the error= path (copilot check --error) skips the recorded-error lookup, so only Hinter's fresh() updates it
+    error_live = LiveSessions(store)
+    error_hinter = Hinter(error_live.tools, live=error_live)
     threading.Thread(target=hints.serve_forever, daemon=True).start()
 
     def session_ids(server, tool):
@@ -108,7 +111,7 @@ def test_servers_pick_up_a_stopped_session_and_drop_a_deleted_one(tmp_path, capt
 
     try:
         assert session_ids(sessions_server, "search_events") == set() and session_ids(agent_server, "search") == set()
-        assert hint_status() == 204
+        assert hint_status() == 204 and error_hinter.hint("make deploy", 2, error="") is None
 
         # capture outside the store, so the store only ever holds the finished file
         final = run_session(capture, tmp_path / "capturing", store, work)
@@ -116,12 +119,14 @@ def test_servers_pick_up_a_stopped_session_and_drop_a_deleted_one(tmp_path, capt
         assert final.parent == store
         took = [within(WITHIN_S, lambda: sid in session_ids(sessions_server, "search_events")),
                 within(WITHIN_S, lambda: sid in session_ids(agent_server, "search")),
-                within(WITHIN_S, lambda: hint_status() == 200)]
+                within(WITHIN_S, lambda: hint_status() == 200),
+                within(WITHIN_S, lambda: error_hinter.hint("make deploy", 2, error="") is not None)]
 
         final.unlink()
         took += [within(WITHIN_S, lambda: sid not in session_ids(sessions_server, "search_events")),
                  within(WITHIN_S, lambda: sid not in session_ids(agent_server, "search")),
-                 within(WITHIN_S, lambda: hint_status() == 204)]
+                 within(WITHIN_S, lambda: hint_status() == 204),
+                 within(WITHIN_S, lambda: error_hinter.hint("make deploy", 2, error="") is None)]
         assert max(took) < WITHIN_S
     finally:
         hints.shutdown()
@@ -137,3 +142,55 @@ def test_fresh_lists_the_folder_at_most_once_per_interval(tmp_path):
     live.checked -= 61
     live.fresh()
     assert listed == [1]
+
+
+DEPLOY = Path(__file__).resolve().parent / "data" / "sessions" / "deploy.events.jsonl"
+
+
+def test_servers_started_before_the_store_exists_see_its_first_session(tmp_path, monkeypatch):
+    """R6-store-7: on a fresh machine the store appears with the first stop; the mock sessions answer until then."""
+    import json
+
+    from mcp import Client
+
+    store = tmp_path / "home" / "sessions"  # does not exist yet
+    monkeypatch.setenv("AUTODOCS_SESSIONS", str(store))
+    session_tools, session_live = open_sessions(None)
+    sessions_server = build_sessions_server(session_tools, session_live)
+    knowledge = Knowledge(str(tmp_path / "k.db"), HashEmbedder(), load_events(None))
+    agent_server = build_agent_server(knowledge, watch_sessions(knowledge, None))
+
+    def session_ids(server, tool):
+        async def call():
+            async with Client(server) as client:
+                result = await client.call_tool(tool, {"query": "nginx", "k": 50})
+                return {h["record_id"].split("#")[0] for h in result.structured_content["result"]}
+        return asyncio.run(call())
+
+    before = session_ids(sessions_server, "search_events")
+    assert before and session_ids(agent_server, "search")  # the mock sessions, for now
+    store.mkdir(parents=True)  # what the first capture.live stop does
+    (store / "live-0123456789ab.events.jsonl").write_bytes(DEPLOY.read_bytes())
+    sid = json.loads(DEPLOY.read_text(encoding="utf-8").splitlines()[0])["id"]
+    for server, tool in ((sessions_server, "search_events"), (agent_server, "search")):
+        within(WITHIN_S, lambda: session_ids(server, tool) == {sid})  # the store's session, and no mock any more
+
+
+def test_a_file_removed_between_listing_and_reading_is_skipped(tmp_path, monkeypatch):
+    """R6-store-8: deleting a session file is what KAN-136 supports, so it must never fail a request."""
+    import copilot.live as live_module
+
+    (tmp_path / "a.events.jsonl").write_bytes(DEPLOY.read_bytes())
+    live = LiveSessions(tmp_path, min_interval=0)
+    assert live.tools.events
+    (tmp_path / "a.events.jsonl").write_bytes(DEPLOY.read_bytes() + b"\n")  # changed: read again on the next call
+    real = live_module.read_session
+
+    def gone(path):
+        raise FileNotFoundError(path)
+
+    for error in (gone, lambda path: (_ for _ in ()).throw(PermissionError(path))):
+        monkeypatch.setattr(live_module, "read_session", error)
+        assert live.fresh().events == []  # skipped for now, not an error
+    monkeypatch.setattr(live_module, "read_session", real)
+    assert live.fresh().events  # and back once it can be read
