@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from bench import compare as C
-from bench import rules as R
+from evals.bench import compare as C
+from evals.bench import rules as R
 
 from .test_rules import (  # fixture margins and helpers, clearly labelled there
     FIXTURE_MARGINS,
