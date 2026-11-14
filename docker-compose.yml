@@ -1,0 +1,155 @@
+# AutoDocs pipeline on one machine (KAN-51, epic KAN-8). How to run it, and what is and isn't verified:
+# deploy/README.md. Settings: the root .env (copy .env.example); nothing secret belongs in this file.
+#
+#   docker compose up -d --build        # router, dashboard, knowledge MCP; restarts on its own, survives logout
+#   docker compose --profile model up -d   # plus the Model 1 server slot (KAN-50; no weights yet)
+#
+# Layout: every service joins one network namespace, owned by `pod`, like the containers of a Kubernetes pod.
+# Inside it the services reach each other on 127.0.0.1 at the ports in docs/KAN-133-settings-and-ports.md,
+# exactly as they do on a laptop, so the loopback-only rules in the code still hold unchanged: the router's
+# local-classifier check (model_router/config.py) and the dashboard's ROUTER_URL check
+# (web/dashboard/router_policy.py). Only `pod` publishes ports, and only on the host's 127.0.0.1.
+# evals/integration/test_compose_file.py checks these rules without Docker.
+
+name: autodocs
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile
+  image: autodocs-app:${AUTODOCS_IMAGE_TAG:-dev}
+  init: true # tini as PID 1: signals reach the service, and docker stop doesn't wait 10 s
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  # Holds the shared network namespace and the published ports. It only sleeps, so it never restarts under
+  # the others (a restarted namespace owner would cut their network).
+  pod:
+    <<: *app
+    command: ["python", "-c", "import signal; signal.pause()"]
+    ports:
+      - "127.0.0.1:8000:8000" # model router (ROUTER_URL for capture hooks, stages and RouterClient)
+      - "127.0.0.1:8398:8398" # dashboard, http://127.0.0.1:8398/
+      - "127.0.0.1:8765:8765" # knowledge MCP over streamable HTTP, http://127.0.0.1:8765/mcp
+    healthcheck:
+      test: ["CMD", "python", "-c", "pass"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+  # Every chat model call goes through here (KAN-9). ROUTING_ENABLED and CLOUD_ALLOWED default to false, so
+  # nothing leaves the machine unless .env says so. Its local model is LOCAL_BASE_URL, 127.0.0.1:8080 by
+  # default: the `model1` service below, once KAN-50 provides weights.
+  router:
+    <<: *app
+    network_mode: service:pod
+    depends_on:
+      pod:
+        condition: service_healthy
+    working_dir: /app/runtime
+    command: ["uvicorn", "--factory", "model_router.app:create_app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DECISION_LOG_PATH: /data/router/decisions.jsonl
+    volumes:
+      - router-logs:/data/router
+    healthcheck:
+      test: ["CMD", "python", "/usr/local/bin/autodocs-healthcheck.py", "http", "http://127.0.0.1:8000/health", "--expect-json", "status=ok"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Sessions home and Privacy settings (KAN-111, KAN-115). --host 0.0.0.0 is only accepted inside a
+  # container; the Host/Origin checks still require a loopback name and port 8398, so the host port must stay
+  # 8398. Its settings folder is the host's, because capture runs on the host and reads the same file.
+  dashboard:
+    <<: *app
+    network_mode: service:pod
+    command: ["python", "-m", "web.dashboard", "--host", "0.0.0.0", "--port", "8398",
+              "--sessions", "/data/sessions", "--settings", "/data/settings/privacy.json"]
+    environment:
+      ROUTER_URL: http://127.0.0.1:8000
+    volumes:
+      - ${AUTODOCS_SESSIONS_DIR:-./data/samples/schema_v1_sessions}:/data/sessions:ro
+      - ${AUTODOCS_SETTINGS_DIR:-${HOME}/.config/autodocs}:/data/settings
+    depends_on:
+      pod:
+        condition: service_healthy
+      router:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "/usr/local/bin/autodocs-healthcheck.py", "http", "http://127.0.0.1:8398/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # One MCP endpoint over documents and terminal sessions (KAN-94). The first start downloads the embedding
+  # model into the model-cache volume; set AUTODOCS_EMBEDDER=hash to start offline (lexical search only).
+  knowledge:
+    <<: *app
+    network_mode: service:pod
+    working_dir: /app/knowledge
+    command: ["python", "-m", "agent.server", "/data/documents", "--http", "--host", "0.0.0.0", "--port", "8765",
+              "--sessions", "/data/sessions", "--db", "/data/knowledge/knowledge.db",
+              "--zones", "/data/knowledge/zones.toml", "--embedder", "${AUTODOCS_EMBEDDER:-bge-small}"]
+    environment:
+      ROUTER_URL: http://127.0.0.1:8000
+      AUTODOCS_MODEL_CACHE: /data/cache/models
+      HF_HOME: /data/cache/huggingface
+    volumes:
+      - ${AUTODOCS_SESSIONS_DIR:-./data/samples/schema_v1_sessions}:/data/sessions:ro
+      - ${AUTODOCS_DOCS_DIR:-./docs}:/data/documents:ro
+      - knowledge-index:/data/knowledge
+      - model-cache:/data/cache
+    depends_on:
+      pod:
+        condition: service_healthy
+      router:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "/usr/local/bin/autodocs-healthcheck.py", "mcp", "http://127.0.0.1:8765/mcp"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 300s
+
+  # PLACEHOLDER, off by default (profile "model"): the Model 1 server slot from docs/KAN-8-model-deployment.md
+  # section 3.1. KAN-50 picks the server (llama.cpp on CPU first), the model and its quantization, pins the
+  # image, and decides how weights reach the `models` volume. Until then this does not start: there is no
+  # model file. It binds 127.0.0.1 inside the shared namespace, so only the router can reach it.
+  model1:
+    profiles: ["model"]
+    image: ${MODEL1_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-b4500}
+    restart: unless-stopped
+    network_mode: service:pod
+    depends_on:
+      pod:
+        condition: service_healthy
+    command: ["-m", "/models/${MODEL1_GGUF:-model1.gguf}", "--host", "127.0.0.1", "--port", "8080"]
+    volumes:
+      - models:/models:ro
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
+
+volumes:
+  router-logs: # the router's decision log: one JSON line per request, prompt hashes only
+  knowledge-index: # the knowledge index (SQLite + vectors), rebuilt from the mounted folders if lost
+  model-cache: # the embedding model, downloaded once
+  models: # Model 1 weights (KAN-50)
