@@ -2,7 +2,7 @@
 
 Jira: epic [KAN-11](https://alexsworkspace-43428909.atlassian.net/browse/KAN-11) · benchmark suite + description rubric [KAN-62](https://alexsworkspace-43428909.atlassian.net/browse/KAN-62)
 Code: [`evals/bench/`](../evals/bench) · Tests: [`evals/bench/tests/test_bench.py`](../evals/bench/tests/test_bench.py)
-Status: **harness running on the six synthetic test sessions only.** KAN-62's acceptance (100-200 labelled events from 12-20 sessions, a 0-2 description rubric) is **not met yet**: the labelled set doesn't exist and the rubric below is pass/fail. Also missing: the Model 0/1 baselines from KAN-61. Once they exist, point `--gold` at the labelled set and `--pred` at the model output. The pass-rule loader and candidate comparison are KAN-64 (`bench/rules.py`, `bench/compare.py`, PR #41) in this same package.
+Status: **harness running on the six synthetic test sessions only.** KAN-62's acceptance (100-200 labelled events from 12-20 sessions, a 0-2 description rubric) is **not met yet**: the labelled set doesn't exist and the rubric below is pass/fail. Also missing: the Model 0/1 baselines from KAN-61. Once they exist, point `--gold` at the labelled set and `--pred` at the model output. The pass-rule loader and candidate comparison are KAN-64 (`evals/bench/rules.py`, `evals/bench/compare.py`, PR #41) in this same package.
 
 ## What it measures
 

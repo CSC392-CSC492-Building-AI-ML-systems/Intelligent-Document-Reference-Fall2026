@@ -51,6 +51,7 @@ def test_history_across_sessions_newest_first_with_why():
 
 
 def test_relative_query():
+    """Ported from capture/fileedit/history.py's test. Its `limit=1` check is gone: get_file_history has no limit."""
     tools = all_samples()
     assert [h.record_id for h in tools.get_file_history("Dockerfile")] == ["mock-docker-build#f7"]
     assert [h.record_id for h in tools.get_file_history("src/config.js")] == ["mock-git-conflict#f7"]

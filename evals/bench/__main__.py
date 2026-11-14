@@ -32,7 +32,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--candidate-out", type=Path, help="also write the run as a candidate metrics file for `compare`")
     r.add_argument("--candidate-id", help="the candidate's id (a floor run uses the id in evals/rules.json)")
     r.add_argument("--split", default="dev", help="which split --gold is (default: dev)")
-    r.add_argument("--kind", default="unknown", help="prompt | sft | dpo | quantized | rule-floor | fixture")
+    r.add_argument("--kind", default="unknown",
+                   choices=["unknown", "prompt", "sft", "dpo", "quantized", "rule-floor", "fixture"])
     sub.add_parser("compare", add_help=False, help="compare candidates against evals/rules.json (see compare --help)")
     b = sub.add_parser("baseline")
     b.add_argument("--gold", type=Path, required=True)
