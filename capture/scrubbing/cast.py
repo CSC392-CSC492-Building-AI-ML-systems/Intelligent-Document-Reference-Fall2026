@@ -191,25 +191,24 @@ def scrub_recording(
 
 _SECRET_KEY = re.compile(r"(?i)" + _KEYWORD)
 _PASS_KEY = re.compile(r"(?i)pass|pwd")
-def _string_leaves(obj: Any, name: Any = None, *, top: bool = True):
+def _string_leaves(obj: Any, name: Any = None):
     """(container, key, string, name) for every string value in a header, at any depth.
 
     ``name`` is the nearest dict key, except that a secret-looking key is
     inherited by everything below it: every string in
     ``{"password": ["a", {"value": "b"}]}`` is known to sit under ``password``.
 
-    Only the top-level header's own ``version`` (the asciicast format number)
-    is skipped; a nested ``version`` such as ``provenance.version`` is an
-    ordinary string and is scrubbed like any other."""
+    No key is exempt: asciicast's own ``version`` is an integer, so it is never
+    yielded, and a ``version`` string at any level (``provenance.version``, or a
+    top-level one in a damaged file) is ordinary recorded text."""
     items = obj.items() if isinstance(obj, dict) else enumerate(obj) if isinstance(obj, list) else ()
     secret_above = isinstance(name, str) and bool(_SECRET_KEY.search(name))
     for k, v in items:
         here = k if isinstance(obj, dict) and not secret_above else name
         if isinstance(v, str):
-            if not (top and k == "version"):
-                yield obj, k, v, here
+            yield obj, k, v, here
         elif isinstance(v, (dict, list)):
-            yield from _string_leaves(v, here, top=False)
+            yield from _string_leaves(v, here)
 
 
 def _placeholder_counts(rec: Recording) -> dict[str, int]:

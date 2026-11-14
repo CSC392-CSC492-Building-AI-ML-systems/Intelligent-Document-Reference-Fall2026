@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from capture.scrubbing import PlaceholderMap, Scrubber, read_cast, scrub_cast_text, scrub_recording
+from capture.scrubbing import PlaceholderMap, Recording, Scrubber, read_cast, scrub_cast_text, scrub_recording
 from capture.scrubbing.cast import typed_value
 from capture.scrubbing.detect import detect_ips, looks_random, strip_controls
 
@@ -220,3 +220,10 @@ def test_nested_version_strings_are_scrubbed():
         assert "fakeSensitiveMarker123" not in json.dumps(rec.header)
         assert rec.header["redaction"]["replaced"] != {}
         assert rec.header["version"] == 2
+
+
+def test_a_top_level_string_version_is_scrubbed():
+    """R6-scrub-3: asciicast's version is an integer; a string there is ordinary recorded text."""
+    rec, _ = scrub_recording(Recording({"version": "DB_PASSWORD=fakeSensitiveMarker123"}, []))
+    assert "fakeSensitiveMarker123" not in json.dumps(rec.header)
+    assert rec.header["redaction"]["replaced"] != {}
