@@ -191,4 +191,30 @@ def test_f22_writing_a_real_file_is_still_a_change():
            _cmd(2, "echo 'listen 80;' > /etc/nginx/conf.d/port.conf 2>&1", 0, 5),
            ann(1, "c1", "failure"), ann(2, "c2", "success")]
     (r,) = postmortems(HDR, evs)
+    # a change, but nginx -t was never rerun: plausible, not demonstrated
+    assert r["status"] == "resolved (inferred)"
+
+
+@pytest.mark.parametrize("probe", ["sleep 1", "sudo sleep 5", "clear", "cd /etc/nginx"])
+def test_f22_passing_time_is_not_the_fix(probe):
+    """F22 (round 4): a successful command that changes nothing the failure depends on."""
+    ann = lambda i, tgt, result: {"type": "annotation", "id": f"a{i}", "target": tgt, "goal": "Fix the nginx config",  # noqa: E731
+                                  "tool": "nginx", "result": result, "mistake": "none", "depth": 0}
+    evs = [_cmd(1, "nginx -t", 1, 0, "nginx: [emerg] unexpected end of file"), _cmd(2, probe, 0, 5),
+           ann(1, "c1", "failure"), ann(2, "c2", "success")]
+    (r,) = postmortems(HDR, evs)
+    assert r["status"] == "unresolved", probe
+    assert not r.get("fix") or probe not in str(r["fix"])
+
+
+def test_f22_only_a_successful_recheck_is_a_direct_resolution():
+    """A different successful command under the goal is never "resolved" on its own;
+    rerunning the failed operation successfully is."""
+    ann = lambda i, tgt, result: {"type": "annotation", "id": f"a{i}", "target": tgt, "goal": "Fix the nginx config",  # noqa: E731
+                                  "tool": "nginx", "result": result, "mistake": "none", "depth": 0}
+    evs = [_cmd(1, "nginx -t", 1, 0, "nginx: [emerg] unexpected end of file"), _cmd(2, "sleep 1", 0, 3),
+           _cmd(3, "systemctl restart nginx", 0, 5), _cmd(4, "nginx -t", 0, 8),
+           *[ann(i, f"c{i}", "failure" if i == 1 else "success") for i in range(1, 5)]]
+    (r,) = postmortems(HDR, evs)
     assert r["status"] == "resolved"
+    assert r["fix"][-1]["evidence"][0].endswith("#c4")
