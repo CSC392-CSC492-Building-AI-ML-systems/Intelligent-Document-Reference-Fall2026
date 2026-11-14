@@ -8,6 +8,7 @@ unless someone decides otherwise for a task. Search and the session tools need n
 model, and everything that uses one still answers without it.
 """
 import re
+import secrets
 from typing import Callable
 
 Complete = Callable[[str], str]
@@ -29,8 +30,15 @@ def router_complete(task: str, local_only: bool = True, temperature: float = 0.2
     return complete
 
 
-def data_block(tag: str, text: str) -> str:
-    """Recorded text for a prompt, between <tag> and </tag>. The prompt tells the model that what is inside is data,
-    so the text must not be able to end the block early: a <tag> or </tag> inside it becomes [tag] or [/tag]."""
-    inner = re.sub(rf"<\s*(/?)\s*{re.escape(tag)}\s*>", rf"[\1{tag}]", text, flags=re.IGNORECASE)
-    return f"<{tag}>\n{inner}\n</{tag}>"
+def data_block(tag: str, text: str) -> tuple[str, str]:
+    """Recorded text for a prompt, as (name, block): the block is the text between <name> and </name>.
+
+    The prompt tells the model that what is inside is data, so the text must not be able to end the block
+    early. The name is the tag plus a random suffix chosen per call (``sources-3f9a1c07``) that recorded
+    text can't guess, so no spelling of a closing tag in it (``</sources x>``, fullwidth or zero-width
+    look-alikes) is the real one. As a second layer, anything in the text that starts like a tag of that
+    name (``<sources``, ``</ SOURCES``) has its ``<`` turned into ``[``. The prompt must name the block by
+    the returned name."""
+    name = f"{tag}-{secrets.token_hex(4)}"
+    inner = re.sub(rf"<(\s*/?\s*{re.escape(tag)})", r"[\1", text, flags=re.IGNORECASE)
+    return name, f"<{name}>\n{inner}\n</{name}>"

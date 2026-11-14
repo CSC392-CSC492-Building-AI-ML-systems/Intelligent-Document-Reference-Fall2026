@@ -8,10 +8,11 @@ set -euo pipefail
 # that way (scrubbed values stay ${NAME}); eval expands each value once, as data.
 # eval, not a subshell: `source`, `export` and `cd` in a step must affect the steps after it.
 sh_run() { printf '+ %s\n' "$1" >&2; if [ "${DRY_RUN:-0}" != 1 ]; then eval "$1"; fi; }
-# apply_patch DIR LEVEL NAME SUDO < diff: refuse unless every hunk applies exactly as recorded.
+# apply_patch DIR LEVEL NAME SUDO [base64] < diff: refuse unless every hunk applies exactly as recorded.
 apply_patch() {
   local diff out
   diff=$(cat)
+  if [ "${5:-}" = base64 ]; then diff=$(printf '%s\n' "$diff" | base64 -d); fi
   printf '+ patch %s\n' "$3" >&2
   if [ "${DRY_RUN:-0}" = 1 ]; then return 0; fi
   if ! out=$(printf '%s\n' "$diff" | patch --dry-run --forward --fuzz=0 -p"$2" -d "$1" 2>&1); then
