@@ -380,6 +380,7 @@ class CaptureDaemon:
         can't be merged (its id is taken by a different event, or its target is unknown)
         keeps its file on disk."""
         original = self.session.dir / LIVE_FILE
+        seen = getattr(self, "_seen_at_stop", set())
         files = [self.live_path]
         keep: set[str] = set()
         for round_ in range(10):
@@ -397,6 +398,8 @@ class CaptureDaemon:
             late: list[dict] = []
             for f in files:
                 for raw in self._extras_in(f) or []:
+                    if _label_key(raw) in seen:  # Session.stop already read it: merged or dropped on purpose
+                        continue
                     e = self._scrub_label(raw)
                     if by_id.get(e["id"]) in (raw, e) or e in late:
                         continue
@@ -424,6 +427,10 @@ class CaptureDaemon:
         if store:  # the live file is deleted at the end: stop late writers from appending to it
             self._freeze_live()
         self._reserve_external_placeholders()
+        # what stop itself is about to read: a label in here was merged or dropped on purpose by
+        # Session.stop, so _merge_late must not count it as late (read first, so a label appended
+        # in between is treated as late, the safe side)
+        self._seen_at_stop = {_label_key(e) for e in self._extras_in(self.live_path) or []}
         out = self.session.stop(t=msg.get("t"), scrubber=self.scrubber, carry=self._live_extras(),
                                 cleanup=False, header_extra=self._annotation_header())
         self.stopped = out  # the session is written: whatever happens to the live file now, stop worked
@@ -483,6 +490,11 @@ class _Handler(socketserver.StreamRequestHandler):
 class _Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
+
+
+def _label_key(event: dict) -> str:
+    """A label's identity for comparing two reads of a live file: the whole event, not just its id."""
+    return json.dumps(event, sort_keys=True, ensure_ascii=False)
 
 
 def serve(daemon_obj: CaptureDaemon, ready: threading.Event | None = None) -> None:

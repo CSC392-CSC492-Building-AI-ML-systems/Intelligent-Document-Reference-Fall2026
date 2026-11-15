@@ -66,3 +66,39 @@ def test_knowledge_uses_the_same_default(tmp_path, monkeypatch):
     assert adapter.default_session_dir() == store.default_dir()
     monkeypatch.delenv(store.ENV)
     assert adapter.default_session_dir() == store.default_dir()
+
+
+def _session(p: Path, sid: str, note: str, mtime: int) -> Path:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(f'{{"type": "session", "id": "{sid}", "note": "{note}"}}\n', encoding="utf-8")
+    import os
+
+    os.utime(p, ns=(mtime, mtime))
+    return p
+
+
+def test_a_backup_copy_never_hides_the_store_file(tmp_path):
+    """Review of 78f89b2: one id in two files used to keep the first in path order, so
+    ``backup/`` (which sorts first) hid the store's own, newer file."""
+    real = _session(tmp_path / "live-x.events.jsonl", "live-x", "real", 2_000_000_000)
+    _session(tmp_path / "backup" / "live-x.events.jsonl", "live-x", "backup", 1_000_000_000)
+    assert store.finished_files(tmp_path) == [real]
+    _session(tmp_path / "backup" / "live-x.events.jsonl", "live-x", "newer backup", 3_000_000_000)
+    assert store.finished_files(tmp_path) == [real]  # the store's own file wins even over a newer copy
+    assert store.find("live-x", tmp_path) == real  # and every reader now agrees with find()
+
+
+def test_without_a_store_file_the_newest_copy_wins(tmp_path):
+    _session(tmp_path / "a" / "s.events.jsonl", "live-y", "old", 1_000_000_000)
+    new = _session(tmp_path / "b" / "s.events.jsonl", "live-y", "new", 2_000_000_000)
+    assert store.finished_files(tmp_path) == [new]
+
+
+def test_knowledge_names_store_files_the_same_way():
+    sys.path.insert(0, str(ROOT / "knowledge"))
+    try:
+        from sessions import adapter
+    finally:
+        sys.path.remove(str(ROOT / "knowledge"))
+    for sid in ["live-ab12", "import-9f", "../../etc/x", "..", "a/b", "ü id"]:
+        assert adapter._store_name(sid) == store.safe_name(sid) + store.SUFFIX
