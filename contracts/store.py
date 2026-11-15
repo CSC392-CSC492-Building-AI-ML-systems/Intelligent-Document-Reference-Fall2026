@@ -82,23 +82,37 @@ def _session_id(path: Path) -> str | None:
     return sid if isinstance(sid, str) else None
 
 
+def preference(path: Path, session_id: str | None, root: str | os.PathLike) -> tuple:
+    """Which copy of a session to read when one id is in several files (lower wins): the file the
+    store itself writes, ``<root>/<id>.events.jsonl``, then the most recently written one. A backup
+    folder or an ``-o`` copy inside the store must not hide the real, newer session."""
+    canonical = session_id is not None and path == Path(root) / (safe_name(session_id) + SUFFIX)
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        mtime = 0
+    return (not canonical, -mtime, str(path))
+
+
 def finished_files(directory: str | os.PathLike) -> list[Path]:
     """Every finished session file under a folder: not a live stream, nothing in a spool. Sorted.
 
     One file per session id: a copy of a session (a backup folder inside the store, an ``-o``
-    into it) is read once, the first in path order, as knowledge's loader does. A file whose
-    header can't be read is kept, so the dashboard can show it as broken."""
+    into it) is read once, choosing by ``preference`` (the store's own file, else the newest), as
+    knowledge's loader does. A file whose header can't be read is kept, so the dashboard can show
+    it as broken."""
     root = Path(directory)
     if not root.is_dir():
         return []
-    out, seen = [], set()
+    best: dict[str, Path] = {}
+    out: list[Path] = []
     for p in sorted(p for p in root.rglob("*" + SUFFIX) if p.is_file() and p.name != LIVE_FILE and not _excluded(p, root)):
         sid = _session_id(p)
-        if sid is not None and sid in seen:
-            continue
-        seen.add(sid)
-        out.append(p)
-    return out
+        if sid is None:
+            out.append(p)
+        elif sid not in best or preference(p, sid, root) < preference(best[sid], sid, root):
+            best[sid] = p
+    return sorted(out + list(best.values()))
 
 
 def make_private_dir(path: str | os.PathLike) -> Path:

@@ -123,3 +123,22 @@ def test_a_live_file_that_cant_be_deleted_doesnt_fail_a_finished_stop(stored, mo
     assert reply["ok"] and reply["kept"], reply
     assert Path(reply["events"]).is_file() and not (s.dir / ".spool").exists()
     assert (s.dir / LIVE_FILE).exists() or (s.dir / (LIVE_FILE + ".stopping")).exists()  # kept, not lost
+
+
+def test_a_label_stop_drops_before_it_starts_doesnt_keep_the_live_file(stored):
+    """Review of 78f89b2: a correction stop drops on purpose (its target is unknown) was written before
+    stop, so stop already read it. It must not count as late and keep a second, unreadable copy of
+    every event in live.events.jsonl.stopping."""
+    import json
+
+    s, store = stored
+    live = s.dir / LIVE_FILE
+    orphan = {"type": "correction", "id": "x-orphan", "target": "no-such-event", "field": "summary", "old": None,
+              "new": "points at nothing", "author": "rev-3", "t_created": "2026-01-01T00:00:00+00:00"}
+    with live.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(orphan) + "\n")
+    reply = send(s.dir, {"op": "stop"}, timeout=30)
+    assert reply["ok"] and not reply.get("kept"), reply
+    h, final = loads_session(Path(reply["events"]).read_text(encoding="utf-8"))
+    assert validate_session(h, final) == [] and "x-orphan" not in {e["id"] for e in final}
+    assert not s.dir.exists()

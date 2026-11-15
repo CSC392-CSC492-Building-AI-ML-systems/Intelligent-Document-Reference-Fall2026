@@ -17,6 +17,7 @@ writes the commands and file edits, and tagging (Group 2) adds annotations.
 import json
 import logging
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -32,6 +33,22 @@ SPOOL = ".spool"
 # The session store (KAN-124): the same default as contracts/store.py, which knowledge/ can't import because it runs
 # from its own folder. contracts/tests/test_store.py checks the two agree.
 STORE_ENV = "AUTODOCS_SESSIONS"
+_UNSAFE = re.compile(r"[^A-Za-z0-9._-]")  # contracts.store.safe_name, repeated: knowledge/ can't import contracts
+
+
+def _store_name(session_id: str) -> str:
+    """The file name the session store gives a session id (``contracts.store.safe_name`` + suffix)."""
+    return (_UNSAFE.sub("_", session_id).lstrip(".") or "session") + ".events.jsonl"
+
+
+def _preference(path: Path, session_id: str, root: Path) -> tuple:
+    """Same rule as ``contracts.store.preference`` (lower wins), with a live stream always last:
+    the store's own file, then the newest copy."""
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        mtime = 0
+    return (path.name == LIVE_FILE, path != root / _store_name(session_id), -mtime, str(path))
 NO_START = datetime(1970, 1, 1, tzinfo=timezone.utc)  # times are then seconds from the start of the recording
 RESULT_TAGS = {"success": "successResult", "failure": "successFailure",
                "partial": "successUnknown", "unknown": "successUnknown"}
@@ -191,15 +208,17 @@ def session_files(directory: Path) -> list[Path]:
 
 def load_event_sessions(directory: Path) -> list[Event]:
     """Every event from every usable session file under a folder. When capture stops it writes a session again in
-    full, next to the live stream it was appending to, so the live file only counts until the final one exists."""
+    full, next to the live stream it was appending to, so the live file only counts until the final one exists.
+    When one id is in several finished files, the store's own file wins, then the newest copy."""
     sessions: dict[str, tuple[Path, dict, list[dict]]] = {}
+    root = Path(directory)
     for path in session_files(directory):
         session = read_session(path)
         if session:
             header, body = session
-            known = sessions.get(header["id"])
-            if known is None or known[0].name == LIVE_FILE:
-                sessions[header["id"]] = (path, header, body)
+            sid, known = header["id"], sessions.get(header["id"])
+            if known is None or _preference(path, sid, root) < _preference(known[0], sid, root):
+                sessions[sid] = (path, header, body)
     events = [event for _, header, body in sessions.values() for event in adapt(header, body)]
     return sorted(events, key=lambda e: (e.session_id, e.ts))
 
