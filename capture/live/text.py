@@ -11,38 +11,117 @@ OUTPUT_HEAD = 1000
 OUTPUT_TAIL = 3000
 
 
-def render(events: Sequence[Sequence[Any]], code: str = "o") -> tuple[str, list[float]]:
-    """A light terminal: drop escape sequences, apply backspace and carriage
-    return (overwrite back to the start of the line). Returns (text, times)
-    where times[i] is the time of the event that produced text[i]."""
-    out: list[str] = []
-    times: list[float] = []
-    line_start = 0
-    pending_cr = False
-    for ev in events:
-        if len(ev) < 3 or ev[1] != code or not isinstance(ev[2], str):
-            continue
-        t = float(ev[0])
-        data = _ESC.sub("", ev[2])
+# A full repaint starts with one of these: clear screen (ED 2 / 3), home + clear to end, or a terminal reset.
+_REPAINT = re.compile(r"\x1b\[[23]J|\x1b\[(?:1?;?1?)?H\x1b\[0?J|\x1bc")
+# Entering or leaving the alternate screen (vim, less, htop): xterm 1049, 1047 and the old 47.
+_ALT = re.compile(r"\x1b\[\?(?:1049|1047|47)[hl]")
+# A repaint this soon after a resize (asciicast "r") is the program answering SIGWINCH,
+# and it is drawn in one burst: output later than this after it started is new.
+RESIZE_REDRAW_S = 1.0
+
+
+def _norm(text: str) -> str:
+    return "".join(text.split())
+
+
+class _Terminal:
+    """The state of :func:`render`: the text so far and the screen being drawn."""
+
+    def __init__(self) -> None:
+        self.out: list[str] = []
+        self.times: list[float] = []
+        self.line_start = 0
+        self.pending_cr = False
+        self.last_resize = float("-inf")
+        self.screen: list[str] = []  # lines drawn since the screen was last cleared, kept or not
+        self.before = ""  # while a resize repaint is drawn: the screen it replaces, whitespace removed
+        self.repaint_until = float("-inf")
+
+    def _drop_line_if_repainted(self, t: float) -> bool:
+        line = "".join(self.out[self.line_start :])
+        self.screen.append(line)
+        if line:
+            t = self.times[self.line_start]  # the line belongs to the repaint if it was drawn by it
+        if t <= self.repaint_until and _norm(line) in self.before:
+            del self.out[self.line_start :]
+            del self.times[self.line_start :]
+            return True
+        return False
+
+    def text(self, data: str, t: float) -> None:
+        out, times = self.out, self.times
         for ch in data:
-            if pending_cr and ch != "\n":
-                del out[line_start:]
-                del times[line_start:]
-            pending_cr = False
+            if self.pending_cr and ch != "\n":
+                del out[self.line_start :]
+                del times[self.line_start :]
+            self.pending_cr = False
             if ch == "\r":
-                pending_cr = True
+                self.pending_cr = True
             elif ch == "\n":
-                out.append("\n")
-                times.append(t)
-                line_start = len(out)
+                if not self._drop_line_if_repainted(t):
+                    out.append("\n")
+                    times.append(t)
+                    self.line_start = len(out)
             elif ch in "\x08\x7f":
-                if len(out) > line_start:
+                if len(out) > self.line_start:
                     out.pop()
                     times.pop()
             elif ch == "\t" or ch >= " ":
                 out.append(ch)
                 times.append(t)
-    return "".join(out), times
+
+    def new_screen(self, t: float, cleared: bool) -> None:
+        """A new screen: cleared (the line it interrupts ends, and a repaint that answers a
+        resize leaves out what the cleared screen already showed) or the alternate screen
+        entered or left (a different screen: nothing on it was drawn by a repaint)."""
+        if cleared and len(self.out) > self.line_start:
+            self.pending_cr = False
+            self.text("\n", t)
+        if cleared and t - self.last_resize <= RESIZE_REDRAW_S:
+            if any(_norm(line) for line in self.screen):  # else (home, then clear): the same repaint
+                self.before = _norm("".join(self.screen))
+            if self.before:
+                self.repaint_until = t + RESIZE_REDRAW_S
+        else:
+            self.before, self.repaint_until = "", float("-inf")
+        self.screen = []
+
+    def end(self) -> None:
+        if len(self.out) > self.line_start and self.times:
+            self._drop_line_if_repainted(self.times[-1])
+
+
+def render(events: Sequence[Sequence[Any]], code: str = "o") -> tuple[str, list[float]]:
+    """A light terminal: drop escape sequences, apply backspace and carriage
+    return (overwrite back to the start of the line). Returns (text, times)
+    where times[i] is the time of the event that produced text[i].
+
+    A cleared screen starts a new line. When a program repaints its whole
+    screen because the terminal was resized (less, vim, man and git's pager
+    do on SIGWINCH), the repaint is not new output: its lines that the screen
+    already showed are left out, so a resize doesn't record the page again
+    (KAN-147). Lines a bigger window shows for the first time are kept."""
+    term = _Terminal()
+    for ev in events:
+        if len(ev) < 3 or not isinstance(ev[2], str):
+            continue
+        t = float(ev[0])
+        if ev[1] == "r":
+            term.last_resize = t
+            continue
+        if ev[1] != code:
+            continue
+        data, pos = ev[2], 0
+        for m in _ESC.finditer(data):
+            term.text(data[pos : m.start()], t)
+            pos = m.end()
+            if _REPAINT.match(data, m.start()):
+                term.new_screen(t, cleared=True)
+            elif _ALT.fullmatch(m.group()):
+                term.new_screen(t, cleared=False)
+        term.text(data[pos:], t)
+    term.end()
+    return "".join(term.out), term.times
 
 
 def trim_output(text: str) -> tuple[str, bool]:
