@@ -79,7 +79,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m agent.server", description=__doc__.split("\n")[0])
     parser.add_argument("folders", nargs="*", type=Path, help="folders to index, on top of those in the zones file")
     parser.add_argument("--zones", type=Path, default=DEFAULT_ZONES_FILE, help=f"zones file (default {DEFAULT_ZONES_FILE})")
-    parser.add_argument("--sessions", type=Path, help="folder of *.events.jsonl files (default: the mock sessions)")
+    parser.add_argument("--sessions", type=Path, help="folder of session files (default: the session store, $AUTODOCS_SESSIONS or ~/.autodocs/sessions, else the mock sessions)")
     parser.add_argument("--db", default=str(DEFAULT_DB), help=f"index file (default {DEFAULT_DB})")
     parser.add_argument("--http", action="store_true", help="serve streamable HTTP on 127.0.0.1 instead of stdio")
     parser.add_argument("--port", type=int, default=8765)

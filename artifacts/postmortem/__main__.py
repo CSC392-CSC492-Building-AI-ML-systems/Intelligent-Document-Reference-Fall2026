@@ -1,4 +1,9 @@
-"""python -m artifacts.postmortem SESSION.events.jsonl [-o out.md] [--json]"""
+"""python -m artifacts.postmortem [SESSION] [-o out.md] [--json]
+
+SESSION is a session file, or a session id in the session store
+($AUTODOCS_SESSIONS, else ~/.autodocs/sessions; contracts/store.py). Without
+it, the most recently finished session in the store.
+"""
 
 from __future__ import annotations
 
@@ -8,16 +13,22 @@ import sys
 from pathlib import Path
 
 from contracts import read_session
+from contracts import store as session_store
 
 from .core import postmortems, render
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m artifacts.postmortem")
-    p.add_argument("session", type=Path)
+    p.add_argument("session", nargs="?", help="session file or id (default: the newest in the session store)")
     p.add_argument("-o", "--output", type=Path)
     p.add_argument("--json", action="store_true", help="structured reports instead of Markdown")
     a = p.parse_args(argv)
+    try:
+        a.session = session_store.find(a.session)
+    except FileNotFoundError as e:
+        print(str(e), file=sys.stderr)
+        return 2
     try:
         header, events = read_session(a.session)
     except (OSError, ValueError) as e:
