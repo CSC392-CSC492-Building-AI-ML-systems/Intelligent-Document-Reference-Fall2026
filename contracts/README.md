@@ -13,7 +13,7 @@ Groups 1 + 2. The shared event format everyone builds against: terminal events, 
 * `fixtures/`: six schema-v1 mock sessions (in `data/samples/schema_v1_sessions/`) and a `ReplayModel` with recorded replies, used as test data by the pipeline. Group 6's mock events for its tools are separate (KAN-89).
 * `tests/`: validator tests and contract tests (KAN-108): every producer writes valid v1, even from broken recordings; `test_cross_group.py` runs Group 2's schema, Group 6's loader and the router task mapping against what we write.
 
-## Session store (KAN-124, proposal: needs Group 1 + Group 2 sign-off)
+## Session store (KAN-124, agreed by Group 1 + Group 2)
 
 Where a finished session lives, so capture, the dashboard, the artifacts and knowledge find the same files without being told. `store.py` holds the layout; `knowledge/sessions/adapter.py` repeats the default because knowledge/ can't import this package, and `tests/test_store.py` checks the two agree.
 
