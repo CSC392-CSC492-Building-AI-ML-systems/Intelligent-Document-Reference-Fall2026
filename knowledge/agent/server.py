@@ -30,7 +30,7 @@ from idr.server import register_tools as register_document_tools
 from idr.zones import DEFAULT_ZONES_FILE, Zones
 from search.embed import MODELS, FastEmbedder, HashEmbedder
 from search.records import SourceHit
-from sessions.adapter import load_events
+from sessions.adapter import default_session_dir, load_events
 from sessions.server import register_tools as register_session_tools
 
 from .ask import Answer, ask
@@ -47,9 +47,25 @@ INSTRUCTIONS = (
 READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 
 
-def build_server(knowledge: Knowledge) -> MCPServer:
+def watch_sessions(knowledge: Knowledge, directory: Optional[Path]):
+    """What keeps knowledge's sessions up to date with their folder (KAN-136). With no folder given, that is the
+    session store, watched even before it exists: the mock sessions answer only until it does (R6-store-7)."""
+    from copilot.live import LiveSessions
+    from sessions.mock import load_sessions
+
+    if directory is not None:
+        return LiveSessions(Path(directory), tools=knowledge.sessions)
+    return LiveSessions(default_session_dir(), tools=knowledge.sessions, fallback=load_sessions())
+
+
+def build_server(knowledge: Knowledge, live=None) -> MCPServer:
+    """live (watch_sessions), if given, picks up session files added, changed or removed since the last call."""
     server = MCPServer("autodocs", instructions=INSTRUCTIONS)
     lock = threading.Lock()  # one SQLite connection, so one tool call at a time
+
+    def fresh() -> None:  # call with lock held
+        if live is not None:
+            live.fresh()
 
     @server.tool(annotations=READ_ONLY)
     def search(query: str, k: int = 10, sources: Optional[list[str]] = None, session_id: Optional[str] = None,
@@ -59,6 +75,7 @@ def build_server(knowledge: Knowledge) -> MCPServer:
         (document, terminal_event or file_edit), citation and excerpt. Optionally limit to some sources, one session,
         events with all the given tags, files under path_prefix, or one file_type such as "pdf"."""
         with lock:
+            fresh()
             hits = knowledge.search(query, k=min(k, 50), sources=sources, session_id=session_id, tags=tags,
                                     path_prefix=path_prefix, file_type=file_type)
         return [h.labeled() for h in hits]
@@ -68,10 +85,12 @@ def build_server(knowledge: Knowledge) -> MCPServer:
         """Answer a question from the user's documents and past terminal sessions through the local model. Every claim
         cites a numbered source, listed in citations. If no model is available, or its answer cites nothing, the text is
         what the search found and answered_by says "search"."""
+        with lock:
+            fresh()
         return ask(knowledge, question, complete=router_complete("qa"), lock=lock)
 
     register_document_tools(server, knowledge.documents, lock)
-    register_session_tools(server, knowledge.sessions, lock)
+    register_session_tools(server, knowledge.sessions, lock, live)
     return server
 
 
@@ -96,6 +115,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     embedder = HashEmbedder() if args.embedder == "hash" else FastEmbedder(args.embedder)
     zones = Zones.load(args.zones, args.folders)
     knowledge = Knowledge(args.db, embedder, load_events(args.sessions), zones)
+    live = watch_sessions(knowledge, args.sessions)
 
     if args.once:
         knowledge.documents.apply_zones(zones)
@@ -112,7 +132,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if zones.include:
         index_and_watch(args.db, embedder, zones, args.zones, args.folders)
-    server = build_server(knowledge)
+    server = build_server(knowledge, live)
     if args.http:
         server.run("streamable-http", host="127.0.0.1", port=args.port)
     else:
