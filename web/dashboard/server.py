@@ -12,6 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from contracts import store as session_store
+
 from . import router_policy
 from . import settings as settings_mod
 from .pages import cloud_from_form, page, render_home, render_privacy, render_session, settings_from_form
@@ -72,7 +74,7 @@ def make_handler(sessions_dir: Path, settings_path: Path):
             if u.path.startswith("/session/"):
                 name = unquote(u.path[len("/session/") :])
                 f = (sessions_dir / name).resolve()
-                if f.parent != sessions_dir.resolve() or not f.name.endswith(".events.jsonl") or not f.exists():
+                if f not in {p.resolve() for p in session_store.finished_files(sessions_dir)}:
                     return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
                 return self._send(200, render_session(f))
             self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
@@ -109,14 +111,24 @@ def make_handler(sessions_dir: Path, settings_path: Path):
     return Handler
 
 
-def main(argv: list[str] | None = None) -> int:
+def build(argv: list[str] | None = None) -> ThreadingHTTPServer:
+    """The server ``main`` runs, with its defaults applied (``--port 0`` picks a free port)."""
     p = argparse.ArgumentParser(prog="python -m web.dashboard")
-    p.add_argument("--sessions", type=Path, default=Path("data/samples/schema_v1_sessions"))
+    p.add_argument("--sessions", type=Path, default=None,
+                   help="session folder (default: the session store, $AUTODOCS_SESSIONS or ~/.autodocs/sessions)")
     p.add_argument("--settings", type=Path, default=None)
     p.add_argument("--port", type=int, default=8398)
     a = p.parse_args(argv)
+    if a.sessions is None:
+        a.sessions = session_store.default_dir()
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(a.sessions, a.settings or settings_mod.path()))
-    print(f"http://127.0.0.1:{a.port}/  (sessions: {a.sessions})")
+    srv.sessions_dir = a.sessions  # type: ignore[attr-defined]
+    return srv
+
+
+def main(argv: list[str] | None = None) -> int:
+    srv = build(argv)
+    print(f"http://127.0.0.1:{srv.server_address[1]}/  (sessions: {srv.sessions_dir})")  # type: ignore[attr-defined]
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

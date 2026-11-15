@@ -43,6 +43,7 @@ from .session import SPOOL, Session
 MISSED = "missed.jsonl"
 LOST = "daemon.lost"
 TERMS = "terms.json"
+STORE = "store.json"
 LIVE_FILE = "live.events.jsonl"
 CARRIED = ("annotation", "correction", "explanation")
 
@@ -73,6 +74,24 @@ def saved_terms(directory: str | os.PathLike) -> list[str]:
     except (OSError, ValueError):
         return []
     return [str(t) for t in terms] if isinstance(terms, list) else []
+
+
+def save_store(directory: str | os.PathLike, store: str | os.PathLike | None) -> None:
+    """Keep the session store a daemon session goes to (KAN-124), so a rebuild writes there too.
+    The daemon holds its state in memory only, so after a crash nothing else knows it."""
+    if store is None:
+        return
+    fd = os.open(Path(directory) / SPOOL / STORE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(str(Path(store).resolve()), fh)
+
+
+def saved_store(directory: str | os.PathLike) -> str | None:
+    try:
+        store = json.loads((Path(directory) / SPOOL / STORE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return store if isinstance(store, str) and store else None
 
 
 def daemon_state(directory: str | os.PathLike, send, timeout: float = 5.0) -> str:
@@ -120,8 +139,11 @@ def _missed(spool: Path) -> list[dict]:
     return out
 
 
-def recover(directory: str | os.PathLike, extra_terms: list[str] | tuple = ()) -> Path:
-    """Write ``session.events.jsonl`` from the live file and the missed hooks, and delete the spool."""
+def recover(directory: str | os.PathLike, extra_terms: list[str] | tuple = (),
+            store: str | os.PathLike | None = None) -> Path:
+    """Write ``session.events.jsonl`` from the live file and the missed hooks, and delete the spool.
+    With ``store`` (a session started in the session store, KAN-124), write
+    ``<store>/<session id>.events.jsonl`` instead and remove the capture folder, as ``stop`` does."""
     d = Path(directory)
     header, events = loads_session((d / LIVE_FILE).read_text(encoding="utf-8"), strict=False)
     base = [dict(e) for e in events if e.get("type") in ("command", "file_edit", "resize")]
@@ -133,6 +155,7 @@ def recover(directory: str | os.PathLike, extra_terms: list[str] | tuple = ()) -
         "term": header.get("term"), "start_term": header.get("term"), "provenance": header["provenance"],
         "extra_terms": list(extra_terms), "n": max(numbers, default=0) + 1,  # +1: the command in flight at the crash
         "pending": None, "suspended": [], "known_jobs": [], "events": base,
+        "store": str(Path(store).resolve()) if store else None,
     }
     s = Session(d, state, memory=True)
     before = len(base)
