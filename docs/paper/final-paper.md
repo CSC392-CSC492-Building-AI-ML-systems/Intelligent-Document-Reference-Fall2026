@@ -117,8 +117,8 @@ retrieval scorer and the training-record format (`docs/KAN-11-pass-rules.md` §2
   (`docs/KAN-10-interviewer.md`). [TODO: cite]
 - Small-sample intervals: the tagging docs cite "Bowyer et al., 2025" for a small-sample correction that is not yet
   implemented (`docs/KAN-5-tagging.md`). [TODO: full reference]
-- The tagging docs cite sections 3.5 and 4.3 of a "System Card" for the provisional verdict and per-user slices.
-  That document is not in the repository. [TODO: add or cite it, or remove the references.]
+- The tagging docs cite sections 3.5 and 4.3 of the ethics System Card
+  (`docs/KAN-116-ethics-system-card.md`, KAN-116) for the provisional verdict and per-user slices.
 
 [TODO: a short survey of prior work on documentation generation from command histories, process mining of shell
 sessions, and secret redaction in logs. The repository cites none, and this draft does not invent any.]

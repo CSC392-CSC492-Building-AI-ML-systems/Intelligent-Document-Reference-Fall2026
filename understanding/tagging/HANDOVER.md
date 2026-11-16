@@ -1,7 +1,7 @@
 # Handover: AnnotationStandard tagging (KAN-5)
 
 Stories KAN-37, KAN-38, KAN-40. Design summary: [`docs/KAN-5-tagging.md`](../../docs/KAN-5-tagging.md).
-State as of Nov 5, 2026.
+State as of Nov 5, 2026. **Updated 16 Nov 2026** for Decision D11 (see §5a).
 
 ## 1. What it is
 
@@ -91,6 +91,22 @@ through the Group 4 benchmark. Here is what is still missing, in order:
 
 If steps 2–4 aren't finished by Nov 19, the honest status is "provisional +0.352 on 2 sessions; rule
 agreed; N of 12 test sessions labelled".
+
+## 5a. Decision D11 (16 Nov) — how to report without a GPU / larger set
+
+[`docs/decisions-2026-11-16.md`](../../docs/decisions-2026-11-16.md) D11: tickets that need a trained or served
+model, a GPU or real recordings are not started for a new real run. If there is no model by **19 Nov**, report them as
+**built and tested on fixtures; real run not done**.
+
+| Ticket | What is on `main` | Honest status at cutoff (if no new GPU / labels) |
+|---|---|---|
+| **KAN-38** | Prompt, constrained schema, runner, recorded lab scores (`results/model1_v1.json`: test macro-F1 **0.742**) | Built and tested on fixtures + one lab GPU run; **served-model / router path not the closing claim** |
+| **KAN-40** | `compare.py`, proposed pass rule, handover; provisional **+0.352** on **2** test sessions | Built and tested on fixtures; **held-out claim not closed** (needs ≥12 sessions + agreed margin) |
+
+Do **not** close KAN-40 on the provisional number. Keep Jira In Progress (or move to a "blocked / report" comment)
+until steps in §5 finish or the team explicitly accepts the D11 wording as the final M3 report for these stories.
+
+KAN-105 (two human labellers) is still required for agreement; it does not unlock KAN-40's session count by itself.
 
 ## 6. For Group 4 (KAN-62)
 

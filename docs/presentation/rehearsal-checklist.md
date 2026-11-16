@@ -19,18 +19,18 @@ build the system) — write it once here, do not fork it.
 | 1.4 | Tests run from **inside** the folder, never from the repository root | — | — |
 | 1.5 | Record which base the demo runs from | `git rev-parse --short HEAD`, and whether it is `main`, a branch worktree or `integration/local` | `TBD` |
 
-**Health check — the one number this deck may quote.** At the local integration base on 2026-11-05 the suites were
-run for real and passed: `knowledge` 47 passed + 5 xfailed · `understanding` 33 passed + 8 skipped ·
-`runtime` 328 passed · `capture` 14 passed — **422 passed**. Re-run all four before each rehearsal and before the
-talk; if a count differs, something broke and the slide must be updated or dropped. This is a **local** result:
-there is no CI (KAN-107 is open), so never call it a CI run.
+**Health check — the one number this deck may quote.** Prefer a green **CI run on `main`** (KAN-107 workflow is on
+main; KAN-134 makes the router-bypass job fail the PR). For a local cross-check from the repo root:
 
 ```
-cd knowledge      && .venv/bin/python -m pytest tests -q
-cd understanding  && .venv/bin/python -m pytest tagging -q
-cd runtime        && .venv/bin/python -m pytest tests -q
-cd capture        && .venv/bin/python -m pytest tests -q
+python -m pytest -q
+# or Path B only: python docs/presentation/autodocs_demo.py --auto
 ```
+
+Older folder-by-folder counts (2026-11-05, pre-unified CI) are obsolete; do not put "422 passed" on a slide unless
+you re-measure and cite the SHA. Until branch protection marks checks required (admin, Decision D6), still treat a
+red PR check as a hard stop.
+
 
 ---
 
@@ -53,8 +53,9 @@ Nothing in the live demo may touch the network. Everything that downloads must b
 
 | # | Item | Source | Done |
 |---|---|---|---|
-| 3.1 | Mock sessions available | `data/samples/mock_events/` (KAN-89, on `main`) — read-only, do not edit | ☐ |
-| 3.2 | Planted-secret casts and answer key available | `data/samples/planted_secrets/` (PR #1/#3) — all values are fake by construction | ☐ |
+| 3.1 | Mock / golden sessions available | `data/samples/` (incl. `golden/`, schema_v1 sessions) — read-only | ☐ |
+| 3.1b | Path B one-command demo script | `python docs/presentation/autodocs_demo.py --auto` from repo root | ☐ |
+| 3.2 | Planted-secret fixtures available | `capture/scrubbing` planted set / samples — all values fake by construction | ☐ |
 | 3.3 | **Fake notes folder** for the document-index step, hand-written for the demo, 5–10 short Markdown files on plausible ops topics, invented content only | created for the demo, stored **outside** git (it is demo input, not a repository fixture) | ☐ |
 | 3.4 | Demo query strings chosen **by checking what the data contains**, not by guessing | Rehearsal 1 | ☐ |
 | 3.5 | **No real recording, no customer data, no real secret** in any folder on the demo path | root README safety rule 1 | ☐ |
