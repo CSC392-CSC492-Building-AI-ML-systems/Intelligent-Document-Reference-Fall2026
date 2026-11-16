@@ -1,0 +1,46 @@
+# Build context for deploy/Dockerfile (KAN-51). An allowlist: only what the services run goes into the
+# image. Nothing else, in particular no .env, no recordings in runs/, no model weights and no .git.
+*
+!capture/
+!contracts/
+!data/samples/
+!deploy/healthcheck.py
+!knowledge/
+!runtime/
+!understanding/
+!artifacts/
+!web/
+
+# ...and, inside those folders, never secrets, local state, tests or caches.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/.venv*
+**/venv/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/tests/
+**/logs/
+**/*.db
+**/*.sqlite*
+**/*.gguf
+**/*.safetensors
+**/*.bin
+**/*.pt
+**/*.pth
+**/*.onnx
+**/*.ckpt
+**/.DS_Store
+# Recordings and audio, mirrored from .gitignore, in case one sits inside an allowlisted folder.
+**/*.cast
+**/*.rec
+**/*.session
+**/*.log
+**/*.wav
+**/*.mp3
+**/*.m4a
+**/*.flac
+**/*.ogg
+!data/samples/**/*.cast

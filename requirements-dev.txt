@@ -15,4 +15,6 @@
 -r understanding/requirements.txt
 # contracts/ has no requirements file; its schema tests use jsonschema.
 jsonschema>=4.18
+# evals/integration/test_compose_file.py parses docker-compose.yml (KAN-51).
+pyyaml>=6
 pytest>=8

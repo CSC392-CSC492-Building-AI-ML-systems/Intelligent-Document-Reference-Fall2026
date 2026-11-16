@@ -12,6 +12,7 @@ AutoDocs captures terminal sessions and turns them into docs, scripts and search
 | [artifacts/](artifacts/) | Group 5 · Artifact Generation | KAN-14, KAN-15, KAN-16 |
 | [knowledge/](knowledge/) | Group 6 · Knowledge & Assistance | KAN-17, KAN-18, KAN-19, KAN-20 |
 | [web/](web/) | Shared · browser dashboard | KAN-23 |
+| [deploy/](deploy/) | Shared · the docker-compose stack: router, dashboard, knowledge MCP | KAN-51 |
 | [docs/](docs/) | One design doc per Jira item | - |
 | [data/samples/](data/samples/) | Small fake or scrubbed test data only | - |
 
@@ -35,7 +36,7 @@ python -m capture.live import data/samples/golden/nginx-fix.cast -o runs/nginx-f
 python -m artifacts.generate script runs/nginx-fix.events.jsonl -o runs/nginx-fix.sh
 ```
 
-Each folder's README covers the rest: live capture, the model router, the MCP server, the dashboard. `evals/install/clean_install.sh` runs exactly these two blocks in a fresh `python:3.12` container every week (KAN-142), so if a step here stops working, that run fails.
+Each folder's README covers the rest: live capture, the model router, the MCP server, the dashboard. To keep the router, dashboard and MCP server running as services, use the docker-compose stack in [deploy/](deploy/). `evals/install/clean_install.sh` runs exactly these two blocks in a fresh `python:3.12` container every week (KAN-142), so if a step here stops working, that run fails.
 
 ## Making a change
 
