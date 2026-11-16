@@ -1,4 +1,4 @@
-"""HTML for the Sessions home (KAN-111) and Privacy settings (KAN-115) screens.
+"""HTML for the Sessions home (KAN-111), Ask (KAN-114) and Privacy settings (KAN-115) screens.
 
 Pure functions: data in, HTML out (everything escaped), so they're easy to test.
 """
@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from contracts import read_session, validate_session
+from contracts import store as session_store
 from contracts.events import finite
 
 
@@ -31,14 +32,31 @@ section h2{font-size:16px;margin:0 0 8px}label{display:block;margin:6px 0}textar
 button{font:inherit;padding:8px 16px;border-radius:6px;border:0;background:var(--accent);color:var(--bg);cursor:pointer}
 .note{padding:10px 14px;border-radius:6px;border:1px solid var(--ok);color:var(--ok);margin-bottom:16px}
 .wrap{overflow-x:auto}pre{white-space:pre-wrap;font-size:13px;margin:4px 0 0}
+form.ask{display:flex;gap:8px;margin:0 0 24px}
+form.ask input{flex:1;min-width:0;font:inherit;padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+form.ask input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+form.ask button{white-space:nowrap}
+.answer{font-size:16px;margin:0 0 24px;max-width:72ch}.answer p{margin:0 0 8px}
+ol.sources{list-style:none;margin:0;padding:0}
+ol.sources li{display:grid;grid-template-columns:28px minmax(0,1fr);padding:14px 0;border-top:1px solid var(--line)}
+ol.sources li:target{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+ol.sources .n{color:var(--muted);font-variant-numeric:tabular-nums}
+ol.sources .where{color:var(--muted);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+ol.sources .exit{font-size:13px;margin-left:8px;white-space:nowrap}
+ol.sources pre,ol.sources .excerpt{color:var(--muted);overflow-wrap:anywhere}
+ol.sources .excerpt{margin:4px 0 0;max-width:80ch}
+tr:target td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 """
+
+# What a result is, in the reader's words. One muted label, not a colour per kind.
+KIND = {"terminal_event": "Command", "file_edit": "File edit", "document": "Document"}
 
 
 def page(title: str, active: str, body: str) -> str:
     nav = "".join(
         f'<a href="{href}" class="{"on" if key == active else ""}">{label}</a>'
-        for key, href, label in (("home", "/", "Sessions"), ("generate", "/generate", "Generate"),
-                                ("privacy", "/privacy", "Privacy"))
+        for key, href, label in (("home", "/", "Sessions"), ("ask", "/ask", "Ask"),
+                                ("generate", "/generate", "Generate"), ("privacy", "/privacy", "Privacy"))
     )
     return (f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             f"<title>{escape(title)}</title><style>{CSS}</style></head><body><header><b>Session learning</b>{nav}</header>"
@@ -109,15 +127,16 @@ def status_chips(s: dict) -> str:
 
 
 def render_home(directory: Path, sort: str = "date") -> str:
-    files = sorted(Path(directory).glob("*.events.jsonl"))
-    rows = [session_summary(p) for p in files]
+    files = session_store.finished_files(directory)
+    # the link is the path inside the folder: per-capture folders all hold a session.events.jsonl
+    rows = [{**session_summary(p), "file": p.relative_to(directory).as_posix()} for p in files]
     good = [r for r in rows if "broken" not in r]
     key = {"date": lambda r: r["started"] or "", "commands": lambda r: r["commands"], "incidents": lambda r: r["incidents"]}
     good.sort(key=key.get(sort, key["date"]), reverse=True)
     if not rows:
         body = (f"<h1>Sessions</h1><p class=sub>No sessions in <code>{escape(str(directory))}</code> yet.</p>"
-                "<section><h2>Record one</h2><pre>eval \"$(python -m capture.live start --dir runs/s1 --source laptop "
-                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop --dir runs/s1</pre></section>")
+                "<section><h2>Record one</h2><pre>eval \"$(python -m capture.live start --source laptop "
+                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop</pre></section>")
         return page("Sessions", "home", body)
     sort_links = " · ".join(f'<a href="/?sort={k}">{k}</a>' if k != sort else f"<b>{k}</b>" for k in ("date", "commands", "incidents"))
     trs = []
@@ -163,10 +182,10 @@ def render_session(path: Path) -> str:
             cls = "bad" if code not in (0, None, 130) else "muted"
             out = f"<pre>{escape(str(e.get('output'))[:600])}</pre>" if e.get("output") else ""
             # a damaged file can hold any type in any field: every value goes through _text
-            rows.append(f"<tr><td class=num>{_secs(e.get('t'))}</td><td><code>{_text(e.get('command'))}</code>{out}</td>"
+            rows.append(f"<tr id=\"{escape(str(e.get('id', '')), quote=True)}\"><td class=num>{_secs(e.get('t'))}</td><td><code>{_text(e.get('command'))}</code>{out}</td>"
                         f"<td class={cls}>{'' if code is None else _text(code)}</td></tr>")
         elif e.get("type") == "file_edit":
-            rows.append(f"<tr><td class=num>{_secs(e.get('t'))}</td><td>{_text(e.get('change'))} <code>{_text(e.get('path'))}</code>"
+            rows.append(f"<tr id=\"{escape(str(e.get('id', '')), quote=True)}\"><td class=num>{_secs(e.get('t'))}</td><td>{_text(e.get('change'))} <code>{_text(e.get('path'))}</code>"
                         f"<pre>{escape(str(e.get('diff') or '(binary or too large)')[:1500])}</pre></td><td></td></tr>")
     pms = "".join(f"<section><pre>{escape(render_markdown(r))}</pre></section>" for r in postmortems(h, evs))
     body = (f"<p><a href='/'>← Sessions</a></p><h1>{_text(h.get('id', path.name))}</h1>"
@@ -174,6 +193,56 @@ def render_session(path: Path) -> str:
             + (f"<h2>Incidents</h2>{pms}" if pms else "")
             + "<div class=wrap><table><tr><th>Time</th><th>Event</th><th>Exit</th></tr>" + "".join(rows) + "</table></div>")
     return page(str(h.get("id", "Session")), "home", body)
+
+
+# -- Ask (KAN-114) ------------------------------------------------------------------
+
+
+def _cited(text: str, count: int) -> str:
+    """The answer, escaped, with each [n] that names a listed source linked to it."""
+    import re
+
+    def link(m):
+        n = int(m.group(1))
+        return f'<a href="#s{n}">[{n}]</a>' if 1 <= n <= count else m.group(0)
+
+    marker = re.compile(r"\[(\d+)\]")  # outside the f-string: Python 3.11 allows no backslash inside one
+    return "".join(f"<p>{marker.sub(link, p)}</p>" for p in escape(text).split("\n") if p.strip())
+
+
+def render_ask(reply=None, problem: str | None = None, has_docs: bool = False) -> str:
+    """reply is web.dashboard.ask.Reply, or None before a question is asked."""
+    question = reply.question if reply else ""
+    what = "your recorded sessions and documents" if has_docs else "your recorded sessions"
+    body = (f"<h1>Ask</h1><p class=sub>Search {what}. Every result links back to where it came from.</p>"
+            f'<form class=ask method=get action="/ask"><input name=q value="{escape(question, quote=True)}" maxlength=500 '
+            f'placeholder="An error message, a command, or a question" aria-label="Question"{"" if question else " autofocus"}>'
+            "<button>Ask</button></form>")
+    if problem:
+        body += f'<p class=bad>{escape(problem)}</p>'
+    elif reply and question:
+        if reply.text:
+            body += f"<div class=answer>{_cited(reply.text, len(reply.sources))}</div>"
+        elif reply.sources and reply.model_tried:
+            body += "<p class=muted>The local model did not answer, so these are the closest matches.</p>"
+        if not reply.sources:
+            body += "<p class=muted>Nothing matched. Try the exact error text or the name of a command.</p>"
+        items = []
+        for s in reply.sources:
+            title = f"<code>{escape(s.title)}</code>" if s.kind != "document" else escape(s.title)
+            title = f'<a href="{escape(s.href, quote=True)}">{title}</a>' if s.href else title
+            changed = f" - last changed in {escape(s.last_changed)}" if s.last_changed else ""
+            failed = f'<span class="exit bad">exit {s.exit_code}</span>' if s.exit_code not in (0, None) else ""
+            summary = f"<div>{escape(s.summary)}</div>" if s.summary else ""
+            # Terminal output and diffs keep their fixed-width type; a document is prose.
+            tag = ("p class=excerpt", "p") if s.kind == "document" else ("pre", "pre")
+            excerpt = f"<{tag[0]}>{escape(s.excerpt)}</{tag[1]}>" if s.excerpt else ""
+            items.append(f'<li id="s{s.number}"><span class=n>{s.number}</span><div>{title}{failed}{summary}'
+                         f'<div class=where>{KIND.get(s.kind, "Result")} - {escape(s.where)}{changed}</div>'
+                         f"{excerpt}</div></li>")
+        if items:
+            body += f"<ol class=sources>{''.join(items)}</ol>"
+    return page("Ask", "ask", body)
 
 
 # -- Privacy settings (KAN-115) ------------------------------------------------------
