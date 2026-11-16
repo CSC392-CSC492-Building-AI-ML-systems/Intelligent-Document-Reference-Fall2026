@@ -10,8 +10,8 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+from sessions.adapter import default_session_dir
 from sessions.mock import load_sessions
-from sessions.tools import SessionTools
 
 from .api import DEFAULT_PORT, MIN_GAP_S, SAME_HINT_GAP_S, HintServer, RateLimit
 from .hints import Hinter
@@ -22,7 +22,7 @@ log = logging.getLogger("copilot")
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m copilot", description=__doc__.split("\n")[0])
-    parser.add_argument("--sessions", type=Path, help="folder of *.events.jsonl files (default: the mock sessions)")
+    parser.add_argument("--sessions", type=Path, help="folder of session files (default: the session store, $AUTODOCS_SESSIONS or ~/.autodocs/sessions, else the mock sessions)")
     sub = parser.add_subparsers(dest="action", required=True)
     serve = sub.add_parser("serve", help="run the local API the shell hook calls")
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -38,11 +38,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(asctime)s %(name)s %(message)s")
     sys.stdout.reconfigure(errors="replace")
 
-    if args.sessions:
+    # with no --sessions: the session store, watched even before it exists (the mock sessions until then)
+    if args.sessions is not None:
         live = LiveSessions(args.sessions)
-        hinter = Hinter(live.tools, live=live)
     else:
-        hinter = Hinter(SessionTools(load_sessions()))
+        live = LiveSessions(default_session_dir(), fallback=load_sessions())
+    hinter = Hinter(live.tools, live=live)
     if args.action == "check":
         hint = hinter.hint(args.command, args.exit_code, cwd=args.cwd, columns=args.columns, error=args.error)
         print(hint.text if hint else "No hint.")

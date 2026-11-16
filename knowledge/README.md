@@ -175,7 +175,7 @@ claude mcp add autodocs-idr --env PYTHONPATH="$PWD/knowledge" -- "$PWD/knowledge
 
 ## Real sessions (KAN-91)
 
-`--sessions FOLDER` on `sessions.tools`, `sessions.server`, `agent.server` and `copilot` reads every `*.events.jsonl` under a folder, in the shared format ([`contracts/`](../contracts)). The adapter (`sessions/adapter.py`) is the only code that knows that format:
+`--sessions FOLDER` on `sessions.tools`, `sessions.server`, `agent.server` and `copilot` reads every `*.events.jsonl` under a folder, in the shared format ([`contracts/`](../contracts)). Without it they read the session store (`$AUTODOCS_SESSIONS`, else `~/.autodocs/sessions`, KAN-124), or the mock sessions while that folder doesn't exist; the servers keep watching for it, so the first session a fresh machine records is picked up too. `sessions.server`, `agent.server` and `copilot` check the folder's file times before each request (at most once a second), so a session that stops, or a session file you delete, is in or out of the next answer without a restart (KAN-136). The adapter (`sessions/adapter.py`) is the only code that knows that format:
 
 - An event's id is its evidence id, `<session_id>#<event_id>`.
 - A human `correction` overrides the annotation it corrects. An `explanation` is searchable.
