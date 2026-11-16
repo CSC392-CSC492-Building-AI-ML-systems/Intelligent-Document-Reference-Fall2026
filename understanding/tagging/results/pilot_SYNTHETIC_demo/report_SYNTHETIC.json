@@ -1,0 +1,525 @@
+{
+  "ticket": "KAN-105",
+  "generated_by": "python -m tagging.data.pilot_agreement score",
+  "scorer": "kappa and raw agreement: tagging.score.agreement (shared with KAN-37 --agreement)",
+  "validity": {
+    "valid_as_inter_annotator_agreement": false,
+    "blocking_problems": [
+      "form A is machine-made (SYNTHETIC_NOT_A_HUMAN_A), not a person's labels",
+      "form B is machine-made (SYNTHETIC_NOT_A_HUMAN_B), not a person's labels"
+    ],
+    "statement": "NOT A MEASUREMENT OF HUMAN AGREEMENT. These numbers only show the scorer running; they describe the input files and must not be quoted in Jira, a PR, the paper or a talk."
+  },
+  "labellers": {
+    "a": "SYNTHETIC_NOT_A_HUMAN_A",
+    "b": "SYNTHETIC_NOT_A_HUMAN_B"
+  },
+  "forms": {
+    "a": {
+      "path": "understanding/tagging/results/pilot_SYNTHETIC_demo/labels_SYNTHETIC_A.csv",
+      "labeller": "SYNTHETIC_NOT_A_HUMAN_A",
+      "n_rows": 25,
+      "n_expected": 25,
+      "n_unfilled": 0,
+      "unfilled": [],
+      "errors": [],
+      "extra_rows": [],
+      "ready": true
+    },
+    "b": {
+      "path": "understanding/tagging/results/pilot_SYNTHETIC_demo/labels_SYNTHETIC_B.csv",
+      "labeller": "SYNTHETIC_NOT_A_HUMAN_B",
+      "n_rows": 25,
+      "n_expected": 25,
+      "n_unfilled": 0,
+      "unfilled": [],
+      "errors": [],
+      "extra_rows": [],
+      "ready": true
+    }
+  },
+  "n_rows_expected": 25,
+  "agreement": {
+    "n_shared_events": 25,
+    "fields": {
+      "tool": {
+        "kappa": 0.823,
+        "raw_agreement": 0.84,
+        "band": "almost perfect"
+      },
+      "result": {
+        "kappa": 0.4828,
+        "raw_agreement": 0.76,
+        "band": "moderate"
+      },
+      "mistake": {
+        "kappa": 0.5487,
+        "raw_agreement": 0.8,
+        "band": "moderate"
+      }
+    }
+  },
+  "pabak": {
+    "tool": null,
+    "result": 0.68,
+    "mistake": 0.7714
+  },
+  "leave_one_excerpt_out": {
+    "tool": {
+      "without": {
+        "mock-docker-build": 0.8241,
+        "mock-git-conflict": 0.8333,
+        "mock-nginx-port": 0.7984,
+        "mock-python-venv": 0.8196
+      },
+      "range": [
+        0.7984,
+        0.8333
+      ]
+    },
+    "result": {
+      "without": {
+        "mock-docker-build": 0.5529,
+        "mock-git-conflict": 0.4898,
+        "mock-nginx-port": 0.4237,
+        "mock-python-venv": 0.4477
+      },
+      "range": [
+        0.4237,
+        0.5529
+      ]
+    },
+    "mistake": {
+      "without": {
+        "mock-docker-build": 0.5309,
+        "mock-git-conflict": 0.5266,
+        "mock-nginx-port": 0.6136,
+        "mock-python-venv": 0.522
+      },
+      "range": [
+        0.522,
+        0.6136
+      ]
+    }
+  },
+  "per_tag": {
+    "tool": {
+      "cat": {
+        "a": 1,
+        "b": 1,
+        "both": 1,
+        "specific_agreement": 1.0
+      },
+      "cd": {
+        "a": 4,
+        "b": 4,
+        "both": 4,
+        "specific_agreement": 1.0
+      },
+      "curl": {
+        "a": 1,
+        "b": 1,
+        "both": 1,
+        "specific_agreement": 1.0
+      },
+      "docker": {
+        "a": 3,
+        "b": 3,
+        "both": 3,
+        "specific_agreement": 1.0
+      },
+      "git": {
+        "a": 3,
+        "b": 2,
+        "both": 2,
+        "specific_agreement": 0.8
+      },
+      "ls": {
+        "a": 1,
+        "b": 0,
+        "both": 0,
+        "specific_agreement": 0.0
+      },
+      "nginx": {
+        "a": 2,
+        "b": 1,
+        "both": 1,
+        "specific_agreement": 0.6667
+      },
+      "pip": {
+        "a": 2,
+        "b": 2,
+        "both": 2,
+        "specific_agreement": 1.0
+      },
+      "python": {
+        "a": 2,
+        "b": 2,
+        "both": 2,
+        "specific_agreement": 1.0
+      },
+      "source": {
+        "a": 1,
+        "b": 0,
+        "both": 0,
+        "specific_agreement": 0.0
+      },
+      "sudo": {
+        "a": 0,
+        "b": 4,
+        "both": 0,
+        "specific_agreement": 0.0
+      },
+      "systemctl": {
+        "a": 1,
+        "b": 1,
+        "both": 1,
+        "specific_agreement": 1.0
+      },
+      "vim": {
+        "a": 4,
+        "b": 4,
+        "both": 4,
+        "specific_agreement": 1.0
+      }
+    },
+    "result": {
+      "failure": {
+        "a": 4,
+        "b": 2,
+        "both": 2,
+        "specific_agreement": 0.6667
+      },
+      "partial": {
+        "a": 1,
+        "b": 7,
+        "both": 1,
+        "specific_agreement": 0.25
+      },
+      "success": {
+        "a": 20,
+        "b": 16,
+        "both": 16,
+        "specific_agreement": 0.8889
+      }
+    },
+    "mistake": {
+      "environment": {
+        "a": 1,
+        "b": 1,
+        "both": 1,
+        "specific_agreement": 1.0
+      },
+      "none": {
+        "a": 20,
+        "b": 17,
+        "both": 16,
+        "specific_agreement": 0.8649
+      },
+      "other": {
+        "a": 1,
+        "b": 1,
+        "both": 1,
+        "specific_agreement": 1.0
+      },
+      "typo": {
+        "a": 3,
+        "b": 2,
+        "both": 2,
+        "specific_agreement": 0.8
+      },
+      "wrong_usage": {
+        "a": 0,
+        "b": 4,
+        "both": 0,
+        "specific_agreement": 0.0
+      }
+    }
+  },
+  "disagreements": [
+    {
+      "event_id": "mock-nginx-port#c2",
+      "idx": 1,
+      "command": "cat default",
+      "field": "result",
+      "a": "success",
+      "b": "partial",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-nginx-port#c4",
+      "idx": 2,
+      "command": "sudo vim /etc/nginx/sites-available/default",
+      "field": "mistake",
+      "a": "typo",
+      "b": "none",
+      "note_a": "Dropped the semicolon after listen 8080.",
+      "note_b": "Dropped the semicolon after listen 8080."
+    },
+    {
+      "event_id": "mock-nginx-port#c7",
+      "idx": 3,
+      "command": "sudo nginx -t",
+      "field": "tool",
+      "a": "nginx",
+      "b": "sudo",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-nginx-port#c12",
+      "idx": 5,
+      "command": "sudo nginx -t",
+      "field": "result",
+      "a": "success",
+      "b": "partial",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-nginx-port#c16",
+      "idx": 7,
+      "command": "curl -sI http://localhost:8080 | head -1",
+      "field": "mistake",
+      "a": "none",
+      "b": "wrong_usage",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-docker-build#c2",
+      "idx": 1,
+      "command": "docker build -t api:dev .",
+      "field": "result",
+      "a": "failure",
+      "b": "partial",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-docker-build#c4",
+      "idx": 2,
+      "command": "ls",
+      "field": "tool",
+      "a": "ls",
+      "b": "sudo",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-docker-build#c9",
+      "idx": 4,
+      "command": "docker build -t api:dev .",
+      "field": "mistake",
+      "a": "none",
+      "b": "wrong_usage",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-docker-build#c11",
+      "idx": 5,
+      "command": "docker run --rm -p 8000:8000 api:dev",
+      "field": "result",
+      "a": "success",
+      "b": "partial",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-python-venv#c6",
+      "idx": 3,
+      "command": "source .venv/bin/activate",
+      "field": "tool",
+      "a": "source",
+      "b": "sudo",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-python-venv#c6",
+      "idx": 3,
+      "command": "source .venv/bin/activate",
+      "field": "result",
+      "a": "success",
+      "b": "partial",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-python-venv#c6",
+      "idx": 3,
+      "command": "source .venv/bin/activate",
+      "field": "mistake",
+      "a": "none",
+      "b": "wrong_usage",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-git-conflict#c2",
+      "idx": 1,
+      "command": "git pull origin main",
+      "field": "result",
+      "a": "failure",
+      "b": "partial",
+      "note_a": "Local and main both changed API_URL.",
+      "note_b": "Local and main both changed API_URL."
+    },
+    {
+      "event_id": "mock-git-conflict#c4",
+      "idx": 2,
+      "command": "git status --short",
+      "field": "mistake",
+      "a": "none",
+      "b": "wrong_usage",
+      "note_a": "",
+      "note_b": ""
+    },
+    {
+      "event_id": "mock-git-conflict#c9",
+      "idx": 4,
+      "command": "git add src/config.js && git commit --no-edit",
+      "field": "tool",
+      "a": "git",
+      "b": "sudo",
+      "note_a": "",
+      "note_b": ""
+    }
+  ],
+  "goals_side_by_side": [
+    {
+      "event_id": "mock-nginx-port#c1",
+      "a": "Run cd",
+      "b": "Run cd"
+    },
+    {
+      "event_id": "mock-nginx-port#c2",
+      "a": "Serve the site on port 8080 instead of 80",
+      "b": "Serve the site on port 8080 instead of 80"
+    },
+    {
+      "event_id": "mock-nginx-port#c4",
+      "a": "Change the listen port",
+      "b": "Change the listen port"
+    },
+    {
+      "event_id": "mock-nginx-port#c7",
+      "a": "Check the config before reloading",
+      "b": "Check the config before reloading"
+    },
+    {
+      "event_id": "mock-nginx-port#c9",
+      "a": "Fix the syntax error",
+      "b": "Fix the syntax error"
+    },
+    {
+      "event_id": "mock-nginx-port#c12",
+      "a": "Check the config before reloading",
+      "b": "Check the config before reloading"
+    },
+    {
+      "event_id": "mock-nginx-port#c14",
+      "a": "Apply the change",
+      "b": "Apply the change"
+    },
+    {
+      "event_id": "mock-nginx-port#c16",
+      "a": "Verify the site answers on 8080",
+      "b": "Verify the site answers on 8080"
+    },
+    {
+      "event_id": "mock-docker-build#c1",
+      "a": "Run cd",
+      "b": "Run cd"
+    },
+    {
+      "event_id": "mock-docker-build#c2",
+      "a": "Build the API image",
+      "b": "Build the API image"
+    },
+    {
+      "event_id": "mock-docker-build#c4",
+      "a": "Find the right file name",
+      "b": "Find the right file name"
+    },
+    {
+      "event_id": "mock-docker-build#c6",
+      "a": "Fix the Dockerfile",
+      "b": "Fix the Dockerfile"
+    },
+    {
+      "event_id": "mock-docker-build#c9",
+      "a": "Build the API image",
+      "b": "Build the API image"
+    },
+    {
+      "event_id": "mock-docker-build#c11",
+      "a": "Run the image",
+      "b": "Run the image"
+    },
+    {
+      "event_id": "mock-python-venv#c1",
+      "a": "Run cd",
+      "b": "Run cd"
+    },
+    {
+      "event_id": "mock-python-venv#c2",
+      "a": "Install the project's dependencies",
+      "b": "Install the project's dependencies"
+    },
+    {
+      "event_id": "mock-python-venv#c4",
+      "a": "Create an isolated environment",
+      "b": "Create an isolated environment"
+    },
+    {
+      "event_id": "mock-python-venv#c6",
+      "a": "Use the environment",
+      "b": "Use the environment"
+    },
+    {
+      "event_id": "mock-python-venv#c8",
+      "a": "Install the project's dependencies",
+      "b": "Install the project's dependencies"
+    },
+    {
+      "event_id": "mock-python-venv#c10",
+      "a": "Run the report",
+      "b": "Run the report"
+    },
+    {
+      "event_id": "mock-git-conflict#c1",
+      "a": "Run cd",
+      "b": "Run cd"
+    },
+    {
+      "event_id": "mock-git-conflict#c2",
+      "a": "Update the branch with main",
+      "b": "Update the branch with main"
+    },
+    {
+      "event_id": "mock-git-conflict#c4",
+      "a": "See which files conflict",
+      "b": "See which files conflict"
+    },
+    {
+      "event_id": "mock-git-conflict#c6",
+      "a": "Resolve the conflict",
+      "b": "Resolve the conflict"
+    },
+    {
+      "event_id": "mock-git-conflict#c9",
+      "a": "Finish the merge",
+      "b": "Finish the merge"
+    }
+  ],
+  "caveats": [
+    "Agreement is consistency, not correctness: two people can agree and both be wrong.",
+    "A pilot is a few dozen rows from a handful of short synthetic sessions, and rows inside one session are not independent. Quote the leave-one-excerpt-out range next to any kappa: it shows how much a single session moves the number.",
+    "mistake is mostly 'none' and result mostly 'success', so kappa can be low while raw agreement is high (the kappa paradox). Read kappa, raw agreement, PABAK and the per-tag table together.",
+    "goal, mistake_note, subtools and secrets are not scored. Goals are listed side by side for discussion only.",
+    "No pass/fail: no kappa threshold has been agreed. The Landis-Koch bands are vocabulary, not a rule."
+  ]
+}

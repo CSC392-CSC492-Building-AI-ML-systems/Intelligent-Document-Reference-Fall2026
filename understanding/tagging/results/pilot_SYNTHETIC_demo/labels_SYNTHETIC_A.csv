@@ -1,0 +1,26 @@
+excerpt,recording_id,idx,event_id,command,tool,result,mistake,goal,mistake_note,labeller
+1,mock-nginx-port,0,mock-nginx-port#c1,cd /etc/nginx/sites-available,cd,success,none,Run cd,,SYNTHETIC_NOT_A_HUMAN_A
+1,mock-nginx-port,1,mock-nginx-port#c2,cat default,cat,success,none,Serve the site on port 8080 instead of 80,,SYNTHETIC_NOT_A_HUMAN_A
+1,mock-nginx-port,2,mock-nginx-port#c4,sudo vim /etc/nginx/sites-available/default,vim,partial,typo,Change the listen port,Dropped the semicolon after listen 8080.,SYNTHETIC_NOT_A_HUMAN_A
+1,mock-nginx-port,3,mock-nginx-port#c7,sudo nginx -t,nginx,failure,typo,Check the config before reloading,,SYNTHETIC_NOT_A_HUMAN_A
+1,mock-nginx-port,4,mock-nginx-port#c9,sudo vim /etc/nginx/sites-available/default,vim,success,none,Fix the syntax error,,SYNTHETIC_NOT_A_HUMAN_A
+1,mock-nginx-port,5,mock-nginx-port#c12,sudo nginx -t,nginx,success,none,Check the config before reloading,,SYNTHETIC_NOT_A_HUMAN_A
+1,mock-nginx-port,6,mock-nginx-port#c14,sudo systemctl reload nginx,systemctl,success,none,Apply the change,,SYNTHETIC_NOT_A_HUMAN_A
+1,mock-nginx-port,7,mock-nginx-port#c16,curl -sI http://localhost:8080 | head -1,curl,success,none,Verify the site answers on 8080,,SYNTHETIC_NOT_A_HUMAN_A
+2,mock-docker-build,0,mock-docker-build#c1,cd ~/src/api,cd,success,none,Run cd,,SYNTHETIC_NOT_A_HUMAN_A
+2,mock-docker-build,1,mock-docker-build#c2,docker build -t api:dev .,docker,failure,typo,Build the API image,,SYNTHETIC_NOT_A_HUMAN_A
+2,mock-docker-build,2,mock-docker-build#c4,ls,ls,success,none,Find the right file name,,SYNTHETIC_NOT_A_HUMAN_A
+2,mock-docker-build,3,mock-docker-build#c6,vim Dockerfile,vim,success,none,Fix the Dockerfile,,SYNTHETIC_NOT_A_HUMAN_A
+2,mock-docker-build,4,mock-docker-build#c9,docker build -t api:dev .,docker,success,none,Build the API image,,SYNTHETIC_NOT_A_HUMAN_A
+2,mock-docker-build,5,mock-docker-build#c11,docker run --rm -p 8000:8000 api:dev,docker,success,none,Run the image,,SYNTHETIC_NOT_A_HUMAN_A
+3,mock-python-venv,0,mock-python-venv#c1,cd ~/projects/report-tool,cd,success,none,Run cd,,SYNTHETIC_NOT_A_HUMAN_A
+3,mock-python-venv,1,mock-python-venv#c2,pip install -r requirements.txt,pip,failure,environment,Install the project's dependencies,pip install into the system Python; fixed by using a venv.,SYNTHETIC_NOT_A_HUMAN_A
+3,mock-python-venv,2,mock-python-venv#c4,python3 -m venv .venv,python,success,none,Create an isolated environment,,SYNTHETIC_NOT_A_HUMAN_A
+3,mock-python-venv,3,mock-python-venv#c6,source .venv/bin/activate,source,success,none,Use the environment,,SYNTHETIC_NOT_A_HUMAN_A
+3,mock-python-venv,4,mock-python-venv#c8,pip install -r requirements.txt,pip,success,none,Install the project's dependencies,,SYNTHETIC_NOT_A_HUMAN_A
+3,mock-python-venv,5,mock-python-venv#c10,python report.py --month 2026-10,python,success,none,Run the report,,SYNTHETIC_NOT_A_HUMAN_A
+4,mock-git-conflict,0,mock-git-conflict#c1,cd ~/src/webapp,cd,success,none,Run cd,,SYNTHETIC_NOT_A_HUMAN_A
+4,mock-git-conflict,1,mock-git-conflict#c2,git pull origin main,git,failure,other,Update the branch with main,Local and main both changed API_URL.,SYNTHETIC_NOT_A_HUMAN_A
+4,mock-git-conflict,2,mock-git-conflict#c4,git status --short,git,success,none,See which files conflict,,SYNTHETIC_NOT_A_HUMAN_A
+4,mock-git-conflict,3,mock-git-conflict#c6,vim src/config.js,vim,success,none,Resolve the conflict,,SYNTHETIC_NOT_A_HUMAN_A
+4,mock-git-conflict,4,mock-git-conflict#c9,git add src/config.js && git commit --no-edit,git,success,none,Finish the merge,,SYNTHETIC_NOT_A_HUMAN_A
