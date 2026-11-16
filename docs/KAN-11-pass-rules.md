@@ -6,7 +6,9 @@ Code: [`evals/bench/rules.py`](../evals/bench/rules.py),
 [`evals/bench/compare.py`](../evals/bench/compare.py) · Rules file:
 [`evals/rules.json`](../evals/rules.json) · Tests: [`evals/bench/tests/`](../evals/bench/tests)
 Status: **mechanism written and tested; the numbers are not agreed, so the rules are not frozen.**
-Companion page: `docs/KAN-11-benchmark.md` (metrics, runner, baselines - KAN-61).
+Companion page: `docs/KAN-11-benchmark.md` (metrics, runner, baselines - KAN-61). Held-out
+tag margin proposal (not the bench file): [`understanding/tagging/data/pass_rule_v1.json`](../understanding/tagging/data/pass_rule_v1.json)
+(status **proposed**). Freeze/compare procedure: [`evals/results/dev_compare_proposal.md`](../evals/results/dev_compare_proposal.md).
 
 ## 1. Goal
 

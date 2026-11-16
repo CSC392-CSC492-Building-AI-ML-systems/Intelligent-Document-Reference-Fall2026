@@ -14,10 +14,10 @@ build the system) — write it once here, do not fork it.
 | # | Step | Command / note | Measured |
 |---|---|---|---|
 | 1.1 | Use **python3.12** (3.12.13). The system `python3` is 3.14.8 and is not what these folders were built against | `python3.12 --version` | — |
-| 1.2 | One venv **per folder**, from inside the folder | `cd <folder> && python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt` | `TBD` |
-| 1.3 | `capture/` has no `requirements.txt` — stdlib plus `pytest` | `cd capture && python3.12 -m venv .venv && .venv/bin/pip install pytest` | `TBD` |
-| 1.4 | Tests run from **inside** the folder, never from the repository root | — | — |
-| 1.5 | Record which base the demo runs from | `git rev-parse --short HEAD`, and whether it is `main`, a branch worktree or `integration/local` | `TBD` |
+| 1.2 | One venv at **repo root** (README + KAN-130) | `python -m venv .venv && pip install -r requirements-dev.txt` | ~2–5 min (network) |
+| 1.3 | `capture/` may have no `requirements.txt` — covered by `requirements-dev.txt` | — | OK on `0e043fc` |
+| 1.4 | Tests run from the **repository root** | `python -m pytest` or `python -m pytest <folder>` | OK |
+| 1.5 | Record which base the demo runs from | `git rev-parse --short HEAD` | `0e043fc` (`richelle-batch-10-tickets`) |
 
 **Health check — the one number this deck may quote.** Prefer a green **CI run on `main`** (KAN-107 workflow is on
 main; KAN-134 makes the router-bypass job fail the PR). For a local cross-check from the repo root:
@@ -54,7 +54,7 @@ Nothing in the live demo may touch the network. Everything that downloads must b
 | # | Item | Source | Done |
 |---|---|---|---|
 | 3.1 | Mock / golden sessions available | `data/samples/` (incl. `golden/`, schema_v1 sessions) — read-only | ☐ |
-| 3.1b | Path B one-command demo script | `python docs/presentation/autodocs_demo.py --auto` from repo root | ☐ |
+| 3.1b | Path B one-command demo script | `python docs/presentation/autodocs_demo.py --auto` from repo root | ☑ (~8 s, Win, Nov 16) |
 | 3.2 | Planted-secret fixtures available | `capture/scrubbing` planted set / samples — all values fake by construction | ☐ |
 | 3.3 | **Fake notes folder** for the document-index step, hand-written for the demo, 5–10 short Markdown files on plausible ops topics, invented content only | created for the demo, stored **outside** git (it is demo input, not a repository fixture) | ☐ |
 | 3.4 | Demo query strings chosen **by checking what the data contains**, not by guessing | Rehearsal 1 | ☐ |
@@ -76,7 +76,7 @@ Nothing in the live demo may touch the network. Everything that downloads must b
 | 4.8 | Shell prompt shows no hostname or path that reveals anything private; `history` is not going to be opened | ☐ |
 | 4.9 | Backup clips and the full-run recording already **downloaded locally** and open in a player (never streamed on stage) | ☐ |
 | 4.10 | The static fallback slides (`outline.md` §5) are in the deck, not in a separate file | ☐ |
-| 4.11 | Re-run the four suites (§1) and note the counts on the status slide | `TBD` |
+| 4.11 | Re-run pytest from repo root and note the counts on the status slide | partial — use CI on `main` for the deck number |
 
 ---
 
@@ -92,6 +92,8 @@ Nothing in the live demo may touch the network. Everything that downloads must b
 ## 6. Recording session — Nov 18
 
 Follow `demo-script.md` §B. Done when §B.4's checks all pass and both links are in `outline.md` §0.
+
+**Backup recording still needed** — Path B was smoke-tested locally only; no backup clip committed.
 
 ## 7. Rehearsal 2 — Nov 19
 

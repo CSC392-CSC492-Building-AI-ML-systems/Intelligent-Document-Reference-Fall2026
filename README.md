@@ -55,6 +55,10 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 On Windows the venv's Python is `.venv\Scripts\python`. CI runs the same command one folder per job. Tests that need zsh, GNU `patch` or Docker skip when those are missing. Details: [docs/KAN-22-testing-and-ci.md](docs/KAN-22-testing-and-ci.md).
 
+Final paper draft (numbers cite committed result files; author list still open):
+[docs/paper/final-paper.md](docs/paper/final-paper.md) · M4 handover index
+[docs/handover/M4-package.md](docs/handover/M4-package.md).
+
 Nobody pushes straight to `main`.
 
 ## Safety rules

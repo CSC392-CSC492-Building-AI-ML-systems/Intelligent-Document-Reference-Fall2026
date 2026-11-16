@@ -1,0 +1,308 @@
+{
+  "sessions": 6,
+  "tasks": [
+    "segmentation",
+    "tagging",
+    "descriptions"
+  ],
+  "missing_predictions": [],
+  "segmentation": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 5.6667,
+    "fp": 0.0,
+    "fn": 0.0
+  },
+  "tagging": {
+    "gold": 4.8333,
+    "predicted": 4.8333,
+    "coverage": 1.0,
+    "tool_accuracy": 1.0,
+    "result_accuracy": 0.9762,
+    "result_macro_f1": 0.9394,
+    "mistake": {
+      "precision": 1.0,
+      "recall": 0.9167,
+      "f1": 0.9444,
+      "tp": 0.6667,
+      "fp": 0.0,
+      "fn": 0.1667
+    },
+    "mistake_category_accuracy": 0.6667,
+    "goal_similarity": 0.0167,
+    "tree_attachment": 1.0
+  },
+  "descriptions": {
+    "faithful": 1.0,
+    "specific": 0.8857,
+    "concise": 0.8139,
+    "explains_outcome": 1.0,
+    "overall": 0.9249,
+    "n": 4.8333
+  },
+  "checks": [
+    {
+      "metric": "segmentation.f1",
+      "value": 1.0,
+      "threshold": 0.8,
+      "pass": true
+    },
+    {
+      "metric": "tagging.result_macro_f1",
+      "value": 0.9394,
+      "threshold": 0.6,
+      "pass": true
+    },
+    {
+      "metric": "tagging.mistake.f1",
+      "value": 0.9444,
+      "threshold": 0.5,
+      "pass": true
+    },
+    {
+      "metric": "tagging.coverage",
+      "value": 1.0,
+      "threshold": 0.9,
+      "pass": true
+    },
+    {
+      "metric": "tagging.tree_attachment",
+      "value": 1.0,
+      "threshold": 0.6,
+      "pass": true
+    },
+    {
+      "metric": "descriptions.overall",
+      "value": 0.9249,
+      "threshold": 0.7,
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "pass": true,
+  "per_session": {
+    "mock-docker-build": {
+      "segmentation": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      },
+      "tagging": {
+        "gold": 5,
+        "predicted": 5,
+        "coverage": 1.0,
+        "tool_accuracy": 1.0,
+        "result_accuracy": 1.0,
+        "result_macro_f1": 1.0,
+        "mistake": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "mistake_category_accuracy": 0.0,
+        "goal_similarity": 0.05,
+        "tree_attachment": 1.0
+      },
+      "descriptions": {
+        "faithful": 1.0,
+        "specific": 0.8,
+        "concise": 0.8,
+        "explains_outcome": 1.0,
+        "overall": 0.9,
+        "n": 5
+      }
+    },
+    "mock-git-conflict": {
+      "segmentation": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 5,
+        "fp": 0,
+        "fn": 0
+      },
+      "tagging": {
+        "gold": 4,
+        "predicted": 4,
+        "coverage": 1.0,
+        "tool_accuracy": 1.0,
+        "result_accuracy": 1.0,
+        "result_macro_f1": 1.0,
+        "mistake": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "mistake_category_accuracy": 1.0,
+        "goal_similarity": 0.0,
+        "tree_attachment": 1.0
+      },
+      "descriptions": {
+        "faithful": 1.0,
+        "specific": 1.0,
+        "concise": 0.75,
+        "explains_outcome": 1.0,
+        "overall": 0.9375,
+        "n": 4
+      }
+    },
+    "mock-nginx-port-rerun": {
+      "segmentation": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      },
+      "tagging": {
+        "gold": 5,
+        "predicted": 5,
+        "coverage": 1.0,
+        "tool_accuracy": 1.0,
+        "result_accuracy": 1.0,
+        "result_macro_f1": 1.0,
+        "mistake": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "mistake_category_accuracy": 1.0,
+        "goal_similarity": 0.0,
+        "tree_attachment": 1.0
+      },
+      "descriptions": {
+        "faithful": 1.0,
+        "specific": 0.8,
+        "concise": 1.0,
+        "explains_outcome": 1.0,
+        "overall": 0.95,
+        "n": 5
+      }
+    },
+    "mock-nginx-port": {
+      "segmentation": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "tagging": {
+        "gold": 7,
+        "predicted": 7,
+        "coverage": 1.0,
+        "tool_accuracy": 1.0,
+        "result_accuracy": 0.8571,
+        "result_macro_f1": 0.6364,
+        "mistake": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6667,
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "mistake_category_accuracy": 0.0,
+        "goal_similarity": 0.0,
+        "tree_attachment": 1.0
+      },
+      "descriptions": {
+        "faithful": 1.0,
+        "specific": 0.7143,
+        "concise": 1.0,
+        "explains_outcome": 1.0,
+        "overall": 0.9286,
+        "n": 7
+      }
+    },
+    "mock-python-venv": {
+      "segmentation": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      },
+      "tagging": {
+        "gold": 5,
+        "predicted": 5,
+        "coverage": 1.0,
+        "tool_accuracy": 1.0,
+        "result_accuracy": 1.0,
+        "result_macro_f1": 1.0,
+        "mistake": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "mistake_category_accuracy": 1.0,
+        "goal_similarity": 0.05,
+        "tree_attachment": 1.0
+      },
+      "descriptions": {
+        "faithful": 1.0,
+        "specific": 1.0,
+        "concise": 1.0,
+        "explains_outcome": 1.0,
+        "overall": 1.0,
+        "n": 5
+      }
+    },
+    "mock-resize-htop": {
+      "segmentation": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 3,
+        "fp": 0,
+        "fn": 0
+      },
+      "tagging": {
+        "gold": 3,
+        "predicted": 3,
+        "coverage": 1.0,
+        "tool_accuracy": 1.0,
+        "result_accuracy": 1.0,
+        "result_macro_f1": 1.0,
+        "mistake": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "mistake_category_accuracy": 1.0,
+        "goal_similarity": 0.0,
+        "tree_attachment": 1.0
+      },
+      "descriptions": {
+        "faithful": 1.0,
+        "specific": 1.0,
+        "concise": 0.3333,
+        "explains_outcome": 1.0,
+        "overall": 0.8333,
+        "n": 3
+      }
+    }
+  }
+}

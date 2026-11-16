@@ -56,6 +56,8 @@ and a Monday 06:00 UTC `schedule` for the benchmark reports.
 | `retrieval eval gate` | Python 3.12 · `pip install -r evals/retrieval/requirements.txt -r knowledge/requirements.txt` (own pip cache key) · `python -m evals.retrieval.score --floor --targets` for the unified endpoint (`HashEmbedder`) and the keyword index (the `--targets` line, the KAN-88 document target, is printed, never gated), then proves an `empty` searcher fails · reports to the job summary and a 30-day artifact. Floors and margin: [`docs/KAN-13-retrieval-eval.md`](KAN-13-retrieval-eval.md#the-ci-gate-kan-72) | KAN-72 |
 | `weekly full run` | added by KAN-110 (adds a `schedule:` trigger) | KAN-110 |
 
+Runbook for the mentors machine and `FULL_BENCH_ENABLED`: [`docs/KAN-110-weekly-bench-runbook.md`](KAN-110-weekly-bench-runbook.md).
+
 The reference repo's `.github/workflows/eval.yml` (phintruong/CSC398, `kan-102-event-schema`) is **not**
 ported as a second workflow: its `tests` job assumes a flat repo with one pytest root and `zsh`/`patch`
 system packages, which autodocs does not have. Its good ideas — `workflow_dispatch`, a weekly cron,
@@ -116,6 +118,17 @@ or simply the first run on GitHub. Tracked in `docs/jira-handoffs/BLOCKERS.md`
 
 Tests needing hardware, a GPU, Docker, network or real recordings must **skip, not fail**, and the skip
 reason must name the ticket that would provide the resource.
+
+## Related ticket status (16 Nov 2026)
+
+| Ticket | Scope | Status on `main` | Notes |
+|---|---|---|---|
+| [KAN-107](https://alexsworkspace-43428909.atlassian.net/browse/KAN-107) | PR CI workflow | **Done** (workflow) | Branch protection still admin-only — see below |
+| [KAN-108](https://alexsworkspace-43428909.atlassian.net/browse/KAN-108) | Contract tests | **Done** | `contracts/tests/test_contracts.py`, `test_cross_group.py` |
+| [KAN-109](https://alexsworkspace-43428909.atlassian.net/browse/KAN-109) | Golden integration | **Done** | `evals/golden/test_golden_knowledge.py` etc. |
+| [KAN-110](https://alexsworkspace-43428909.atlassian.net/browse/KAN-110) | Weekly full benchmark | **In progress** | Job + runbook exist; mentors run not executed — [`KAN-110-weekly-bench-runbook.md`](KAN-110-weekly-bench-runbook.md) |
+
+Epic KAN-22 stays **open** until the mentors weekly `full-benchmark` job has run at least once with artifacts retained.
 
 ## KAN-107 status (16 Nov 2026)
 

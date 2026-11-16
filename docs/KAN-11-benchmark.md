@@ -2,7 +2,7 @@
 
 Jira: epic [KAN-11](https://alexsworkspace-43428909.atlassian.net/browse/KAN-11) · benchmark suite + description rubric [KAN-62](https://alexsworkspace-43428909.atlassian.net/browse/KAN-62)
 Code: [`evals/bench/`](../evals/bench) · Tests: [`evals/bench/tests/test_bench.py`](../evals/bench/tests/test_bench.py)
-Status: **harness running on the six synthetic test sessions only.** KAN-62's acceptance (100-200 labelled events from 12-20 sessions, a 0-2 description rubric) is **not met yet**: the labelled set doesn't exist and the rubric below is pass/fail. Also missing: the Model 0/1 baselines from KAN-61. Once they exist, point `--gold` at the labelled set and `--pred` at the model output. The pass-rule loader and candidate comparison are KAN-64 (`evals/bench/rules.py`, `evals/bench/compare.py`, PR #41) in this same package.
+Status: **harness running on the six synthetic test sessions only.** KAN-62's acceptance (100-200 labelled events from 12-20 sessions, a 0-2 description rubric) is **not met yet**: the labelled set doesn't exist and the rubric below is pass/fail. KAN-61: the **rule floor on fixtures** is reproduced locally (see below); **Model 0 WindowDiff is N/A** (not implemented in `evals/bench/metrics.py`). Real-session baselines wait on KAN-101. The pass-rule loader and candidate comparison are KAN-64 (`evals/bench/rules.py`, `evals/bench/compare.py`, PR #41) in this same package.
 
 ## What it measures
 
@@ -53,4 +53,24 @@ Two takeaways for KAN-64:
 
 1. **Pass rules must be relative to the rule floor, measured on real data**, e.g. "beat `rules` by ≥ X on the dev set". Absolute thresholds set on the fixtures mean nothing, because exit codes give the answer away there. In imported DocStream recordings exit codes are unknown, so the floor will be much lower.
 2. **The description rubric can be gamed by templates.** Quoting the command is trivially faithful and specific. Before it gates anything, add a check for *teaching value* (does the summary say why, not just what?). That check needs either a judge model or human ratings on a sample.
+
+## KAN-61 baseline reproduction (fixtures only, Nov 2026)
+
+Commands (repo root):
+
+```bash
+python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs/pred-rules --model rules
+python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/pred-rules -o evals/results/baseline_m1_rule_floor.json
+```
+
+Committed report: [`evals/results/baseline_m1_rule_floor.json`](../evals/results/baseline_m1_rule_floor.json).
+
+| Metric | Fixture value | Notes |
+|---|---|---|
+| `segmentation.f1` | 1.0 | Gold commands copied — not a Model 0 measurement |
+| `tagging.result_macro_f1` | 0.9394 | Rule annotator floor (synthetic) |
+| `tagging.mistake.f1` | 0.9444 | Same |
+| `descriptions.overall` | 0.9249 | Rubric on fixture summaries |
+| **`model0.windowdiff`** | **N/A** | Not computed (KAN-61); `compare()` reports `n/a` for that rule |
+| Real dev/test splits | — | Blocked on labelled recordings (KAN-101) |
 
