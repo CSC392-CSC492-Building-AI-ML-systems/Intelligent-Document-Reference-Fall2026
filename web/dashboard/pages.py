@@ -10,7 +10,8 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-from contracts import loads_session, validate_session
+from contracts import read_session, validate_session
+from contracts import store as session_store
 from contracts.events import finite
 
 
@@ -66,7 +67,7 @@ def page(title: str, active: str, body: str) -> str:
 
 def session_summary(path: Path) -> dict:
     try:
-        h, evs = loads_session(path.read_text(encoding="utf-8"), strict=False)
+        h, evs = read_session(path)
     except (OSError, ValueError) as e:
         return {"file": path.name, "broken": type(e).__name__}
     cmds = [e for e in evs if e.get("type") == "command"]
@@ -125,15 +126,16 @@ def status_chips(s: dict) -> str:
 
 
 def render_home(directory: Path, sort: str = "date") -> str:
-    files = sorted(Path(directory).glob("*.events.jsonl"))
-    rows = [session_summary(p) for p in files]
+    files = session_store.finished_files(directory)
+    # the link is the path inside the folder: per-capture folders all hold a session.events.jsonl
+    rows = [{**session_summary(p), "file": p.relative_to(directory).as_posix()} for p in files]
     good = [r for r in rows if "broken" not in r]
     key = {"date": lambda r: r["started"] or "", "commands": lambda r: r["commands"], "incidents": lambda r: r["incidents"]}
     good.sort(key=key.get(sort, key["date"]), reverse=True)
     if not rows:
         body = (f"<h1>Sessions</h1><p class=sub>No sessions in <code>{escape(str(directory))}</code> yet.</p>"
-                "<section><h2>Record one</h2><pre>eval \"$(python -m capture.live start --dir runs/s1 --source laptop "
-                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop --dir runs/s1</pre></section>")
+                "<section><h2>Record one</h2><pre>eval \"$(python -m capture.live start --source laptop "
+                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop</pre></section>")
         return page("Sessions", "home", body)
     sort_links = " · ".join(f'<a href="/?sort={k}">{k}</a>' if k != sort else f"<b>{k}</b>" for k in ("date", "commands", "incidents"))
     trs = []
@@ -154,9 +156,22 @@ def render_home(directory: Path, sort: str = "date") -> str:
     return page("Sessions", "home", body)
 
 
+def _text(value) -> str:
+    """Any recorded value as HTML text: whatever its type, it is escaped."""
+    return escape(value if isinstance(value, str) else str(value))
+
+
+def _secs(t) -> str:
+    return f"{t:.1f}s" if finite(t) else ""
+
+
 def render_session(path: Path) -> str:
     """Minimal read-only view: the full Session review screen is KAN-112."""
-    h, evs = loads_session(path.read_text(encoding="utf-8"), strict=False)
+    try:
+        h, evs = read_session(path)
+    except (OSError, ValueError) as e:
+        return page("Unreadable session", "home", f"<p><a href='/'>← Sessions</a></p><h1>{escape(path.name)}</h1>"
+                    f"<p class=bad>This file can't be read as a session: {escape(str(e))}</p>")
     from artifacts.postmortem import postmortems, render_markdown
 
     rows = []
@@ -164,18 +179,19 @@ def render_session(path: Path) -> str:
         if e.get("type") == "command":
             code = e.get("exit_code")
             cls = "bad" if code not in (0, None, 130) else "muted"
-            out = f"<pre>{escape((e.get('output') or '')[:600])}</pre>" if e.get("output") else ""
-            rows.append(f"<tr id=\"{escape(str(e.get('id', '')), quote=True)}\"><td class=num>{e['t']:.1f}s</td><td><code>{escape(e['command'])}</code>{out}</td>"
-                        f"<td class={cls}>{'' if code is None else code}</td></tr>")
+            out = f"<pre>{escape(str(e.get('output'))[:600])}</pre>" if e.get("output") else ""
+            # a damaged file can hold any type in any field: every value goes through _text
+            rows.append(f"<tr id=\"{escape(str(e.get('id', '')), quote=True)}\"><td class=num>{_secs(e.get('t'))}</td><td><code>{_text(e.get('command'))}</code>{out}</td>"
+                        f"<td class={cls}>{'' if code is None else _text(code)}</td></tr>")
         elif e.get("type") == "file_edit":
-            rows.append(f"<tr id=\"{escape(str(e.get('id', '')), quote=True)}\"><td class=num>{e['t']:.1f}s</td><td>{escape(e['change'])} <code>{escape(e['path'])}</code>"
-                        f"<pre>{escape((e.get('diff') or '(binary or too large)')[:1500])}</pre></td><td></td></tr>")
+            rows.append(f"<tr id=\"{escape(str(e.get('id', '')), quote=True)}\"><td class=num>{_secs(e.get('t'))}</td><td>{_text(e.get('change'))} <code>{_text(e.get('path'))}</code>"
+                        f"<pre>{escape(str(e.get('diff') or '(binary or too large)')[:1500])}</pre></td><td></td></tr>")
     pms = "".join(f"<section><pre>{escape(render_markdown(r))}</pre></section>" for r in postmortems(h, evs))
-    body = (f"<p><a href='/'>← Sessions</a></p><h1>{escape(h.get('id', path.name))}</h1>"
+    body = (f"<p><a href='/'>← Sessions</a></p><h1>{_text(h.get('id', path.name))}</h1>"
             f"<p class=sub>{_date(h.get('started'))} · read-only view. Tag review and correction belong to the Session review screen.</p>"
             + (f"<h2>Incidents</h2>{pms}" if pms else "")
             + "<div class=wrap><table><tr><th>Time</th><th>Event</th><th>Exit</th></tr>" + "".join(rows) + "</table></div>")
-    return page(h.get("id", "Session"), "home", body)
+    return page(str(h.get("id", "Session")), "home", body)
 
 
 # -- Ask (KAN-114) ------------------------------------------------------------------

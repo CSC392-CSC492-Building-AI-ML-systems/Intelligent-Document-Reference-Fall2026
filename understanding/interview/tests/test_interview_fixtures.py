@@ -2,13 +2,8 @@
 
 These tests run on fake data only and need no model, no audio and no network. Anything that would need a
 real consented clip (KAN-101) or Whisper (KAN-59) skips with a reason naming that ticket.
-
-Run from `runtime/`:
-
-    python -m pytest interview/tests -q
-
-They live under `interview/` rather than `runtime/tests/` because KAN-57 owns `runtime/interview/` only;
-KAN-58 should point `runtime/pyproject.toml`'s `testpaths` at both, or move this file, once PR #13 is in.
+Moved from `runtime/interview/tests/test_fixtures.py` by KAN-141 (`runtime/`'s pytest never collected it).
+The acceptance tests A1-A8 on the interviewer itself are in `test_interview_acceptance.py`.
 """
 
 from __future__ import annotations
@@ -16,16 +11,11 @@ from __future__ import annotations
 import copy
 import json
 import os
-import sys
-from pathlib import Path
 
 import pytest
 
-RUNTIME_DIR = Path(__file__).resolve().parents[2]
-if str(RUNTIME_DIR) not in sys.path:
-    sys.path.insert(0, str(RUNTIME_DIR))
-
-from interview.fixtures import (  # noqa: E402
+from capture.scrubbing import Scrubber
+from understanding.interview.fixtures import (
     ALLOWED_CONSENT_TERMS,
     FIXTURES_DIR,
     REPO_ROOT,
@@ -40,6 +30,7 @@ from interview.fixtures import (  # noqa: E402
     validate_consent_record,
     validate_transcript,
 )
+from understanding.interview.fixtures import FIXTURE_ONLY_SUFFIXES
 
 SECRET_EVENT = "evt_pg_03"  # data/samples/mock_events/answer_key.json ["secret"]["event"]
 
@@ -112,8 +103,8 @@ def test_mistake_tagged_events_each_have_an_answer(sessions, transcripts):
 
 
 def test_fixtures_hold_no_audio_and_no_cast_file():
-    assert no_audio_under(FIXTURES_DIR) == []
-    assert no_audio_under(REPO_ROOT / "data") == []
+    assert no_audio_under(FIXTURES_DIR, FIXTURE_ONLY_SUFFIXES) == []
+    assert no_audio_under(REPO_ROOT / "data") == []  # the synthetic .cast samples elsewhere in data/ are fine
 
 
 def test_speaker_handles_are_handles_not_names(transcripts):
@@ -240,49 +231,26 @@ def test_to_explanation_applies_the_scrubber(transcripts):
     assert "<HOST_1>" in record["answer"]
 
 
-def test_explanation_validates_against_the_ported_schema(transcripts):
-    """Flips from skip to a real check when KAN-102 ports contracts/events.py into autodocs (decision D1)."""
-    sys.path.insert(0, str(REPO_ROOT))
-    try:
-        from contracts.events import validate_event  # type: ignore
-    except Exception:
-        pytest.skip("schema v1 is not in autodocs yet: KAN-102 ports contracts/events.py (decision D1)")
-    finally:
-        sys.path.remove(str(REPO_ROOT))
+def test_explanation_validates_against_the_schema(transcripts):
+    """Was a skip until KAN-102 ported contracts/events.py; it is on main now, so this is a real check."""
+    from contracts import validate_event
+
     _, data = transcripts[0]
     assert validate_event(to_explanation(data["answers"][0])) == []
 
 
-# -- scrubbing, which needs Danny's router on this branch ------------------
-
-
-def _router_scrubber():
-    try:
-        from model_router.scrub import RegexScrubber  # type: ignore
-    except Exception:
-        pytest.skip("runtime/model_router is not on this branch: it arrives with KAN-9 / PR #13 (Danny)")
-    return RegexScrubber()
-
-
-def test_planted_values_do_not_survive_the_designated_scrubber(transcripts):
-    scrubber = _router_scrubber()
-    checked = 0
-    for path, data in transcripts:
-        for entry in data["answers"]:
-            for value in entry["expect"]["must_not_survive"]:
-                out = scrubber.scrub(entry["answer_text"])
-                assert value not in out, f"{path.name}:{entry['id']} leaked {value!r}"
-                checked += 1
-    assert checked >= 2, "at least one planted host/IP and one planted secret must be exercised"
+# -- scrubbing: the designated scrubber is the one the interviewer's store uses ---------
+# (capture.scrubbing, via understanding.interview.answer). Whether each planted value is gone from the
+# stored answer is acceptance test A5, in test_interview_acceptance.py.
 
 
 def test_the_known_scrubber_gaps_are_still_the_documented_ones(transcripts):
     """If this fails because a gap value is now removed, the gap closed: update the README and the fixture."""
-    scrubber = _router_scrubber()
+    scrubber = Scrubber()
     for path, data in transcripts:
         for entry in data["answers"]:
             for value in entry["expect"]["known_gap"]:
-                assert value in scrubber.scrub(entry["answer_text"]), (
+                assert value in scrubber.scrub_text(entry["answer_text"]), (
                     f"{path.name}:{entry['id']}: {value!r} is now scrubbed. Move it out of expect.known_gap "
                     f"into expect.must_not_survive and update data/samples/interview/README.md"
                 )

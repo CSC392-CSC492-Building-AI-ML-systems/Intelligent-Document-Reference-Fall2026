@@ -50,7 +50,7 @@ Every model call in this pipeline goes through `understanding.modelio` (`complet
 ## 5. Open issues
 
 1. Everything has been run on synthetic or mock sessions only. Real recordings need KAN-101.
-1a. **Acceptance not met yet, by ticket:** KAN-31 (Group 2 tagging and Group 6's `get_file_history` must call `capture.fileedit.history`; the adapter exists, their wiring doesn't), KAN-39 (corrections work from the CLI; the Session review screen is KAN-112), KAN-58 (typed answers; the spoken interview is KAN-59), KAN-62 (the labelled 100-200-event set and 0-2 rubric), KAN-63 (the weekly full run needs the mentors' runner, see the workflow), KAN-81/KAN-103 (format sign-off by Groups 3 and 4), KAN-109 (Model 1 and real recordings in the golden run).
+1a. **Acceptance not met yet, by ticket:** KAN-31 (Group 2 tagging must use file history; the one implementation is Group 6's `get_file_history` in `knowledge/sessions/tools.py`, KAN-141), KAN-39 (corrections work from the CLI; the Session review screen is KAN-112), KAN-58 (typed answers; the spoken interview is KAN-59), KAN-62 (the labelled 100-200-event set and 0-2 rubric), KAN-63 (the weekly full run needs the mentors' runner, see the workflow), KAN-81/KAN-103 (format sign-off by Groups 3 and 4), KAN-109 (Model 1 and real recordings in the golden run).
 2. Post-mortems in the Artifact generator screen (KAN-79) belong to Jack's screen (KAN-113). The JSON output (`--json`) is ready for it.
 3. Training (2.1.27) needs GPU time and the KAN-65 approvals. The datasets are ready (`trainrec dataset`).
 4. Formats still to be agreed by the team: training records (KAN-103) and the benchmark pass rules (KAN-64).

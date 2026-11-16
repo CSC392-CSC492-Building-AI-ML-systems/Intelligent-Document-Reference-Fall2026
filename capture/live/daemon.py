@@ -11,9 +11,12 @@ scrubbed immediately with the session's map and:
   are appended to the same file.
 
 At ``stop`` the whole session is written again (``session.events.jsonl`` and
-``session.cast``) with the same map, so placeholders match the live stream,
-and every annotation, correction and explanation in the live file (from the
-annotator, a reviewer or the interviewer) is carried into the final file.
+``session.cast``, or ``<store>/<session id>.events.jsonl`` and ``.cast`` for a
+session started with a store, KAN-124) with the same map, so placeholders
+match the live stream, and every annotation, correction and explanation in the
+live file (from the annotator, a reviewer or the interviewer) is carried into
+the final file. With a store the live file is then deleted: one file per
+session, each event in it once.
 
 The cast is re-scrubbed **from the start** each time, never batch by batch: a
 secret whose characters arrive across two hook calls is still seen whole, so
@@ -26,6 +29,13 @@ fragment stays on disk and live and final placeholders agree. Labels
 (annotations, corrections, explanations) are scrubbed again as well, with any
 run of 8+ characters of a known secret removed, and so are the annotator's
 own history and labels, so a fragment can't reach a later prompt.
+
+A stopped or hung model (or router) never holds up a hook (KAN-139): the
+annotator's model calls are bounded (``understanding.modelio.Bounded``), an
+annotator error never stops the stream, and the final header lists the events
+left unannotated (``annotation.unannotated``) so they can be annotated later.
+If the daemon itself dies, hooks note what they would have sent and ``stop``
+rebuilds the session from the live file (``capture/live/recover.py``).
 
 Protocol: the hooks connect to 127.0.0.1:<port> and send one JSON line
 ``{"token": ..., "op": "pre"|"post"|"stop"|"ping", ...}``; the reply is one
@@ -44,7 +54,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from contracts import SCHEMA_VERSION, loads_session
+from contracts import SCHEMA_VERSION, dumps_session, loads_session
+from contracts.store import write_atomic, write_private
 from capture.fileedit.snapshot import scrub_edits
 from capture.scrubbing import REDACTION_VERSION, Recording, Scrubber, scrub_recording
 from capture.scrubbing.core import PLACEHOLDER
@@ -78,12 +89,32 @@ def _redact_fragments(text: str, value: str, placeholder: str) -> str:
             i += 1
     return "".join(out)
 
+def _outside_placeholders(text: str, fn: Callable[[str], str]) -> str:
+    """Apply ``fn`` to the text between placeholders, never inside one: a secret
+    containing "PASSWORD" must not turn "<PASSWORD_1>" into "<<PASSWORD_1>_1>"."""
+    out, i = [], 0
+    for m in PLACEHOLDER.finditer(text):
+        out += [fn(text[i : m.start()]), m.group()]
+        i = m.end()
+    out.append(fn(text[i:]))
+    return "".join(out)
+
+
 DAEMON_FILE = "daemon.json"
 LIVE_FILE = "live.events.jsonl"
+STOPPING = ".stopping"  # the live file while stop runs (KAN-124)
+
+
+def _size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return -1
 
 
 class CaptureDaemon:
-    def __init__(self, session: Session, annotator_factory: Callable[[dict], Any] | None = None) -> None:
+    def __init__(self, session: Session, annotator_factory: Callable[[dict], Any] | None = None,
+                 model_timeout_s: float | None = 2.0, model_retry_s: float = 30.0) -> None:
         self.session = session
         self.scrubber = Scrubber(session.state["extra_terms"])
         self.lock = threading.Lock()
@@ -92,8 +123,15 @@ class CaptureDaemon:
         self.cast_events: list[list] = []  # scrubbed cast events (absolute times)
         self.live_path = session.dir / LIVE_FILE
         self.header = self._header()
-        self.live_path.write_text(json.dumps(self.header) + "\n", encoding="utf-8")
+        write_private(self.live_path, json.dumps(self.header) + "\n")
         self.annotator = annotator_factory(self.header) if annotator_factory else None
+        if model_timeout_s is not None and getattr(self.annotator, "model", None) is not None:
+            # every annotation happens inside a hook the shell is waiting for: bound it (KAN-139)
+            from understanding.modelio import Bounded
+
+            if not isinstance(self.annotator.model, Bounded):
+                self.annotator.model = Bounded(self.annotator.model, model_timeout_s, model_retry_s)
+        self.unannotated: list[str] = []  # events the annotator failed on (its own list is merged at stop)
         self.stopped: Path | None = None
         self.streamed: list[dict] = []  # session events streamed so far, time-shifted, unscrubbed (memory only)
         self.written: dict[str, dict] = {}  # id -> the scrubbed version currently in the live file
@@ -187,13 +225,26 @@ class CaptureDaemon:
         self._rewrite(changed)
         anns = []
         if self.annotator is not None:
-            self._refresh_annotator()
-            for ev in out:
-                anns += self.annotator.feed(ev)
-            anns += self.annotator.flush()
-            anns = [self._scrub_label(a) for a in anns]
+            try:
+                self._refresh_annotator()
+                for ev in out:
+                    anns += self.annotator.feed(ev)
+                anns += self.annotator.flush()
+                anns = [self._scrub_label(a) for a in anns]
+            except Exception:  # an annotator bug or outage must not cost the events themselves
+                annotated = {a.get("target") for a in anns}
+                self.unannotated += [e["id"] for e in out if e["type"] in ("command", "file_edit")
+                                     and e["id"] not in annotated]
+                anns = [self._scrub_label(a) for a in anns]
         self._append(out + anns)
         return out + anns
+
+    def _annotation_header(self) -> dict:
+        """``annotation`` for the final header: which model streamed labels and which events it skipped."""
+        if self.annotator is None:
+            return {}
+        missing = list(dict.fromkeys(self.unannotated + list(getattr(self.annotator, "unannotated", []))))
+        return {"annotation": {"model": getattr(self.annotator, "model_name", None), "unannotated": missing}}
 
     def _secret_values(self) -> list[tuple[str, str]]:
         """(placeholder, value) for secrets the map knows, longest first (memory only)."""
@@ -209,7 +260,7 @@ class CaptureDaemon:
         arrived ("Read ghp_A1b2C3d4") holds no full value for the scrubber to find."""
         text = self.scrubber.scrub_text(text)
         for ph, value in secrets:
-            text = _redact_fragments(text, value, ph)
+            text = _outside_placeholders(text, lambda part: _redact_fragments(part, value, ph))
         return text
 
     def _scrub_label(self, ev: dict, secrets: list[tuple[str, str]] | None = None) -> dict:
@@ -267,7 +318,7 @@ class CaptureDaemon:
             if not dirty:
                 return
             tmp = self.live_path.with_suffix(".tmp")
-            tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            write_private(tmp, "\n".join(lines) + "\n")
             if self.live_path.read_bytes() == before:  # nobody appended meanwhile
                 os.replace(tmp, self.live_path)
                 return
@@ -280,6 +331,121 @@ class CaptureDaemon:
         with self.live_path.open("a", encoding="utf-8") as fh:
             for ev in events:
                 fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
+
+    # -- stop -----------------------------------------------------------------------------
+
+    def _freeze_live(self) -> bool:
+        """Move the live file aside, so a reviewer or interviewer that writes to it from now on
+        gets an error (no such file) instead of an append that stop would never read. A writer
+        that already had it open still appends to the moved file, which is read again after the
+        final file is written. On Windows the move fails while another program has the file
+        open: retried briefly, then stop goes on with the file where it is."""
+        frozen = self.live_path.with_name(LIVE_FILE + STOPPING)
+        for _ in range(20):
+            try:
+                os.replace(self.live_path, frozen)
+            except FileNotFoundError:
+                return False
+            except OSError:
+                time.sleep(0.05)
+                continue
+            self.live_path = frozen
+            return True
+        return False
+
+    @staticmethod
+    def _extras_in(path: Path) -> list[dict] | None:
+        """Carried events in a live file, line by line (a file a late writer created has no
+        header). None when the file is gone."""
+        try:
+            text = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None
+        except OSError:
+            return []
+        out = []
+        for line in text.splitlines():
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and obj.get("type") in CARRIED and isinstance(obj.get("id"), str):
+                out.append(obj)
+        return out
+
+    def _merge_late(self, out: Path) -> tuple[list[Path], list[str]]:
+        """Labels written to the live file after stop read it (the whole stop can take
+        seconds) are added to the final file, so nothing a writer was told it stored is
+        deleted. Returns the live files to delete and the ones to keep: a late label that
+        can't be merged (its id is taken by a different event, or its target is unknown)
+        keeps its file on disk."""
+        original = self.session.dir / LIVE_FILE
+        seen = getattr(self, "_seen_at_stop", set())
+        files = [self.live_path]
+        keep: set[str] = set()
+        for round_ in range(10):
+            if self.live_path != original and original.exists():  # a writer created it again after the move
+                moved = original.with_name(f"{LIVE_FILE}{STOPPING}.{round_}")
+                try:
+                    os.replace(original, moved)
+                    files.append(moved)
+                except OSError:
+                    if original not in files:
+                        files.append(original)
+            sizes = {f: _size(f) for f in files}
+            header, events = loads_session(out.read_text(encoding="utf-8"))
+            by_id = {e["id"]: e for e in events}
+            late: list[dict] = []
+            for f in files:
+                for raw in self._extras_in(f) or []:
+                    if _label_key(raw) in seen:  # Session.stop already read it: merged or dropped on purpose
+                        continue
+                    e = self._scrub_label(raw)
+                    if by_id.get(e["id"]) in (raw, e) or e in late:
+                        continue
+                    targets = set(by_id) | {x["id"] for x in late}
+                    if e["id"] in by_id or e.get("target") not in targets:
+                        keep.add(str(f))
+                        continue
+                    late.append(e)
+            if late:
+                header["redaction"]["replaced"] = self.scrubber.map.counts()
+                write_atomic(out, dumps_session(header, events + late))
+                continue
+            if all(_size(f) == n for f, n in sizes.items()) and (self.live_path == original or not original.exists()):
+                break  # nothing new since the last read
+        return [f for f in files if str(f) not in keep], sorted(keep)
+
+    def _stop(self, msg: dict) -> dict:
+        self._emit_new(final=True)  # reconcile even when no command closed since the last hook
+        if self.annotator is not None:
+            try:
+                self._append([self._scrub_label(a) for a in self.annotator.flush()])
+            except Exception:
+                pass  # the held event stays unannotated; stop must finish
+        store = self.session.state.get("store")
+        if store:  # the live file is deleted at the end: stop late writers from appending to it
+            self._freeze_live()
+        self._reserve_external_placeholders()
+        # what stop itself is about to read: a label in here was merged or dropped on purpose by
+        # Session.stop, so _merge_late must not count it as late (read first, so a label appended
+        # in between is treated as late, the safe side)
+        self._seen_at_stop = {_label_key(e) for e in self._extras_in(self.live_path) or []}
+        out = self.session.stop(t=msg.get("t"), scrubber=self.scrubber, carry=self._live_extras(),
+                                cleanup=False, header_extra=self._annotation_header())
+        self.stopped = out  # the session is written: whatever happens to the live file now, stop worked
+        reply: dict = {"ok": True, "events": str(out), "replaced": self.scrubber.map.counts()}
+        if not store:  # the older per-folder layout keeps its live file
+            return reply
+        try:
+            remove, keep = self._merge_late(out)
+        except (OSError, ValueError) as e:  # never lose a label: keep every live file
+            remove, keep = [], [str(self.live_path)]
+            reply["warning"] = f"could not merge late labels ({type(e).__name__})"
+        keep += self.session.remove_capture_dir(remove)
+        if keep:
+            reply["kept"] = keep
+        return reply
 
     # -- operations ---------------------------------------------------------------------
 
@@ -298,13 +464,7 @@ class CaptureDaemon:
                                     cols=msg.get("cols") or None, rows=msg.get("rows") or None)
                 return {"ok": True, "streamed": len(self._emit_new())}
             if op == "stop":
-                self._emit_new(final=True)  # reconcile even when no command closed since the last hook
-                if self.annotator is not None:
-                    self._append(self.annotator.flush())
-                self._reserve_external_placeholders()
-                out = self.session.stop(t=msg.get("t"), scrubber=self.scrubber, carry=self._live_extras())
-                self.stopped = out
-                return {"ok": True, "events": str(out), "replaced": self.scrubber.map.counts()}
+                return self._stop(msg)
         return {"ok": False, "error": "unknown op"}
 
 
@@ -330,6 +490,11 @@ class _Handler(socketserver.StreamRequestHandler):
 class _Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
+
+
+def _label_key(event: dict) -> str:
+    """A label's identity for comparing two reads of a live file: the whole event, not just its id."""
+    return json.dumps(event, sort_keys=True, ensure_ascii=False)
 
 
 def serve(daemon_obj: CaptureDaemon, ready: threading.Event | None = None) -> None:

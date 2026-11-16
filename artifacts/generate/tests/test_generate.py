@@ -270,12 +270,137 @@ def test_supplied_values_never_reach_arithmetic(tmp_path, recorded):
     assert not any(ln.startswith("sh_run") and "PASSWORD_1" in ln for ln in sh.splitlines())
     assert "bash evaluates arithmetic" in sh
     r = _bash(sh, tmp_path, {"PASSWORD_1": "a[$(touch marker)]"})
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 2 and "could run part of it as code" in r.stderr, r.stderr  # refused before any step
     assert not (tmp_path / "marker").exists() and not (tmp_path / "done").exists()
+    r = _bash(sh, tmp_path, {"PASSWORD_1": "fake-plain-value"})
+    assert r.returncode == 0, r.stderr  # the risky step is still left to a human
+    assert not (tmp_path / "done").exists()
     assert "bash evaluates arithmetic" in to_dockerfile([st]) and "RUN " + recorded[:6] not in to_dockerfile([st])
+
+
+_STATEFUL = [
+    # round 4, repro A: the integer attribute comes from an earlier step
+    ["a=(0); declare -gi x=0", 'x="<PASSWORD_1>"'],
+    # round 4, repro B: the flag is held in a variable
+    ['a=(0); flags=-i; declare $flags x="<PASSWORD_1>"'],
+]
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("cmds", _STATEFUL)
+@pytest.mark.parametrize("value", ["a[$(printf proof > marker)]", "a[`printf proof > marker`]"])
+def test_values_that_could_run_as_code_are_refused_whatever_the_steps(tmp_path, cmds, value):
+    """F05 (round 4): no per-line check sees integer state or dynamic flags, so the value itself is checked."""
+    sh = to_script([{**_STEP, "n": i + 1, "command": c, "cwd": tmp_path.as_posix()} for i, c in enumerate(cmds)])
+    r = _bash(sh, tmp_path, {"PASSWORD_1": value})
+    assert r.returncode == 2 and "PASSWORD_1" in r.stderr, r.stderr
+    assert not (tmp_path / "marker").exists()
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("value", ["fake$ecret!", "fake[pass]word", "fake`tick", "p@ss w0rd;|&"])
+def test_ordinary_secret_characters_are_accepted(tmp_path, value):
+    sh = to_script([{**_STEP, "n": 1, "command": 'printf "%s" "<PASSWORD_1>" > v', "cwd": tmp_path.as_posix()}])
+    r = _bash(sh, tmp_path, {"PASSWORD_1": value})
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "v").read_text() == value
 
 
 def test_plain_uses_of_values_are_still_automated():
     for cmd in ('printf "%s" "<PASSWORD_1>" > v', "curl https://<HOST_1>/v2", "[ -n \"<HOST_1>\" ] && echo ok"):
         assert "sh_run" in to_script([{**_STEP, "n": 1, "command": cmd}]).split("# Step 1", 1)[1], cmd
     assert "sh_run" in to_script([{**_STEP, "n": 1, "command": "echo $((1+2))"}]).split("# Step 1", 1)[1]  # no value
+
+
+def test_cli_creates_the_output_folder(tmp_path):
+    """`-o runs/x.sh` works on a fresh clone with no runs/ folder (KAN-142)."""
+    import sys
+
+    root = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
+    out = tmp_path / "runs" / "docker.sh"
+    r = subprocess.run([sys.executable, "-m", "artifacts.generate", "script",
+                        str(root / "data/samples/schema_v1_sessions/mock-docker-build.events.jsonl"), "-o", str(out)],
+                       capture_output=True, text=True, cwd=root)
+    assert r.returncode == 0, r.stderr
+    assert out.read_text(encoding="utf-8").startswith("#!/usr/bin/env bash")
+
+
+def test_comments_drop_c1_controls_and_bidi_overrides():
+    """KAN-140: an 8-bit CSI or a bidi override in recorded text can't reach a reviewer's terminal or editor."""
+    from artifacts.generate.core import comment
+
+    assert comment("a\x9b2Jb\x85c\u202ed\u2066e\u200ff") == ["# a?2Jb?c?d?e?f"]
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("value,refused", [("a[$(printf proof > marker)]", True), ("a[`printf proof > marker`]", True),
+                                           ("fake[pass]word", False), ("fake$ecret!", False)])
+def test_dockerfile_checks_build_args_before_any_step(tmp_path, value, refused):
+    """F05 (round 5): the Dockerfile's RUN steps are bash too, and build args are supplied values."""
+    df = to_dockerfile([{**_STEP, "n": 1, "command": c} for c in _STATEFUL[1]]).splitlines()
+    first_run = next(i for i, ln in enumerate(df) if ln.startswith("RUN "))
+    assert "check_value PASSWORD_1" in df[first_run] and df.index("ARG PASSWORD_1") < first_run
+    r = subprocess.run([BASH, "-euo", "pipefail", "-c", df[first_run][4:]], cwd=tmp_path, capture_output=True,
+                       text=True, env={**os.environ, "PASSWORD_1": value})
+    assert (r.returncode == 2) == refused, r.stderr
+    assert not (tmp_path / "marker").exists()
+
+
+# -- round 6 (R6-scrub-1: commands that parse a value again; R6-scrub-2: narrower value check) ------
+
+_REPARSE = [('bash -c "echo <PASSWORD_1>" > out', "$(printf proof > marker)"),
+            ("sh -c 'echo <PASSWORD_1>' > out", "$(printf proof > marker)"),
+            ('eval "echo <PASSWORD_1>" > out', "$(printf proof > marker)"),
+            ('eval echo "<PASSWORD_1>" > out', "x; printf proof > marker"),
+            ('env FOO=1 bash -c "echo <PASSWORD_1>" > out', "`printf proof > marker`"),
+            ('echo ok | xargs -I{} sh -c "echo {} <PASSWORD_1>" > out', "$(printf proof > marker)"),
+            ('source <(echo "export V=<PASSWORD_1>")', "1; printf proof > marker"),
+            ('. <(echo "export V=<PASSWORD_1>")', "1; printf proof > marker"),
+            (r'\eval "echo <PASSWORD_1>" > out', "$(printf proof > marker)"),
+            ('"ba""sh" -c "echo <PASSWORD_1>" > out', "$(printf proof > marker)"),
+            ('$BASH -c "echo <PASSWORD_1>" > out', "$(printf proof > marker)"),
+            ("trap 'echo <PASSWORD_1> > out' EXIT", "$(printf proof > marker)"),
+            ("awk 'BEGIN { print \"<PASSWORD_1>\" }' > out", '" ; system("printf proof > marker") ; print "'),
+            ("python3 -c 'print(\"<PASSWORD_1>\")' > out", '"); open("marker", "w"); print("')]
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("recorded,value", _REPARSE)
+def test_values_passed_to_a_second_parser_are_not_automated(tmp_path, recorded, value):
+    """R6-scrub-1: eval, bash -c, source, xargs sh -c, ... parse the value again, whatever the quoting."""
+    st = {**_STEP, "n": 1, "command": recorded, "cwd": tmp_path.as_posix()}
+    sh = to_script([st])
+    assert not any(ln.startswith("sh_run") and "PASSWORD_1" in ln for ln in sh.splitlines()), sh
+    assert "parses it again as code" in sh
+    r = _bash(sh, tmp_path, {"PASSWORD_1": value})
+    assert r.returncode == 0, r.stderr
+    assert not (tmp_path / "marker").exists()
+    df = to_dockerfile([st])
+    assert "parses it again as code" in df and not any(ln.startswith("RUN") and "PASSWORD_1}" in ln for ln in df.splitlines())
+
+
+def test_ordinary_commands_with_values_are_still_automated():
+    """R6-scrub-1: the rule looks for a second parser, not for shell-looking words in general."""
+    for cmd in ('printf "%s" "<PASSWORD_1>" > v', "./deploy.sh <HOST_1>", "python manage.py check --host <HOST_1>",
+                "cp <HOST_1>.conf .", "ssh-keygen -C <USER_1> -f key", "bash -c 'echo no value here'",
+                "chmod +x setup.sh && ./setup.sh <HOST_1>"):
+        assert "sh_run" in to_script([{**_STEP, "n": 1, "command": cmd}]).split("# Step 1", 1)[1], cmd
+        assert "RUN " in to_dockerfile([{**_STEP, "n": 1, "command": cmd}]), cmd
+
+
+@pytest.mark.skipif(not BASH, reason="bash not installed")
+@pytest.mark.parametrize("value,refused", [("Xk[9$mQ2!", False), ("p[a]$$w", False), ("a[$x]", False),
+                                           ("a[${x:-$(printf proof > marker)}]", True),
+                                           ("a[$(printf proof > marker)]", True)])
+def test_value_check_refuses_only_what_can_run(tmp_path, value, refused):
+    """R6-scrub-2: '[' with a plain '$' can't run code in a subscript; '$(', '${' and '`' can."""
+    for cmds in _STATEFUL:
+        sh = to_script([{**_STEP, "n": i + 1, "command": c, "cwd": tmp_path.as_posix()} for i, c in enumerate(cmds)])
+        r = _bash(sh, tmp_path, {"PASSWORD_1": value})
+        assert (r.returncode == 2) == refused, r.stderr
+        assert not (tmp_path / "marker").exists()
+    sh = to_script([{**_STEP, "n": 1, "command": 'printf "%s" "<PASSWORD_1>" > v', "cwd": tmp_path.as_posix()}])
+    r = _bash(sh, tmp_path, {"PASSWORD_1": value})
+    assert (r.returncode == 2) == refused, r.stderr
+    if not refused:
+        assert (tmp_path / "v").read_text() == value

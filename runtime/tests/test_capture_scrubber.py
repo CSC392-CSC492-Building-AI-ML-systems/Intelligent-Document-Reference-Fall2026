@@ -117,3 +117,26 @@ def test_sql_password_literals_get_capture_placeholders():
     assert scrub("ALTER ROLE app PASSWORD NULL;") == "ALTER ROLE app PASSWORD NULL;"
     already = "ALTER ROLE app PASSWORD '<PASSWORD_1>';"
     assert scrub(already) == already, "scrubbing must be idempotent"
+
+
+def test_keyword_passwords_outside_sql_statements_are_redacted():
+    """Review R6-scrub-7: capture finds PASSWORD 'x' only inside a CREATE/ALTER USER or GRANT
+    statement. The router redacts it everywhere, as it did before KAN-145, but keeps short
+    values and common words ("password 'reset'"). Fake values only."""
+    m = "fakePw7731"
+    scrub = CaptureScrubber().scrub
+    for text in (
+        f"gpg --batch --passphrase '{m}' -d backup.gpg",
+        f"CREATE\nUSER bob PASSWORD '{m}';",
+        f"UPDATE mysql.user SET authentication_string = PASSWORD '{m}' WHERE User='bob';",
+        f"I set the wifi password '{m}' yesterday",
+        f"ALTER ROLE bob PASSWORD E'{m}';",
+        f"CREATE USER \"a;b\" PASSWORD '{m}';",
+        f"-- run: IDENTIFIED BY '{m}'",
+    ):
+        out = scrub(text)
+        assert m not in out and "<PASSWORD_1>" in out, text
+        assert scrub(out) == out, text
+    for text in ("grep -n \"password 'reset'\" app.log", "Forgot password 'help' link", "password 'ab'",
+                 "the password 'password' is an example"):
+        assert scrub(text) == text, text

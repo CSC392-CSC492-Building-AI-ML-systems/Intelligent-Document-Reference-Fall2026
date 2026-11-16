@@ -13,15 +13,15 @@ Nothing but this file. No candidate has been scored yet:
 |---|---|---|
 | `baseline_m1.json` (tag floor + candidates) | KAN-61 | KAN-101 (labelled recordings, model access) |
 | `baseline_m0.json` (boundary floor) | KAN-61 | KAN-101, plus the WindowDiff unit decision |
-| `dev_comparison.md` / `dev_comparison.json` | KAN-64 (`bench.compare`) | the floor runs above, candidate predictions from KAN-67/KAN-68/KAN-50 and Richelle's dev-tuned prompt, and the agreed margins in `evals/rules.json` |
+| `dev_comparison.md` / `dev_comparison.json` | KAN-64 (`python -m evals.bench compare`) | the floor runs above, candidate predictions from KAN-67/KAN-68/KAN-50 and Richelle's dev-tuned prompt, and the agreed margins in `evals/rules.json` |
 
 No placeholder comparison is committed on purpose. A file here with invented
 numbers in it would be indistinguishable from a measurement a week later.
 
-## Candidate metrics file (input to `bench.compare`)
+## Candidate metrics file (input to `evals.bench compare`)
 
 One small JSON per candidate per split. Produced by the candidate's owner, from
-`bench run` (KAN-61) or from `tagging.score`.
+`python -m evals.bench run ... --candidate-out FILE --candidate-id ID` (`evals/bench/candidate.py`), or by hand from `tagging.score`.
 
 ```json
 {
@@ -30,6 +30,7 @@ One small JSON per candidate per split. Produced by the candidate's owner, from
   "split": "dev",
   "n_sessions": 2,
   "n_events": 9,
+  "gold_sha256": "<sha256 of the gold files it was scored on>",
   "predictions_sha256": "<sha256 of the prediction file, which stays private>",
   "missing_sessions": [],
   "provides_baseline": "batch",
@@ -50,6 +51,12 @@ One small JSON per candidate per split. Produced by the candidate's owner, from
   against (the batch-mode run for KAN-44's streaming rule).
 * `predictions_sha256` ties the row to one specific run. KAN-118's freeze
   manifest records it; two candidates sharing a hash are flagged as the same run.
+* `gold_sha256` names the gold data the row was scored on (same scheme as
+  `predictions_sha256`, over the gold folder's `*.events.jsonl`). The comparison
+  refuses rows scored on different gold, so a candidate can't beat a floor by
+  being scored on an easier subset. A row without it (an older or hand-written
+  file) must at least match the others' `n_sessions` and `n_events`, and gets a
+  warning. Fixture rows are exempt.
 * `fixture: true` marks a hand-written test input. The comparison warns about any
   such row so it cannot be published as a result.
 
@@ -80,7 +87,7 @@ One small JSON per candidate per split. Produced by the candidate's owner, from
 ```
 
 The `rules` block is how a later reader proves which rules the run used:
-`bench.rules.check_provenance(report["rules"], load_rules("evals/rules.json"))`
+`evals.bench.rules.check_provenance(report["rules"], load_rules("evals/rules.json"))`
 fails if the rules file has changed since the report was written. KAN-118's
 freeze manifest records `rules.version` + `rules.content_hash` next to the chosen
 candidate id and its prediction hash.

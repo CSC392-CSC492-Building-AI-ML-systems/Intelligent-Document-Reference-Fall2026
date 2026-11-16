@@ -20,7 +20,12 @@ That spool holds raw, unscrubbed data (commands, file snapshots, the raw
   exits non-zero instead of pretending; ``purge`` deletes them.
 
 Files written by ``stop``:  ``session.events.jsonl`` (schema v1) and, when a
-.cast was recorded, ``session.cast`` (scrubbed).
+.cast was recorded, ``session.cast`` (scrubbed), in the capture folder. A
+session started with ``store=`` (the session store, contracts/store.py,
+KAN-124) is written to ``<store>/<session id>.events.jsonl`` and
+``<store>/<session id>.cast`` instead, and its capture folder, live stream
+included, is removed: the final file holds everything, so each event is on
+disk once.
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from contracts import SCHEMA_VERSION, dumps_session
+from contracts import store as session_store
 from capture.fileedit import Snapshot, targets_for_command
 from capture.fileedit.snapshot import scrub_edits
 from capture.scrubbing import Recording, Scrubber, scrub_recording, write_cast
@@ -114,13 +120,20 @@ class Session:
         rows: int | None = None,
         now: float | None = None,
         memory: bool = True,
+        store: str | os.PathLike | None = None,
     ) -> "Session":
         """Start a capture. ``memory=True`` (the default) keeps all state in this
         process; ``memory=False`` is the spool mode for separate hook processes
-        and writes raw state to ``<dir>/.spool`` until ``stop``."""
+        and writes raw state to ``<dir>/.spool`` until ``stop``. ``store``: the
+        session store the finished session goes to (else ``<dir>``)."""
         d = Path(directory)
         if (d / SPOOL / STATE).exists() or (d / SPOOL / "daemon.json").exists():
             raise FileExistsError(f"a capture is already running in {d}")
+        if store is not None:  # the store and its live/ folder: owner only (KAN-124, R6-store-4)
+            session_store.make_private_dir(store)
+            if d.resolve().parent.name == session_store.LIVE_DIR:
+                session_store.make_private_dir(d.resolve().parent)
+            session_store.make_private_dir(d)
         _private_dir(d / SPOOL)
         started = time.time() if now is None else now
         state = {
@@ -136,6 +149,7 @@ class Session:
             "suspended": [],
             "known_jobs": [],
             "events": [],
+            "store": str(Path(store).resolve()) if store is not None else None,
         }
         s = cls(d, state, memory)
         s._save()
@@ -246,11 +260,14 @@ class Session:
     # -- stop: scrub everything, write, delete the spool ------------------------
 
     def stop(self, cast_path: str | os.PathLike | None = None, t: float | None = None, scrubber: Scrubber | None = None,
-             carry: Sequence[dict] = ()) -> Path:
+             carry: Sequence[dict] = (), cleanup: bool = True, header_extra: dict | None = None) -> Path:
         """Scrub everything, write the session, delete the spool.
 
         ``carry``: annotation / correction / explanation events already
-        written (scrubbed) to the live file; kept when their target exists."""
+        written (scrubbed) to the live file; kept when their target exists.
+        ``cleanup=False``: leave the capture folder (and its live file) for
+        the caller, which merges what was appended meanwhile first (the daemon).
+        ``header_extra``: more header fields (ids and counts only, never recorded text)."""
         now = self._now(t)
         for s in self.state["suspended"]:
             self._finish_edits(s["pending"], now)
@@ -307,7 +324,7 @@ class Session:
                     prev = ev[0]
                 clean.events = rel
                 clean.header["version"] = 3
-            (self.dir / CAST_FILE).write_text(write_cast(clean), encoding="utf-8")
+            session_store.write_atomic(self._out(CAST_FILE), write_cast(clean))
 
         # commands and cwds: scrub together so values learned in one spread to all
         cmds = [e for e in events if e["type"] == "command"]
@@ -343,12 +360,40 @@ class Session:
         }
         if skipped:
             header["capture"] = {"cast_lines_skipped": skipped}
-        out = self.dir / EVENTS_FILE
-        tmp = out.with_suffix(".tmp")
-        tmp.write_text(dumps_session(header, events), encoding="utf-8")
-        os.replace(tmp, out)  # atomic: a reader never sees half a session
+        for key, value in (header_extra or {}).items():
+            header[key] = {**header[key], **value} if isinstance(header.get(key), dict) else value
+        out = self._out(EVENTS_FILE)
+        session_store.write_atomic(out, dumps_session(header, events))  # a reader never sees half a session
         remove_raw(self.spool)
+        if cleanup and self.state.get("store"):
+            self.remove_capture_dir()
         return out
+
+    def _out(self, name: str) -> Path:
+        """Where a finished file goes: the capture folder, or the store under the session id."""
+        store = self.state.get("store")
+        if not store:
+            return self.dir / name
+        session_store.make_private_dir(store)
+        if name == CAST_FILE:
+            return session_store.cast_path(store, self.state["id"])
+        return session_store.session_path(store, self.state["id"])
+
+    def remove_capture_dir(self, live_files: Sequence[Path] | None = None) -> list[str]:
+        """The live stream is merged into the final file, so it goes, and the capture folder with it
+        when nothing else was left there (a user's own files are never deleted). A file that can't
+        be deleted (on Windows, one another program has open) is kept: returns the names left."""
+        left = []
+        for f in [self.dir / session_store.LIVE_FILE] if live_files is None else live_files:
+            try:
+                f.unlink(missing_ok=True)
+            except OSError:
+                left.append(str(f))
+        try:
+            self.dir.rmdir()
+        except OSError:
+            pass
+        return left
 
 
 def _version() -> str:

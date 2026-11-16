@@ -25,14 +25,20 @@ class Settings(BaseSettings):
     # such as "summarize,generate_artifact" (the "Allow cloud for summaries" setting).
     cloud_tasks: str = "*"
 
-    # Jev classifier. Defaults to a local Jev-compatible server (e.g. ollaya serving Laya).
-    jev_base_url: str = "http://localhost:11435"
+    # Jev classifier. Defaults to a local Jev-compatible server: Laya, which scripts/start-demo.ps1 and
+    # HANDOVER.md start on 11436 (docs/KAN-133-settings-and-ports.md has every port).
+    jev_base_url: str = "http://localhost:11436"
     jev_api_key: SecretStr = Field(
         default=SecretStr("local"), validation_alias=AliasChoices("jev_api_key", "typesafe_api_key")
     )
+    # Laya reads a Jev id such as "jev-latest" as "let the router choose" (laya.serve._resolve_model in
+    # laya 0.4.13 and 0.4.31), so this one default works for Laya and for hosted Jev.
     jev_model: str = "jev-latest"
     jev_timeout_s: float = 2.0
-    jev_compression: bool = True
+    # Off by default because Laya can't read zstd request bodies: it has no request decompression, and
+    # typesafe-sdk zstd-compresses bodies of 1 KB or more whenever zstd is available (Python 3.14+, or
+    # the sdk's zstd extra). Hosted Jev accepts them: set JEV_COMPRESSION=true there.
+    jev_compression: bool = False
     # Sending prompts to a non-local Jev endpoint (e.g. api.typesafe.ai) must be opted into.
     jev_allow_remote: bool = False
     # Max characters of conversation sent to the classifier (taken from the end).

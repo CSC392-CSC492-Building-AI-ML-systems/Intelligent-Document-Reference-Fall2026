@@ -13,7 +13,9 @@ failed or skipped. A step that needs something this machine doesn't have (a mode
 package, the private recordings) is skipped with the reason, never failed. Exit status is 1 if any
 step failed.
 
-Everything here uses synthetic sessions and planted, fake secrets. Nothing calls a model.
+Everything here uses synthetic sessions and planted, fake secrets. Nothing calls a model, nothing goes
+through a proxy, and no step reads the developer's own session store: every command runs with HOME and
+$AUTODOCS_SESSIONS pointed inside <out>/home/, where no store exists.
 """
 
 from __future__ import annotations
@@ -41,6 +43,21 @@ STEP_TIMEOUT_S = 180
 
 NGINX_ERROR = 'nginx: [emerg] invalid parameter "root"'
 QUESTION = "why did the nginx config test fail?"
+
+
+def hermetic_env(out: Path) -> dict[str, str]:
+    """The environment every demo command runs in. HOME (USERPROFILE on Windows) is a folder under <out>, and
+    $AUTODOCS_SESSIONS names a store there that is never created, so a command given no --sessions falls back to
+    the mock sessions in data/samples/mock_events/ instead of reading ~/.autodocs/sessions (the session store, #72)."""
+    home = out / "home"
+    home.mkdir(parents=True, exist_ok=True)
+    return {**os.environ, "HOME": str(home), "USERPROFILE": str(home),
+            "AUTODOCS_SESSIONS": str(home / ".autodocs" / "sessions"),
+            "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+# The dashboard checks go straight to 127.0.0.1, never through $http_proxy.
+NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 class Skip(Exception):
@@ -75,7 +92,7 @@ class Demo:
         """Run `python <args>` in cwd and return what it printed. A non-zero exit fails the step."""
         shown = "python " + " ".join(_shown(a, cwd) for a in args) + (f"   (from {cwd.relative_to(ROOT).as_posix()}/)" if cwd != ROOT else "")
         self.commands.append(shown)
-        env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
+        env = hermetic_env(self.out)
         if pythonpath:
             env["PYTHONPATH"] = str(pythonpath)
         done = subprocess.run([sys.executable, *args], cwd=cwd, env=env, capture_output=True, text=True,
@@ -132,7 +149,8 @@ def b2_privacy_first(d: Demo) -> str:
         if n == 0:  # one command on screen is enough; the rest run the same way
             d.run(args)
         else:
-            subprocess.run([sys.executable, *args], cwd=ROOT, check=True, capture_output=True, timeout=STEP_TIMEOUT_S)
+            subprocess.run([sys.executable, *args], cwd=ROOT, check=True, capture_output=True, timeout=STEP_TIMEOUT_S,
+                           env=hermetic_env(d.out))
         text = (scrubbed / case["file"]).read_text(encoding="utf-8")
         for item in case["planted"]:
             values += 1
@@ -166,6 +184,9 @@ def b3_what_may_leave(d: Demo) -> str:
 def b4_ask_the_past(d: Demo) -> str:
     """B4 · Ask the past"""
     need("pydantic", "knowledge/requirements.txt")
+    # No --sessions: the mock sessions (data/samples/mock_events/, the only ones with this postgres fix) are not
+    # *.events.jsonl files, so they are read as the fallback when there is no session store. hermetic_env makes
+    # sure there is none, so this never reads the developer's ~/.autodocs/sessions.
     out = d.run(["-m", "sessions.tools", "fix", "Peer authentication failed for user"], cwd=ROOT / "knowledge")
     expect("WORKED" in out and "pg_hba.conf" in out, "how_did_i_fix did not find the fix in the mock sessions")
     found = "the past fix was found with its session and time"
@@ -309,22 +330,22 @@ def e8_dashboard(d: Demo) -> str:
             "--settings", str(d.out / "privacy.json"), "--port", str(port)]
     d.commands.append("python " + " ".join(_shown(a) for a in args[:-2]) + "   (then open the address it prints)")
     server = subprocess.Popen([sys.executable, *args], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                              env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                              env=hermetic_env(d.out))
     try:
         base = f"http://127.0.0.1:{port}"
         deadline = time.monotonic() + 20
         while True:
             try:
-                home = urllib.request.urlopen(base + "/", timeout=5).read().decode("utf-8")
+                home = NO_PROXY_OPENER.open(base + "/", timeout=5).read().decode("utf-8")
                 break
             except OSError:
                 expect(server.poll() is None and time.monotonic() < deadline, "the dashboard did not start")
                 time.sleep(0.2)
         listed = home.count('href="/session/') + home.count("href='/session/")
         expect(listed >= 2, "the Sessions page lists no sessions")
-        page = urllib.request.urlopen(base + "/session/mock-nginx-port.events.jsonl", timeout=5).read().decode("utf-8")
+        page = NO_PROXY_OPENER.open(base + "/session/mock-nginx-port.events.jsonl", timeout=5).read().decode("utf-8")
         expect("Incident" in page, "the session page shows no incident")
-        privacy = urllib.request.urlopen(base + "/privacy", timeout=5).read().decode("utf-8")
+        privacy = NO_PROXY_OPENER.open(base + "/privacy", timeout=5).read().decode("utf-8")
         expect("Scrubbing" in privacy, "the Privacy page did not load")
         d.say(f"GET /  -> {listed} sessions listed\nGET /session/mock-nginx-port.events.jsonl -> incident shown\nGET /privacy -> ok")
         seen = f"{listed} sessions listed; a session page shows its incident; the Privacy page loads"

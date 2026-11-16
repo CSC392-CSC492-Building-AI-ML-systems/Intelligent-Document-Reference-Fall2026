@@ -240,3 +240,109 @@ def test_live_tree_huge_depth_closes_only_what_is_open():
     for i, d in enumerate([-1, 10 ** 12, 0]):
         tree.add(f"a{i}", "g", d)
     assert time.perf_counter() - t0 < 1.0 and len(tree.roots) == 2
+
+
+# -- a model that stops answering (KAN-139) ---------------------------------------
+
+
+class _Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_bounded_gives_up_on_a_hung_model_and_then_fails_fast_until_retry():
+    import threading
+    import time
+
+    from understanding.modelio import Bounded, ModelUnavailable
+
+    release, calls = threading.Event(), []
+
+    class Hung:
+        def complete(self, task, ids, prompt):
+            calls.append(prompt)
+            release.wait(10)
+            return "{}"
+
+    clock = _Clock()
+    model = Bounded(Hung(), timeout_s=0.2, retry_after_s=30, clock=clock)
+    started = time.monotonic()
+    with pytest.raises(ModelUnavailable):
+        model.complete("annotate", [], "p1")
+    assert time.monotonic() - started < 2
+    with pytest.raises(ModelUnavailable):  # within retry_after_s: not even tried
+        model.complete("annotate", [], "p2")
+    assert calls == ["p1"]
+    release.set()
+    for w in model.waiting:
+        w.join(5)  # the late reply to p1 arrives (and is dropped)
+    clock.now = 31
+    assert model.complete("annotate", [], "p3") == "{}" and calls == ["p1", "p3"]
+
+
+def test_bounded_caps_the_calls_left_waiting_on_a_hung_model():
+    # review R6-robust-10: with no retry wait, each call used to start (and leak) another thread
+    import threading
+
+    from understanding.modelio import Bounded, ModelUnavailable
+
+    release, calls = threading.Event(), []
+
+    class Hung:
+        def complete(self, task, ids, prompt):
+            calls.append(prompt)
+            release.wait(10)
+            return "{}"
+
+    model = Bounded(Hung(), timeout_s=0.05, retry_after_s=0, max_waiting=2)
+    before = threading.active_count()
+    for n in range(20):
+        with pytest.raises(ModelUnavailable):
+            model.complete("annotate", [], f"p{n}")
+    assert calls == ["p0", "p1"] and threading.active_count() - before <= 2
+    release.set()
+    for w in model.waiting:
+        w.join(5)
+    assert model.complete("annotate", [], "again") == "{}"  # once the model answers, calls go through again
+
+
+def test_bounded_turns_errors_into_model_unavailable_but_keeps_refusals():
+    from understanding.modelio import Bounded, ModelUnavailable
+
+    class Down:
+        def complete(self, task, ids, prompt):
+            raise ConnectionRefusedError("router not running")
+
+    class Refuses:
+        def complete(self, task, ids, prompt):
+            raise UnscrubbedPrompt("still contains: ['TOKEN']")
+
+    with pytest.raises(ModelUnavailable, match="ConnectionRefusedError"):
+        Bounded(Down()).complete("annotate", [], "p")
+    with pytest.raises(UnscrubbedPrompt):
+        Bounded(Refuses()).complete("annotate", [], "p")
+
+
+def test_an_unavailable_model_leaves_the_event_unannotated_and_the_stream_going():
+    from understanding.modelio import ModelUnavailable
+
+    class Flaky:
+        def __init__(self):
+            self.n = 0
+
+        def complete(self, task, ids, prompt):
+            self.n += 1
+            if self.n == 1:
+                raise ModelUnavailable("ConnectError")
+            return json.dumps({"goal": "Build", "tool": "make", "result": "success", "mistake": "none", "depth": 0})
+
+    header = {"id": "s", "redaction": {"version": "test"}}
+    sa = StreamingAnnotator(Flaky(), header)
+    cmd = lambda i, t: {"type": "command", "id": i, "t": t, "t_end": t + 1, "command": "make", "cwd": "/",  # noqa: E731
+                        "exit_code": 0, "output": ""}
+    out = sa.feed(cmd("c1", 1)) + sa.flush() + sa.feed(cmd("c2", 3)) + sa.flush()
+    assert [a["target"] for a in out] == ["c2"]
+    assert sa.unannotated == ["c1"] and sa.failures == 1

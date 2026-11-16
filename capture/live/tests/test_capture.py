@@ -264,3 +264,14 @@ def test_zsh_hooks_end_to_end(tmp_path):
     assert "echo one > a.txt" in cmds and "false" in cmds
     assert [e["exit_code"] for e in evs if e["type"] == "command" and e["command"] == "false"] == [1]
     assert [e["change"] for e in evs if e["type"] == "file_edit"] == ["created"]
+
+
+def test_cli_import_creates_the_output_folder(tmp_path):
+    """The README's first command writes to runs/, which a fresh clone doesn't have (KAN-142)."""
+    src = tmp_path / "old.cast"
+    src.write_text(cast(SIMPLE), encoding="utf-8")
+    out = tmp_path / "runs" / "new" / "old.events.jsonl"
+    r = _cli("import", str(src), "-o", str(out), "--cast-out", str(tmp_path / "casts" / "clean.cast"),
+             "--source", "t", "--consent", "synthetic", "--license", "none")
+    assert r.returncode == 0, r.stderr
+    assert out.is_file() and (tmp_path / "casts" / "clean.cast").is_file()
