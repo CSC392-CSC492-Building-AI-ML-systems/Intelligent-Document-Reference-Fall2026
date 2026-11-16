@@ -59,6 +59,13 @@ The other Jev defaults had to work with Laya too. Checked in Laya's own code (la
 `JEV_TIMEOUT_S=2.0` and `JEV_MAX_CHARS=8000` are still tuned for hosted Jev. Laya on CPU answers in about
 1 s and reads about 512 tokens, so they work but aren't ideal; `runtime/.env.example` has Laya's values.
 
+**Decision D7 (16 Nov, [decisions-2026-11-16.md](decisions-2026-11-16.md)): `JEV_MODEL` and the Laya
+demo.** The code defaults stay the hosted-Jev values (root `.env.example`: `# JEV_MODEL=jev-latest`). A
+Laya demo must use the values in `runtime/.env.example` (`JEV_MODEL=english`, `JEV_COMPRESSION=false`,
+`JEV_MAX_CHARS=1500`). That happens only if `runtime/.env` was copied from `runtime/.env.example`:
+`runtime/scripts/start-demo.ps1` sets only the `LAYA_*` variables, and the router reads `runtime/.env`.
+No code change. Untested here: nobody on the team can run Laya at the moment.
+
 ## Settings
 
 [`.env.example`](../.env.example) lists every environment variable the code reads, grouped by stage,

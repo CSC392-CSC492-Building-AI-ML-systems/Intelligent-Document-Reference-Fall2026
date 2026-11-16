@@ -47,9 +47,9 @@ GATED = ("mrr", "recall@5", "recall@10")
 # Slices the gate also holds to their own floors (same metrics, same margin): the mixed-source queries are
 # 12 of 114, so a regression that breaks only them barely moves the overall numbers.
 GATED_SLICES = (("source", "both"),)
-# KAN-88: what the document queries must reach. The only written numbers are the ones KAN-17 proposed for
-# document retrieval (knowledge/idr/eval.py, RECALL_AT_5 and MRR_AT_5, "TBD with Jack"); a test keeps the two
-# in step. Reported with --targets, never gated: they were proposed for another corpus (README, "KAN-88").
+# KAN-88: what the document queries must reach. The numbers KAN-17 proposed for document retrieval
+# (knowledge/idr/eval.py, RECALL_AT_5 and MRR_AT_5), agreed for this corpus 16 Nov (docs/decisions-2026-11-16.md,
+# D1); a test keeps the two in step. Reported with --targets, never gated: the CI floors are the gate.
 DOCUMENT_TARGETS = {"recall@5": 0.80, "mrr@5": 0.60}
 TARGET_SLICE = ("source", "document")
 FLOOR_MARGIN = 0.03

@@ -6,7 +6,13 @@ This file holds the handover for the precision check.
 ## KAN-48: same-task precision on the labelled set (Nov 16, 2026)
 
 **Result: the target is not met.** Precision is 1.00 at the operating threshold, but the labelled set
-has only 4 *same* pairs and the proposed target needs at least 20. Nothing was tuned to the labelled set.
+has only 4 *same* pairs and the target needs at least 20. Nothing was tuned to the labelled set.
+
+**Decision D3 (16 Nov, [docs/decisions-2026-11-16.md](../../docs/decisions-2026-11-16.md)):** the rule
+written on 5 Nov in KAN-45, before this result (precision ≥ 0.90 with at least 20 *same* pairs), is kept.
+It was not lowered after the fact. With 4 *same* pairs in the 19 labelled sessions (all 171 pairs
+labelled) the evidence part of the rule is not met, so KAN-48 stays open, blocked by KAN-129 (real
+recordings).
 
 | | Value |
 |---|---|
@@ -15,15 +21,15 @@ has only 4 *same* pairs and the proposed target needs at least 20. Nothing was t
 | Precision at 0.40 | **1.00** (2 true merges, 0 false merges) |
 | Recall at 0.40 | **0.50** (2 of 4) |
 | Lowest threshold reaching 0.90 | 0.328: precision 1.00, recall 0.75. Reported only. It was picked on this set, so it is not used for the verdict |
-| Target (proposed, not signed off) | precision ≥ 0.90 on at least 20 *same* pairs |
+| Target (agreed 16 Nov, D3) | precision ≥ 0.90 on at least 20 *same* pairs |
 | Met? | **No.** Precision is reached, but 4 < 20 same pairs |
 | Full result | [`results/same_task_v1-2026-11-16.json`](results/same_task_v1-2026-11-16.json) |
 
 Notes for whoever picks this up:
 
-* **The target is still only proposed.** `same_task.precision.min` in `evals/rules.json` is unset, and
-  nobody has signed off the 0.90 / 20-pair proposal from KAN-45. These numbers use that proposal as
-  `--target 0.9 --min-same 20` (the defaults). Once the target is agreed, rerun with the agreed values.
+* **The target is agreed (D3, 16 Nov)** as the 0.90 / 20-pair rule from KAN-45. These numbers use it as
+  `--target 0.9 --min-same 20` (the defaults). `same_task.precision.min` in `evals/rules.json` is still
+  unset; this docs change does not touch it.
 * **The margin is small.** The highest negative is a *related* pair at 0.290 and the highest *different*
   pair at 0.273. The lowest *same* pair that is still merged at 0.40 is at 0.407.
 * **The missed pairs.** `1728223151` / `1729709760` scores 0.328 (merged at 0.33, not at 0.40).

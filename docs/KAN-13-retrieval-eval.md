@@ -233,14 +233,24 @@ document chunks, `both` the 12 mixed-source `cross_source` queries that need one
 | `keyword` | `session` (72) | 0.30 | 0.66 | 0.76 | 0.87 | 0.67 | 0.67 |
 | | `document` (30) | 0.53 | 0.80 | 0.93 | 0.93 | 0.78 | 0.78 |
 | | `both` (12) | 0.08 | 0.25 | 0.54 | 0.71 | 0.62 | 0.61 |
+| `unified` (KAN-94 endpoint, `bge-small`, #95) | `session` (72) | 0.34 | 0.64 | 0.76 | 0.89 | 0.73 | 0.72 |
+| | `document` (30) | 0.43 | 0.73 | 0.83 | 0.93 | 0.70 | 0.69 |
+| | `both` (12) | 0.12 | 0.38 | 0.46 | 0.71 | 0.60 | 0.58 |
 
-**KAN-88.** The `document` queries on the unified endpoint reach KAN-17's proposed document target
-(`recall@5 >= 0.80`, `MRR@5 >= 0.60`, from `knowledge/idr/eval.py`) with recall@5 exactly 0.80 and
-MRR@5 0.65. `--targets` prints the check and a test checks it is computed and reported (not that it is met); it
-is reported, not gated (the CI floors are the gate), because the target is a proposal still "TBD" for
-this set, pending Group 6 / Nathan's confirmation (item 5 below). **KAN-96.** A test calls the MCP `search` tool
-through a real client for all 114 queries, mixed-source included, and requires the same ranking the
-adapter scores.
+**KAN-88 (decision D1, 16 Nov).** The document target is KAN-17's `recall@5 >= 0.80`, `MRR@5 >= 0.60`
+(`knowledge/idr/eval.py`), proposed on 22 Oct, before these results, and adopted for this corpus on
+16 Nov ([docs/decisions-2026-11-16.md](decisions-2026-11-16.md)). The `document` queries on the unified
+endpoint meet it with both embedders: hash recall@5 0.80 (exactly on the line) and MRR@5 0.65,
+bge-small 0.83 and 0.69. KAN-88 is closed. `--targets` prints the check and a test checks it is computed
+and reported (not that it is met); it is reported, not gated (the CI floors are the gate).
+
+**KAN-96 (decision D2, 16 Nov).** The mixed-source (`both`) queries have **no numeric target**. No
+target was agreed before the results, and inventing one afterwards would not be honest. The pass rule
+is: the endpoint's integration checks pass (a test calls the MCP `search` tool through a real client for
+all 114 queries, mixed-source included, and requires the same ranking the adapter scores), the mixed
+numbers are recorded (hash: recall@5 0.50, MRR 0.60; bge-small: 0.46 / 0.60), and the CI gate holds the
+`both` slice to its own floors (#96). Those floors were set after the results and only guard against
+regression.
 
 By difficulty:
 
@@ -273,10 +283,11 @@ How the adapters meet the endpoint:
   a ~130 MB download; the tests and CI never download a model, so the committed `unified` number uses
   `HashEmbedder`, a hashed bag of words with no semantics. Fusing it into the ranking costs 0.12 MRR
   against keyword alone, most of it on `semantic` queries — evidence that a lexical "vector" half only
-  adds noise, and **not** a measurement of the hybrid search users get. The `bge-small` number is the
-  open item: run `python -m evals.retrieval.score --searcher unified --embedder bge-small -o …` once on
-  a machine with the model cached and commit the file; it is what answers "is hybrid better than
-  keyword".
+  adds noise, and **not** a measurement of the hybrid search users get. The `bge-small` number answers
+  "is hybrid better than keyword". It was run once on a machine with the model cached
+  (`python -m evals.retrieval.score --searcher unified --embedder bge-small -o …`) and committed in #95
+  as `evals/results/retrieval/2026-11-16-unified-bge-small.json`: overall MRR 0.71 against keyword's
+  0.70.
 - Today's `keyword` (0.70) is above the KAN-70 calibration (0.63) because the index changed in
   between: every record now carries a label (a file's name, an event's command and goal) weighted 4x
   in BM25, and stopwords are dropped from keyword queries.
@@ -295,7 +306,9 @@ python -m evals.retrieval.score --searcher empty --floor --floor-of keyword  # m
 ```
 
 Each run exits 1 if its overall `mrr`, `recall@5` or `recall@10` is below
-`evals/retrieval/floors.json`. Both reports go to the job summary and a 30-day artifact.
+`evals/retrieval/floors.json`, or if the `source=both` (mixed) slice's own `mrr`, `recall@5` or
+`recall@10` is below its floor there (#96). Both sets of floors are written by `--write-floors`. Both
+reports go to the job summary and a 30-day artifact.
 
 **The floors are derived, not chosen.** Each is the newest committed KAN-71 result's overall number
 (2026-11-16) minus **0.03**, rounded down to two decimals, written by
@@ -311,14 +324,26 @@ disagree, and another if floors.json does not cite the newest result file.
 | | recall@5 | 0.779 | 0.74 |
 | | recall@10 | 0.868 | 0.83 |
 
+The `source=both` slice (12 queries) has its own floors under `by.source.both`, by the same rule:
+
+| searcher | metric | committed | floor |
+|---|---|---|---|
+| `unified-hash-64` | MRR | 0.603 | 0.57 |
+| | recall@5 | 0.500 | 0.47 |
+| | recall@10 | 0.542 | 0.51 |
+| `keyword` | MRR | 0.622 | 0.59 |
+| | recall@5 | 0.542 | 0.51 |
+| | recall@10 | 0.708 | 0.67 |
+
 Why 0.03. The run is deterministic (identical rankings on reruns and on Python 3.11 and 3.12), so
 the margin is not there to absorb noise; a margin of zero would pass today. It is a tolerance for
 deliberate trade-offs: one query whose first relevant hit falls out of the top 10 costs 1/114 ≈ 0.009
 MRR, so 0.03 lets Group 6 land a ranking change that loses about three queries' worth somewhere and
 gains elsewhere, without a floor edit. Anything larger, or a broken index (an empty searcher scores 0
-and fails all three, as the job's third step proves), fails. Overall numbers only: the slices are too
-small to gate on (`cross_source` has 12 queries, so one query moves it by 0.08), but they are in the
-reports.
+and fails all three, as the job's third step proves), fails. The other slices are not gated, and even the
+`both` slice is small (12 queries, so one query moves it by 0.08); its floors are there because it has
+no target (D2), so the floor is the only thing stopping it from getting worse. They were set after the
+results and are not a target.
 
 Gated metrics are `mrr`, `recall@5` and `recall@10`. `recall@1` and `recall@3` are the most sensitive
 to small reorderings near the top, and a regression big enough to matter also shows in MRR.
@@ -326,8 +351,8 @@ to small reorderings near the top, and a regression big enough to matter also sh
 **Moving a floor** is a reviewed change, never an edit to `floors.json`: a pull request that changes
 Group 6's search on purpose commits a new result file
 (`python -m evals.retrieval.score ... -o evals/results/retrieval/<date>-<label>.json`), regenerates the
-floors from it, and says in its description why the number moved. The `bge-small` result, when it is
-committed, gets no floor: CI cannot run it.
+floors from it, and says in its description why the number moved. The `bge-small` result (#95) has no
+floor: CI cannot run it.
 
 ## Labelling protocol, and what is missing
 
@@ -376,6 +401,9 @@ ids rather than index ids.
    reference gates at MRR ≥ 0.8 on a different corpus; neither is a number for
    this set. KAN-72's floor should be taken from the first committed KAN-71
    result, not from an aspiration. *Done that way by KAN-72; see "The CI gate".*
+   *16 Nov: the document target (0.80 / 0.60) is agreed for this set (D1, met);
+   the mixed-source queries have no target (D2). See
+   [decisions-2026-11-16.md](decisions-2026-11-16.md).*
 
 ## Plan by sprint
 
@@ -383,9 +411,9 @@ ids rather than index ids.
 |---|---|---|
 | 2 | KAN-69 format + first 20 queries | format proposed here; the 20 queries are subsumed by the 114 |
 | 2 | **KAN-70** 100+ queries with expected ids | **done**: 114 queries, corpus manifest, validator, tests |
-| 3 | **KAN-71** recall@k and MRR on the integrated search | **done** for the deterministic configurations: scorer + adapters in `evals/retrieval/score.py`, results for `unified` (KAN-94, `HashEmbedder`) and `keyword` committed; the `bge-small` run is still to commit |
+| 3 | **KAN-71** recall@k and MRR on the integrated search | **done** for the deterministic configurations: scorer + adapters in `evals/retrieval/score.py`, results for `unified` (KAN-94, `HashEmbedder`) and `keyword` committed, and the `bge-small` run (#95) |
 | 3 | **KAN-72** the eval runs in CI | **done**: `retrieval eval gate` job, floors from the committed KAN-71 results, proven to fail an empty searcher; reports in the job summary and a 30-day artifact |
-| 3 | KAN-71 re-run on main (16 Nov) | **done**: unchanged after #72-#83; `by.source` and MRR@5 reported, KAN-88 document target met, MCP `search` equivalence tested (KAN-96) |
+| 3 | KAN-71 re-run on main (16 Nov) | **done**: unchanged after #72-#83; `by.source` and MRR@5 reported, KAN-88 document target met and agreed (D1), MCP `search` equivalence tested (KAN-96) |
 
 ## Open risks
 

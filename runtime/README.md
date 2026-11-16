@@ -78,6 +78,10 @@ powershell -ExecutionPolicy Bypass -File scripts/start-demo.ps1   # starts Laya 
 python -m model_router.demo --samples                    # the same grading in the terminal
 ```
 
+The demo gets Laya's `JEV_*` values (`JEV_MODEL=english`, `JEV_COMPRESSION=false`, `JEV_MAX_CHARS=1500`)
+only from `runtime/.env`, so copy it from `.env.example` first (Setup above); `start-demo.ps1` sets only
+the `LAYA_*` variables ([decision D7](../docs/decisions-2026-11-16.md)).
+
 On macOS/Linux, start Laya yourself and then the page:
 `LAYA_PORT=11436 LAYA_MODELS=english LAYA_DEFAULT_MODEL=english .venv-laya/bin/laya-serve`, then `python -m model_router.demo_web 8766`.
 

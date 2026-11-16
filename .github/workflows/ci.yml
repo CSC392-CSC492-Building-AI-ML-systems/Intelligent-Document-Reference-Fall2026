@@ -285,8 +285,10 @@ jobs:
   # --- begin KAN-72 (retrieval eval gate) ---
   # Group 6's search scored on the retrieval eval set (KAN-70 queries, KAN-71 scorer) on every run: in
   # memory, deterministic, no model download. Fails if an overall mrr, recall@5 or recall@10 is below
-  # evals/retrieval/floors.json, which is the first committed KAN-71 result minus 0.03 (rule, margin and
-  # how to move the floors: docs/KAN-13-retrieval-eval.md, "The CI gate"). Required-check name:
+  # evals/retrieval/floors.json, which is the first committed KAN-71 result minus 0.03, or if the
+  # source=both (mixed) slice's own mrr, recall@5 or recall@10 is below its floor there; both sets come
+  # from --write-floors (rule, margin and how to move the floors: docs/KAN-13-retrieval-eval.md,
+  # "The CI gate"). Required-check name:
   # "retrieval eval gate". The reports go to the job summary and a 30-day artifact; --targets adds the
   # KAN-88 document-target line to the summary (printed, never gated).
   retrieval-eval:

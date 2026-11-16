@@ -100,7 +100,7 @@ Env names reuse `runtime/.env.example` section 3; new names are marked *new* and
 | classifier (Laya) | 11436 | `JEV_BASE_URL`, `JEV_MODEL`, `JEV_MAX_CHARS` | no |
 | Model 0 service | 8081 | `MODEL0_URL` *(new)*, `MODEL0_GGUF` *(new)*, `MODEL0_WINDOW=15` *(new)* | no |
 | knowledge MCP | 8765 | needs `--host` to bind in a container (KAN-51's pre-approved one-line change to Nathan's file) | yes |
-| dashboard | TBD | blocked on decision D2 (dashboard stack); not in the core profile | — |
+| dashboard | 8398 | decision D2 (dashboard stack) is resolved: the dependency-free Python server in `web/` (`python -m web.dashboard`; [D4, 16 Nov](decisions-2026-11-16.md)); not in the core profile | — |
 
 Two things KAN-51 must handle, both already known:
 
@@ -216,7 +216,9 @@ in `docs/jira-handoffs/BLOCKERS.md`.
 3. **Which model does Model 1 serve?** `gpt-oss-20b` (≈21B) is over the mentors' 16B guidance. Owner:
    Richelle.
 4. ~~**`JEV_BASE_URL` port: 11435 or 11436?**~~ Resolved by KAN-133: 11436 (§3.1).
-5. **Dashboard in compose** waits on decision D2 (dashboard stack). Nothing in `web/` yet.
+5. ~~**Dashboard in compose** waits on decision D2 (dashboard stack).~~ D2 is resolved: the dashboard is the
+   dependency-free Python server in `web/dashboard/` ([decisions 16 Nov](decisions-2026-11-16.md), D4). Adding it
+   to compose is not done.
 6. **CPU inference vs `LOCAL_TIMEOUT_S=300`.** A 20B model on CPU can exceed it per event. Raise it for a
    measurement run and record the value used; do not change the default silently.
 7. **Does llama.cpp accept the stripped schema?** `tagging_params()` removes `uniqueItems` for xgrammar;
