@@ -1,0 +1,62 @@
+# Procedures: same-task merge (KAN-7)
+
+Design, labelling rules and the earlier results are in [docs/KAN-7-procedures.md](../../docs/KAN-7-procedures.md).
+This file holds the handover for the precision check.
+
+## KAN-48: same-task precision on the labelled set (Nov 16, 2026)
+
+**Result: the target is not met.** Precision is 1.00 at the operating threshold, but the labelled set
+has only 4 *same* pairs and the proposed target needs at least 20. Nothing was tuned to the labelled set.
+
+| | Value |
+|---|---|
+| Labelled set | [`data/same_task_v1.json`](data/same_task_v1.json): 19 sessions, **4 same**, 11 related, 156 different pairs |
+| Operating threshold | 0.40 (`SAME_TASK_THRESHOLD`, the CLI default, unchanged) |
+| Precision at 0.40 | **1.00** (2 true merges, 0 false merges) |
+| Recall at 0.40 | **0.50** (2 of 4) |
+| Lowest threshold reaching 0.90 | 0.328: precision 1.00, recall 0.75. Reported only. It was picked on this set, so it is not used for the verdict |
+| Target (proposed, not signed off) | precision ≥ 0.90 on at least 20 *same* pairs |
+| Met? | **No.** Precision is reached, but 4 < 20 same pairs |
+| Full result | [`results/same_task_v1-2026-11-16.json`](results/same_task_v1-2026-11-16.json) |
+
+Notes for whoever picks this up:
+
+* **The target is still only proposed.** `same_task.precision.min` in `evals/rules.json` is unset, and
+  nobody has signed off the 0.90 / 20-pair proposal from KAN-45. These numbers use that proposal as
+  `--target 0.9 --min-same 20` (the defaults). Once the target is agreed, rerun with the agreed values.
+* **The margin is small.** The highest negative is a *related* pair at 0.290 and the highest *different*
+  pair at 0.273. The lowest *same* pair that is still merged at 0.40 is at 0.407.
+* **The missed pairs.** `1728223151` / `1729709760` scores 0.328 (merged at 0.33, not at 0.40).
+  `1719524529` / `1722165852` scores 0.073: the same package cleanup, with 5 and 39 steps.
+  `same_task_score` divides by the longer run, so short and long runs of the same task score low.
+* **Two labelled sessions have no commands.** `1721655754` (reattach-screen) and `1722118534`
+  (git-remote-and-commits) import with 0 commands under the current importer. The labelling rules
+  exclude sessions with fewer than two commands, so KAN-45 should move them to `excluded`. They are not
+  in any *same* pair, so they don't change precision or recall. They were left as they are here.
+* **What would let this pass:** more *same* pairs, i.e. the mentor recordings described in
+  docs/KAN-7-procedures.md (5 tasks × 4 runs = 30 *same* pairs). The method can't be judged on 4.
+
+### Reproduce
+
+The recordings are the previous team's DocStream `.rec` files, on the `annotations` branch of
+`CSC392-CSC492-Building-AI-ML-systems/educational-AI-agent` (commit `f31c7fa`), under
+`data/model_0/raw/`. Keep them and their imports in the gitignored `data/private/`. One recording
+holds a credential (see docs/KAN-14-dockerfile.md), so never commit them.
+
+```bash
+# 1. Import each recording (run with HOME and AUTODOCS_SESSIONS pointed at a temp dir)
+python -m capture.live import data/private/procedures/recs/<id>.rec \
+    -o data/private/procedures/sessions/<id>.events.jsonl \
+    --source educational-AI-agent-annotations --consent previous-team-dataset --license unknown
+
+# 2. Score the labelled pairs and write the results file
+python -m understanding.procedures.evaluate \
+    --labels understanding/procedures/data/same_task_v1.json \
+    --sessions data/private/procedures/sessions \
+    --out understanding/procedures/results/same_task_v1-2026-11-16.json
+```
+
+`--out` writes sorted JSON with no timestamps or local paths. It records the label file's name and
+SHA-256, so the same data gives the same bytes. `target_check` in the output gives the verdict. It is
+judged at `--threshold`, never at `best_for_target`, and `met` is false while there are fewer than
+`--min-same` *same* pairs.

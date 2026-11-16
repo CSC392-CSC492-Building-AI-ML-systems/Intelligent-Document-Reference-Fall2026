@@ -1,7 +1,13 @@
 """python -m web.dashboard [--sessions DIR] [--port 8398] [--host 127.0.0.1]
 
-Local web dashboard: Sessions home (KAN-111) and Privacy settings
-(KAN-115). Binds to 127.0.0.1. Standard library, no build step.
+Local web dashboard: Sessions home (KAN-111), Session review (KAN-112),
+Ask (KAN-114), Artifact generator (KAN-113/KAN-79) and Privacy settings
+(KAN-115). Binds to 127.0.0.1 by default. Standard library, no build step.
+
+    python -m web.dashboard --sessions runs/ --docs ~/notes     # Ask also searches the notes folder
+    python -m web.dashboard --sessions runs/ --answers          # Ask answers through the model router
+
+Ask needs knowledge/requirements.txt. Without it the screen says so and the rest works.
 
 ``--host 0.0.0.0`` exists only for the docker-compose stack (KAN-51): a server
 bound to 127.0.0.1 inside a container can't be reached through a published
@@ -17,13 +23,23 @@ import argparse
 import ipaddress
 import secrets
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from html import escape
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
+
+from contracts import store as session_store
+from contracts.events import apply_corrections
+from understanding.review import ReviewError, accept, make_corrections
+from understanding.review.core import load
 
 from . import router_policy
 from . import settings as settings_mod
-from .pages import cloud_from_form, page, render_home, render_privacy, render_session, settings_from_form
+from .ask import EMBEDDERS, Asker, AskUnavailable
+from .generator import KINDS, NotGenerated, generate, render_generator, session_files, session_name
+from .pages import cloud_from_form, page, render_ask, render_home, render_privacy, settings_from_form
+from .review import changes_from_form, render_review
 
 MAX_FORM = 64 * 1024
 # Docker creates /.dockerenv in every container, Podman /run/.containerenv.
@@ -46,8 +62,10 @@ def bind_host_ok(host: str) -> bool:
     return in_container()
 
 
-def make_handler(sessions_dir: Path, settings_path: Path):
+def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = None):
     csrf = secrets.token_urlsafe(24)  # per server instance; a page from this server is the only way to get it
+    write_lock = threading.Lock()  # corrections pick the next free id, then append: one writer at a time
+    asker = asker or Asker(sessions_dir)
 
     class Handler(BaseHTTPRequestHandler):
         def _allowed_hosts(self) -> set[str]:
@@ -75,12 +93,27 @@ def make_handler(sessions_dir: Path, settings_path: Path):
             return render_privacy(settings_mod.load(settings_path), settings_path, saved, csrf=csrf, policy=policy,
                                   problem=problem)
 
+        def _session_file(self, name: str) -> Path | None:
+            """One of the folder's session files (``generator.session_files``), or None: traversal, wrong suffix
+            and missing files are all simply not in that list."""
+            try:
+                f = (sessions_dir / name).resolve()
+            except (OSError, RuntimeError):  # a symlink loop
+                return None
+            # session_files leaves out anything whose real location is outside the folder (symlinks)
+            return f if f in {p.resolve() for p in session_files(sessions_dir)} else None
+
+        def _name(self, f: Path) -> str:
+            return session_name(sessions_dir, f)
+
         def _send(self, code: int, html: str, headers: dict | None = None) -> None:
             data = html.encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+                             "frame-ancestors 'none'")
+            self.send_header("X-Frame-Options", "DENY")  # no page of this server inside another site's frame
             self.send_header("X-Content-Type-Options", "nosniff")
             for k, v in (headers or {}).items():
                 self.send_header(k, v)
@@ -96,26 +129,100 @@ def make_handler(sessions_dir: Path, settings_path: Path):
                 return self._send(200, render_home(sessions_dir, (q.get("sort") or ["date"])[0]))
             if u.path == "/privacy":
                 return self._send(200, self._privacy("saved" in q, (q.get("router") or [None])[0]))
+            if u.path == "/ask":  # read-only, so a plain GET: the question stays in the address bar, never in a log
+                try:
+                    reply = asker.ask((q.get("q") or [""])[0])
+                except AskUnavailable as e:
+                    return self._send(200, render_ask(problem=str(e), has_docs=bool(asker.docs)))
+                return self._send(200, render_ask(reply, has_docs=bool(asker.docs)))
             if u.path.startswith("/session/"):
-                name = unquote(u.path[len("/session/") :])
-                f = (sessions_dir / name).resolve()
-                if f.parent != sessions_dir.resolve() or not f.name.endswith(".events.jsonl") or not f.exists():
+                f = self._session_file(unquote(u.path[len("/session/") :]))
+                if f is None:
                     return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
-                return self._send(200, render_session(f))
+                one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
+                # the handle is never taken from the address: a link or a framing page must not pick it
+                return self._send(200, render_review(f, one("step"), csrf=csrf, saved="saved" in q, name=self._name(f)))
+            if u.path == "/generate":
+                return self._send(200, render_generator(sessions_dir, (q.get("session") or [None])[0],
+                                                        (q.get("kind") or [None])[0]))
+            if u.path == "/generate/download":
+                return self._download((q.get("session") or [""])[0], (q.get("kind") or [""])[0])
             self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
 
-        def do_POST(self) -> None:  # noqa: N802
-            if urlparse(self.path).path != "/privacy":
-                return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
-            if not self._host_ok() or not self._same_origin():  # another site posting to localhost
-                return self._send(403, page("Forbidden", "privacy", "<h1>Forbidden</h1>"))
+        def _download(self, name: str, kind: str) -> None:
+            f = self._session_file(name)
+            if f is None or kind not in KINDS:
+                return self._send(404, page("Not found", "generate", "<h1>Not found</h1>"))
+            try:
+                art = generate(f, kind, self._name(f))
+            except NotGenerated as e:
+                return self._send(409, page("Can't generate", "generate", f"<h1>Can't generate</h1><p>{escape(str(e))}</p>"))
+            data = art.text.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", art.media_type)
+            self.send_header("Content-Length", str(len(data)))
+            # filename is [A-Za-z0-9._-] only (generator._safe_name), so it needs no quoting rules
+            self.send_header("Content-Disposition", f'attachment; filename="{art.filename}"')
+            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox; frame-ancestors 'none'")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _read_form(self) -> dict | None:
             try:
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 n = MAX_FORM + 1
             if n > MAX_FORM or n < 0:
+                return None
+            return parse_qs(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True)
+
+        def _correct(self, f: Path) -> None:
+            form = self._read_form()
+            if form is None:
+                return self._send(413, page("Too large", "home", "<h1>Form too large</h1>"))
+            if not secrets.compare_digest((form.get("csrf") or [""])[0], csrf):
+                return self._send(403, page("Forbidden", "home", "<h1>Forbidden</h1><p>Reload the page and try again.</p>"))
+            ann_id = (form.get("annotation") or [""])[0]
+            author = (form.get("author") or [""])[0].strip()
+            action = (form.get("action") or ["correct"])[0]
+            step = None
+            try:
+                with write_lock:
+                    _, events = load(f)
+                    current = {a["id"]: a for a in apply_corrections(events) if a.get("type") == "annotation"}
+                    if ann_id not in current:
+                        raise ReviewError(f"{ann_id!r} is not an annotation in this session")
+                    step = current[ann_id].get("target")
+                    if action == "accept":
+                        accept(f, ann_id, author)
+                    else:
+                        changes = changes_from_form(form, current[ann_id])
+                        if not changes:
+                            raise ReviewError("nothing changed: edit a field, or press “Tags are right”")
+                        make_corrections(f, ann_id, changes, author)
+            except ReviewError as e:
+                return self._send(400, render_review(f, step, csrf=csrf, author=author, problem=f"Not saved: {e}",
+                                                     name=self._name(f)))
+            where = f"/session/{quote(self._name(f))}?step={quote(step or '')}&saved=1#detail"
+            self._send(303, "", {"Location": where})
+
+        def do_POST(self) -> None:  # noqa: N802
+            path = urlparse(self.path).path
+            correcting = path.startswith("/session/") and path.endswith("/correct")
+            if path != "/privacy" and not correcting:
+                return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
+            if not self._host_ok() or not self._same_origin():  # another site posting to localhost
+                return self._send(403, page("Forbidden", "privacy", "<h1>Forbidden</h1>"))
+            if correcting:
+                f = self._session_file(unquote(path[len("/session/") : -len("/correct")]))
+                if f is None:
+                    return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
+                return self._correct(f)
+            form = self._read_form()
+            if form is None:
                 return self._send(413, page("Too large", "privacy", "<h1>Form too large</h1>"))
-            form = parse_qs(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True)
             if not secrets.compare_digest((form.get("csrf") or [""])[0], csrf):
                 return self._send(403, page("Forbidden", "privacy", "<h1>Forbidden</h1><p>Reload the page and try again.</p>"))
             settings_mod.save(settings_from_form(form), settings_path)
@@ -136,19 +243,36 @@ def make_handler(sessions_dir: Path, settings_path: Path):
     return Handler
 
 
-def main(argv: list[str] | None = None) -> int:
+def build(argv: list[str] | None = None) -> ThreadingHTTPServer:
+    """The server ``main`` runs, with its defaults applied (``--port 0`` picks a free port)."""
     p = argparse.ArgumentParser(prog="python -m web.dashboard")
-    p.add_argument("--sessions", type=Path, default=Path("data/samples/schema_v1_sessions"))
+    p.add_argument("--sessions", type=Path, default=None,
+                   help="session folder (default: the session store, $AUTODOCS_SESSIONS or ~/.autodocs/sessions)")
     p.add_argument("--settings", type=Path, default=None)
     p.add_argument("--port", type=int, default=8398)
     p.add_argument("--host", default="127.0.0.1",
                    help="address to bind; anything but loopback is refused outside a container (default 127.0.0.1)")
+    p.add_argument("--docs", type=Path, action="append", default=[], help="a folder of documents Ask also searches (repeatable)")
+    p.add_argument("--embedder", choices=EMBEDDERS, default="none",
+                   help="none (default) is keyword search; bge-small adds search by meaning and downloads a model once")
+    p.add_argument("--answers", action="store_true", help="Ask answers through the model router at ROUTER_URL, with sources")
     a = p.parse_args(argv)
     if not bind_host_ok(a.host):
         print(f"refusing --host {a.host}: outside a container only a loopback address may be bound", file=sys.stderr)
-        return 2
-    srv = ThreadingHTTPServer((a.host, a.port), make_handler(a.sessions, a.settings or settings_mod.path()))
-    print(f"http://127.0.0.1:{a.port}/  (sessions: {a.sessions})", flush=True)
+        raise SystemExit(2)
+    if a.sessions is None:
+        a.sessions = session_store.default_dir()
+    srv = ThreadingHTTPServer((a.host, a.port), make_handler(a.sessions, a.settings or settings_mod.path(), Asker(a.sessions, a.docs, a.embedder, a.answers)))
+    srv.sessions_dir = a.sessions  # type: ignore[attr-defined]
+    return srv
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        srv = build(argv)
+    except SystemExit as e:
+        return e.code if isinstance(e.code, int) else 2
+    print(f"http://127.0.0.1:{srv.server_address[1]}/  (sessions: {srv.sessions_dir})", flush=True)  # type: ignore[attr-defined]
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

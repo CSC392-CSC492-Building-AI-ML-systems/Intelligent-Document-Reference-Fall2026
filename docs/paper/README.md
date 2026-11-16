@@ -1,0 +1,114 @@
+# docs/paper/
+
+Final paper for [KAN-121](https://alexsworkspace-43428909.atlassian.net/browse/KAN-121). The draft is
+[`final-paper.md`](final-paper.md), written from `origin/main` at `dad3cf3` (2026-11-14).
+
+No paper template or required structure was found in the repository (searched `docs/` and every README for "paper"
+and "final report"; the only hit is `docs/presentation/outline.md` backup slide B2). [TODO: add the course's required
+structure, length and format, and restructure the draft to match.]
+
+Rules used: every number cites a committed file; nothing is filled from PR bodies, Jira or memory; anything missing is
+a `[TODO: …]`. Run `grep -n 'TODO' docs/paper/final-paper.md` to list the TODOs in place.
+
+## Every number in the draft, with its source
+
+"Synthetic" means generated or invented data in `data/samples/` or produced by test code. "Real" means earlier teams'
+recordings held outside git.
+
+| Paper § | Number | Data | Source |
+|---|---|---|---|
+| 5.2, abstract | 14 recordings, 78 planted values; recall 78/78; 0 changes to `hard_negatives` | synthetic | `docs/KAN-4-scrubbing.md` §5; the 78 count also checked by `build_cases()` in `capture/scrubbing/planted_set.py` (seed 398) |
+| 5.2 | 300 seeds, 4,200 recordings, 0 leaks, 0 over-scrubbed | synthetic | `docs/KAN-4-scrubbing.md` §5 |
+| 5.2 | overdraw fuzzer 300 cases clean; 3 of 2,000 re-scrubs differ | synthetic | `docs/KAN-4-scrubbing.md` §3 |
+| 5.2 | ~1.4 s per 1,000 redraw events (120×32) | synthetic | `docs/KAN-4-scrubbing.md` §6 |
+| 4.2 | entropy ≥ 3.9 bits/char (≥ 4.2 at 32+ chars), 20+ chars | parameter | `docs/KAN-4-scrubbing.md` §2 |
+| 4.1 | hooks ~50–100 ms each; output trimmed to 1,000 + 3,000 chars | parameter / estimate | `docs/KAN-2-live-capture.md` |
+| 4.1 | file snapshots ≤ 1 MiB, 3 lines of diff context | parameter | `docs/KAN-3-file-edit.md` §4 |
+| 4.3, 5.3 | 19 labels, 4 recordings; dev 2 sessions / 9 events; test 2 sessions / 10 events | real | `understanding/tagging/data/split_v1.json`; `docs/KAN-5-tagging.md` |
+| 5.3, abstract | test mean macro-F1: Model 1 0.742 (tool 0.750, result 0.697, mistake 0.778); rule 0.390 (0.303, 0.489, 0.378) | real | `understanding/tagging/results/kan40_v1.json` |
+| 5.3 | majority 0.173 (0.048, 0.250, 0.222) | real | `understanding/tagging/results/baseline_v1.json` (`splits.test.majority`) |
+| 5.3 | gap +0.352, 95% interval [0.000, 0.434], margin 0.10, verdict provisional | real | `understanding/tagging/results/kan40_v1.json` (`gap`, `margin`, `verdict`) |
+| 5.3 | Model 1 accuracies 0.9 / 0.8 / 0.8 on test | real | `kan40_v1.json` (`model.fields.*.accuracy`) |
+| 5.3 | Model 1 dev 0.603 (offload) and 0.637 (no offload, 16k) | real | `understanding/tagging/results/model1_v1.json` (`splits.dev`, `dev_no_offload_16k`) |
+| 5.3 | rule baseline dev 0.937 | real | `baseline_v1.json` (`splits.dev.rule.mean_macro_f1` = 0.9365) |
+| 5.3 | one `mistake` flip moves dev macro-F1 by 0.097–0.50; 5 of 8 classes absent from dev | real | `docs/KAN-12-flywheel.md` §6; `evals/FREEZE.md` §5 |
+| 5.3 | ≥ 12 test sessions needed | rule | `understanding/tagging/data/pass_rule_v1.json` |
+| 5.3 | `gpt-oss-20b` ≈ 21B vs 16B guidance | — | `docs/KAN-8-model-deployment.md` §2.2 |
+| 4.4 | 8 events of past context | parameter | `docs/KAN-6-streaming-annotation.md` §2 |
+| 4.6 | weights 0.6 / 0.4; match −0.3, gap −0.4; pair floor 0.35 | parameter | `docs/KAN-7-procedures.md` |
+| 5.4 | 26 recordings, 19 labelled, 7 excluded; 4 same / 11 related / 156 different | real | `docs/KAN-7-procedures.md`; labels in `understanding/procedures/data/same_task_v1.json` |
+| 5.4 | thr 0.40: P 1.00, R 2/4; thr 0.33: P 1.00, R 3/4; 0 false merges | real | `docs/KAN-7-procedures.md` "Results (Nov 5)" — **no results file committed** |
+| 5.4 | top negatives 0.290 / 0.273; missed pair 0.07 (7 vs 46 steps) | real | same |
+| 5.4 | target P ≥ 0.90 on ≥ 20 same pairs (proposed) | rule | same |
+| 5.4 | imported commands 697 → 455; 55 still screen text | real | same, "Import noise" |
+| 5.4 | fixtures: nginx runs 0.69, others ≤ 0.05 | synthetic | `docs/KAN-7-procedures.md` pipeline step 4 |
+| 3.5, 5.5 | thresholds sensitivity 0.5, complexity 1.3, confidence floor 0 | parameter | `docs/KAN-9-llm-router.md`; results JSON `thresholds` |
+| 5.5, abstract | 69 requests (55 local, 14 cloud); 63 correct (0.913); confusion 54/1/5/9; 0 secrets to cloud; median 1,048.7 ms | synthetic | `runtime/eval/results/routing_test_set_english.json`; `runtime/HANDOVER.md` §6 |
+| 5.5 | 20 hand-written; 15 correct (0.75); confusion 12/0/5/3; 0 secrets; median 597.9 ms | synthetic | `runtime/eval/results/handwritten_test_set_english.json` |
+| 5.5 | sensitivity 0.39 on the password line; 0.67 on scrubbed text | synthetic | `runtime/HANDOVER.md` §6 |
+| 5.5 | rule ablation: 22 / 20 / 12 / 4 / 4 failing tests | synthetic | `docs/KAN-9-llm-router.md` "Results (KAN-56)" — **no results file committed** |
+| 5.6, abstract | direct p50 0.412 / p95 0.554 / max 0.661 ms; router 1.545 / 2.359 / 3.057 ms; overhead 1.132 / 1.957 ms; 100 calls, 10 warm-up, 5 prompts | synthetic, no inference, developer laptop | `runtime/eval/results/latency_floor_jack-dev-mac-m5pro_20261105.json` |
+| 5.6 | latency target unset | — | `runtime/eval/latency_target.json` |
+| 4.7 | old model: 160 MiB LoRA, 4-bit 8B base, 6 training pairs, 5 truncated | — | `docs/KAN-14-dockerfile.md` §2 |
+| 4.7 | sandbox flags (`--memory 256m --pids-limit 128` …) | parameter | `docs/KAN-14-automation.md`; `docs/KAN-14-dockerfile.md` §5 |
+| 5.7 | D1–D11: 20 passed, 5 skipped (2026-11-05, fixture mode); injected violations fail 5 of 20 | synthetic | `docs/KAN-14-dockerfile.md` §5 |
+| 5.8 | fixture rubric 0.86; rule floor result 0.94, mistake 0.94, rubric 0.92 | synthetic | `docs/KAN-11-benchmark.md` |
+| 5.9 | 114 queries; corpus 4 sessions / 35 events, 19 docs / 119 chunks | synthetic | `docs/KAN-13-retrieval-eval.md`; `evals/retrieval/corpus.json` |
+| 5.9 | keyword-only calibration: MRR 0.63, R@10 0.82; verbatim MRR 0.91 (26 q); semantic 0.37 (40 q); `how_did_i_fix` R@1 0.00 (16 q) | synthetic, **not a result** | `docs/KAN-13-retrieval-eval.md` "Is the set honest?" |
+
+Not used on purpose: the "422 passed" test count in `docs/presentation/outline.md` §1. It was taken on a local
+integration branch on 2026-11-05, before CI existed, and is a health check, not a result.
+
+## TODO list
+
+Team must supply:
+
+1. Author list and order; mentor acknowledgement wording (header).
+2. Course paper template, length and format (this README).
+3. Description of the mentors' recording archive, in approved wording (§1.1).
+4. Formal citations for every item in §2, including the earlier repositories, Hugging Face artefacts, the reference
+   repository `phintruong/CSC398`, and "Bowyer et al., 2025" (§2, References).
+5. The "System Card" cited for §3.5 / §4.3 rules: add it to the repo, cite it, or drop the references (§2).
+6. A short survey of prior work on docs from command histories, shell process mining and log redaction (§2).
+7. Session review and Artifact generator screens, if KAN-112/KAN-113 merge before submission (§4.9).
+8. Permission status of the 26 recordings used for same-task labels (§5.1).
+9. Re-run `python -m pytest capture/scrubbing` on the final commit (§5.2).
+10. Expanded tag test set results; sign-off of the 0.10 margin; streaming-vs-batch S8 (KAN-105, KAN-101, KAN-44) (§5.3).
+11. Commit a results file for the same-task run (§5.4).
+12. Commit the router ablation output as a results file (§5.5).
+13. Served-model latency, quantization results, agreed target and machine (KAN-50, KAN-52, KAN-49, KAN-101) (§5.6).
+14. Re-run `pytest artifacts/acceptance -rs` and report counts and mode (§5.7).
+15. Hybrid and integrated retrieval scores (KAN-71) (§5.9).
+16. KAN-116 ethics document summary (§6.1).
+17. Who consented to the recordings in §5.3–§5.4, and on what terms (§6.1).
+18. Team contributions table by GitHub handle or agreed name (§8).
+19. AI-use statement (§8).
+20. Update the abstract once real-recording and frozen-candidate results exist.
+
+## Contradictions found while drafting
+
+These are between repository files, not in the paper. The paper follows the more recent or code-backed source.
+
+1. Planted-secret count: `capture/README.md` and `docs/handover-capture-and-privacy.md` §5 say 52/52;
+   `docs/KAN-4-scrubbing.md` §5 says 78/78, and `planted_set.py` builds 78 values.
+2. `docs/handover-capture-and-privacy.md` §6.5 says full-screen secrets can slip past and asks for a render-then-scan
+   pass; KAN-146 (PR #68) added it (`docs/KAN-4-scrubbing.md` §2).
+3. `artifacts/README.md` "Planned sub-packages" lists `postmortem/` and `trainrec/` as not written and names a
+   `dockerize/` package; the same file's "What's here" and the tree show `generate/`, `postmortem/`, `trainrec/`, and
+   no `dockerize/` exists. `docs/KAN-14-dockerfile.md` also names `artifacts/dockerize/`.
+4. `docs/KAN-14-dockerfile.md` §5 reports 20 pass / 5 skip in fixture mode; `artifacts/acceptance/README.md` says the
+   default on `main` is now module mode (commit `d9af853`), so the count is not current.
+5. `docs/KAN-3-file-edit.md` §5 puts `file_edit` events in a sidecar `<name>.edits.jsonl`; `contracts/events.py` and
+   `docs/KAN-2-live-capture.md` put them inline in `*.events.jsonl`.
+6. `knowledge/README.md` and `knowledge/idr/eval.py` cite `docs/KAN-17-idr.md`, which does not exist.
+7. "System Card" §3.5 / §4.3 is cited in `docs/KAN-5-tagging.md`, `understanding/tagging/HANDOVER.md` and
+   `pass_rule_v1.json`; no such document is in the repository.
+8. `docs/presentation/outline.md` (2026-11-05) says there is no CI and the dashboard stack is undecided; `main` has
+   `.github/workflows/ci.yml`, `clean-install.yml` and `web/dashboard/`.
+9. `docs/KAN-9-llm-router.md` "Open questions" says the router uses a regex placeholder until KAN-34 merges; KAN-131
+   made capture's scrubber the default (`runtime/model_router/scrub.py`).
+10. `docs/KAN-13-retrieval-eval.md` says "35 mock events plus the 119 document chunks, 119 records"; 35 + 119 = 154.
+11. `docs/KAN-10-interviewer.md` A5 marks the SQL password case as an expected failure until KAN-145; KAN-145 has
+    merged (PR #67), and the test's `xfail` is non-strict, so whether it now passes is unverified.
+12. `docs/KAN-8-model-deployment.md` §3.1 already flags the classifier port mismatch (11435 in `config.py` vs 11436 in
+    the handover).
