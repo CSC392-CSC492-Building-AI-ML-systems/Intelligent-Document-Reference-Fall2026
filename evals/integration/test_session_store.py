@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import re
 import threading
 import urllib.request
 from pathlib import Path
@@ -135,7 +136,7 @@ def test_a_stopped_live_session_is_one_file_every_reader_sees_once(tmp_path, sto
         shown = 0
         for link in links:
             page = urllib.request.urlopen(f"{base}/session/{link}", timeout=10).read().decode()
-            shown += page.count("<tr><td class=num>")
+            shown += len(re.findall(r"<tr(?: id=\"[^\"]*\")?><td class=num>", page))
         assert shown == len(expected)
     finally:
         srv.shutdown()

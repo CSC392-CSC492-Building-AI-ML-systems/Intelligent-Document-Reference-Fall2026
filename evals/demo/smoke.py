@@ -24,10 +24,12 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -320,11 +322,12 @@ def e7_review_and_interview(d: Demo) -> str:
 
 
 def e8_dashboard(d: Demo) -> str:
-    """E8 · The dashboard lists the sessions and shows one with its incident"""
+    """E8 · The dashboard lists the sessions, shows one with its incident, and Ask links a result to its step"""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    args = ["-m", "web.dashboard", "--sessions", str(d.sessions), "--settings", str(d.out / "privacy.json"), "--port", str(port)]
+    args = ["-m", "web.dashboard", "--sessions", str(d.sessions), "--docs", str(ROOT / "data/samples/docs"),
+            "--settings", str(d.out / "privacy.json"), "--port", str(port)]
     d.commands.append("python " + " ".join(_shown(a) for a in args[:-2]) + "   (then open the address it prints)")
     server = subprocess.Popen([sys.executable, *args], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                               env=hermetic_env(d.out))
@@ -345,7 +348,18 @@ def e8_dashboard(d: Demo) -> str:
         privacy = NO_PROXY_OPENER.open(base + "/privacy", timeout=5).read().decode("utf-8")
         expect("Scrubbing" in privacy, "the Privacy page did not load")
         d.say(f"GET /  -> {listed} sessions listed\nGET /session/mock-nginx-port.events.jsonl -> incident shown\nGET /privacy -> ok")
-        return f"{listed} sessions listed; a session page shows its incident; the Privacy page loads"
+        seen = f"{listed} sessions listed; a session page shows its incident; the Privacy page loads"
+        if importlib.util.find_spec("pydantic") is None:  # the Ask screen then says what to install; nothing to follow
+            d.say("GET /ask -> not checked: knowledge/requirements.txt is not installed")
+            return seen + "; Ask not checked"
+        question = "why did the nginx config test fail"
+        asked = NO_PROXY_OPENER.open(base + "/ask?q=" + urllib.parse.quote(question), timeout=30).read().decode("utf-8")
+        top = re.search(r'<li id="s1">.*?<a href="(/session/[^"#]+)#([^"]+)">', asked, re.S)
+        expect(top is not None, "Ask's first result does not link to a session step")
+        step = NO_PROXY_OPENER.open(base + top.group(1), timeout=5).read().decode("utf-8")
+        expect(f'<tr id="{top.group(2)}">' in step, "Ask's first result links to a step its session page does not have")
+        d.say(f"GET /ask?q={question} -> {asked.count('<li id=')} results; result 1 links to {top.group(1)}#{top.group(2)}")
+        return seen + f"; Ask's first result links to step {top.group(2)} of its session"
     finally:
         server.terminate()
         server.wait(timeout=10)
