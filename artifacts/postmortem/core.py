@@ -164,9 +164,10 @@ def find_chains(steps: Sequence[Step], max_gap: int = 12) -> list[Chain]:
                 heads.add(n.head)
                 failing_keys |= {("g", n.goal), ("h", n.head)}
             elif (n.succeeded and n.kind == "command" and not _read_only(n)
-                  and (("g", n.goal) in failing_keys or ("h", n.head) in failing_keys)):
-                # a successful retry or check of what failed; reading a file or listing
-                # a directory under the same goal is diagnosis, not a fix
+                  and ("h", n.head) in failing_keys):
+                # the operation that failed was run again and succeeded: evidence that it
+                # recovered. A different command under the same goal (a fix without a
+                # recheck, or `sleep 1`) is at most an inferred resolution, below.
                 ch.resolution = n
                 break
             j += 1
@@ -175,7 +176,7 @@ def find_chains(steps: Sequence[Step], max_gap: int = 12) -> list[Chain]:
             # something in it changed state (an edit or a non-diagnostic command)
             last_fail = max(k for k, st in enumerate(ch.steps) if st.failed)
             tail = ch.steps[last_fail + 1 :]
-            acting = [st for st in tail if st.kind == "file_edit" or not _read_only(st)]
+            acting = [st for st in tail if st.kind == "file_edit" or not (_read_only(st) or _inert(st))]
             if tail and acting and all(st.succeeded for st in tail):
                 ch.resolution, ch.inferred = acting[-1], True
         chains.append(ch)
@@ -206,6 +207,25 @@ _INFO_ARGS = {"-V", "-v", "--version", "-version", "-h", "--help", "-help", "ver
 
 # redirections that write no file: 2>&1, >&2, >/dev/null, &>/dev/null
 _NOT_A_WRITE = re.compile(r"\d*>>?&\d+|&>>?\s*/dev/(?:null|stdout|stderr)\b|\d*>>?\s*/dev/(?:null|stdout|stderr)\b")
+
+
+# commands that pass time or tidy the terminal: neither a diagnosis nor a change
+_INERT = {"sleep", "wait", "clear", "reset", "cd", "pushd", "popd", "exit", "watch"}
+
+
+def _inert(s: Step) -> bool:
+    """A command that changes no state the failure could depend on (``sleep 1``).
+    Only consulted for the inferred resolution; a direct resolution needs the failed
+    operation itself to succeed again."""
+    if s.kind != "command":
+        return False
+    cmd = _NOT_A_WRITE.sub(" ", s.ev.get("command") or "")
+    if ">" in cmd or any(ch in cmd for ch in "|;&"):
+        return False
+    words = cmd.split()
+    while words and words[0] in _WRAPPERS:
+        words = words[1:]
+    return bool(words) and words[0] in _INERT
 
 
 def _read_only(s: Step) -> bool:
@@ -256,7 +276,7 @@ def build_report(session_id: str, ch: Chain, root_goals: dict[str, str]) -> dict
         if exposed_by is not cause_step:
             root_cause["evidence"].append(exposed_by.eid)
 
-    fixes = [s for s in ch.steps[1:] if not s.failed and (s.kind == "file_edit" or not _read_only(s))]
+    fixes = [s for s in ch.steps[1:] if not s.failed and (s.kind == "file_edit" or not (_read_only(s) or _inert(s)))]
     fix_steps = fixes + ([ch.resolution] if ch.resolution and ch.resolution not in fixes else [])
     fix = [
         {"text": f"{s.label()}" + (f": {s.ann['summary']}" if s.ann and s.ann.get("summary") else ""),

@@ -23,6 +23,7 @@
 
 [[ $- == *i* ]] || return 0
 command -v curl >/dev/null || return 0
+_autodocs_command= _autodocs_last_failed=  # set, so set -u / nounset shells stay quiet
 
 _autodocs_hint_request() {  # command, exit code, directory, terminal width
     local hint
@@ -102,21 +103,23 @@ if [[ -n ${bash_preexec_imported:-}${__bp_imported:-} ]]; then
 else
     _autodocs_histcmd=$HISTCMD
     _autodocs_prompt_command() {
-        local code=$? number command
+        local code=$? command
         if [[ $HISTCMD != "$_autodocs_histcmd" ]]; then  # false when history skipped the command
             _autodocs_histcmd=$HISTCMD
             if (( code != 0 )); then
-                read -r number command <<<"$(HISTTIMEFORMAT='' builtin history 1)"
-                _autodocs_after_command "$code" "$command"
+                command=$(HISTTIMEFORMAT='' builtin history 1)
+                # "  12  cmd": drop the number and the two characters after it, keeping a leading space
+                _autodocs_after_command "$code" "${command#*[[:digit:]][* ] }"
             else
                 _autodocs_after_command 0 ""
             fi
         fi
         return "$code"
     }
+    # `&& :`: the exit code it passes on to the next PROMPT_COMMAND entry doesn't trip set -e
     if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == "declare -a"* ]]; then
-        PROMPT_COMMAND=(_autodocs_prompt_command "${PROMPT_COMMAND[@]}")
+        PROMPT_COMMAND=("_autodocs_prompt_command && :" "${PROMPT_COMMAND[@]}")
     else
-        PROMPT_COMMAND="_autodocs_prompt_command${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+        PROMPT_COMMAND="_autodocs_prompt_command && :${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
     fi
 fi

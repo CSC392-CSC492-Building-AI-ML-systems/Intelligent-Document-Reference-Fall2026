@@ -21,11 +21,22 @@ Two wrappers every caller in this pipeline uses:
   something to replace (defence in depth for the KAN-36 "prompts" sink);
 * ``Logged(model, log)``: records task, evidence ids, sizes and timing,
   never prompt or reply text.
+
+and one for calls made while someone waits, such as the capture daemon's
+annotator, which runs inside a shell hook (KAN-139):
+
+* ``Bounded(model, timeout_s, retry_after_s)``: a call that fails or takes
+  longer than ``timeout_s`` raises ``ModelUnavailable``, and for the next
+  ``retry_after_s`` seconds calls fail at once instead of waiting again.
+  ``timeout_s`` is the latency limit for live annotation: in the capture
+  daemon (2 s), a model that needs longer per event never annotates live; its
+  events are listed as unannotated, to be annotated after the session.
 """
 
 from __future__ import annotations
 
 import re
+import threading
 import time
 from typing import Callable, Protocol, runtime_checkable
 
@@ -70,6 +81,61 @@ def _json_unescape(text: str) -> str:
     return _JSON_ESCAPE.sub(sub, text)
 
 
+class ModelUnavailable(RuntimeError):
+    """The model or the router in front of it didn't answer in time, or answered with an error.
+    The event is left unannotated; the message names only the cause's type."""
+
+
+class Bounded:
+    """A model call that a waiting caller can afford. The call runs in a daemon thread: a
+    hung model or router can't be interrupted, so it is left to finish (or not) on its own,
+    and its late reply is dropped. After a failure, calls fail at once for retry_after_s,
+    so a stopped router costs one timeout, not one per event. Calls that timed out and still
+    wait are capped at max_waiting: past that, calls fail at once, so a model that hangs for
+    good can't pile up threads (each holding a request), and one that comes back is used again.
+    UnscrubbedPrompt and KeyError (a replay miss) pass through unchanged: they are answers
+    about this prompt, not outages."""
+
+    def __init__(self, model: Model, timeout_s: float = 2.0, retry_after_s: float = 30.0,
+                 clock: Callable[[], float] = time.monotonic, max_waiting: int = 2) -> None:
+        self.model = model
+        self.max_waiting = max_waiting
+        self.timeout_s = timeout_s
+        self.retry_after_s = retry_after_s
+        self.clock = clock
+        self.down_until = float("-inf")
+        self.waiting: list[threading.Thread] = []  # calls that timed out and haven't returned yet
+
+    def complete(self, task: str, evidence_ids: list[str], prompt: str) -> str:
+        if self.clock() < self.down_until:
+            raise ModelUnavailable("the model failed recently; not retried yet")
+        self.waiting = [w for w in self.waiting if w.is_alive()]
+        if len(self.waiting) >= self.max_waiting:
+            raise ModelUnavailable(f"{len(self.waiting)} earlier calls are still waiting for the model")
+        box: dict = {}
+
+        def call() -> None:
+            try:
+                box["reply"] = self.model.complete(task, evidence_ids, prompt)
+            except BaseException as e:  # noqa: BLE001 - handed to the caller below
+                box["error"] = e
+
+        worker = threading.Thread(target=call, name="bounded-model-call", daemon=True)
+        worker.start()
+        worker.join(self.timeout_s)
+        if worker.is_alive():
+            self.waiting.append(worker)
+            self.down_until = self.clock() + self.retry_after_s
+            raise ModelUnavailable(f"no reply within {self.timeout_s:g} s")
+        error = box.get("error")
+        if error is None:
+            return box["reply"]
+        if isinstance(error, (UnscrubbedPrompt, KeyError)):
+            raise error
+        self.down_until = self.clock() + self.retry_after_s
+        raise ModelUnavailable(type(error).__name__) from error
+
+
 class Logged:
     def __init__(self, model: Model, log: list | None = None) -> None:
         self.model = model
@@ -88,4 +154,4 @@ class Logged:
                              "reply_chars": len(reply), "ok": ok, "ms": round((time.perf_counter() - t0) * 1000, 2)})
 
 
-__all__ = ["Guarded", "Logged", "Model", "UnscrubbedPrompt"]
+__all__ = ["Bounded", "Guarded", "Logged", "Model", "ModelUnavailable", "UnscrubbedPrompt"]

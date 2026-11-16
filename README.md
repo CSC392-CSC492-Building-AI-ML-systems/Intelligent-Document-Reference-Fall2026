@@ -17,18 +17,49 @@ AutoDocs captures terminal sessions and turns them into docs, scripts and search
 
 Each group sets up its own folder however it likes, with its own README and requirements file; the event format lives only in contracts/.
 
+## Install
+
+You need Linux or macOS (or WSL), Python 3.11 or newer, git and bash. From a clone of this repository, one venv holds every folder's requirements:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r capture/requirements.txt -r understanding/requirements.txt -r runtime/requirements.txt -r artifacts/requirements.txt -r knowledge/requirements.txt
+```
+
+Commands run from the repo root unless they `cd` somewhere. Try it on the sample recording: import it (capture scrubs it on the way in), search it, and turn it into a script.
+
+```bash
+python -m capture.live import data/samples/golden/nginx-fix.cast -o runs/nginx-fix.events.jsonl --source sample --consent synthetic --license CC0-1.0
+(cd knowledge && python -m sessions.tools --sessions ../runs search "nginx -t")
+python -m artifacts.generate script runs/nginx-fix.events.jsonl -o runs/nginx-fix.sh
+```
+
+Each folder's README covers the rest: live capture, the model router, the MCP server, the dashboard. `evals/install/clean_install.sh` runs exactly these two blocks in a fresh `python:3.12` container every week (KAN-142), so if a step here stops working, that run fails.
+
 ## Making a change
 
 1. Create a branch named after the Jira ticket, e.g. `KAN-86-idr-index`.
 2. Open a pull request into `main`.
 3. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs every folder's tests and a Gitleaks secret scan on the pull request; a red check must be fixed before merging.
 
+## Running every test
+
+One venv and one command, from the repo root (Python 3.11 or newer):
+
+```bash
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest            # every folder; add a folder name, e.g. `capture`, to run one
+```
+
+On Windows the venv's Python is `.venv\Scripts\python`. CI runs the same command one folder per job. Tests that need zsh, GNU `patch` or Docker skip when those are missing. Details: [docs/KAN-22-testing-and-ci.md](docs/KAN-22-testing-and-ci.md).
+
 Nobody pushes straight to `main`.
 
 ## Safety rules
 
 1. **No real data in git.** Recordings come from real customer deployments; only fake or scrubbed samples go in `data/samples/`.
-2. **No secrets in git.** Keys go in `.env`, which is gitignored; `.env.example` lists the names with empty values.
+2. **No secrets in git.** Keys go in `.env`, which is gitignored; `.env.example` lists every setting with its default and no real values. The one port table is [docs/KAN-133-settings-and-ports.md](docs/KAN-133-settings-and-ports.md).
 3. **No model weights or other large files.** They go on Hugging Face or the mentors' storage.
 4. **If git ignores a file you want to commit, ask before changing `.gitignore`.**
 5. **If a secret does get pushed, change it right away.** Deleting the file doesn't remove it from history.

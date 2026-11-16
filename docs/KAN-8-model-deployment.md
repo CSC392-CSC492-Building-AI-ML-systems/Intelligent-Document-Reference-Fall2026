@@ -87,6 +87,10 @@ unset target a failure, for KAN-52's check.
 
 ### 3.1 Services, ports, env
 
+The one port table for the whole system is [KAN-133-settings-and-ports.md](KAN-133-settings-and-ports.md),
+and every setting with its default is in the root [`.env.example`](../.env.example). Compose uses those
+two. The table below only adds what compose needs on top.
+
 Env names reuse `runtime/.env.example` section 3; new names are marked *new* and belong to KAN-50/51.
 
 | Service | Port (loopback) | Key settings | Published to host? |
@@ -103,8 +107,9 @@ Two things KAN-51 must handle, both already known:
 - `config.is_local_url` treats only `localhost`, `127.*`, `::1`, `0.0.0.0` as local, so `http://laya:11436`
   inside compose looks remote and the router refuses to start without `JEV_ALLOW_REMOTE=true`. KAN-51 owns
   that change and must agree it with Danny; this design records it rather than touching `model_router/`.
-- `runtime/model_router/config.py` defaults `JEV_BASE_URL` to port **11435** while `HANDOVER.md` §2 and the
-  demo script start Laya on **11436**. Confirm which is canonical before writing it into compose.
+- `JEV_BASE_URL`'s port is **11436**. KAN-133 moved the code default from 11435 to 11436 to match
+  `HANDOVER.md` §2, the demo script and `runtime/.env.example`. The reasoning is in
+  [KAN-133-settings-and-ports.md](KAN-133-settings-and-ports.md#two-decisions).
 
 ### 3.2 Latency inputs and outputs
 
@@ -210,7 +215,7 @@ in `docs/jira-handoffs/BLOCKERS.md`.
 2. **What is the M1 numeric latency target?** §5. Owner: Jack. Blocks DEP-3 and DEP-4.
 3. **Which model does Model 1 serve?** `gpt-oss-20b` (≈21B) is over the mentors' 16B guidance. Owner:
    Richelle.
-4. **`JEV_BASE_URL` port: 11435 or 11436?** §3.1. Owner: Danny.
+4. ~~**`JEV_BASE_URL` port: 11435 or 11436?**~~ Resolved by KAN-133: 11436 (§3.1).
 5. **Dashboard in compose** waits on decision D2 (dashboard stack). Nothing in `web/` yet.
 6. **CPU inference vs `LOCAL_TIMEOUT_S=300`.** A 20B model on CPU can exceed it per event. Raise it for a
    measurement run and record the value used; do not change the default silently.

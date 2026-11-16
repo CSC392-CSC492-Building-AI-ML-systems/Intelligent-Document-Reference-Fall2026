@@ -110,8 +110,8 @@
       "source": "typed",
       "clip": null,
       "expect": {
-        "must_not_survive": [],
-        "known_gap": ["edge-01.internal", "deployer"]
+        "must_not_survive": ["edge-01.internal"],
+        "known_gap": ["deployer"]
       }
     }
   ]
