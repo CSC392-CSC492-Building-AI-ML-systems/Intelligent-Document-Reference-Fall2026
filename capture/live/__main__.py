@@ -43,6 +43,9 @@ from .session import Session
 
 HOOKS = Path(__file__).resolve().parent / "hooks"
 HOOK_TIMEOUT_S = 5.0  # the longest a hook waits for the daemon; its model calls are bounded well below this
+ANNOTATE_CHOICES = ["rules", "model1"]  # --annotate: the rule stand-in, or Model 1 through the router (KAN-127)
+ANNOTATE_TIMEOUT_S = 2.0  # default limit for one live annotation call (KAN-139)
+ANNOTATE_TIMEOUT_MAX_S = 4.0  # leaves a second of the hook's wait for Python start-up and the rest of the hook
 REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 
 
@@ -92,7 +95,7 @@ def _spawn_daemon(a: argparse.Namespace, shell: str, cols: int, rows: int) -> No
     if a.store:
         args += ["--store", str(a.store)]
     if a.annotate:
-        args += ["--annotate", a.annotate]
+        args += ["--annotate", a.annotate, "--annotate-timeout", str(a.annotate_timeout)]
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(REPO), os.environ.get("PYTHONPATH")]))}
     kw: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "env": env}
     if os.name == "nt":
@@ -141,6 +144,12 @@ def cmd_start(a: argparse.Namespace) -> int:
     shell = _shell_name(a.shell)
     cols, rows = shutil.get_terminal_size((0, 0))
     if _use_daemon(a):
+        if a.annotate:
+            try:  # fail here, where the user sees it, not in the detached daemon
+                _annotator_factory(a.annotate)
+            except RuntimeError as e:
+                print(f"start: --annotate {a.annotate}: {e}", file=sys.stderr)
+                return 2
         _spawn_daemon(a, shell, cols, rows)
         sid = "(daemon)"
         raw_cast = Path(a.dir) / ".spool" / "raw.cast"
@@ -257,15 +266,35 @@ def cmd_daemon(a: argparse.Namespace) -> int:
                       shell=a.shell, cols=a.cols or None, rows=a.rows or None, memory=True, store=a.store)
     save_terms(a.dir, a.term)  # a rebuild after a crash still scrubs them (KAN-139)
     save_store(a.dir, a.store)  # and still writes the session to the store (KAN-124)
-    factory = None
-    if a.annotate == "rules":
-        from understanding.modelio import Guarded
-        from understanding.modelio.rules import RuleAnnotator
-        from understanding.streaming import StreamingAnnotator
-
-        factory = lambda header: StreamingAnnotator(Guarded(RuleAnnotator()), header, model_name="rules-v1")  # noqa: E731
-    serve(CaptureDaemon(s, factory))
+    factory = _annotator_factory(a.annotate)
+    serve(CaptureDaemon(s, factory, model_timeout_s=a.annotate_timeout))
     return 0
+
+
+def _annotator_factory(kind: str | None):
+    """header -> StreamingAnnotator for ``--annotate``. The model is made here, before the
+    daemon starts, so a missing router client fails the start instead of every hook."""
+    if not kind:
+        return None
+    from understanding.modelio import Guarded
+    from understanding.streaming import StreamingAnnotator
+
+    if kind == "rules":
+        from understanding.modelio.rules import RuleAnnotator
+
+        return lambda header: StreamingAnnotator(Guarded(RuleAnnotator()), header, model_name="rules-v1")
+    from understanding.modelio.router import MODEL1_NAME, model1
+
+    model = Guarded(model1())  # Model 1 through the router (KAN-127); ROUTER_URL, default http://localhost:8000
+    return lambda header: StreamingAnnotator(model, header, model_name=MODEL1_NAME)
+
+
+def _annotate_timeout(text: str) -> float:
+    v = float(text)
+    if not 0 < v <= ANNOTATE_TIMEOUT_MAX_S:
+        raise argparse.ArgumentTypeError(f"must be more than 0 and at most {ANNOTATE_TIMEOUT_MAX_S:g} "
+                                         f"(a hook waits {HOOK_TIMEOUT_S:g} s for the daemon)")
+    return v
 
 
 def _kill_daemon(directory: str) -> None:
@@ -401,7 +430,12 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--shell", choices=["bash", "zsh"])
     st.add_argument("--daemon", action="store_true", help="require the in-memory capture daemon (the default when installed)")
     st.add_argument("--spool", action="store_true", help="keep raw state in <dir>/.spool between hooks instead (no daemon)")
-    st.add_argument("--annotate", choices=["rules"], help="with the daemon: annotate events as they stream")
+    st.add_argument("--annotate", choices=ANNOTATE_CHOICES,
+                    help="with the daemon: annotate events as they stream (rules: no model; "
+                         "model1: Model 1 through the model router at $ROUTER_URL)")
+    st.add_argument("--annotate-timeout", type=_annotate_timeout, default=ANNOTATE_TIMEOUT_S, metavar="SECONDS",
+                    help=f"longest one annotation may hold up the shell; slower events are listed as unannotated "
+                         f"(default {ANNOTATE_TIMEOUT_S:g}, at most {ANNOTATE_TIMEOUT_MAX_S:g})")
     _prov(st)
     st.set_defaults(fn=cmd_start)
 
@@ -411,7 +445,8 @@ def main(argv: list[str] | None = None) -> int:
     dm.add_argument("--shell", choices=["bash", "zsh"])
     dm.add_argument("--cols", type=int, default=0)
     dm.add_argument("--rows", type=int, default=0)
-    dm.add_argument("--annotate", choices=["rules"])
+    dm.add_argument("--annotate", choices=ANNOTATE_CHOICES)
+    dm.add_argument("--annotate-timeout", type=_annotate_timeout, default=ANNOTATE_TIMEOUT_S)
     _prov(dm)
     dm.set_defaults(fn=cmd_daemon)
 
