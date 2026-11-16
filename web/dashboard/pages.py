@@ -55,7 +55,8 @@ KIND = {"terminal_event": "Command", "file_edit": "File edit", "document": "Docu
 def page(title: str, active: str, body: str) -> str:
     nav = "".join(
         f'<a href="{href}" class="{"on" if key == active else ""}">{label}</a>'
-        for key, href, label in (("home", "/", "Sessions"), ("ask", "/ask", "Ask"), ("privacy", "/privacy", "Privacy"))
+        for key, href, label in (("home", "/", "Sessions"), ("ask", "/ask", "Ask"),
+                                ("generate", "/generate", "Generate"), ("privacy", "/privacy", "Privacy"))
     )
     return (f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             f"<title>{escape(title)}</title><style>{CSS}</style></head><body><header><b>Session learning</b>{nav}</header>"

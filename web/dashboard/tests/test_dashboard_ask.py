@@ -14,7 +14,8 @@ from pathlib import Path
 import pytest
 
 from web.dashboard.ask import Asker, AskUnavailable, Reply, Source, _without_goal
-from web.dashboard.pages import render_ask, render_session
+from web.dashboard.pages import render_ask
+from web.dashboard.review import render_review
 from web.dashboard.server import make_handler
 
 REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
@@ -48,9 +49,10 @@ def test_a_result_links_to_a_step_that_exists_on_its_session_page(asker):
     first = reply.sources[0]
     assert (first.kind, first.title, first.exit_code) == ("terminal_event", "sudo nginx -t", 1)
     assert first.summary  # what the tagger said about the step
-    name, _, step = first.href.removeprefix("/session/").partition("#")
+    name, _, step = first.href.removeprefix("/session/").partition("?step=")
+    step = step.removesuffix("#detail")
     assert (SESSIONS / name).is_file()
-    assert f'<tr id="{step}">' in render_session(SESSIONS / name)  # the link lands on a real row
+    assert f"<section id=detail><h2>Step {step} " in render_review(SESSIONS / name, step)  # Session review opens it
 
 
 def test_the_excerpt_is_what_the_terminal_printed(asker):
@@ -101,7 +103,7 @@ def test_a_session_recorded_after_the_first_question_is_found(tmp_path):
     live = Asker(tmp_path)
     assert live.ask("platypus").sources == []
     write_session(tmp_path / "two.events.jsonl", "two", "echo platypus", "platypus found")
-    assert live.ask("platypus").sources[0].href == "/session/two.events.jsonl#c1"
+    assert live.ask("platypus").sources[0].href == "/session/two.events.jsonl?step=c1#detail"
 
 
 def test_a_session_in_a_subfolder_links_to_its_step(tmp_path):
@@ -111,13 +113,12 @@ def test_a_session_in_a_subfolder_links_to_its_step(tmp_path):
     write_session(tmp_path / "run 1" / "session.events.jsonl", "nested", "echo echidna", "echidna here")
     asker = Asker(tmp_path)
     source = asker.ask("echidna").sources[0]
-    assert source.href == "/session/run%201/session.events.jsonl#c1"
+    assert source.href == "/session/run%201/session.events.jsonl?step=c1#detail"
     srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(tmp_path, tmp_path / "privacy.json", asker))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        page_, step = source.href.split("#")
-        status, html, _ = get(f"http://127.0.0.1:{srv.server_address[1]}{page_}")
-        assert status == 200 and f'<tr id="{step}">' in html
+        status, html, _ = get(f"http://127.0.0.1:{srv.server_address[1]}{source.href.removesuffix('#detail')}")
+        assert status == 200 and "<section id=detail><h2>Step c1 " in html
     finally:
         srv.shutdown()
 
@@ -131,7 +132,7 @@ def test_everything_from_a_session_or_the_question_is_escaped():
 
 
 def test_an_answer_links_its_numbers_to_the_sources_listed():
-    sources = [Source(1, "terminal_event", "sudo nginx -t", "s, t", "out", href="/session/s.events.jsonl#c7")]
+    sources = [Source(1, "terminal_event", "sudo nginx -t", "s, t", "out", href="/session/s.events.jsonl?step=c7#detail")]
     html = render_ask(Reply("q", sources, text="The semicolon was missing [1].\nSee also [2].", model_tried=True))
     assert '<a href="#s1">[1]</a>' in html and '<li id="s1">' in html
     assert "[2]" in html and 'href="#s2"' not in html  # no source 2, so no link to nowhere
@@ -187,9 +188,9 @@ def test_ask_over_http_and_follow_a_result_to_its_step(server):
     assert status == 200 and "<form class=ask" in html and 'href="/ask"' in html
     assert "script-src" not in headers["Content-Security-Policy"]  # still no scripts allowed
     status, html, _ = get(server + "/ask?q=" + urllib.parse.quote("why did the nginx config test fail"))
-    link = re.search(r'<li id="s1">.*?<a href="(/session/[^"#]+)#([^"]+)">', html, re.S)
+    link = re.search(r'<li id="s1">.*?<a href="(/session/[^"?#]+\?step=([^"#&]+)#detail)">', html, re.S)
     assert status == 200 and link
-    assert f'<tr id="{link.group(2)}">' in get(server + link.group(1))[1]
+    assert f"<section id=detail><h2>Step {link.group(2)} " in get(server + link.group(1))[1]  # opens that step
     assert get(server + "/")[1].count('href="/ask"') == 1  # the nav reaches it from every screen
 
 
