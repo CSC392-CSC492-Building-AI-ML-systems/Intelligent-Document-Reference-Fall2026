@@ -217,9 +217,9 @@ old code. It confirms the scorer's semantics (recall over `expected`, MRR over `
 ## Results on Group 6's search (KAN-71)
 
 `python -m evals.retrieval.score --searcher unified|keyword` from the repo root. Result files and the
-headline tables: [`evals/results/retrieval/`](../evals/results/retrieval/). First run on 2026-11-14,
-code at `b4c388c`; re-run on 2026-11-16 at `6bc0206`, on main after the session store (#72) and the
-session reload (#77), with identical rankings query for query. All 114 queries, deterministic
+headline tables: [`evals/results/retrieval/`](../evals/results/retrieval/). Run on 2026-11-16 at
+`6bc0206`, on main after the session store (#72) and the session reload (#77); an earlier run on this
+branch at `b4c388c` gave identical rankings query for query (its files predate MRR@5 and are not kept). All 114 queries, deterministic
 (identical rankings on a rerun, on Python 3.11 and 3.12).
 
 By query source, the split the handover asks for (`session` answered by terminal events, `document` by
@@ -236,8 +236,9 @@ document chunks, `both` the 12 mixed-source `cross_source` queries that need one
 
 **KAN-88.** The `document` queries on the unified endpoint reach KAN-17's proposed document target
 (`recall@5 >= 0.80`, `MRR@5 >= 0.60`, from `knowledge/idr/eval.py`) with recall@5 exactly 0.80 and
-MRR@5 0.65. `--targets` prints the check and a test holds it; it is not in the gate's exit code because
-the target is still "TBD" for this set (item 5 below). **KAN-96.** A test calls the MCP `search` tool
+MRR@5 0.65. `--targets` prints the check and a test checks it is computed and reported (not that it is met); it
+is reported, not gated (the CI floors are the gate), because the target is a proposal still "TBD" for
+this set, pending Group 6 / Nathan's confirmation (item 5 below). **KAN-96.** A test calls the MCP `search` tool
 through a real client for all 114 queries, mixed-source included, and requires the same ranking the
 adapter scores.
 
@@ -297,7 +298,7 @@ Each run exits 1 if its overall `mrr`, `recall@5` or `recall@10` is below
 `evals/retrieval/floors.json`. Both reports go to the job summary and a 30-day artifact.
 
 **The floors are derived, not chosen.** Each is the newest committed KAN-71 result's overall number
-(2026-11-16; the same values as the first, 2026-11-14) minus **0.03**, rounded down to two decimals, written by
+(2026-11-16) minus **0.03**, rounded down to two decimals, written by
 `python -m evals.retrieval.score --write-floors <result files>`; a test fails if the file and the rule
 disagree, and another if floors.json does not cite the newest result file.
 

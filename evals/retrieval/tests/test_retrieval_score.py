@@ -124,6 +124,43 @@ def test_committed_results_say_what_produced_them(path):
         assert all(schema.is_event_ref(r) or schema.parse_doc_ref(r) for r in row["returned"])
 
 
+@pytest.mark.parametrize("path", RESULT_FILES, ids=lambda p: p.name)
+def test_committed_results_carry_every_field_check_targets_reads(path):
+    """A file in the current format must hold what --targets and the docs read from it, mrr@5 included."""
+    result = json.loads(path.read_text(encoding="utf-8"))
+    field, name = scoring.TARGET_SLICE
+    m = result["by"][field][name]
+    assert m["n"] > 0
+    for metric in scoring.DOCUMENT_TARGETS:
+        assert isinstance(m[metric], float), metric
+        assert isinstance(result["overall"][metric], float), metric
+    met, line = scoring.check_targets(result)
+    assert line.startswith("KAN-88 targets on the")
+
+
+# -- provenance -----------------------------------------------------------------------------------
+
+def test_git_sha_gives_up_on_a_hung_git(monkeypatch):
+    """A git that hangs (index lock, slow network filesystem) must not hang the scorer or CI."""
+    calls = []
+
+    def hang(cmd, **kwargs):
+        calls.append(kwargs.get("timeout"))
+        raise scoring.subprocess.TimeoutExpired(cmd, kwargs.get("timeout"))
+
+    monkeypatch.setattr(scoring.subprocess, "run", hang)
+    assert scoring.git_sha() == (None, None)
+    assert calls and all(t is not None and 0 < t <= 60 for t in calls)
+
+
+def test_git_sha_is_unknown_without_git(monkeypatch):
+    def missing(cmd, **kwargs):
+        raise FileNotFoundError(cmd[0])
+
+    monkeypatch.setattr(scoring.subprocess, "run", missing)
+    assert scoring.git_sha() == (None, None)
+
+
 # -- end to end on the real set -------------------------------------------------------------------
 
 @pytest.fixture(scope="module")

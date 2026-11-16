@@ -262,14 +262,18 @@ def label(searcher: Searcher) -> str:
 
 # -- one run ----------------------------------------------------------------------------------------
 
+GIT_TIMEOUT = 10  # seconds; a hung git (lock, network filesystem) must not hang the scorer or CI
+
+
 def git_sha(repo_root: Path = schema.REPO_ROOT) -> tuple[Optional[str], Optional[bool]]:
+    """(HEAD's sha, whether tracked files differ), or (None, None) -- unknown -- if git fails or hangs."""
     try:
         sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo_root, capture_output=True, text=True,
-                             check=True).stdout.strip()
+                             check=True, timeout=GIT_TIMEOUT).stdout.strip()
         dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=repo_root,
-                               capture_output=True, text=True, check=True).stdout.strip() != ""
+                               capture_output=True, text=True, check=True, timeout=GIT_TIMEOUT).stdout.strip() != ""
         return sha, dirty
-    except (OSError, subprocess.CalledProcessError):
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return None, None
 
 

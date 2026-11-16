@@ -37,9 +37,9 @@ the floors from them in the same commit (see the CI gate below).
 ## Headline numbers (`autodocs-local@v1`, 114 queries, k = 10)
 
 Latest: **2026-11-16**, code at `6bc0206` (main after the session store #72, the session reload #77
-and #79-#83), Python 3.12. The rankings are identical, query for query, to the 2026-11-14 files (code
-at `b4c388c`): nothing #72-#83 changed reaches `Knowledge.search` over this corpus. The 14 Nov files
-are kept as the first result; they lack `mrr@5`, which the scorer added on 16 Nov. All runs are
+and #79-#83), Python 3.12. An earlier run on this branch (code at `b4c388c`, never merged) gave
+identical rankings query for query: nothing #72-#83 changed reaches `Knowledge.search` over this
+corpus. Its files are not kept, as they predate `mrr@5`. All runs are
 deterministic: identical rankings on a rerun and on Python 3.11 and 3.12. Recall counts `expected`
 only; MRR (MRR@10) counts the first `expected` **or** `also_relevant` hit; MRR@5 the same within the
 top 5.
@@ -83,9 +83,11 @@ the previous IDR team's corpus). On this set's 30 `document` queries:
   line (24 of the 30 queries have their one expected chunk in the top 5, 6 have none).
 - `keyword`: recall@5 0.93, MRR@5 0.78: met.
 
-`--targets` prints this line, and `test_the_unified_document_queries_meet_kan_17s_targets` fails if
-the unified number drops below it. It is not part of the CI gate's exit code: the target was proposed
-for another corpus and is not yet agreed for this one (KAN-69, item 5 in the KAN-13 doc). The
+`--targets` prints this line, and
+`test_the_kan_88_target_check_is_computed_and_reported_on_the_unified_search` checks that the line is
+computed and that its met / NOT met agrees with the numbers; it does not require the target to be met.
+The target is reported, not gated: the CI floors are the gate. The target was proposed for another
+corpus and is not yet agreed for this one (KAN-69, item 5 in the KAN-13 doc). The
 mixed-source (`both`) queries have no target; their numbers are above.
 
 ### KAN-96: the number is the endpoint's
