@@ -15,7 +15,7 @@
 
 | Path | What it shows | State on 2026-11-05 | Decision point |
 |---|---|---|---|
-| **A — dashboard path** (the demo the ticket was written for) | Session review → Artifact generator → post-mortem, in a browser: **KAN-112 → KAN-113 → KAN-79** | **Does not exist.** All three tickets are unstarted because they are blocked on **Decision D2** (dashboard stack: a dependency-free Python server in `web/` versus reviving last semester's Next.js app). `web/` contains only a README at the integration base | Switch to path A only if the three screens run end to end at **Rehearsal 1 (Nov 17)**. Not "nearly works" — runs |
+| **A — dashboard path** (the demo the ticket was written for) | Session review → Artifact generator → post-mortem, in a browser: **KAN-112 → KAN-113 → KAN-79** | **Was** blocked on Decision D2 on 2026-11-05. **2026-11-14:** the screens are on open PR #71 (Ask on #64) and were rehearsed on a trial merge, not on `main`; see §A2 | Switch to path A only if the three screens run end to end at **Rehearsal 1 (Nov 17)**. Not "nearly works" — runs |
 | **B — CLI path** (the default) | capture → scrub → route → ask the past, on the command line | Entry points exist at the integration base; behaviour unverified | Default. Assume B when building the deck |
 
 Path A is a chain: KAN-79 needs KAN-113's screen, which needs KAN-112's server and "reviewed" state, which needs the
@@ -163,19 +163,131 @@ served; E3's script and Dockerfile are generated, not run.
 
 ## §A2. Path A — the dashboard path, if KAN-112/113/79 exist by Nov 17
 
-Replaces B4–B5, keeps B1–B3. Preconditions, all of which must hold: D2 decided; KAN-112's review screen loads a
-session; KAN-113's generator previews and exports; KAN-79 offers post-mortem as a type; a correction persists.
+Replaces B4–B5, keeps B1–B3. Preconditions, all of which must hold: KAN-112's review screen loads a session;
+KAN-113's generator previews and exports; KAN-79 offers post-mortem as a type; a correction persists.
 
-| # | Step | Point | Expected | Fallback |
-|---|---|---|---|---|
-| A1 | Open Sessions home, open the nginx mock session (KAN-112) | a session is reviewable, not just a log | `TBD — Rehearsal 1` | the KAN-112 clip from §B |
-| A2 | Click a step; show its original terminal output and tags, mistakes highlighted (KAN-112) | human-in-the-loop on the model's output | `TBD` | clip |
-| A3 | Correct one tag; show the saved, append-only correction (KAN-112 / KAN-39) | corrections are provenance, and they feed the flywheel | `TBD` | clip |
-| A4 | Open the Artifact generator; pick **post-mortem**; preview (KAN-113 / KAN-79) | a reviewed session becomes a document that cites evidence ids | `TBD` | clip |
-| A5 | Export the post-mortem; open the file | the artefact leaves the tool in a usable form | `TBD` | the exported file, pre-generated |
+**State on 2026-11-14.** D2 is settled in practice: the stdlib dashboard in `web/dashboard/` is on `main` (Sessions
+home, Privacy). The rest of this segment lives on **open PRs**:
+
+| PR | Branch | Adds | Steps that need it |
+|---|---|---|---|
+| #63 | `KAN-132-demo-smoke` | `evals/demo/` smoke test, edits to path B of this file | none in §A2 (path B only) |
+| #64 | `KAN-114-ask-screen` (stacked on #63) | Ask screen `/ask` | A7 |
+| #71 | `jack/KAN-112-113-review-artifacts` | Session review `/session/<file>` and Generate `/generate` | A2–A6 |
+
+**Merge order: #63 → #64 → #71.** #71 conflicts with #64 in `web/README.md`, `web/dashboard/pages.py` (nav bar)
+and `web/dashboard/server.py` (docstring, imports, `make_handler`); every conflict is "keep both sides". After that
+merge, two #64 tests in `web/dashboard/tests/test_ask.py` expect the old read-only view's `<tr id="c7">` and must be
+changed to the review screen's `<li id="c7">`; the 54 other dashboard tests passed on the trial merge.
+
+**Rehearsed 2026-11-14**, not on `main`: A1–A6 twice, on #71 alone (`9a2f090`) and on a local trial merge of #71 +
+#64 (`1623ab0`, conflicts resolved as above); A7 on the trial merge only. The steps were driven with `curl` (GET
+each page; the correction POSTed with the page's form token and a same-origin `Origin` header), **not clicked
+through in a browser**; layout, focus and the download dialog are not checked yet. Every page answered in under 0.1 s. Re-run every step in a browser from the merged `main`
+before Rehearsal 1 and say "from `main`" only after that.
+
+**Before the talk** (from the repository root, after `pip install -r knowledge/requirements.txt` if A7 is in):
+
+```
+rm -rf /tmp/autodocs-demo-sessions && mkdir /tmp/autodocs-demo-sessions
+cp data/samples/schema_v1_sessions/*.events.jsonl /tmp/autodocs-demo-sessions/
+AUTODOCS_SETTINGS=/tmp/autodocs-demo-privacy.json python -m web.dashboard --sessions /tmp/autodocs-demo-sessions --port 8417
+```
+
+Copy fresh **before every run**: a correction is appended to the copied session file, after which the session counts
+as reviewed and A2 no longer shows the refusal. Never point `--sessions` at `data/samples/` itself.
+`AUTODOCS_SETTINGS` keeps the Privacy screen away from your real `~/.config/autodocs/privacy.json`.
+
+**Session:** `mock-docker-build` — synthetic (`origin: mock`, `consent: synthetic`, tags from `mock-model-1`), one
+mistake (`docker build` fails on a mistyped `requirement.txt`), two fix steps, never reviewed. Fallback session for
+A5–A6 if the correction step fails: `mock-nginx-port`, which already carries one correction and so is reviewed
+(#71's tests generate all three types from it; not rehearsed over HTTP).
+
+### A1 · Sessions home — 15 s · on `main`
+
+- **Open:** `http://127.0.0.1:8417/`
+- **Point:** every session shows its privacy and review state before you open it.
+- **Expected** (rehearsed 2026-11-14): "6 recorded session(s)"; each row shows `mock · synthetic · CC0-1.0` and the
+  chips `scrubbed` `synthetic` `annotated`; `mock-docker-build` has `1 incident`; `mock-nginx-port` has `1 reviewed`.
+- **Fallback:** the A1 clip. The home screen is on `main`, but this step was rehearsed only on the PR branches.
+
+### A2 · Generate refuses an unreviewed session — 15 s · needs #71
+
+- **Click:** Generate (top bar) → session `mock-docker-build (not reviewed)`, output type **Post-mortem** → Preview.
+  Same page: `http://127.0.0.1:8417/generate?session=mock-docker-build.events.jsonl&kind=postmortem`
+- **Point:** nothing is generated from tags no person has checked.
+- **Expected:** "Can't generate: nobody has reviewed this session's tags yet: open it in Session review, check the
+  tags and correct them or press “Tags are right” first." and a link "Open it in Session review". (The download URL
+  answers 409 at this point.)
+- **Fallback:** skip it and say the sentence; it is the cheapest step to drop when over time.
+
+### A3 · Session review — 30 s · needs #71
+
+- **Click:** "Open it in Session review", or `mock-docker-build` on Sessions home.
+  `http://127.0.0.1:8417/session/mock-docker-build.events.jsonl`
+- **Point:** a session is a goal tree with the mistake and its fix marked, not a log.
+- **Expected:** header `6 steps · 5 tagged · 0 reviewed · 1 mistake(s) · 2 fix(es)`; goal "Build the API image";
+  `docker build -t api:dev .` (c2) marked **mistake** and already selected, with its recorded output
+  `ERROR: Could not open requirements file: … 'requirement.txt'`; `modified Dockerfile` (f7) and the second
+  `docker build` (c9) marked **fix**; tags `mistake typo`, `Tagged by mock-model-1 · not reviewed`; an Incidents
+  section with "Incident: Build the API image · resolved".
+- **Fallback:** the A3 clip; or the read-only session page on `main` (same URL without #71: incidents and events,
+  no tree, no form — not rehearsed).
+
+### A4 · Correct a tag — 30 s · needs #71 (correction backend KAN-39 is on `main`)
+
+- **Do:** in the Tags form under step c2, replace **summary** with
+  `Dockerfile asks for requirement.txt; the file is requirements.txt.`, type `jack` as the handle, **Save correction**.
+- **Point:** a correction is appended with who and when; the model's tag is kept; the next step uses it.
+- **Expected:** "Saved."; summary shows the new text marked `corrected`; header now `1 reviewed`; a Correction
+  history row `summary | Build fails: typo in the requirements file name. | Dockerfile asks … | jack | <time>`. The
+  session file gained exactly one line, a `correction` event (`"field": "summary"`, `"old"`, `"new"`, `"author"`).
+- **Alternative:** select c9 and press **Tags are right** (rehearsed: appends a `reviewed` correction, also unlocks
+  Generate). A form with nothing changed is refused with "Not saved: nothing changed…".
+- **Fallback:** in a terminal, then reload the page:
+  `python -m understanding.review correct /tmp/autodocs-demo-sessions/mock-docker-build.events.jsonl a3 --author jack --set "summary=Dockerfile asks for requirement.txt; the file is requirements.txt."`
+  (rehearsed on `main`: prints `appended 1 correction(s): x1 summary`).
+
+### A5 · Post-mortem from the reviewed session — 20 s · needs #71
+
+- **Click:** "Full post-mortem" (bottom of the review page), then **Download**.
+  `http://127.0.0.1:8417/generate?session=mock-docker-build.events.jsonl&kind=postmortem`
+- **Point:** the reviewed session becomes a document in which every line cites the event it came from; the
+  correction from A4 is in it.
+- **Expected:** heading `Post-mortem · mock-docker-build-postmortem.md`; "Incident: Build the API image",
+  "Status: resolved · Duration: 42s", a timeline, root cause, fix (with the Dockerfile diff) and lessons, each
+  citing `[mock-docker-build#c2]` etc. The A4 summary appears three times (timeline, root cause, "Watch for").
+  Download is `mock-docker-build-postmortem.md`, `text/markdown`, sent as an attachment.
+- **Fallback:** `python -m artifacts.postmortem /tmp/autodocs-demo-sessions/mock-docker-build.events.jsonl`
+  (rehearsed on `main`: prints the same report, corrected summary included).
+
+### A6 · Bash script from the same session — 15 s · needs #71
+
+- **Click:** output type **Bash script** → Preview → Download. **Do not run it.**
+  `http://127.0.0.1:8417/generate?session=mock-docker-build.events.jsonl&kind=script`
+- **Point:** the fix becomes a reviewable script; scrubbed values become required variables.
+- **Expected:** `Bash script · mock-docker-build.sh`, beginning `#!/usr/bin/env bash`, `set -euo pipefail`, a
+  required `USER_1` ("scrubbed from the recording"), a `DRY_RUN=1` switch, and the Dockerfile fix as a patch step
+  citing `[mock-docker-build#f7]`. **Dockerfile** works the same way (`mock-docker-build.Dockerfile`).
+- **Say:** the script was generated, not run; whether generated artefacts build is KAN-76's sandbox number
+  ({{NUM: KAN-76 · sandbox-build-pass-rate · UNSET}}).
+- **Fallback:** `python -m artifacts.generate script /tmp/autodocs-demo-sessions/mock-docker-build.events.jsonl -o /tmp/autodocs-demo-script.sh`
+  (rehearsed on `main`; same output, 2518 bytes).
+
+### A7 · Ask — 20 s · only if #64 is merged
+
+- **Open:** Ask (top bar), type `Could not open requirements file`, **Ask**.
+- **Point:** a past fix is findable, and what search shows is the reviewed tag.
+- **Expected:** result 1 `docker build -t api:dev .` `exit 1` with the A4 summary, then `ls`, then the Dockerfile
+  edit, each linked to its step. Following a link highlights that step in the goal tree; the detail pane still
+  shows the session's first mistake (here the same step, c2).
+- **Fallback:** drop A7 and keep B4 from path B, which asks the same kind of question in the terminal.
+
+**Timing:** A1–A6 = 15 + 15 + 30 + 30 + 20 + 15 = **125 s** against B4–B5's 120 s; with A7, 145 s. Over budget:
+drop A2 first, then A6.
 
 Path A rules: mock/fixture sessions only — KAN-79's "real tagged events" clause depends on KAN-101 and must be stated
-as pending, on screen, in one sentence. If any of A1–A5 is not solid at Rehearsal 1, **the whole of path A is
+as pending, on screen, in one sentence. If any of A1–A6 is not solid at Rehearsal 1, **the whole of path A is
 replaced by path B plus its clips**; a half-working browser demo is worse than a working CLI demo.
 
 ---
@@ -189,7 +301,7 @@ live demo is assumed to fail.
 
 1. **One full run**, start to finish, in the chosen path, with no edits and no cuts — this is the artefact that
    replaces the live demo if the machine, the network or a port fails on the day.
-2. **One clip per step** (B1, B2, B3, B4, B5, and A1–A5 if path A is live), each standing alone with 2–3 s of lead-in.
+2. **One clip per step** (B1, B2, B3, B4, B5, and A1–A7 if path A is live), each standing alone with 2–3 s of lead-in.
    Per-step clips are what make a mid-demo swap possible: one step dies, play its clip, carry on live.
 3. **Terminal parts also as `asciinema`** (`asciinema rec`), which keeps timing, is the mentors' own format, and is a
    readable fallback if video playback fails in the room.
