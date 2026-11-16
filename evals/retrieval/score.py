@@ -44,6 +44,11 @@ SLICES = ("difficulty", "kind", "source", "split", "family")
 SEARCHERS = ("unified", "keyword", "empty")
 EMBEDDERS = ("hash", "none", "bge-small", "granite-small")
 GATED = ("mrr", "recall@5", "recall@10")
+# KAN-88: what the document queries must reach. The only written numbers are the ones KAN-17 proposed for
+# document retrieval (knowledge/idr/eval.py, RECALL_AT_5 and MRR_AT_5, "TBD with Jack"); a test keeps the two
+# in step. Reported with --targets, never gated: they were proposed for another corpus (README, "KAN-88").
+DOCUMENT_TARGETS = {"recall@5": 0.80, "mrr@5": 0.60}
+TARGET_SLICE = ("source", "document")
 FLOOR_MARGIN = 0.03
 FLOORS = schema.HERE / "floors.json"
 RESULTS = schema.REPO_ROOT / "evals" / "results" / "retrieval"
@@ -86,20 +91,25 @@ def score_query(q: dict, ranked_ids: Sequence[str], ks: Sequence[int] = KS,
     ranks = [r for r in (first_rank(ref, ranked, False, repo_root) for ref in relevant) if r is not None]
     first = min(ranks) if ranks else None
     row["rr"] = 1.0 / first if first else 0.0
+    row["rr@5"] = row["rr"] if first and first <= 5 else 0.0
     row["first_relevant_rank"] = first
     row["expected_ranks"] = expected_ranks
     return row
 
 
 def aggregate(rows: Sequence[dict], ks: Sequence[int] = KS) -> dict:
-    """Mean of each metric over the queries (macro average): every query weighs the same."""
+    """Mean of each metric over the queries (macro average): every query weighs the same.
+
+    ``mrr`` is MRR@10; ``mrr@5`` counts only a first relevant hit in the top 5, the cut-off KAN-17's
+    document target is stated at (``DOCUMENT_TARGETS``)."""
     n = len(rows)
     if n == 0:
-        return {"n": 0, **{f"recall@{k}": 0.0 for k in ks}, "mrr": 0.0}
+        return {"n": 0, **{f"recall@{k}": 0.0 for k in ks}, "mrr": 0.0, "mrr@5": 0.0}
     out = {"n": n}
     for k in ks:
         out[f"recall@{k}"] = sum(r[f"recall@{k}"] for r in rows) / n
     out["mrr"] = sum(r["rr"] for r in rows) / n
+    out["mrr@5"] = sum(r["rr@5"] for r in rows) / n
     return out
 
 
@@ -324,6 +334,19 @@ def check_floors(result: dict, floors: dict, as_label: Optional[str] = None) -> 
             for m in GATED if result["overall"][m] < entry[m]]
 
 
+def check_targets(result: dict, targets: Optional[dict] = None, where: tuple = TARGET_SLICE) -> tuple[bool, str]:
+    """KAN-88: does the document slice reach KAN-17's targets? (met, one line saying so). Not a gate."""
+    targets = DOCUMENT_TARGETS if targets is None else targets
+    field, name = where
+    m = result["by"][field].get(name)
+    if m is None or m["n"] == 0:
+        return False, f"KAN-88 targets: no `{name}` queries in this run (split {result['split']!r})"
+    parts = [f"{metric} {m[metric]:.2f} {'>=' if m[metric] >= t else '<'} {t:.2f}" for metric, t in targets.items()]
+    met = all(m[metric] >= t for metric, t in targets.items())
+    return met, (f"KAN-88 targets on the {m['n']} `{name}` queries: " + ", ".join(parts)
+                 + (": met" if met else ": NOT met"))
+
+
 # -- output -----------------------------------------------------------------------------------------
 
 def table(result: dict, fields: Sequence[str] = ("difficulty",)) -> str:
@@ -352,6 +375,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help=f"exit 1 if an overall metric is below its floor (default file {FLOORS.name})")
     parser.add_argument("--floor-of", metavar="LABEL",
                         help="with --floor: use this searcher's floors instead of the run's own (e.g. keyword)")
+    parser.add_argument("--targets", action="store_true",
+                        help="also print whether the document queries reach KAN-17's targets (KAN-88; never gates)")
     parser.add_argument("--by", default="difficulty", help="comma-separated slices for the printed table")
     parser.add_argument("--write-floors", type=Path, nargs="+", metavar="RESULT",
                         help=f"regenerate {FLOORS.name} from these committed result files, then exit")
@@ -368,6 +393,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         args.output.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(f"{result['label']} on {result['corpus']} ({result['overall']['n']} queries, split {args.split})")
     print(table(result, [f for f in args.by.split(",") if f]))
+    if args.targets:
+        print(check_targets(result)[1])
     if args.floor:
         failures = check_floors(result, json.loads(args.floor.read_text(encoding="utf-8")), args.floor_of)
         if failures:
