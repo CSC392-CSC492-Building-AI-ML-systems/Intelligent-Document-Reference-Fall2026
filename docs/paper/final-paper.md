@@ -1,0 +1,711 @@
+# AutoDocs: turning recorded terminal sessions into scrubbed, cited documentation and automation
+
+**Draft for KAN-121.** First full draft, written from the repository at `origin/main` `dad3cf3` (2026-11-14).
+Every number below cites the file it comes from. `[TODO: …]` marks what the team still has to supply. The full
+list of TODOs and numbers, with sources, is in [`README.md`](README.md) in this folder.
+
+**Authors:** [TODO: author list and order, six students, CSC398 Fall 2026, University of Toronto]
+**Mentors / acknowledgements:** [TODO: wording agreed with the mentors]
+
+---
+
+## Abstract
+
+Engineers repeat terminal work: they install the same services, hit the same errors and apply the same fixes.
+Recordings of that work exist, but nobody can learn from raw keystrokes. AutoDocs is a local-first pipeline that
+records terminal sessions, scrubs secrets before anything is stored, tags each step with its goal, tool, result and
+mistake, merges repeated runs of a task into one canonical procedure, and generates scripts, Dockerfiles,
+post-mortems, training records, a searchable index and a local dashboard. Every component reads and writes one
+shared event format (events-v1). Every generated statement cites the events it came from. Every model call goes
+through one router that keeps work on the local machine unless a policy explicitly allows a cloud call.
+
+We report the measurements that exist in the repository. Most are on synthetic data. The scrubber removed all 78
+planted values in a 14-recording synthetic set, with no false positives on a hard-negative recording. A prompted
+20B model tagged 10 held-out events at mean macro-F1 0.742, against 0.390 for a rule tagger. With 2 test sessions,
+that comparison is provisional. The routing classifier sent 63 of 69 synthetic requests where the written policy
+says they should go, and no planted secret reached a cloud payload. The router's own overhead was 1.13 ms per call
+at p50 on a developer laptop, with no model inference in the loop. The main limitation is data: the system has not
+yet been evaluated on recordings made with its own capture on real work, and the labelled sets are too small for
+the comparisons they are meant to support. [TODO: update once real-recording and frozen-candidate results exist.]
+
+---
+
+## 1. Introduction
+
+### 1.1 The problem
+
+Terminal work leaves almost no reusable trace. Shell history keeps command lines without output, exit codes or
+intent. Screen recordings (for example asciinema `.cast` files) keep everything, but as a stream of keystrokes and
+screen redraws. An editor session in such a stream is mostly cursor movement; the actual change to the file is not
+visible. A learner, or a teammate repeating the task, needs something else: what the person was trying to do,
+which steps worked, which ones failed and why, and what the clean sequence of steps is.
+
+Recordings also hold secrets. People type passwords at prompts, paste tokens into commands and open `.env` files in
+editors. Any system that stores, indexes or sends recordings to a model has to remove these first.
+
+The project mentors hold an archive of terminal recordings from earlier work. [TODO: describe the archive (size,
+period, who recorded it) in wording the mentors approve; `docs/presentation/outline.md` slide 2 refers to meeting
+notes that are not in the repository.] Previous student teams built separate parts of a pipeline over it: an event
+boundary classifier (Model 0), an annotator (Model 1) and a Dockerfile generator. These parts were not integrated
+and ran on hosted notebooks (`docs/KAN-8-model-deployment.md` §1; `artifacts/README.md`).
+
+### 1.2 What AutoDocs does
+
+AutoDocs takes a recorded session and produces:
+
+1. a scrubbed session file in one schema (events-v1), with commands, output, exit codes and file-edit diffs;
+2. per-step tags (`goal`, `tool`, `result`, `mistake`) and a goal tree, produced live or in batch;
+3. a canonical procedure merged from several runs of the same task;
+4. a shell script and a Dockerfile rendered from that procedure, an incident post-mortem, and training records;
+5. a search index and MCP tools over sessions and documents, a terminal hint after known failures, and a local
+   dashboard.
+
+### 1.3 Contributions
+
+- **One event contract.** A versioned JSONL schema (events-v1) with a validator, used by every component and checked
+  by contract tests (`contracts/`).
+- **Scrub before store.** Secrets are replaced with consistent placeholders at capture time, including secrets drawn
+  by full-screen programs, and a synthetic planted-secret set gates every change (`capture/scrubbing/`).
+- **Evidence everywhere.** Post-mortems, scripts, Dockerfiles, runbooks and answers cite `session#event` ids, and
+  generated text without valid citations is rejected (`artifacts/`, `knowledge/`).
+- **One model path.** A local/cloud router with a written policy, a decision log that stores hashes and not text,
+  and a check that fails when code calls a model directly (`runtime/model_router/`).
+- **Evaluation discipline written before results.** Dev/test splits by session, pass rules relative to a no-model
+  floor, a freeze manifest, and a retrieval query set, all committed before the scores they govern
+  (`evals/`, `understanding/tagging/`).
+
+### 1.4 Scope of claims
+
+This is a one-term student project. Most components are tested on synthetic or mock sessions. The evaluations that
+use real recordings use earlier teams' recordings held outside git, with permission recorded as provisional
+(§6.1). We report what was measured and state what was not.
+
+---
+
+## 2. Related work
+
+This section lists only what the repository's documents use or cite. Formal references are still to be added.
+
+**Earlier systems on the same data.** AutoDocs starts from three earlier student projects and their models:
+an event boundary classifier on streaming timestamps (Model 0) and its dataset; the Model 1 annotation scripts and
+parsers (Parser 0, Parser 1, Parser 2); an earlier AutoDocs web app and host notebook; an intelligent document
+reference (IDR) search project; and a LoRA adapter that generated Dockerfiles from sessions (called Model 2 in Jira
+and Model 3 in its own repository). Each folder README links its starting point (`capture/README.md`,
+`understanding/README.md`, `runtime/README.md`, `knowledge/README.md`, `artifacts/README.md`, `evals/README.md`,
+`web/README.md`). [TODO: cite each earlier repository and Hugging Face artefact properly.]
+
+**A reference implementation.** Several components were ported from, or compared against, a reference repository
+(`phintruong/CSC398`): the event schema adopted as decision D1, the benchmark and its "no-model floor", the
+retrieval scorer and the training-record format (`docs/KAN-11-pass-rules.md` §2; `docs/KAN-13-retrieval-eval.md`;
+`evals/flywheel/DECISIONS.md`). [TODO: state the relationship between that repository and this team, and cite it.]
+
+**Methods and tools used.**
+- Terminal recording: asciinema and the asciicast v2/v3 formats (`docs/KAN-2-live-capture.md`). [TODO: cite]
+- Shell hooks: bash `DEBUG` trap and `PROMPT_COMMAND`, zsh `preexec`/`precmd`, bash-preexec. [TODO: cite]
+- Terminal emulation for full-screen programs: pyte (`docs/KAN-4-scrubbing.md` §2). [TODO: cite]
+- Secret detection: known token formats, keyword rules and a Shannon-entropy threshold (`docs/KAN-4-scrubbing.md`
+  §2). [TODO: cite related secret scanners, for example Gitleaks, which CI also runs.]
+- Sequence alignment: Needleman–Wunsch global alignment (`docs/KAN-7-procedures.md`). [TODO: cite]
+- Hybrid retrieval: SQLite FTS5 (BM25), sqlite-vec vectors, reciprocal rank fusion, the bge-small-en-v1.5 embedder,
+  Docling for PDFs and images (`knowledge/README.md`). [TODO: cite each]
+- Model Context Protocol (MCP) for tool access from assistants (`knowledge/README.md`). [TODO: cite]
+- Constrained decoding with JSON schemas in vLLM and llama.cpp; the `openai/gpt-oss-20b` model
+  (`docs/KAN-5-tagging.md`; `docs/KAN-8-model-deployment.md`). [TODO: cite]
+- Routing classifiers: TypeSafe Jev and the open Laya model (`docs/KAN-9-llm-router.md`). [TODO: cite]
+- Fine-tuning plans: SFT, DPO, LoRA (`docs/KAN-12-flywheel.md`). [TODO: cite]
+- Speech transcription for the interviewer: Whisper (faster-whisper or whisper.cpp, not yet chosen)
+  (`docs/KAN-10-interviewer.md`). [TODO: cite]
+- Small-sample intervals: the tagging docs cite "Bowyer et al., 2025" for a small-sample correction that is not yet
+  implemented (`docs/KAN-5-tagging.md`). [TODO: full reference]
+- The tagging docs cite sections 3.5 and 4.3 of a "System Card" for the provisional verdict and per-user slices.
+  That document is not in the repository. [TODO: add or cite it, or remove the references.]
+
+[TODO: a short survey of prior work on documentation generation from command histories, process mining of shell
+sessions, and secret redaction in logs. The repository cites none, and this draft does not invent any.]
+
+---
+
+## 3. System architecture
+
+### 3.1 Module boundaries
+
+The repository has one folder per group plus a shared contract and dashboard (`README.md`).
+
+| Folder | Responsibility | Main Jira epics |
+|---|---|---|
+| `contracts/` | events-v1 schema and validator, AnnotationStandard conversion, corrections, fixtures | KAN-21 (KAN-102, KAN-103) |
+| `capture/` | live shell hooks, capture daemon, `.cast` importer, file-edit diffs, scrubbing | KAN-2, KAN-3, KAN-4 |
+| `understanding/` | tagging (AnnotationStandard v1.0, Model 1 runner), streaming annotation and goal tree, review CLI, "why?" interviewer, procedure merging | KAN-5, KAN-6, KAN-7, KAN-10 |
+| `runtime/` | local/cloud model router, routing classifier, latency harness, deployment design | KAN-8, KAN-9 |
+| `artifacts/` | scripts and Dockerfiles, post-mortems, training records, acceptance suite | KAN-14, KAN-15, KAN-16 |
+| `knowledge/` | hybrid search, document index, session tools, MCP servers, terminal hints, runbooks | KAN-17–KAN-20 |
+| `evals/` | benchmark harness and pass rules, flywheel design and freeze, retrieval query set, golden and integration tests, clean-install test | KAN-11, KAN-12, KAN-13 |
+| `web/` | local dashboard: Sessions home and Privacy settings | KAN-23 |
+
+The rule is that the event format lives only in `contracts/`. Each other folder keeps its own README and
+requirements. One command runs every folder's tests, and CI runs it one folder per job (`docs/KAN-22-testing-and-ci.md`).
+
+### 3.2 Data flow
+
+```
+ shell hooks (bash/zsh) ─┐                         ┌─► understanding/streaming ─► annotation events, goal tree
+ asciinema .cast ────────┼─► capture (scrub) ──────┤   understanding/review    ─► correction events
+ old .cast import ───────┘   session.events.jsonl  │   understanding/interview ─► explanation events
+                             live.events.jsonl     │
+                             (events-v1, scrubbed) ├─► understanding/procedures ─► canonical procedure
+                                                   │        └─► artifacts/generate ─► script, Dockerfile
+                                                   ├─► artifacts/postmortem ─► cited post-mortem
+                                                   ├─► artifacts/trainrec   ─► SFT / preference records
+                                                   ├─► knowledge (index, MCP, hints, runbooks)
+                                                   ├─► web/dashboard
+                                                   └─► evals/bench, evals/golden
+
+ every chat-model call ─► runtime/model_router ─► local model  (default)
+                                              └─► cloud model  (only if policy allows; scrubbed text only)
+```
+
+Annotations, corrections and explanations are appended to the session file. Nothing is edited in place. This keeps
+the model's original output next to a reviewer's fix, which the training-record export needs
+(`docs/KAN-16-training-records.md` §1; `docs/handover-analysis.md` §1).
+
+### 3.3 The events-v1 schema
+
+A session is one `*.events.jsonl` file (`contracts/events.py`, `SCHEMA_VERSION = "events-v1"`).
+
+- **Line 1, `session` header:** `id`, `origin` (`live`, `import` or `mock`), optional start time, shell and terminal
+  size, and two required blocks: `provenance` (source, consent, license) and `redaction` (scrubber version and
+  counts of replaced values). A session without `redaction` has not been scrubbed and every consumer refuses it.
+- **`command`:** start and end times, duration, command line, cwd, exit code (`null` for imported recordings),
+  ANSI-stripped and trimmed output, terminal size.
+- **`resize`:** terminal columns and rows at a time.
+- **`file_edit`:** path, tool, the command that made it, `change` (`created`, `modified`, `deleted`), `is_config`,
+  a scrubbed unified diff, and `binary`/`truncated` flags.
+- **`annotation`:** a `target` event id and the AnnotationStandard v1.0 body: `goal`, `tool`, optional `subtools`,
+  `result` (`success`, `failure`, `partial`, `unknown`), `mistake` (one of eight categories, `none` when there is no
+  mistake), optional `mistake_note`, `secrets`, `summary` and `depth`.
+- **`explanation`:** a person's answer to a "why?" question about an event, scrubbed before storage, with `source`
+  (`typed` or `voice`) and an author handle.
+- **`correction`:** a reviewer's change to one field of one annotation, with `old`, `new`, author and time.
+
+Times are seconds from the start of the recording, on the same clock as the `.cast` file. Downstream outputs cite
+events by evidence id, `<session_id>#<event_id>`. `validate_session()` checks types, times and that each reference
+points at the right kind of event; it returns errors and never raises. Unknown extra fields are allowed for forward
+compatibility (`contracts/README.md`; `contracts/events.py`).
+
+The annotation body is Group 2's AnnotationStandard v1.0 (`understanding/tagging/schema/annotation_v1.schema.json`),
+frozen on Nov 1 with the other groups (`docs/KAN-5-tagging.md`). The only difference is addressing: `target` (an
+event id) here, `recording_id` + `idx` there. `contracts/annotation_v1.py` converts both ways and builds the goal
+tree from `depth`.
+
+### 3.4 Local-first privacy design
+
+Four rules hold across the system:
+
+1. **Scrub before store.** Capture scrubs commands, cwds, output and diffs with one placeholder map per recording
+   before writing the session file. The live daemon keeps raw state and the placeholder map in memory. The only raw
+   file during a live capture is asciinema's own `raw.cast`, which `stop` deletes (`docs/KAN-2-live-capture.md`).
+2. **Refuse unscrubbed input.** Every consumer checked here refuses a session without a `redaction` block: the
+   streaming annotator, the post-mortem and artifact CLIs, the training-record export and the session adapter in
+   `knowledge/` (`docs/KAN-6-streaming-annotation.md` §2; `docs/KAN-15-postmortems.md` §5;
+   `docs/KAN-14-automation.md`; `docs/KAN-16-training-records.md` §3; `knowledge/README.md`).
+3. **Guard every prompt.** `Guarded(model)` runs the scrubber over each prompt and refuses to send any prompt the
+   scrubber would still change. `Logged(model)` records task, evidence ids, sizes and latency, never prompt or reply
+   text (`docs/KAN-6-streaming-annotation.md` §1).
+4. **Nothing leaves the machine by default.** All chat-model calls go through the router. Its routing flag and cloud
+   approval both default to `false` (§3.5).
+
+Local services (router, MCP server, hint API, dashboard) listen on loopback only. The MCP server over HTTP and the
+dashboard refuse requests addressed to a non-local host name, which blocks DNS rebinding; the hint API refuses
+anything a browser could send and logs nothing (`knowledge/README.md`; `web/README.md`).
+
+### 3.5 The model router
+
+The router (`runtime/model_router/`) is an OpenAI-compatible HTTP service. Callers send `messages`, a declared
+`task` (`tag_event`, `summarize`, `generate_artifact`, `qa`, `other`) and optionally `local_only`. Rules are checked
+in order and the first match wins (`docs/KAN-9-llm-router.md`):
+
+| # | Condition | Target |
+|---|---|---|
+| 1 | routing flag off | local |
+| 2 | cloud not approved | local |
+| 3 | caller pinned the request local | local |
+| 4 | task not in the approved cloud tasks | local |
+| 5 | classifier error or timeout | local |
+| 6 | classifier sensitivity ≥ 0.5 | local |
+| 7 | complexity confidence below a floor (0, off, with Laya) | cloud |
+| 8 | complexity ≥ 1.3 → cloud, otherwise local | cloud / local |
+
+Rules 1–4 need no classifier, so a remote classifier never sees a request that could not go out. Text sent to a
+cloud model, or to a classifier not on this machine, is scrubbed first with capture's scrubber plus a stricter rule
+for SQL-style password literals. A failed cloud call falls back to local; a failed local call never moves to the
+cloud. The decision log stores one JSON line per request with a hash of the prompt, the policy inputs, the
+classifier's signals and the outcome, never the text. The thresholds 0.5 and 1.3 are provisional
+(`docs/KAN-9-llm-router.md`, "Open questions").
+
+`model_router/check_calls.py` scans the repository and fails on hosted model URLs, direct local model ports, LLM SDK
+clients and in-process model loads, unless the line is marked `# router-exempt: <reason>`. Embeddings, the Model 0
+boundary classifier and Whisper are not chat calls and are exempt (`runtime/README.md`).
+
+---
+
+## 4. Methods
+
+### 4.1 Capture
+
+There are two ways in and one format out (`docs/KAN-2-live-capture.md`).
+
+**Live capture.** Shell hooks record each command's exact line, cwd, exit code, duration and terminal size. In bash
+the `DEBUG` trap acts as preexec (deduplicated by history number) and `PROMPT_COMMAND` as precmd; zsh uses
+`preexec`/`precmd`. Each hook call costs about 50–100 ms, and a hook never fails the shell. Output is not visible to
+hooks, so it comes from an asciinema recording made alongside. At `stop`, each command gets the rendered,
+ANSI-stripped output printed between its hooks, trimmed to the first 1,000 and last 3,000 characters. By default a
+detached capture daemon on 127.0.0.1 holds session state and the placeholder map in memory, scrubs each closed
+command at once and appends it to `live.events.jsonl`. Downstream tools can tail that file. When a later event
+reveals that earlier text was a secret, the daemon re-scrubs the events already streamed and rewrites the file in
+place. Hooks compose with other prompt tools and survive `set -e` (KAN-135; `evals/integration/test_hooks_together.py`).
+
+**Import.** Old recordings are loaded leniently, scrubbed first, rendered, and split into commands by prompt
+detection. When input was recorded, a prompt-looking line counts as a command only if Enter was pressed on it.
+Imported commands have no exit code.
+
+**File edits.** Before a command runs, the hook parses the command line (`sudo`, env prefixes, compound commands,
+`cd` inside them) to find target files for editors, `sed -i`, `perl -i`, redirects, `tee`, `patch` and `git apply`.
+It snapshots each target (regular text files up to 1 MiB) and diffs it after the command, with 3 lines of context.
+Suspended editors stay pending until their job exits. Config files are flagged by path, name and extension. Diffs go
+through the same placeholder map as the recording (`docs/KAN-3-file-edit.md` §3–§6). Remote edits over `ssh` are
+not captured.
+
+### 4.2 Scrubbing
+
+The scrubber (`capture/scrubbing/`) replaces secrets and identifiers with placeholders of the form `<KIND_n>`,
+numbered per kind in order of first appearance (`docs/KAN-4-scrubbing.md` §2–§3). It detects:
+
+- input typed after password-style or username-style prompts;
+- known token formats and `Authorization` headers;
+- values of keys or flags whose name suggests a secret;
+- private-key bodies and connection-string credentials;
+- inline credentials in SQL statements and in specific command forms such as HTTP-client user flags and registry
+  login flags (KAN-145);
+- high-entropy strings (20+ characters mixing cases and digits, entropy ≥ 3.9 bits/char, ≥ 4.2 at 32+ characters);
+- IP addresses, hostnames with common or internal TLDs, usernames in `user@host` and home paths, and extra terms such
+  as customer names.
+
+Generic values a learner needs are kept: loopback addresses, public infrastructure domains, system users, hex digests
+and paths without personal parts. Once a value is found anywhere in a recording, every literal occurrence is
+replaced. A secret split across events is detected on the joined stream; timestamps never change. Input typed at a
+no-echo prompt is collapsed to two events, so the recording does not reveal the password length. Re-scrubbing is a
+no-op.
+
+Full-screen programs (vim, less, htop) draw values in pieces with cursor moves, so a stream scan misses them. Since
+KAN-146, output on the alternate screen is rendered with a terminal emulator; each cell remembers which raw output
+offset drew it, the screen is scanned after each change, and findings are mapped back to raw offsets. If a finding
+cannot be mapped exactly, the whole full-screen segment is replaced with one `<SCREEN_n>` placeholder.
+
+The value-to-placeholder map exists only in memory and is never written. Each scrubbed file records its scrubber
+version and the count of distinct replaced values per kind.
+
+### 4.3 Tagging
+
+**Schema and labels.** AnnotationStandard v1.0 defines the tag record. Nineteen events from four recordings were
+hand-labelled by one annotator and split by session: dev (2 sessions, 9 events) for tuning and test (2 sessions,
+10 events) scored once per frozen prompt (`docs/KAN-5-tagging.md`; `understanding/tagging/HANDOVER.md` §1;
+`understanding/tagging/data/split_v1.json`).
+
+**Baselines.** A majority-class baseline and a handwritten rule tagger over the terminal text
+(`understanding/tagging/baseline.py`).
+
+**Model 1.** `openai/gpt-oss-20b` served by vLLM, with output constrained to the schema. The prompt has three
+synthetic examples and was tuned on dev only, then frozen at commit `642b542`
+(`understanding/tagging/results/model1_v1.json`).
+
+**Scoring and comparison.** `score.py` computes macro-F1 per scored field (`tool`, `result`, `mistake`) and their
+mean; `goal` is free text and not scored yet. `compare.py` scores two taggers on the same events and builds a 95%
+interval for the gap by resampling whole sessions, because events in one session succeed or fail together. The pass
+rule, fixed before new test labels are scored, is: pass if the interval's low end is above a margin of 0.10; fail if
+its high end is at or below 0.10; inconclusive otherwise; and *provisional* whenever the test split has fewer than
+12 sessions (`understanding/tagging/data/pass_rule_v1.json`, status `proposed`).
+
+### 4.4 Streaming annotation and the goal tree
+
+The streaming annotator labels each event as it closes, using only the last 8 events already seen as context
+(`docs/KAN-6-streaming-annotation.md` §2). A command is held until the next event; if that event is a file edit the
+command caused, the edit is annotated instead, since the diff says more than the editor command line. The goal tree
+is built from `depth`: −1 opens a subgoal, 0 continues, N ≥ 1 closes N levels. The same rule builds the tree from a
+finished session, so the live and stored trees agree. Unparseable replies fall back to safe defaults and the stream
+continues. Acceptance test S1 parses every prompt and fails if any field of a later event appears in it. Until Model 1
+is served through the router, live annotation uses a rule-based stand-in (`--annotate rules`).
+
+### 4.5 Review, corrections and the "why?" interviewer
+
+A reviewer accepts or corrects tags with `python -m understanding.review`. Each action appends a `correction` event.
+The latest correction per (annotation, field) wins; a correction that would make an annotation invalid is ignored.
+Free-text corrections are scrubbed before storage, with placeholder numbering continuing after those already in the
+session (`docs/KAN-16-training-records.md` §1). KAN-138 checks one correction end to end through post-mortem, search,
+runbook and training export (`evals/integration/test_correction_round_trip.py`).
+
+The interviewer asks the person who did the work at most five short template questions about failures in the
+session: what they expected when a step failed, what a diagnostic was for, and how they found the fix
+(`docs/KAN-10-interviewer.md`). It never asks about a step with a secret, never asks twice, and asks nothing when
+nothing failed. Answers are stored as scrubbed `explanation` events, and post-mortems quote them with citations.
+Typed answers work. The voice path (local Whisper) is designed but needs consented clips that do not exist yet.
+
+### 4.6 Merging repeated runs into a procedure
+
+Each step (a command or file edit, with editor commands folded into their edit and noise such as `cd` dropped) gets
+two texts: a normalized *action* (no `sudo`, placeholders generalized, numbers replaced) and a *description* from
+its annotation. The two embeddings are combined so cosine similarity equals 0.6 × action + 0.4 × description. Runs
+are aligned with Needleman–Wunsch (match = similarity − 0.3, gap = −0.4); aligned pairs below 0.35 similarity count
+as two gaps. A same-task score is the summed matched similarity divided by the length of the longer run. Runs are
+merged into a growing list of slots, starting from the run with fewest failures, after dropping each run's failed
+steps. A slot is kept if it is not a failure or a look-around step and appears in at least `min_support` of the runs.
+The default embedder is a dependency-free hashed bag of words with character trigrams (`docs/KAN-7-procedures.md`).
+
+Merging the wrong runs would put foreign steps into a Dockerfile, so the design favours precision over recall. Pairs
+of sessions are labelled *same* (same task), *related* (same project, different task) or *different*; only *same*
+is positive.
+
+### 4.7 Artifact generation
+
+**Scripts and Dockerfiles.** A canonical procedure is rendered with deterministic templates and no model
+(`docs/KAN-14-automation.md`). Every line comes from a step that succeeded and carries its evidence ids. Safety rules:
+`set -euo pipefail`; a `DRY_RUN=1` mode; recorded text is written only as single-line comments or as one
+single-quoted string per command; scrubbed placeholders become required variables (`${HOST_1}`, or `ARG` in a
+Dockerfile) and are never guessed; steps that would parse a supplied value as code are left as manual comments;
+interactive and host-only commands become comments; edits are applied as patches that must apply with no offset or
+fuzz, checked with a dry run first. Sandbox tests build and run generated Dockerfiles under `--network none
+--read-only --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 128`.
+
+The earlier team's Dockerfile model was assessed and not revived (`docs/KAN-14-dockerfile.md` §2–§3). It is a
+160 MiB LoRA adapter on a 4-bit bitsandbytes 8B base, which needs CUDA and has no merged or GGUF weights. It was
+trained on six (session, Dockerfile) pairs; five of the six inputs are longer than the training sequence length, so
+their target Dockerfiles were truncated away during training. One training target contains a credential copied from
+a recording. The team chose deterministic templates as the required path, with an optional model pass that may only
+rewrite comments or propose a base image, accepted only if all acceptance checks still pass.
+
+**Post-mortems.** Incident chains start at a failed step (a mistake tag, `result: failure`, or a non-zero exit code
+other than 130 when there are no tags), follow related steps, and end at the first successful state-changing command
+that matches something that failed (`docs/KAN-15-postmortems.md` §3). The report has a timeline, root cause, fix and
+lessons, and every paragraph cites events. An optional wording model's output is accepted only if every paragraph
+cites at least one event and every citation is in the report's evidence set.
+
+**Training records.** `trainrec-v1` is one envelope for SFT and preference records (`docs/KAN-16-training-records.md`
+§2). The input is the target event plus up to 8 events complete before it, in the order the live annotator sees
+them, so training and serving match. The SFT output is the full corrected annotation; a preference record exists only
+where a correction changed a value (chosen = corrected, rejected = original). Provenance carries session, evidence
+ids, scrubber version, consent and license, so a session can be withdrawn and the data re-exported. Export refuses
+unscrubbed sessions and skips sessions whose consent or license is not allowed.
+
+### 4.8 Knowledge and assistance
+
+`knowledge/` indexes documents and terminal events in one SQLite file: FTS5 (BM25) plus sqlite-vec vectors, fused
+with reciprocal rank fusion, with bge-small-en-v1.5 as the embedder (`knowledge/README.md`). Secret-tagged events are
+never indexed. Every hit carries its source type, location, a citation and an excerpt. One MCP server exposes
+`search`, `ask`, document tools (`search_documents`, `get_document`, `list_recent_changes`) and session tools
+(`search_events`, `how_did_i_fix`, `get_file_history`, `generate_runbook`). `ask` sends only the top search results,
+numbered, to a local model through the router, removes citations of sources that do not exist, and falls back to
+search results when the answer cites nothing. Document indexing is limited to configured zones; credential files,
+key files and shell histories are always excluded.
+
+`how_did_i_fix` matches a new error against past mistakes and returns the next success in the same subgoal and the
+steps in between. The terminal copilot uses it: after a failed command, a shell hook asks a loopback API in the
+background and prints at most one hint line. Hooks never see command output; the API refines the match with the
+scrubbed captured error when one exists. Hints can be turned off, set to quiet, or muted per folder, and are
+rate-limited.
+
+### 4.9 Dashboard
+
+`web/dashboard` is a standard-library web app on 127.0.0.1 with a Sessions home and a Privacy settings page
+(`web/README.md`). The Privacy page shows and changes the scrubbing rules, always-scrubbed terms, and which tasks may
+go to a cloud model. It changes routing through the router's own `GET`/`PUT /routing` API, so the policy lives in one
+place. [TODO: the Session review and Artifact generator screens (KAN-112, KAN-113) are not on `main` at `dad3cf3`;
+describe them here if they merge before submission.]
+
+### 4.10 Evaluation infrastructure
+
+- **Benchmark harness** (`evals/bench/`, `docs/KAN-11-benchmark.md`): boundary precision/recall/F1 with one-to-one
+  matching within ±1 s; tag accuracy and macro-F1; mistake detection and category accuracy; goal-tree attachment;
+  and a deterministic description rubric (faithful, specific, concise, explains the outcome). Corrections are applied
+  to gold. A run that predicts nothing fails. CI runs it on every pull request against smoke thresholds.
+- **Pass rules** (`evals/rules.json`, `docs/KAN-11-pass-rules.md`): every quality rule is "beat the no-model floor on
+  the same split by a named margin". Margins are unset until signed off; a value without `agreed_on` and
+  `agreed_by` is rejected by the loader. The file was committed before any candidate result existed.
+- **Flywheel and freeze** (`docs/KAN-12-flywheel.md`, `evals/FREEZE.md`): corrections → training records → SFT/DPO →
+  dev scoring → candidate selection → a hashed freeze manifest → one test-split audit. Acceptance tests F1–F8 are
+  written; the export and training code are not.
+- **Retrieval query set** (`evals/retrieval/`, `docs/KAN-13-retrieval-eval.md`): 114 queries with expected record ids
+  over a fixed synthetic corpus, labelled by kind and difficulty.
+- **End-to-end tests**: a golden pipeline over three sessions against committed expected outputs
+  (`evals/golden/`); a hostile recording through every stage (`evals/integration/test_hostile_recording.py`);
+  stage-failure tests showing a stopped model, router or daemon never blocks the shell
+  (`evals/integration/test_stage_failures.py`); and a weekly clean-machine install from the README in a fresh
+  `python:3.12` container (`evals/install/clean_install.sh`).
+- **CI** (`.github/workflows/ci.yml`): every folder's tests and a Gitleaks secret scan on each pull request
+  (`docs/KAN-22-testing-and-ci.md`).
+
+---
+
+## 5. Evaluation
+
+### 5.1 Data
+
+| Data | Real or synthetic | In git? | Used for | Source |
+|---|---|---|---|---|
+| Planted-secret set: 14 recordings, 78 planted values, generated from a fixed seed | synthetic | generated at test time | scrubber acceptance | `capture/scrubbing/planted_set.py`; `docs/KAN-4-scrubbing.md` §5 |
+| Six schema-v1 mock sessions | synthetic | yes | benchmark smoke run, post-mortem and generator tests | `data/samples/schema_v1_sessions/` |
+| Four mock sessions, 35 events, with answer key | synthetic | yes | session tools, routing test set, retrieval corpus | `data/samples/mock_events/`; `docs/KAN-13-retrieval-eval.md` |
+| 19 document files, 119 chunks | synthetic | yes | retrieval corpus | `data/samples/docs/`; `evals/retrieval/corpus.json` |
+| 19 tag labels on 4 recordings from earlier teams' data | real | labels and split yes; event text no | tagging | `understanding/tagging/data/`; `understanding/README.md` |
+| 26 older recordings imported locally (19 labelled, 7 excluded) | real | labels yes; sessions no | same-task merging | `understanding/procedures/data/same_task_v1.json`; `docs/KAN-7-procedures.md` |
+| 5 synthetic prompts | synthetic | yes | latency floor | `runtime/eval/bench_prompts_synthetic.jsonl` |
+
+The real recordings come from earlier work, not from AutoDocs' own live capture. Permission for the tagging
+recordings is recorded as "provisional until KAN-101 confirms" (`understanding/tagging/HANDOVER.md` §1;
+`evals/flywheel/DECISIONS.md`, D-DATA). [TODO: record the permission status of the 26 recordings used for
+same-task labels.] No recording made with AutoDocs' live capture on real work, and no consented interview audio, is
+used in any result below (`docs/handover-analysis.md` §5; `docs/handover-capture-and-privacy.md` §6;
+`docs/KAN-10-interviewer.md`). That is blocked on KAN-101.
+
+### 5.2 Scrubbing (synthetic)
+
+On the planted-secret set, the scrubber found all 78 planted values (recall 78/78) and changed nothing in the
+`hard_negatives` recording. Regenerating the set with 300 other seeds (4,200 recordings) gave 0 leaks and 0
+over-scrubbed strings. Pass criteria A1–A7 include: no planted value anywhere in the output, raw or ANSI-stripped; no
+surviving 8-character fragment; one placeholder of the expected kind per value; every "keep" string intact; and
+unchanged codes and timestamps (`docs/KAN-4-scrubbing.md` §5). For the full-screen pass, an overdraw fuzzer of 300
+cases left no piece of a secret and every re-scrub was a no-op; over 2,000 cases, 3 re-scrubs still changed the file
+(`docs/KAN-4-scrubbing.md` §3). Rendering costs about 1.4 s per 1,000 redraw events of a 120×32 screen (§6 of the
+same doc).
+
+These numbers cover the syntax the set plants. They do not cover a plain password passed as an argument with no
+keyword or prompt, secrets nested in quoted shell strings (`sh -c "…"`), unquoted SQL values, or several full-screen
+cases (`docs/KAN-4-scrubbing.md` §2 "Not covered", §6). [TODO: re-run `python -m pytest capture/scrubbing` on the
+final commit and record the result here.]
+
+### 5.3 Tagging (real recordings, provisional)
+
+Test split, 10 events from 2 sessions (`understanding/tagging/results/kan40_v1.json`,
+`understanding/tagging/results/baseline_v1.json`):
+
+| Tagger | `tool` macro-F1 | `result` macro-F1 | `mistake` macro-F1 | Mean |
+|---|---|---|---|---|
+| Majority baseline | 0.048 | 0.250 | 0.222 | 0.173 |
+| Rule baseline | 0.303 | 0.489 | 0.378 | 0.390 |
+| Model 1 (`gpt-oss-20b`, prompt `642b542`) | 0.750 | 0.697 | 0.778 | 0.742 |
+
+Model 1 is 0.352 above the rule baseline. The 95% session-resampled interval for that gap is [0.000, 0.434]. With
+2 test sessions the pass rule's verdict is **provisional**: the numbers are reported, but no comparison is claimed.
+Model 1 matched gold on 9, 8 and 8 of the 10 events for `tool`, `result` and `mistake` (accuracies 0.9, 0.8, 0.8).
+
+On dev (9 events), Model 1 scored 0.603 on the run configuration above (RTX 4080 16 GB, 5 GB CPU offload, 131,072
+context) and 0.637 without offload at 16k context; the notes attribute the difference to offload numerics on one
+event (`understanding/tagging/results/model1_v1.json`). The rule baseline scored 0.937 on dev and 0.390 on test
+(`baseline_v1.json`). That gap is one reason the pass rules are written relative to the rule floor rather than as
+absolute thresholds (`docs/KAN-11-pass-rules.md` §2).
+
+The sample is too small for the claim it is meant to support. On the 9-event dev split, changing one `mistake`
+prediction moves macro-F1 by between 0.097 and 0.50, and five of the eight `mistake` classes have no dev examples
+(`docs/KAN-12-flywheel.md` §6; `evals/FREEZE.md` §5). The pass rule needs at least 12 test sessions
+(`understanding/tagging/data/pass_rule_v1.json`). `gpt-oss-20b` (about 21B parameters) is also above the mentors'
+16B guidance (`docs/KAN-8-model-deployment.md` §2.2). [TODO: results on an expanded test set (KAN-105, KAN-101);
+the 0.10 margin's sign-off; the streaming-vs-batch comparison S8 (KAN-44).]
+
+### 5.4 Same-task merging (real recordings, small)
+
+On 19 labelled older recordings, giving 4 *same*, 11 *related* and 156 *different* pairs, with the default
+embedder (`docs/KAN-7-procedures.md`, "Results (Nov 5)"):
+
+| Threshold | Precision | Recall | False merges |
+|---|---|---|---|
+| 0.40 (CLI default) | 1.00 | 2/4 | 0 |
+| 0.33 (lowest reaching 0.90 precision) | 1.00 | 3/4 | 0 |
+
+The highest-scoring negatives were a *related* pair at 0.290 and a *different* pair at 0.273, so the margin below
+0.33 is small. The missed *same* pair scored 0.07: the same task done in 7 and 46 steps. With 4 positives, these
+results show the method can work; they do not meet the proposed target of precision ≥ 0.90 on at least 20 *same*
+pairs. On the synthetic fixtures, the two nginx runs score 0.69 and every other pair ≤ 0.05.
+
+Import noise affected this data. Keeping a prompt-looking line only when Enter was pressed on it cut imported
+commands from 697 to 455; 55 of those were still screen text, removed by dropping commands without a cwd. [TODO:
+commit a results file for this run; today the numbers exist only in the design doc.]
+
+### 5.5 Routing (synthetic)
+
+The routing test set has 69 requests built from the mock sessions, labelled local (55) or cloud (14) from the
+written policy (`runtime/HANDOVER.md` §6). With the Laya classifier on CPU, thresholds 1.3 / 0.5 and confidence floor
+0 (`runtime/eval/results/routing_test_set_english.json`, `handwritten_test_set_english.json`):
+
+| Test set | Correct | local→local | local→cloud | cloud→local | cloud→cloud | Planted secret in a cloud payload | Median latency |
+|---|---|---|---|---|---|---|---|
+| Routing test set (69) | 63 (0.913) | 54 | 1 | 5 | 9 | 0 | 1,048.7 ms |
+| Hand-written (20) | 15 (0.75) | 12 | 0 | 5 | 3 | 0 | 597.9 ms |
+
+The one local-labelled request sent to the cloud was a simple tag rated complex; it held no secret. The classifier
+rated the single line that sets the mock password at sensitivity 0.39, below the 0.5 gate; it stayed local only
+because it was rated simple. Requests already scrubbed at capture still looked sensitive (0.67) and stayed local
+(`runtime/HANDOVER.md` §6). The scrubber is therefore the backstop for what the classifier misses.
+
+The acceptance tests AT-1 to AT-4 and the deployment test DT-1 pass. Removing each safety rule in turn made tests
+fail: cloud approval 22, local-only pin 20, task scope 12, sensitivity check 4, classifier-failure fallback 4
+(`docs/KAN-9-llm-router.md`, "Results (KAN-56, Nov 2)"). [TODO: commit the ablation output as a results file; today
+it is only in the doc.]
+
+### 5.6 Latency floor (synthetic prompts, no inference)
+
+`runtime/bench_latency.py floor` timed 100 calls per path after 10 warm-up calls, cycling 5 synthetic prompts, with
+the real router and generation schema in front of a stub server that answers instantly
+(`runtime/eval/results/latency_floor_jack-dev-mac-m5pro_20261105.json`):
+
+| Path | p50 | p95 | max |
+|---|---|---|---|
+| Direct to the local server | 0.412 ms | 0.554 ms | 0.661 ms |
+| Through the router | 1.545 ms | 2.359 ms | 3.057 ms |
+| Router's own overhead (paired difference) | 1.132 ms | 1.957 ms | — |
+
+The machine was a developer laptop (Apple M5 Pro), not an agreed lab machine; no lab machine is named in the
+repository. The run contains no inference, so it measures plumbing only. No per-event latency target has been agreed
+(`runtime/eval/latency_target.json`, `status: "unset"`). [TODO: served-model latency (KAN-50), quantized speed and
+quality (KAN-52), and the agreed target and machine (KAN-49, KAN-101).]
+
+### 5.7 Artifact acceptance (synthetic)
+
+The Dockerfile acceptance suite D1–D11 reported 20 passed and 5 skipped on 2026-11-05 with Docker present. The
+passing checks include a real BuildKit build, a run under the locked-down sandbox flags, literal patches, no
+mistake-tagged, failed, secret-tagged or read-only event as a step, placeholders as required `ARG`s, and evidence ids
+on every step. Skips name the missing piece: the CLI bad-input matrix (KAN-74) and the model-output guard (needs a
+GPU and the adapter). Injecting a secret-tagged step and a guessed placeholder value failed 5 of the 20 passing
+tests (`docs/KAN-14-dockerfile.md` §5). That count was taken in `fixture` mode; the suite now runs against the
+shipped renderer by default (`artifacts/acceptance/README.md`). [TODO: re-run `pytest artifacts/acceptance -rs` on
+the final commit and report pass/skip counts and mode.]
+
+### 5.8 Benchmark harness on fixtures (synthetic, not a model result)
+
+On the six synthetic sessions, both reference baselines copy the gold commands, so segmentation F1 is 1.0 by
+construction and measures no Model 0. The description rubric scored the fixture summaries at 0.86 and flagged two
+unsupported claims. The no-model rule annotator reached result macro-F1 0.94, mistake F1 0.94 and rubric 0.92, and
+passed every placeholder threshold (`docs/KAN-11-benchmark.md`). The conclusion is about the harness: absolute
+thresholds on fixtures mean nothing, because exit codes give the answer away, and a template that quotes the command
+games the rubric.
+
+### 5.9 Retrieval query set (synthetic; calibration, not a result)
+
+The query set has 114 queries over 4 mock sessions (35 events) and 19 documents (119 chunks). To check that the set
+is not solvable by string matching, it was scored once with a keyword-only index (`docs/KAN-13-retrieval-eval.md`,
+"Is the set honest?"): MRR 0.63 and recall@10 0.82 overall; MRR 0.91 on the 26 verbatim queries and 0.37 on the 40
+semantic ones; recall@1 0.00 on the 16 `how_did_i_fix` queries. The doc states that this is a property of the query
+set and not a score for the integrated search, and no result file was committed (`evals/results/retrieval/README.md`).
+[TODO: recall@k and MRR for the hybrid index and the integrated endpoint (KAN-71).]
+
+### 5.10 What is not measured
+
+| Claim | Status | Blocked on |
+|---|---|---|
+| Model 0 boundary F1 / WindowDiff reproduced | not measured | KAN-61, KAN-101 |
+| Model 1 tag floor and candidates on the benchmark | not measured | KAN-61, KAN-101 (`evals/results/README.md`) |
+| Tagging beats the rule floor with a final verdict | provisional (2 test sessions) | KAN-105, KAN-101 |
+| Streaming within margin of batch annotation | not measured | KAN-44 |
+| Fine-tuned candidate (SFT/DPO) and frozen audit | not started; freeze manifest all `UNSET` | KAN-66, KAN-67, KAN-68, KAN-118 (`evals/FREEZE.md`) |
+| Hybrid and integrated retrieval quality | not measured | KAN-71 |
+| Per-event latency with a served model on named hardware | not measured | KAN-50, KAN-52, KAN-101 |
+| Hints help users | not measured; usefulness cases were labelled by the code's author | user study (`knowledge/README.md`) |
+| Any stage on AutoDocs' own captures of real work | not measured | KAN-101 |
+
+---
+
+## 6. Limitations and ethics
+
+### 6.1 Data and consent
+
+- **No evaluation on AutoDocs' own captures of real work.** All capture, scrubbing, post-mortem and artifact checks
+  ran on synthetic or mock sessions. The importer is expected to miss unfamiliar prompt shapes on real recordings
+  (`docs/handover-capture-and-privacy.md` §6).
+- **Permissions are provisional.** The tagging labels' permission is "provisional until KAN-101 confirms". The
+  training export allows only those labels and synthetic sessions until KAN-101 lists which recordings may be used
+  (`evals/flywheel/DECISIONS.md`, D-DATA).
+- **Consent vocabulary.** Sessions carry `provenance.consent` and `license`, and the training export accepts only
+  `recorded-by-owner`, `consented` or `synthetic` with an allowed license. The agreed consent and license vocabulary
+  does not exist yet, so interview consent records accept only `synthetic` (`docs/KAN-10-interviewer.md`).
+- **Ethics document.** The project's ethics document (KAN-116) is not in the repository
+  (`docs/presentation/outline.md` O5). It is also the document that must approve any cloud provider and teacher model
+  (`docs/KAN-9-llm-router.md`; `docs/KAN-12-flywheel.md` §8). [TODO: summarize KAN-116 here once it exists.]
+- **People in the data.** Reviewer and interview authors are stored as handles, never names. Interview audio is
+  never committed; consent records live outside git (`docs/KAN-10-interviewer.md`). [TODO: who consented to the
+  recordings used in §5.3–§5.4, and under what terms.]
+
+### 6.2 Scrubbing is a floor, not a guarantee
+
+The planted set measures the syntax it plants. Known gaps include plain passwords given as arguments, secrets
+inside nested quoted commands, unquoted SQL values, hostnames with uncommon TLDs, values wrapped at pane edges, and
+keystrokes typed into full-screen editors in pieces (`docs/KAN-4-scrubbing.md` §2, §6). After a crash, raw capture
+files stay on disk until `stop` or `purge`. A value recognised as secret only later cannot be pulled back from a model
+that already received it (`docs/KAN-2-live-capture.md`). Private IP ranges, the public-domain allowlist, and
+per-recording versus cross-recording placeholder numbering are team decisions still open (`docs/KAN-4-scrubbing.md`
+§7).
+
+### 6.3 Generated code
+
+Generated scripts and Dockerfiles run recorded commands. The design limits the risk: only successful steps, dry-run
+mode, patch-only edits with no fuzz, refusal to guess scrubbed values, and sandboxed builds in tests. A recorded
+command can still do harm when re-run on another machine; scripts that evaluate their own arguments are outside what
+the generator can check (`docs/KAN-14-automation.md`).
+
+### 6.4 Evaluation validity
+
+- Label counts (19 tag labels, 4 same-task positives) are below what the pass rules need (§5.3, §5.4).
+- One annotator labelled the tags; no second-labeller agreement exists yet (`understanding/tagging/HANDOVER.md` §1).
+- `goal` is not scored; the description rubric can be gamed by templates and does not gate anything.
+- Several targets said to be "set at M1" are written nowhere: the tag margin, the streaming margin, the latency
+  target, the same-task precision target and the benchmark margins (`docs/KAN-11-pass-rules.md` §4;
+  `docs/presentation/outline.md` §4). We report numbers without targets rather than invent them.
+- The interval method does not yet include the small-sample correction the tagging docs promise
+  (`docs/KAN-5-tagging.md`, "Open questions").
+- Retrieval and benchmark numbers in §5.8–§5.9 are calibration results on synthetic data.
+
+### 6.5 Scope gaps
+
+Remote edits over `ssh` are not captured. Multi-line commands in imported recordings appear as their first line.
+Steps done in different orders align only partially. The bag-of-words embedder does not know synonyms. The voice
+interviewer, the served Model 0 and Model 1, and the docker-compose deployment are designed but not built
+(`docs/KAN-3-file-edit.md` §3; `docs/KAN-2-live-capture.md`; `docs/KAN-7-procedures.md`; `docs/KAN-8-model-deployment.md`).
+
+---
+
+## 7. Future work
+
+1. **Real data.** Record 5 short, common tasks 4 times each with the live hooks, varying people, order and mistakes,
+   to get 30 *same* pairs for the merge target (`docs/KAN-7-procedures.md`). Expand the tag test split to 12–20
+   sessions and 100–200 events (`docs/KAN-5-tagging.md`). Both need KAN-101.
+2. **Serve the models locally.** Quantize Model 0 for CPU, serve a Model 1 at or under 16B behind the router, measure
+   per-event latency on a named machine, and agree a target (`docs/KAN-8-model-deployment.md` §7).
+3. **Run the flywheel once end to end.** Export training records, run one small SFT job, choose a candidate on dev,
+   freeze, and score the test split once (`docs/KAN-12-flywheel.md` §9; `evals/FREEZE.md` §3).
+4. **Score retrieval.** Run the 114-query set against the hybrid index and the integrated endpoint, and add a CI floor
+   (KAN-71, KAN-72).
+5. **Close scrubbing gaps** listed in §6.2, adding each to the planted set first.
+6. **Measure usefulness with people:** whether post-mortems, scripts and hints help someone repeat a task.
+7. **Remote capture** for `ssh` sessions (`docs/KAN-3-file-edit.md` §9).
+
+---
+
+## 8. Team contributions
+
+[TODO: one line per team member, by GitHub handle or agreed name, listing their group, folders and main Jira
+tickets. The repository maps groups to folders (`README.md`) but does not map people to GitHub handles, so this
+draft does not.]
+
+| Group | Folder | Epics | Members |
+|---|---|---|---|
+| 1 · Capture & Privacy | `capture/`, `contracts/` | KAN-2, KAN-3, KAN-4, KAN-21 | [TODO] |
+| 2 · Live Understanding | `understanding/`, `contracts/` | KAN-5, KAN-6, KAN-7 | [TODO] |
+| 3 · Model Runtime | `runtime/` | KAN-8, KAN-9, KAN-10, KAN-104 | [TODO] |
+| 4 · Evals & Learning Loop | `evals/` | KAN-11, KAN-12, KAN-13 | [TODO] |
+| 5 · Artifact Generation | `artifacts/` | KAN-14, KAN-15, KAN-16 | [TODO] |
+| 6 · Knowledge & Assistance | `knowledge/` | KAN-17–KAN-20 | [TODO] |
+| Shared | `web/`, CI | KAN-22, KAN-23 | [TODO] |
+
+**AI-use statement:** [TODO: the course's required statement on AI assistance, per the course policy. This first
+draft was assembled by an AI assistant from the repository's documents and results files; the team must check it
+and say how AI tools were used elsewhere in the project.]
+
+## References
+
+[TODO: formal references for every item in §2. None are listed here yet, so none are invented.]

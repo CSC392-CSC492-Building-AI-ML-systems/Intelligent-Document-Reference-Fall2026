@@ -155,6 +155,38 @@ believes the `TARGET MET` rows. A deck with no gaps on a project this young is t
 
 ---
 
+## 4a. Slide 11 in full — Session review and Generate (added 2026-11-14)
+
+Two slides' worth; use 11a alone if time is short. The screens are on open PR #71 (Ask on #64), so until they merge
+the slide says "on a PR branch, not merged". Screenshots come from the Nov 18 recording on `mock-docker-build`
+(`demo-script.md` §A2), never from anything else.
+
+**11a · Review before you generate**
+- Session review: the session as a goal tree; the failed step marked *mistake*, the steps that fixed it marked
+  *fix*, the recorded terminal output beside its tags.
+- A person corrects a tag or presses "Tags are right"; the correction is **appended** to the session file with a
+  handle and a time, and the model's original tag is kept (KAN-39's correction events).
+- Generate refuses a session nobody has reviewed, and one that was not scrubbed.
+- Mistake and fix come from the post-mortem generator's own logic, so the screen and the post-mortem agree.
+
+**11b · A reviewed session becomes an artefact**
+- Post-mortem, Bash script or Dockerfile, previewed, then downloaded; every line cites the event it came from.
+- No model call: deterministic generators (`artifacts.postmortem`, `artifacts.generate`) over the recorded steps.
+- The A4 correction shows up in the post-mortem and in Ask results: the review step changes what comes out.
+- Nothing generated runs in the dashboard; scrubbed values become variables the user must set.
+
+**Say on the slide or out loud, not only in the notes:**
+- **Synthetic data only.** Six hand-made mock sessions (`origin: mock`, `consent: synthetic`), tags from a stand-in
+  "mock-model-1", not Model 1. There are no permitted real recordings yet (KAN-101), so KAN-79's "real tagged
+  events" clause is pending.
+- **Unverified:** whether generated scripts and Dockerfiles build or run
+  ({{NUM: KAN-76 · sandbox-build-pass-rate · UNSET}}); post-mortem quality against a person's write-up (not
+  measured); any user testing of the screens (none done).
+- Rehearsed on 2026-11-14 by HTTP requests on the PR branches, not yet clicked through in a browser and not yet on
+  `main`. Replace this line after Rehearsal 1.
+
+---
+
 ## 5. Backup slides (behind slide 16)
 
 Built for the questions this deck invites, each one a stated gap rather than a claim:

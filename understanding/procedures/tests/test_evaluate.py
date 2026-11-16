@@ -59,3 +59,40 @@ def test_cli():
                        capture_output=True, text=True, cwd=REPO, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     assert "same       mock-nginx-port / mock-nginx-port-rerun" in r.stdout
+
+
+def test_target_needs_enough_same_pairs():
+    """KAN-48: precision 1.0 on one same pair is not the target being met."""
+    res = evaluate(FIXTURE_LABELS, SESSIONS)
+    tc = res["target_check"]
+    assert (tc["same_pairs"], tc["precision"], tc["precision_reached"]) == (1, 1.0, True)
+    assert tc["enough_same_pairs"] is False and tc["met"] is False
+    assert evaluate(FIXTURE_LABELS, SESSIONS, min_same=1)["target_check"]["met"] is True
+
+
+def test_target_is_judged_at_the_operating_threshold_not_the_tuned_one():
+    """A threshold that is too high merges nothing: no precision, so no target, whatever best_for_target says."""
+    res = evaluate(FIXTURE_LABELS, SESSIONS, threshold=1.01, min_same=1)
+    assert res["at_threshold"]["precision"] is None
+    assert res["best_for_target"]["precision"] == 1.0
+    assert res["target_check"]["met"] is False
+
+
+def test_cli_out_writes_deterministic_results(tmp_path):
+    outs = []
+    for name in ("a.json", "b.json"):
+        out = tmp_path / "sub" / name
+        r = subprocess.run([sys.executable, "-m", "understanding.procedures.evaluate", "--labels",
+                            str(DATA / "same_task_fixtures.json"), "--sessions", str(SESSIONS), "--out", str(out)],
+                           capture_output=True, text=True, cwd=REPO, encoding="utf-8", timeout=120)
+        assert r.returncode == 0, r.stderr
+        assert "target_check:" in r.stdout
+        outs.append(out.read_bytes())
+    assert outs[0] == outs[1]
+    text = outs[0].decode("utf-8")
+    assert str(tmp_path) not in text and str(REPO) not in text  # no local paths in a committed file
+    rec = json.loads(text)
+    assert rec["labels"] == "same_task_fixtures.json" and len(rec["labels_sha256"]) == 64
+    assert rec["pairs"] == {"same": 1, "related": 0, "different": 14}
+    assert rec["target_check"]["met"] is False
+    assert list(rec) == sorted(rec)
