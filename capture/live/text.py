@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any, Sequence
 
 _ESC = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[@-Z\\-_]|.)", re.S)
@@ -24,6 +25,11 @@ def _norm(text: str) -> str:
     return "".join(text.split())
 
 
+def _drawn_lines(data: str) -> Counter[str]:
+    """The whole lines an output event draws (escapes dropped, whitespace removed), counted."""
+    return Counter(n for seg in _ESC.sub("", data).split("\n") if (n := _norm(seg.rstrip("\r").split("\r")[-1])))
+
+
 class _Terminal:
     """The state of :func:`render`: the text so far and the screen being drawn."""
 
@@ -36,10 +42,12 @@ class _Terminal:
         self.drawn_since_resize = False  # text drawn after the last resize that no repaint drew
         self.alt = False  # on the alternate screen (less, vim, man)
         self.resize_unanswered = False  # a resize no screen has followed yet
-        self.screen: list[str] = []  # lines drawn since the screen was last cleared, kept or not
+        # alternate screen only: lines drawn since the screen was last cleared, kept or not
+        self.screen: list[str] = []
         # while a resize repaint is drawn: the lines of the screens it replaces (every screen since
-        # the resizes began, so shrink-then-grow doesn't record rows again), whitespace removed
-        self.before: set[str] = set()
+        # the resizes began, so shrink-then-grow doesn't record rows again), whitespace removed,
+        # counted: each old line hides one repainted line, so new rows that repeat it are kept
+        self.before: Counter[str] = Counter()
         self.repaint_until = float("-inf")
 
     def resize(self, t: float) -> None:
@@ -47,20 +55,24 @@ class _Terminal:
         self.drawn_since_resize = False
         self.resize_unanswered = True
 
-    def output(self, t: float) -> None:
+    def output(self, t: float, data: str) -> None:
         """An output event. On the alternate screen, the first output right after a resize is
-        the program's answer to it even when it doesn't clear first: less on a taller window
-        prints "...skipping..." and the page again from where the cursor is."""
+        the program's answer to it even when it doesn't clear first, if it draws every line the
+        screen showed again: less on a taller window prints "...skipping..." and the page again
+        from where the cursor is. Output that doesn't (a new row) is new."""
         if (self.alt and self.resize_unanswered and not self.drawn_since_resize
-                and t - self.last_resize <= RESIZE_REDRAW_S):
+                and t - self.last_resize <= RESIZE_REDRAW_S
+                and not Counter(n for n in map(_norm, self.screen) if n) - _drawn_lines(data)):
             self.new_screen(t, cleared=True)
 
     def _drop_line_if_repainted(self, t: float) -> bool:
         line = "".join(self.out[self.line_start :])
-        self.screen.append(line)
+        if self.alt:
+            self.screen.append(line)
         if line:
             t = self.times[self.line_start]  # the line belongs to the repaint if it was drawn by it
-        if t <= self.repaint_until and _norm(line) and _norm(line) in self.before:
+        if t <= self.repaint_until and self.before[_norm(line)] > 0 and _norm(line):
+            self.before[_norm(line)] -= 1
             del self.out[self.line_start :]
             del self.times[self.line_start :]
             return True
@@ -97,18 +109,20 @@ class _Terminal:
 
         A clear is a repaint only when it comes soon after a resize and nothing was drawn in
         between: text typed or printed after the resize (`clear; make`) means the clear is a
-        new command's, and its output is new even when it repeats the old screen."""
+        new command's, and its output is new even when it repeats the old screen. Only the
+        alternate screen repaints: the programs that answer SIGWINCH by drawing their page again
+        use it, and a clear on the main screen (Ctrl-L, `clear`) is followed by new output."""
         if cleared and len(self.out) > self.line_start:
             self.pending_cr = False
             self.text("\n", t)
-        if cleared and t - self.last_resize <= RESIZE_REDRAW_S and not self.drawn_since_resize:
-            old = {n for n in map(_norm, self.screen) if n}
+        if self.alt and cleared and t - self.last_resize <= RESIZE_REDRAW_S and not self.drawn_since_resize:
+            old = Counter(n for n in map(_norm, self.screen) if n)
             # a repaint inside the window of the one before (dragging, shrink then grow) adds to it
             self.before = self.before | old if t <= self.repaint_until else old
             if self.before:
                 self.repaint_until = t + RESIZE_REDRAW_S
         else:
-            self.before, self.repaint_until = set(), float("-inf")
+            self.before, self.repaint_until = Counter(), float("-inf")
         self.screen = []
         self.resize_unanswered = False
 
@@ -138,7 +152,7 @@ def render(events: Sequence[Sequence[Any]], code: str = "o") -> tuple[str, list[
         if ev[1] != code:
             continue
         data, pos = ev[2], 0
-        term.output(t)
+        term.output(t, data)
         for m in _ESC.finditer(data):
             term.text(data[pos : m.start()], t)
             pos = m.end()

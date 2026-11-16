@@ -131,8 +131,9 @@ def test_clear_and_make_right_after_a_resize_is_recorded():
 
 
 def test_repaint_lines_that_are_only_pieces_of_old_lines_are_kept():
-    # each new line is a piece of the old screen, but none was on it whole ("$ " was, so it goes)
-    ev = [[1.0, "o", "$ make all-tests\r\nrunning all-tests now\r\n$ "], [2.0, "r", "100x30"],
+    # each new line is a piece of the old screen, but none was on it whole ("$ " was, so it goes);
+    # on the alternate screen, the only one whose clears after a resize are repaints
+    ev = [[1.0, "o", "\x1b[?1049h$ make all-tests\r\nrunning all-tests now\r\n$ "], [2.0, "r", "100x30"],
           [2.05, "o", CLEAR + "make\r\nall\r\ntests\r\n$ "]]
     text, _ = render(ev)
     assert lines(text) == ["$ make all-tests", "running all-tests now", "$ ", "make", "all", "tests"]
@@ -173,3 +174,28 @@ def test_import_of_a_real_less_recording_with_resizes_records_each_line_once():
     assert shown == [f"setting_{i:02d} = value {i}" for i in range(39)]
     assert out["head -3 app.cfg"].split("\n") == [f"setting_{i:02d} = value {i}" for i in range(3)]
     assert [(e["cols"], e["rows"]) for e in evs if e["type"] == "resize"] == [(100, 40), (80, 10), (100, 40)]
+
+
+# Second review: repeated lines are counted, and only the alternate screen repaints.
+
+def test_new_rows_that_repeat_a_line_on_the_old_screen_are_kept():
+    # a taller window shows b(), whose "return 0;" and "}" are also in a(): each old line hides one row only
+    ev = [[1.0, "o", "\x1b[?1049h" + CLEAR + "int a() {\r\n  return 0;\r\n}\r\n:"], [2.0, "r", "80x40"],
+          [2.05, "o", CLEAR + "int a() {\r\n  return 0;\r\n}\r\nint b() {\r\n  return 0;\r\n}\r\n:"],
+          [3.5, "o", "\x1b[?1049l\r$ "]]
+    text, _ = render(ev)
+    assert lines(text) == ["int a() {", "  return 0;", "}", ":", "int b() {", "  return 0;", "}", "$ "]
+
+
+def test_a_command_after_ctrl_l_right_after_a_resize_is_recorded():
+    # main screen: resize, Ctrl-L (the shell clears and prints its prompt), then the same command again
+    ev = [[1.0, "o", "$ ls\r\na.txt\r\nb.txt\r\n$ "], [2.0, "r", "100x30"], [2.1, "o", CLEAR + "$ "],
+          [2.4, "o", "ls"], [2.5, "o", "\r\na.txt\r\nb.txt\r\n$ "]]
+    text, _ = render(ev)
+    assert text.count("$ ls") == 2 and text.count("a.txt") == 2 and text.count("b.txt") == 2
+
+
+def test_a_new_row_on_the_alternate_screen_right_after_a_resize_is_kept():
+    # no clear and not the whole screen again: the program printed a new row that repeats one on screen
+    ev = [[1.0, "o", "\x1b[?1049hhello\r\nworld\r\n"], [2.0, "r", "81x24"], [2.2, "o", "world\r\n"]]
+    assert render(ev)[0].count("world") == 2
