@@ -27,7 +27,7 @@ a line in a log, a search result), not sleeps.
 | `test_e2e_postmortem_trainrec.py` | 4 | With an import and then a live capture in the store, `artifacts.postmortem` (no argument) reports the newest session's failure with citations, and `artifacts.trainrec export` writes non-empty valid JSON lines from the store; the planted value is in neither. |
 | `test_e2e_knowledge_server.py` | 6 (KAN-136) | `sessions.server --http --port 0` (default store) answers a real MCP client; a recording imported while it runs is found by the same process, without a restart. |
 | `test_e2e_demo.py` | 7 | `python -m evals.demo --out <tmp>` exits 0 with no failed step (B3 skips without a model). |
-| `test_e2e_dashboard.py` | 5 | Skipped stub: the dashboard flows land with KAN-143 after PR #71. |
+| `test_e2e_dashboard.py` | 5 (KAN-143) | `python -u -m web.dashboard --port 0` on a live capture's store, driven over HTTP (no proxy, no redirects followed): Sessions home links the session; Session review's correction form, posted like a browser (all its fields, the page's CSRF token, same Host and Origin), answers 303 to the same step, appends exactly one `correction` line to the session file (the old lines untouched; a wrong Origin or token is 403 and writes nothing) and shows the goal as "corrected" on reload; Generate previews and downloads the post-mortem (200, `text/markdown`, attachment) named after the corrected goal; Ask for a word one step printed cites that command first, and its link opens Session review with that step in the detail pane. The planted value is in no page served and no file. |
 
 ## How the live capture is driven
 
