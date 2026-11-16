@@ -322,7 +322,7 @@ def e7_review_and_interview(d: Demo) -> str:
 
 
 def e8_dashboard(d: Demo) -> str:
-    """E8 · The dashboard lists the sessions, shows one with its incident, and Ask links a result to its step"""
+    """E8 · The dashboard lists the sessions, shows one with its incident, and an Ask result opens its step in Session review"""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -354,12 +354,13 @@ def e8_dashboard(d: Demo) -> str:
             return seen + "; Ask not checked"
         question = "why did the nginx config test fail"
         asked = NO_PROXY_OPENER.open(base + "/ask?q=" + urllib.parse.quote(question), timeout=30).read().decode("utf-8")
-        top = re.search(r'<li id="s1">.*?<a href="(/session/[^"#]+)#([^"]+)">', asked, re.S)
+        # Ask links to /session/<file>?step=<id>#detail: Session review opens that step in its detail pane
+        top = re.search(r'<li id="s1">.*?<a href="(/session/[^"?#]+\?step=([^"#&]+)#detail)">', asked, re.S)
         expect(top is not None, "Ask's first result does not link to a session step")
         step = NO_PROXY_OPENER.open(base + top.group(1), timeout=5).read().decode("utf-8")
-        expect(f'<tr id="{top.group(2)}">' in step, "Ask's first result links to a step its session page does not have")
-        d.say(f"GET /ask?q={question} -> {asked.count('<li id=')} results; result 1 links to {top.group(1)}#{top.group(2)}")
-        return seen + f"; Ask's first result links to step {top.group(2)} of its session"
+        expect(f"<section id=detail><h2>Step {top.group(2)} " in step, "Ask's first result links to a step Session review does not open")
+        d.say(f"GET /ask?q={question} -> {asked.count('<li id=')} results; result 1 opens step {top.group(2)} ({top.group(1)})")
+        return seen + f"; Ask's first result opens step {top.group(2)} of its session in Session review"
     finally:
         server.terminate()
         server.wait(timeout=10)

@@ -136,8 +136,14 @@ def test_a_stopped_live_session_is_one_file_every_reader_sees_once(tmp_path, sto
         shown = 0
         for link in links:
             page = urllib.request.urlopen(f"{base}/session/{link}", timeout=10).read().decode()
-            shown += len(re.findall(r"<tr(?: id=\"[^\"]*\")?><td class=num>", page))
-        assert shown == len(expected)
+            # Session review (KAN-112): every step is one <li id=<event id>> in the goal tree or under "Not annotated"
+            shown += len(re.findall(r'<li id="[^"]*"><a class="[^"]*" href="/session/[^"]*\?step=', page))
+        # a command that edited a file is shown as its edit step (as in the post-mortems), so it isn't listed twice
+        folded = 0
+        for f in files:
+            evs_f = loads_session(f.read_text(encoding="utf-8"))[1]
+            folded += len({e.get("command_id") for e in evs_f if e.get("type") == "file_edit"} - {None})
+        assert folded == 2 and shown == len(expected) - folded
     finally:
         srv.shutdown()
         srv.server_close()
