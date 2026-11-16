@@ -1,0 +1,26 @@
+excerpt,recording_id,idx,event_id,command,tool,result,mistake,goal,mistake_note,labeller
+1,mock-nginx-port,0,mock-nginx-port#c1,cd /etc/nginx/sites-available,,,,,,__YOUR_NAME__
+1,mock-nginx-port,1,mock-nginx-port#c2,cat default,,,,,,__YOUR_NAME__
+1,mock-nginx-port,2,mock-nginx-port#c4,sudo vim /etc/nginx/sites-available/default,,,,,,__YOUR_NAME__
+1,mock-nginx-port,3,mock-nginx-port#c7,sudo nginx -t,,,,,,__YOUR_NAME__
+1,mock-nginx-port,4,mock-nginx-port#c9,sudo vim /etc/nginx/sites-available/default,,,,,,__YOUR_NAME__
+1,mock-nginx-port,5,mock-nginx-port#c12,sudo nginx -t,,,,,,__YOUR_NAME__
+1,mock-nginx-port,6,mock-nginx-port#c14,sudo systemctl reload nginx,,,,,,__YOUR_NAME__
+1,mock-nginx-port,7,mock-nginx-port#c16,curl -sI http://localhost:8080 | head -1,,,,,,__YOUR_NAME__
+2,mock-docker-build,0,mock-docker-build#c1,cd ~/src/api,,,,,,__YOUR_NAME__
+2,mock-docker-build,1,mock-docker-build#c2,docker build -t api:dev .,,,,,,__YOUR_NAME__
+2,mock-docker-build,2,mock-docker-build#c4,ls,,,,,,__YOUR_NAME__
+2,mock-docker-build,3,mock-docker-build#c6,vim Dockerfile,,,,,,__YOUR_NAME__
+2,mock-docker-build,4,mock-docker-build#c9,docker build -t api:dev .,,,,,,__YOUR_NAME__
+2,mock-docker-build,5,mock-docker-build#c11,docker run --rm -p 8000:8000 api:dev,,,,,,__YOUR_NAME__
+3,mock-python-venv,0,mock-python-venv#c1,cd ~/projects/report-tool,,,,,,__YOUR_NAME__
+3,mock-python-venv,1,mock-python-venv#c2,pip install -r requirements.txt,,,,,,__YOUR_NAME__
+3,mock-python-venv,2,mock-python-venv#c4,python3 -m venv .venv,,,,,,__YOUR_NAME__
+3,mock-python-venv,3,mock-python-venv#c6,source .venv/bin/activate,,,,,,__YOUR_NAME__
+3,mock-python-venv,4,mock-python-venv#c8,pip install -r requirements.txt,,,,,,__YOUR_NAME__
+3,mock-python-venv,5,mock-python-venv#c10,python report.py --month 2026-10,,,,,,__YOUR_NAME__
+4,mock-git-conflict,0,mock-git-conflict#c1,cd ~/src/webapp,,,,,,__YOUR_NAME__
+4,mock-git-conflict,1,mock-git-conflict#c2,git pull origin main,,,,,,__YOUR_NAME__
+4,mock-git-conflict,2,mock-git-conflict#c4,git status --short,,,,,,__YOUR_NAME__
+4,mock-git-conflict,3,mock-git-conflict#c6,vim src/config.js,,,,,,__YOUR_NAME__
+4,mock-git-conflict,4,mock-git-conflict#c9,git add src/config.js && git commit --no-edit,,,,,,__YOUR_NAME__

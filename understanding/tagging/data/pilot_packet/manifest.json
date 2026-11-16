@@ -1,0 +1,166 @@
+{
+  "ticket": "KAN-105",
+  "version": 1,
+  "generated_by": "understanding/tagging/data/pilot_packet.py build",
+  "schema": {
+    "path": "understanding/tagging/schema/annotation_v1.schema.json",
+    "sha256": "a960aa8e8342a00fb180351daf07cd6ffffa734ea441fcce4b173b0fae0f41aa"
+  },
+  "scored_fields": [
+    "tool",
+    "result",
+    "mistake"
+  ],
+  "n_excerpts": 4,
+  "n_units": 25,
+  "excerpts": [
+    {
+      "n": 1,
+      "recording_id": "mock-nginx-port",
+      "source": "data/samples/schema_v1_sessions/mock-nginx-port.events.jsonl",
+      "sha256": "aaf1d03bcbd2da7b854fb7fe16d13a3793660da33869fc8bc4abb8fb65a74bc5",
+      "consent": "synthetic",
+      "license": "CC0-1.0",
+      "why": "Config edit with a typo, a failed check, a fix and a retry: tests result=partial vs failure and whether the typo is charged to the edit or to the check that exposed it.",
+      "worksheet": "excerpt_1_mock-nginx-port.md",
+      "units": [
+        [
+          0,
+          "mock-nginx-port#c1"
+        ],
+        [
+          1,
+          "mock-nginx-port#c2"
+        ],
+        [
+          2,
+          "mock-nginx-port#c4"
+        ],
+        [
+          3,
+          "mock-nginx-port#c7"
+        ],
+        [
+          4,
+          "mock-nginx-port#c9"
+        ],
+        [
+          5,
+          "mock-nginx-port#c12"
+        ],
+        [
+          6,
+          "mock-nginx-port#c14"
+        ],
+        [
+          7,
+          "mock-nginx-port#c16"
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "recording_id": "mock-docker-build",
+      "source": "data/samples/schema_v1_sessions/mock-docker-build.events.jsonl",
+      "sha256": "1e6dea05c85ff4e11e38e3db1b23a89e3d57f9875e94a0b0a05632ee1d2ff071",
+      "consent": "synthetic",
+      "license": "CC0-1.0",
+      "why": "A build that fails on a misspelled file name inside the Dockerfile: typo vs missing_dependency, and docker vs vim as the tool.",
+      "worksheet": "excerpt_2_mock-docker-build.md",
+      "units": [
+        [
+          0,
+          "mock-docker-build#c1"
+        ],
+        [
+          1,
+          "mock-docker-build#c2"
+        ],
+        [
+          2,
+          "mock-docker-build#c4"
+        ],
+        [
+          3,
+          "mock-docker-build#c6"
+        ],
+        [
+          4,
+          "mock-docker-build#c9"
+        ],
+        [
+          5,
+          "mock-docker-build#c11"
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "recording_id": "mock-python-venv",
+      "source": "data/samples/schema_v1_sessions/mock-python-venv.events.jsonl",
+      "sha256": "b5102329452142453207380274ef2094b4b1e5e33113b037ae5c1f8d7c403e66",
+      "consent": "synthetic",
+      "license": "CC0-1.0",
+      "why": "pip refuses an externally managed Python: environment vs permission vs wrong_usage, then a clean venv recovery.",
+      "worksheet": "excerpt_3_mock-python-venv.md",
+      "units": [
+        [
+          0,
+          "mock-python-venv#c1"
+        ],
+        [
+          1,
+          "mock-python-venv#c2"
+        ],
+        [
+          2,
+          "mock-python-venv#c4"
+        ],
+        [
+          3,
+          "mock-python-venv#c6"
+        ],
+        [
+          4,
+          "mock-python-venv#c8"
+        ],
+        [
+          5,
+          "mock-python-venv#c10"
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "recording_id": "mock-git-conflict",
+      "source": "data/samples/schema_v1_sessions/mock-git-conflict.events.jsonl",
+      "sha256": "0a8d303e1a47e2d03f4818cc98878cf914c5eb7e281d6f83532be0693833c4c3",
+      "consent": "synthetic",
+      "license": "CC0-1.0",
+      "why": "A merge conflict: is a conflict a mistake at all (other) or just a failure with mistake=none?",
+      "worksheet": "excerpt_4_mock-git-conflict.md",
+      "units": [
+        [
+          0,
+          "mock-git-conflict#c1"
+        ],
+        [
+          1,
+          "mock-git-conflict#c2"
+        ],
+        [
+          2,
+          "mock-git-conflict#c4"
+        ],
+        [
+          3,
+          "mock-git-conflict#c6"
+        ],
+        [
+          4,
+          "mock-git-conflict#c9"
+        ]
+      ]
+    }
+  ]
+}
