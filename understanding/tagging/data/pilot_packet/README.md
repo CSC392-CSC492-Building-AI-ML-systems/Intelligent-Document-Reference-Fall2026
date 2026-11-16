@@ -7,7 +7,7 @@ Two people label the same 4 short terminal sessions (25 commands) with the exten
 ## Steps
 
 1. Take one form each: `labels_A.csv`, `labels_B.csv`. Open it in a spreadsheet (Google Sheets, Numbers, Excel: import as CSV, all columns as text) or a text editor.
-2. Write your name in the `labeller` column of every row (replace `__YOUR_NAME__`). Use the same short handle both of you will recognise, e.g. `jack`.
+2. Write your name in the `labeller` column of every row (replace `__YOUR_NAME__`). Use your own short handle (e.g. `jack`); the two of you must use different handles.
 3. Read the field rules below once.
 4. For each excerpt, read the whole worksheet [`excerpt_1_mock-nginx-port.md`](excerpt_1_mock-nginx-port.md), [`excerpt_2_mock-docker-build.md`](excerpt_2_mock-docker-build.md), [`excerpt_3_mock-python-venv.md`](excerpt_3_mock-python-venv.md), [`excerpt_4_mock-git-conflict.md`](excerpt_4_mock-git-conflict.md) first, then fill its rows: `tool`, `result`, `mistake` and a short `goal`. `mistake_note` is optional.
 5. Leave `excerpt`, `recording_id`, `idx`, `event_id` and `command` as they are. Do not add or remove rows.
@@ -29,7 +29,7 @@ Two people label the same 4 short terminal sessions (25 commands) with the exten
 ## Keep it independent
 
 - Do not look at, or talk about, the other person's form until both are READY.
-- Do not open the source session files under `data/samples/schema_v1_sessions/`, `data/samples/schema_v1_sessions/model_replies.jsonl`, or `understanding/tagging/results/pilot_SYNTHETIC_demo/`: they contain a mock model's tags, which would anchor you.
+- Do not open the source session files under `data/samples/schema_v1_sessions/` or `understanding/tagging/results/pilot_SYNTHETIC_demo/`: they contain a mock model's tags, which would anchor you.
 - Questions about a rule: write the question in `mistake_note` and decide on your own. The question itself is a finding.
 - A model must not fill a form. Agreement between a person and a model is a different measurement (KAN-40), and the report cannot tell the difference.
 

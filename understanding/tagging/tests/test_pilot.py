@@ -287,3 +287,80 @@ def test_cli_exit_codes(tmp_path, capsys):
     assert json.loads(out.read_text(encoding="utf-8"))["validity"]["valid_as_inter_annotator_agreement"]
     assert pa.main(["score", str(DEMO / "labels_SYNTHETIC_A.csv"), str(DEMO / "labels_SYNTHETIC_B.csv")]) == 2
     assert "NOT A MEASUREMENT OF HUMAN AGREEMENT" in capsys.readouterr().out
+
+
+# --- review fixes (PR #87) ------------------------------------------------------------
+
+
+def test_labeller_handles_compare_case_and_space_insensitively(tmp_path):
+    a = filled(tmp_path, "Alice")
+    rows = read_rows(a)
+    for r in rows:
+        r["labeller"] = "alice "  # trailing space survives in the raw CSV
+    rows[0]["result"] = "unknown"
+    b = write_rows(tmp_path / "second_form.csv", rows)  # macOS paths are case-insensitive
+    problems = pa.build_report(a, b)["validity"]["blocking_problems"]
+    assert any("same labeller" in p for p in problems), problems
+
+
+def test_check_validity_casefolds_handles_directly():
+    v = {"ready": True, "path": "x", "labeller": "Alice"}
+    w = {"ready": True, "path": "y", "labeller": " alice "}
+    out = pa.check_validity(v, w, [], [], Path(__file__), Path(pp.__file__))
+    assert any("same labeller" in p for p in out["blocking_problems"]), out
+
+
+def test_synthetic_prefix_is_case_insensitive(tmp_path):
+    a = filled(tmp_path, "alice")
+    b = filled(tmp_path, pp.SYNTHETIC_PREFIX.lower() + "_b")
+    problems = pa.build_report(a, b)["validity"]["blocking_problems"]
+    assert any("machine-made" in p for p in problems), problems
+
+
+def test_copied_labels_warn_even_when_not_byte_identical(tmp_path, capsys):
+    a = filled(tmp_path, "alice")
+    rows = [dict(r, labeller="bob") for r in read_rows(a)][::-1]  # same cells, other order and name
+    b = write_rows(tmp_path / "labels_bob.csv", rows)
+    report = pa.build_report(a, b)
+    assert report["validity"]["valid_as_inter_annotator_agreement"]  # a warning, not a block
+    assert any("every scored cell" in w for w in report["warnings"]), report.get("warnings")
+    pa.main(["score", str(a), str(b)])
+    assert "every scored cell" in capsys.readouterr().out
+
+
+def test_no_copy_warning_when_forms_differ(tmp_path):
+    a = filled(tmp_path, "alice")
+    b = filled(tmp_path, "bob", lambda rows: rows[0].update(result="unknown"))
+    assert "warnings" not in pa.build_report(a, b)
+
+
+def test_instructions_ask_for_each_labellers_own_handle():
+    readme = (PACKET / "README.md").read_text(encoding="utf-8")
+    assert "your own short handle (e.g. `jack`)" in readme
+    assert "same short handle" not in readme
+
+
+def test_instructions_do_not_list_model_replies_twice():
+    readme = (PACKET / "README.md").read_text(encoding="utf-8")
+    assert "model_replies.jsonl" not in readme
+    assert "`data/samples/schema_v1_sessions/`" in readme
+
+
+def test_leave_one_out_with_one_excerpt_is_n_a(tmp_path):
+    pairs = [({"recording_id": "r1", "tool": x, "result": x, "mistake": x},
+              {"recording_id": "r1", "tool": y, "result": y, "mistake": y})
+             for x, y in (("s", "s"), ("f", "s"))]
+    loo = pa.leave_one_out(pairs)["result"]
+    assert loo["without"] == {"r1": None}
+    assert loo["range"] is None
+
+
+def test_report_prints_n_a_for_one_excerpt(tmp_path):
+    def only_first(rows):
+        rows[:] = [r for r in rows if r["recording_id"] == "mock-nginx-port"]
+    a = filled(tmp_path, "alice", only_first)
+    b = filled(tmp_path, "bob", lambda rows: (only_first(rows), rows[0].update(result="unknown")))
+    text = pa.format_report(pa.build_report(a, b))
+    result_line = next(l for l in text.splitlines() if l.startswith("result "))
+    assert result_line.rstrip().endswith("n/a"), result_line
+    assert "0.000, 0.000" not in text

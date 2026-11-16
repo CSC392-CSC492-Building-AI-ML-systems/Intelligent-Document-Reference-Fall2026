@@ -221,9 +221,11 @@ def leave_one_out(pairs: Sequence[tuple[dict, dict]]) -> dict:
         drops = {}
         for rec in recs:
             kept = [(x, y) for x, y in pairs if x["recording_id"] != rec]
-            drops[rec] = round(cohen_kappa([x[field] for x, _ in kept], [y[field] for _, y in kept]), 4)
-        out[field] = {"without": drops,
-                      "range": [min(drops.values()), max(drops.values())] if drops else None}
+            # Leaving out the only excerpt leaves nothing to score: n/a (None), not kappa 0.0.
+            drops[rec] = (round(cohen_kappa([x[field] for x, _ in kept], [y[field] for _, y in kept]), 4)
+                          if kept else None)
+        values = [v for v in drops.values() if v is not None]
+        out[field] = {"without": drops, "range": [min(values), max(values)] if values else None}
     return out
 
 
@@ -238,14 +240,26 @@ def disagreements(pairs: Sequence[tuple[dict, dict]]) -> list[dict]:
     return rows
 
 
+def _handle(name: str) -> str:
+    return name.strip().casefold()
+
+
+def copy_warnings(pairs: Sequence[tuple[dict, dict]]) -> list[str]:
+    """Not blocking (two people can agree everywhere), but worth a look: is B a copy of A?"""
+    if pairs and all(x[f] == y[f] for x, y in pairs for f in SCORED_FIELDS):
+        return [f"every scored cell of A equals B ({len(pairs)} shared rows): check that one form was "
+                "not copied from the other before quoting these numbers"]
+    return []
+
+
 def check_validity(va: dict, vb: dict, a: Sequence[dict], b: Sequence[dict], path_a: Path, path_b: Path) -> dict:
     problems: list[str] = []
     for name, v in (("A", va), ("B", vb)):
         if not v["ready"]:
             problems.append(f"form {name} ({v['path']}) is not READY: run `validate` on it")
-        if v["labeller"].startswith(packet.SYNTHETIC_PREFIX):
+        if _handle(v["labeller"]).startswith(packet.SYNTHETIC_PREFIX.casefold()):
             problems.append(f"form {name} is machine-made ({v['labeller']}), not a person's labels")
-    if va["labeller"] == vb["labeller"]:
+    if _handle(va["labeller"]) == _handle(vb["labeller"]):
         problems.append(f"both forms name the same labeller ({va['labeller']!r}): that is not inter-annotator agreement")
     if Path(path_a).read_bytes() == Path(path_b).read_bytes():
         problems.append("the two forms are byte-identical")
@@ -271,7 +285,7 @@ def build_report(path_a: str | Path, path_b: str | Path) -> dict:
     core = agreement(a, b)
     for field, entry in core["fields"].items():
         entry["band"] = band(entry["kappa"])
-    return {
+    report = {
         "ticket": "KAN-105",
         "generated_by": "python -m tagging.data.pilot_agreement score",
         "scorer": "kappa and raw agreement: tagging.score.agreement (shared with KAN-37 --agreement)",
@@ -287,6 +301,10 @@ def build_report(path_a: str | Path, path_b: str | Path) -> dict:
         "goals_side_by_side": [{"event_id": x["event_id"], "a": x["goal"], "b": y["goal"]} for x, y in pairs],
         "caveats": CAVEATS,
     }
+    warnings = copy_warnings(pairs)
+    if warnings:  # only when there is one, so reports without a warning keep their shape
+        report["warnings"] = warnings
+    return report
 
 
 # --- text output -----------------------------------------------------------------
@@ -309,6 +327,9 @@ def format_report(r: dict) -> str:
         lines += ["=" * 78, v["statement"], *[f"  - {p}" for p in v["blocking_problems"]], "=" * 78, ""]
     else:
         lines += [v["statement"], ""]
+    lines += [f"WARNING: {w}" for w in r.get("warnings", [])]
+    if r.get("warnings"):
+        lines.append("")
     lines.append(f"labellers: A = {r['labellers']['a']}, B = {r['labellers']['b']}; "
                  f"{r['agreement']['n_shared_events']} shared rows of {r['n_rows_expected']}")
     lines += ["", f"{'field':<8} {'kappa':>7} {'band':<15} {'raw':>6} {'PABAK':>7}  leave-one-excerpt-out"]
@@ -318,7 +339,7 @@ def format_report(r: dict) -> str:
         rng = r["leave_one_excerpt_out"][field]["range"]
         lines.append(f"{field:<8} {e['kappa']:>7.3f} {e['band']:<15} {e['raw_agreement']:>6.3f} "
                      f"{('-' if pb is None else f'{pb:.3f}'):>7}  "
-                     f"{('-' if rng is None else f'[{rng[0]:.3f}, {rng[1]:.3f}]')}")
+                     f"{('n/a' if rng is None else f'[{rng[0]:.3f}, {rng[1]:.3f}]')}")
     lines += ["", "per-tag specific agreement (uses by A / B, both):"]
     for field in SCORED_FIELDS:
         cells = [f"{val} {t['specific_agreement']:.2f} ({t['a']}/{t['b']},{t['both']})"

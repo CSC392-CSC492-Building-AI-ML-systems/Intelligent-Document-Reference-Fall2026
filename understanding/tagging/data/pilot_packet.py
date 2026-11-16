@@ -224,7 +224,7 @@ def render_instructions(labellers: Sequence[str], excerpts: Sequence[dict]) -> s
         f"1. Take one form each: {forms}. Open it in a spreadsheet (Google Sheets, Numbers, Excel: "
         "import as CSV, all columns as text) or a text editor.",
         f"2. Write your name in the `labeller` column of every row (replace `{NAME_PLACEHOLDER}`). "
-        "Use the same short handle both of you will recognise, e.g. `jack`.",
+        "Use your own short handle (e.g. `jack`); the two of you must use different handles.",
         "3. Read the field rules below once.",
         "4. For each excerpt, read the whole worksheet "
         + ", ".join(f"[`{worksheet_name(n, x['session_id'])}`]({worksheet_name(n, x['session_id'])})"
@@ -255,8 +255,7 @@ def render_instructions(labellers: Sequence[str], excerpts: Sequence[dict]) -> s
         "## Keep it independent",
         "",
         "- Do not look at, or talk about, the other person's form until both are READY.",
-        "- Do not open the source session files under `data/samples/schema_v1_sessions/`, "
-        "`data/samples/schema_v1_sessions/model_replies.jsonl`, or "
+        "- Do not open the source session files under `data/samples/schema_v1_sessions/` or "
         "`understanding/tagging/results/pilot_SYNTHETIC_demo/`: they contain a mock model's tags, "
         "which would anchor you.",
         "- Questions about a rule: write the question in `mistake_note` and decide on your own. "
