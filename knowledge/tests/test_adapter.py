@@ -259,6 +259,15 @@ def test_load_events_uses_the_folder_or_else_the_mock_sessions():
     assert len(load_events()) == len(load_sessions())
 
 
+def test_with_no_folder_the_session_store_is_read_when_it_exists(tmp_path, monkeypatch):
+    """KAN-124: the same default as capture, the dashboard and the artifacts ($AUTODOCS_SESSIONS)."""
+    monkeypatch.setenv("AUTODOCS_SESSIONS", str(tmp_path / "store"))
+    assert len(load_events()) == len(load_sessions())  # no store yet: the mock sessions
+    (tmp_path / "store").mkdir()
+    shutil.copy(DATA / "imported.events.jsonl", tmp_path / "store")
+    assert {e.session_id for e in load_events()} == {"test-imported"}
+
+
 def test_a_damaged_file_loses_only_its_damaged_lines(tmp_path, caplog):
     """KAN-137: wrongly typed events and a cut inside a UTF-8 character are skipped with a warning, not a crash."""
     good = (DATA / "deploy.events.jsonl").read_bytes()
@@ -315,3 +324,29 @@ def test_tools_answer_over_mcp_on_real_sessions(tools):
     assert first["why"] == "Added the missing semicolon." and first["timestamp"].startswith("2026-10-20T15:00:38")
     assert binary.structured_content["result"][0]["diff"] is None
     assert fix.structured_content["result"]["success"]["record_id"] == "test-deploy#c12"
+
+
+def test_a_backup_copy_never_hides_the_store_file(tmp_path):
+    """Review of 78f89b2: knowledge kept the first file in path order, so a ``backup/`` copy of a
+    session hid the store's own, newer file (and its later corrections)."""
+    import os
+
+    sample = Path(__file__).resolve().parents[2] / "data" / "samples" / "schema_v1_sessions" / "mock-docker-build.events.jsonl"
+    lines = sample.read_text(encoding="utf-8").splitlines()
+    sid = json.loads(lines[0])["id"]
+    real = tmp_path / f"{sid}.events.jsonl"
+    real.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    backup = tmp_path / "backup" / real.name
+    backup.parent.mkdir()
+    backup.write_text("\n".join(lines[:2]) + "\n", encoding="utf-8")  # an older copy: fewer events
+    os.utime(backup, ns=(1, 1))
+    events = load_event_sessions(tmp_path)
+    assert {e.session_id for e in events} == {sid}
+    assert len(events) == len(load_event_sessions(_alone(tmp_path, real)))  # the full session, not the backup
+
+
+def _alone(tmp_path: Path, real: Path) -> Path:
+    d = tmp_path.parent / (tmp_path.name + "-alone")
+    d.mkdir(exist_ok=True)
+    shutil.copy(real, d / real.name)
+    return d

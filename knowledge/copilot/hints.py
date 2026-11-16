@@ -34,6 +34,8 @@ class Live(Protocol):
 
     def refresh(self) -> SessionTools: ...
 
+    def fresh(self) -> SessionTools: ...
+
     def is_capturing(self) -> bool: ...
 
 
@@ -116,6 +118,8 @@ class Hinter:
         With live sessions and no error given, the error comes from what capture recorded."""
         if exit_code == 0 or exit_code in STOPPED or not command.strip():
             return None
+        if self.live:  # a session finished or deleted since the last hint counts now (KAN-136)
+            self.tools = self.live.fresh()
         if error is None:
             error = self._live_error(command) if self.live else ""
         candidates = []
