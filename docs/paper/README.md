@@ -68,7 +68,7 @@ Team must supply:
 3. Description of the mentors' recording archive, in approved wording (§1.1).
 4. Formal citations for every item in §2, including the earlier repositories, Hugging Face artefacts, the reference
    repository `phintruong/CSC398`, and "Bowyer et al., 2025" (§2, References).
-5. The "System Card" cited for §3.5 / §4.3 rules: add it to the repo, cite it, or drop the references (§2).
+5. ~~The "System Card" cited for §3.5 / §4.3 rules~~ — landing as `docs/KAN-116-ethics-system-card.md` (PR branch `KAN-116-ethics-in-repo-v2`); cite that path in §2 / §6 once merged.
 6. A short survey of prior work on docs from command histories, shell process mining and log redaction (§2).
 7. Session review and Artifact generator screens, if KAN-112/KAN-113 merge before submission (§4.9).
 8. Permission status of the 26 recordings used for same-task labels (§5.1).
