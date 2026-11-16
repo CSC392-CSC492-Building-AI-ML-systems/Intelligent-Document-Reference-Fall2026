@@ -257,15 +257,33 @@ def cmd_daemon(a: argparse.Namespace) -> int:
                       shell=a.shell, cols=a.cols or None, rows=a.rows or None, memory=True, store=a.store)
     save_terms(a.dir, a.term)  # a rebuild after a crash still scrubs them (KAN-139)
     save_store(a.dir, a.store)  # and still writes the session to the store (KAN-124)
-    factory = None
-    if a.annotate == "rules":
-        from understanding.modelio import Guarded
-        from understanding.modelio.rules import RuleAnnotator
-        from understanding.streaming import StreamingAnnotator
-
-        factory = lambda header: StreamingAnnotator(Guarded(RuleAnnotator()), header, model_name="rules-v1")  # noqa: E731
+    factory = _annotator_factory(a.annotate)
     serve(CaptureDaemon(s, factory))
     return 0
+
+
+def _annotator_factory(kind: str | None):
+    """Build the streaming annotator for ``--annotate rules|model1`` (KAN-127).
+
+    ``model1`` is Model 1 through the local/cloud router (``RouterModel``): the
+    same production path as ``understanding.modelio.router``. Serve Model 1
+    behind the router (see ``runtime/``); without a reachable router, events
+    stay listed under ``annotation.unannotated`` instead of blocking the shell.
+    """
+    if not kind:
+        return None
+    from understanding.modelio import Guarded
+    from understanding.streaming import StreamingAnnotator
+
+    if kind == "rules":
+        from understanding.modelio.rules import RuleAnnotator
+
+        return lambda header: StreamingAnnotator(Guarded(RuleAnnotator()), header, model_name="rules-v1")  # noqa: E731
+    if kind == "model1":
+        from understanding.modelio.router import RouterModel
+
+        return lambda header: StreamingAnnotator(Guarded(RouterModel()), header, model_name="model1")  # noqa: E731
+    raise ValueError(f"unknown --annotate {kind!r}")
 
 
 def _kill_daemon(directory: str) -> None:
@@ -401,7 +419,8 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--shell", choices=["bash", "zsh"])
     st.add_argument("--daemon", action="store_true", help="require the in-memory capture daemon (the default when installed)")
     st.add_argument("--spool", action="store_true", help="keep raw state in <dir>/.spool between hooks instead (no daemon)")
-    st.add_argument("--annotate", choices=["rules"], help="with the daemon: annotate events as they stream")
+    st.add_argument("--annotate", choices=["rules", "model1"],
+                    help="with the daemon: annotate as events stream (rules = stand-in; model1 = Model 1 via router)")
     _prov(st)
     st.set_defaults(fn=cmd_start)
 
@@ -411,7 +430,7 @@ def main(argv: list[str] | None = None) -> int:
     dm.add_argument("--shell", choices=["bash", "zsh"])
     dm.add_argument("--cols", type=int, default=0)
     dm.add_argument("--rows", type=int, default=0)
-    dm.add_argument("--annotate", choices=["rules"])
+    dm.add_argument("--annotate", choices=["rules", "model1"])
     _prov(dm)
     dm.set_defaults(fn=cmd_daemon)
 
