@@ -31,7 +31,7 @@ from .indexer import DocumentIndex
 
 QUERIES = Path(__file__).with_name("benchmark_queries.json")
 CACHE = Path.home() / ".cache" / "autodocs"
-RECALL_AT_5, MRR_AT_5 = 0.80, 0.60  # proposed in docs/KAN-17-idr.md, TBD with Jack
+RECALL_AT_5, MRR_AT_5 = 0.80, 0.60  # proposed in docs/KAN-17-idr.md, agreed 16 Nov (docs/decisions-2026-11-16.md)
 
 
 def fetch_corpus(repo: str, commit: str) -> Path:

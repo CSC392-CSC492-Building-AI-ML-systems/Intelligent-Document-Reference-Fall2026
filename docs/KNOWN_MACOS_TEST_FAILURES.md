@@ -100,3 +100,31 @@ enter the excluded folder (`excluded == 0`), but it reports `excluded == 1`.
 `/private/var/...`, so the match may be happening on the temp path's own `/private` prefix. That was not checked.
 
 **Impact:** probably only the test. Group 6 should confirm.
+
+## 6. Four Docker sandbox tests fail when `HOME` is an empty temp folder (test harness, not code)
+
+Added 16 Nov 2026 ([decision D10](decisions-2026-11-16.md)). Tests:
+* `artifacts/acceptance/test_acceptance.py::test_d2_image_runs_under_the_sandbox_flags`
+* `artifacts/acceptance/test_acceptance.py::test_d3_patch_applies_literally`
+* `artifacts/generate/tests/test_sandbox.py::test_generated_dockerfile_builds_and_runs_sandboxed`
+* `evals/integration/test_hostile_recording.py::test_dockerfile_builds_without_running_recorded_text`
+
+**What happens:**
+* These fail when pytest runs with `HOME` set to an empty temp folder (done to keep test runs away from the real
+  session store).
+* The `docker` CLI then can't find `~/.docker/cli-plugins/docker-buildx`, and silently falls back to the legacy
+  builder.
+* The legacy builder ignores `# syntax=docker/dockerfile:1` and `RUN` heredocs. The patch file written by the
+  heredoc is empty, and `patch` exits 0 on an empty patch, so the image builds without the recorded edit and the
+  tests' checks on it fail.
+
+**Fix for the person running the tests:** keep the real `HOME` for these four tests, or set
+`DOCKER_CONFIG=$REAL_HOME/.docker` (the real home's `.docker` folder) when `HOME` is overridden.
+
+**Known limitation (not fixed):** under the legacy builder, the generated Dockerfile's patch step fails silently.
+A guard against that would change behaviour, so it is not done here.
+
+**Also:** running `artifacts/acceptance` and `evals/integration` in one pytest call fails at collection. Both
+folders have a top-level `conftest.py` imported as the module `conftest`, so `test_acceptance.py`'s
+`from conftest import BASES, ...` gets `evals/integration/conftest.py` and raises `ImportError`. Run them in
+separate pytest calls. This happens on any OS.
