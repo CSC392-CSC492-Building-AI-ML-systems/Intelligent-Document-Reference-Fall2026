@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from bench import rules as R
+from evals.bench import rules as R
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RULES_PATH = REPO_ROOT / "evals" / "rules.json"

@@ -1,8 +1,11 @@
 """Structural checks for the interview fixtures, and the fixture -> `explanation` mapping (KAN-57).
 
+Moved here from ``runtime/interview/`` by KAN-141, so the fixtures and the interviewer that answers them
+live in one package and their tests run in CI with the rest of the pipeline.
+
 The fixtures in ``data/samples/interview/`` are what KAN-58 builds against and KAN-59/KAN-60 replay, so
 their shape is a contract. This module is the executable half of that contract: it is what the tests and
-``python -m interview.fixtures`` run, and it is deliberately stdlib-only so it works in any venv.
+``python -m understanding.interview.fixtures`` run.
 
 Three jobs:
 
@@ -12,8 +15,7 @@ Three jobs:
    licence vocabulary exists (KAN-116 / KAN-28). Both fail closed.
 2. ``no_audio_under`` — a committed audio file is a bug in the repository, not in a test; this finds one.
 3. ``to_explanation`` — a fixture entry becomes an ``explanation`` record with the field set of schema v1
-   (``contracts/events.py``, decision D1). ``_validate_explanation`` is a local stand-in for that module's
-   ``validate_event`` and must be deleted when KAN-102 is ported into autodocs.
+   (``contracts/events.py``), checked with that module's ``validate_event``.
 """
 
 from __future__ import annotations
@@ -26,14 +28,15 @@ import sys
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
+from contracts import validate_event
+
+from .mock import SECRET_TAGS
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MOCK_SESSIONS_DIR = REPO_ROOT / "data" / "samples" / "mock_events" / "sessions"
 FIXTURES_DIR = REPO_ROOT / "data" / "samples" / "interview"
 TRANSCRIPTS_DIR = FIXTURES_DIR / "transcripts"
 CONSENT_DIR = FIXTURES_DIR / "consent"
-
-# Copy of knowledge/search/records.py SECRET_TAGS (Nathan's file; runtime/ stays self-contained).
-SECRET_TAGS = frozenset({"password", "passwordPrompt", "passwordAgain", "secret"})
 
 # The reference's author regex: a handle, never a full name.
 HANDLE = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
@@ -49,8 +52,11 @@ FIXTURE_VERSION = 1
 ALLOWED_CONSENT_TERMS = frozenset({"synthetic"})
 
 AUDIO_SUFFIXES = frozenset(
-    {".wav", ".mp3", ".flac", ".ogg", ".oga", ".m4a", ".aac", ".opus", ".webm", ".aiff", ".aif", ".wma", ".cast"}
+    {".wav", ".mp3", ".flac", ".ogg", ".oga", ".m4a", ".aac", ".opus", ".webm", ".aiff", ".aif", ".wma"}
 )
+# A terminal recording is not audio, and data/samples/ holds synthetic .cast files on purpose (the golden run,
+# the capture samples). Inside the interview fixtures one would still be out of place, so it is refused there.
+FIXTURE_ONLY_SUFFIXES = frozenset({".cast"})
 
 _REQUIRED_ENTRY_FIELDS = ("id", "target", "kind", "role", "question", "answer_text", "speaker", "language",
                           "duration_s", "source", "clip", "expect")
@@ -71,7 +77,7 @@ def load_mock_sessions(sessions_dir: Path | None = None) -> dict[str, dict[str, 
     out: dict[str, dict[str, Any]] = {}
     for path in sorted(sessions_dir.glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
-        data["_path"] = str(path.relative_to(REPO_ROOT))
+        data["_path"] = path.relative_to(REPO_ROOT).as_posix()
         data["events_by_id"] = {e["id"]: e for e in data.get("events", [])}
         out[data["session_id"]] = data
     return out
@@ -87,9 +93,11 @@ def load_consent_records(consent_dir: Path | None = None) -> list[tuple[Path, di
     return [(p, json.loads(p.read_text(encoding="utf-8"))) for p in sorted(consent_dir.glob("*.json"))]
 
 
-def no_audio_under(root: Path) -> list[Path]:
-    """Any file under ``root`` that looks like a recording. Must always be empty inside the repo."""
-    return sorted(p for p in Path(root).rglob("*") if p.is_file() and p.suffix.lower() in AUDIO_SUFFIXES)
+def no_audio_under(root: Path, extra: frozenset[str] = frozenset()) -> list[Path]:
+    """Any file under ``root`` that looks like an audio recording (or has a suffix in ``extra``).
+    Must always be empty inside the repo."""
+    suffixes = AUDIO_SUFFIXES | extra
+    return sorted(p for p in Path(root).rglob("*") if p.is_file() and p.suffix.lower() in suffixes)
 
 
 # -- validation ------------------------------------------------------------
@@ -294,39 +302,11 @@ def to_explanation(entry: dict[str, Any], *, index: int = 1, scrub: Callable[[st
     return record
 
 
-# Stand-in for contracts.events.validate_event until KAN-102 is ported into autodocs (decision D1).
-# Delete this and import the real validator then; the field set is already the reference's.
-_EXPLANATION_FIELDS: dict[str, tuple[tuple[type, ...], bool]] = {
-    "type": ((str,), True),
-    "id": ((str,), True),
-    "target": ((str,), True),
-    "question": ((str,), True),
-    "answer": ((str,), True),
-    "source": ((str,), True),
-    "author": ((str,), True),
-    "t_created": ((str, type(None)), False),
-    "confidence": ((int, float, type(None)), False),
-}
-
-
 def _validate_explanation(record: Any, where: str = "explanation") -> list[str]:
-    if not isinstance(record, dict):
-        return [f"{where}: not a JSON object"]
-    errs: list[str] = []
-    for name, (types, required) in _EXPLANATION_FIELDS.items():
-        if name not in record:
-            if required:
-                errs.append(f"{where}: missing field {name!r}")
-            continue
-        value = record[name]
-        if isinstance(value, bool) and bool not in types:
-            errs.append(f"{where}: {name!r} must not be a bool")
-        elif not isinstance(value, types):
-            errs.append(f"{where}: {name!r} has type {type(value).__name__}")
-    if errs:
-        return errs
-    if record["type"] != "explanation":
-        errs.append(f"{where}: type must be 'explanation'")
+    """schema v1's own check, plus the rules the store enforces (``core.answer``): source, handle, non-empty."""
+    errs = validate_event(record)
+    if errs or record.get("type") != "explanation":
+        return errs or [f"{where}: type must be 'explanation'"]
     if record["source"] not in SOURCES:
         errs.append(f"{where}: source {record['source']!r} not in {sorted(SOURCES)}")
     if not HANDLE.match(record["author"]):
@@ -365,13 +345,13 @@ def check_all(fixtures_dir: Path | None = None, sessions_dir: Path | None = None
     for path, data in load_consent_records(fixtures_dir / "consent"):
         errs += validate_consent_record(data, where=path.name)
 
-    for audio in no_audio_under(fixtures_dir):
+    for audio in no_audio_under(fixtures_dir, FIXTURE_ONLY_SUFFIXES):
         errs.append(f"audio file committed: {audio.relative_to(REPO_ROOT)} (never, under any circumstances)")
     return errs
 
 
 def main(argv: Iterable[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m interview.fixtures",
+    parser = argparse.ArgumentParser(prog="python -m understanding.interview.fixtures",
                                      description="Check the synthetic interview fixtures (KAN-57).")
     parser.add_argument("--fixtures-dir", type=Path, default=FIXTURES_DIR)
     parser.add_argument("--sessions-dir", type=Path, default=MOCK_SESSIONS_DIR)
