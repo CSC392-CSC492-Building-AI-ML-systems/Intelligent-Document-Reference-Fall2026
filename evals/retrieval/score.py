@@ -20,8 +20,8 @@ Searchers (all built over the frozen corpus in corpus.json, in memory, nothing d
 format"). Document hits are compared through ``schema.resolve_expected`` and ``schema.matches``, and the
 adapter checks that every document id the endpoint returns is the id ``schema`` derives from its path
 and chunk, so a changed id scheme fails loudly instead of scoring zero. ``--floor`` exits 1 when an
-overall metric is below its floor (KAN-72); floors.json is derived from the committed result files by
-:func:`floors_from_result`.
+overall metric, or a metric of a gated slice (``GATED_SLICES``: the mixed-source ``both`` queries), is below
+its floor (KAN-72); floors.json is derived from the committed result files by :func:`floors_from_result`.
 """
 from __future__ import annotations
 
@@ -44,6 +44,9 @@ SLICES = ("difficulty", "kind", "source", "split", "family")
 SEARCHERS = ("unified", "keyword", "empty")
 EMBEDDERS = ("hash", "none", "bge-small", "granite-small")
 GATED = ("mrr", "recall@5", "recall@10")
+# Slices the gate also holds to their own floors (same metrics, same margin): the mixed-source queries are
+# 12 of 114, so a regression that breaks only them barely moves the overall numbers.
+GATED_SLICES = (("source", "both"),)
 # KAN-88: what the document queries must reach. The only written numbers are the ones KAN-17 proposed for
 # document retrieval (knowledge/idr/eval.py, RECALL_AT_5 and MRR_AT_5, "TBD with Jack"); a test keeps the two
 # in step. Reported with --targets, never gated: they were proposed for another corpus (README, "KAN-88").
@@ -303,13 +306,28 @@ def floor_of(value: float, margin: float = FLOOR_MARGIN) -> float:
 
 
 def floors_from_result(result: dict, margin: float = FLOOR_MARGIN) -> dict:
-    return {"from": None, "margin": margin, **{m: floor_of(result["overall"][m], margin) for m in GATED}}
+    """The overall floors at the top level (the format readers have always used), the gated slices' floors
+    under ``by``, shaped like a result's ``by``: ``{"source": {"both": {metric: floor}}}``."""
+    entry = {"from": None, "margin": margin, **{m: floor_of(result["overall"][m], margin) for m in GATED}}
+    by: dict = {}
+    for field, name in GATED_SLICES:
+        m = result["by"][field].get(name)
+        if m is None or m["n"] == 0:
+            raise ValueError(f"the result has no `{field}={name}` queries to floor")
+        by.setdefault(field, {})[name] = {metric: floor_of(m[metric], margin) for metric in GATED}
+    entry["by"] = by
+    return entry
 
 
-def write_floors(result_paths: Sequence[Path], path: Path = FLOORS, margin: float = FLOOR_MARGIN) -> dict:
-    """floors.json from committed result files: each gated metric minus the margin, rounded down."""
-    floors: dict = {"_about": f"KAN-72 gate floors: each committed result's overall {', '.join(GATED)} minus "
-                              f"{margin}, rounded down to two decimals. Regenerate with "
+def write_floors(result_paths: Sequence[Path], path: Optional[Path] = None, margin: float = FLOOR_MARGIN) -> dict:
+    """floors.json (default ``FLOORS``) from committed result files: each gated metric minus the margin,
+    rounded down."""
+    path = FLOORS if path is None else path
+    slices = " and ".join(f"`{field}={name}`" for field, name in GATED_SLICES)
+    floors: dict = {"_about": f"KAN-72 gate floors: each committed result's {', '.join(GATED)} minus {margin}, "
+                              "rounded down to two decimals: overall at the top of each entry, and for the "
+                              f"{slices} queries (sessions and documents together) under `by`. The gate fails "
+                              "if any of them drops below its floor. Regenerate with "
                               "`python -m evals.retrieval.score --write-floors RESULT.json ...`; never edit by hand."}
     for result_path in result_paths:
         result = json.loads(Path(result_path).read_text(encoding="utf-8"))
@@ -323,7 +341,9 @@ def write_floors(result_paths: Sequence[Path], path: Path = FLOORS, margin: floa
 
 
 def check_floors(result: dict, floors: dict, as_label: Optional[str] = None) -> list[str]:
-    """Every gated overall metric below its floor, as a line; empty means the gate passes.
+    """Every gated overall metric, and every gated slice metric floored under the entry's ``by``, below its
+    floor, as a line; empty means the gate passes. An entry without ``by`` (the format before slice floors)
+    holds the overall numbers only.
 
     ``as_label`` holds the run to another searcher's floors (CI checks ``empty`` against ``keyword``'s).
     """
@@ -334,8 +354,17 @@ def check_floors(result: dict, floors: dict, as_label: Optional[str] = None) -> 
         return [f"no floor for {name!r} in floors.json (have: {have})"]
     if result["split"] != "all":
         return [f"floors apply to the full set; this run is split {result['split']!r}"]
-    return [f"{m} = {result['overall'][m]:.4f} is below the floor {entry[m]:.2f} (from {entry['from']})"
-            for m in GATED if result["overall"][m] < entry[m]]
+    failures = [f"{m} = {result['overall'][m]:.4f} is below the floor {entry[m]:.2f} (from {entry['from']})"
+                for m in GATED if result["overall"][m] < entry[m]]
+    for field, names in entry.get("by", {}).items():
+        for name, slice_floors in names.items():
+            m = result["by"].get(field, {}).get(name)
+            if m is None or m["n"] == 0:
+                failures.append(f"`{field}={name}` has a floor but no queries in this run")
+                continue
+            failures += [f"`{field}={name}` {metric} = {m[metric]:.4f} is below the floor {floor:.2f} "
+                         f"(from {entry['from']})" for metric, floor in slice_floors.items() if m[metric] < floor]
+    return failures
 
 
 def check_targets(result: dict, targets: Optional[dict] = None, where: tuple = TARGET_SLICE) -> tuple[bool, str]:
@@ -376,7 +405,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--split", choices=("all", "dev", "test"), default="all")
     parser.add_argument("-o", "--output", type=Path, help="write the full report here (JSON)")
     parser.add_argument("--floor", type=Path, nargs="?", const=FLOORS,
-                        help=f"exit 1 if an overall metric is below its floor (default file {FLOORS.name})")
+                        help=f"exit 1 if an overall or gated-slice metric is below its floor (default file {FLOORS.name})")
     parser.add_argument("--floor-of", metavar="LABEL",
                         help="with --floor: use this searcher's floors instead of the run's own (e.g. keyword)")
     parser.add_argument("--targets", action="store_true",
