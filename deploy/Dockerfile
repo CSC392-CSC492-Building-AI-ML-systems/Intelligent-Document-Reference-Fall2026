@@ -16,7 +16,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Requirements first, so a code change doesn't reinstall them. understanding/ is not needed by any service here.
+# Requirements first, so a code change doesn't reinstall them. The dashboard also imports understanding/
+# (Session review) and artifacts/ (post-mortems, generated scripts), which need nothing beyond contracts.
 COPY capture/requirements.txt capture/requirements.txt
 COPY runtime/requirements.txt runtime/requirements.txt
 COPY knowledge/requirements.txt knowledge/requirements.txt
@@ -33,6 +34,8 @@ COPY capture/ capture/
 COPY runtime/ runtime/
 COPY knowledge/ knowledge/
 COPY web/ web/
+COPY understanding/ understanding/
+COPY artifacts/ artifacts/
 COPY data/samples/ data/samples/
 COPY deploy/healthcheck.py /usr/local/bin/autodocs-healthcheck.py
 

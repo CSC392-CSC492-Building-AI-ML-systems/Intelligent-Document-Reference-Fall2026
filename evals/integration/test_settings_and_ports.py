@@ -149,7 +149,8 @@ def code_settings(root: Path | None = None) -> dict[str, list[tuple[str, object]
         tree = _parse(path)
         for name, default in py_reads(tree) if tree else []:
             reads.setdefault(name, []).append((_rel(path, root), default))
-    for path in _files("*.bash", "*.zsh", "*.sh", root=root):
+    # docker-compose.yml interpolates ${NAME:-default} like a shell, so its variables are settings too (KAN-51)
+    for path in _files("*.bash", "*.zsh", "*.sh", "docker-compose*.yml", root=root):
         for name, default in shell_reads(path.read_text(encoding="utf-8", errors="replace")):
             reads.setdefault(name, []).append((_rel(path, root), default))
     for path in _files("*.ps1", root=root):
@@ -277,7 +278,7 @@ def test_the_scan_finds_the_settings_the_ticket_names():
     """Guards the regexes: if they stop matching, the tests above pass on nothing."""
     names = {n for name in code_settings() for n in name.split("|")}
     assert {"ROUTER_URL", "MODEL0_URL", "LOCAL_BASE_URL", "CLOUD_ALLOWED", "AUTODOCS_SETTINGS",
-            "JEV_BASE_URL", "AUTODOCS_HINTS_URL", "AUTODOCS_MODEL2_ADAPTER"} <= names
+            "JEV_BASE_URL", "AUTODOCS_HINTS_URL", "AUTODOCS_MODEL2_ADAPTER", "AUTODOCS_IMAGE_TAG"} <= names
 
 
 # -- ports ----------------------------------------------------------------------------------------------

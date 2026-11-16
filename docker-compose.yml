@@ -13,10 +13,10 @@
 
 name: autodocs
 
+# One image for every Python service. Only `pod` builds it: several services building the same tag at once
+# fail with "image already exists". The others set pull_policy: never and use the local image, so an image of
+# the same name on a registry can't stand in for the one built here.
 x-app: &app
-  build:
-    context: .
-    dockerfile: deploy/Dockerfile
   image: autodocs-app:${AUTODOCS_IMAGE_TAG:-dev}
   init: true # tini as PID 1: signals reach the service, and docker stop doesn't wait 10 s
   restart: unless-stopped
@@ -33,6 +33,9 @@ services:
   # the others (a restarted namespace owner would cut their network).
   pod:
     <<: *app
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
     command: ["python", "-c", "import signal; signal.pause()"]
     ports:
       - "127.0.0.1:8000:8000" # model router (ROUTER_URL for capture hooks, stages and RouterClient)
@@ -49,6 +52,7 @@ services:
   # default: the `model1` service below, once KAN-50 provides weights.
   router:
     <<: *app
+    pull_policy: never # the image `pod` builds
     network_mode: service:pod
     depends_on:
       pod:
@@ -69,19 +73,26 @@ services:
       retries: 3
       start_period: 30s
 
-  # Sessions home and Privacy settings (KAN-111, KAN-115). --host 0.0.0.0 is only accepted inside a
-  # container; the Host/Origin checks still require a loopback name and port 8398, so the host port must stay
-  # 8398. Its settings folder is the host's, because capture runs on the host and reads the same file.
+  # Sessions home, Session review, Ask, generator and Privacy settings (KAN-111..115). --host 0.0.0.0 is only
+  # accepted inside a container; the Host/Origin checks still require a loopback name and port 8398, so the
+  # host port must stay 8398. The session store is mounted read-write because Session review appends
+  # corrections to a session file (KAN-112). Its settings folder is the host's, because capture runs on the
+  # host and reads the same file.
   dashboard:
     <<: *app
+    pull_policy: never # the image `pod` builds
     network_mode: service:pod
     command: ["python", "-m", "web.dashboard", "--host", "0.0.0.0", "--port", "8398",
-              "--sessions", "/data/sessions", "--settings", "/data/settings/privacy.json"]
+              "--sessions", "/data/sessions", "--settings", "/data/settings/privacy.json",
+              "--docs", "/data/documents"]
     environment:
       ROUTER_URL: http://127.0.0.1:8000
+      AUTODOCS_SESSIONS: /data/sessions
     volumes:
-      - ${AUTODOCS_SESSIONS_DIR:-./data/samples/schema_v1_sessions}:/data/sessions:ro
-      - ${AUTODOCS_SETTINGS_DIR:-${HOME}/.config/autodocs}:/data/settings
+      # the session store (KAN-124): the same folder capture writes on the host, shared with knowledge
+      - ${AUTODOCS_SESSIONS:-$HOME/.autodocs/sessions}:/data/sessions
+      - ${AUTODOCS_DOCS_DIR:-./docs}:/data/documents:ro
+      - ${AUTODOCS_SETTINGS_DIR:-$HOME/.config/autodocs}:/data/settings
     depends_on:
       pod:
         condition: service_healthy
@@ -98,6 +109,7 @@ services:
   # model into the model-cache volume; set AUTODOCS_EMBEDDER=hash to start offline (lexical search only).
   knowledge:
     <<: *app
+    pull_policy: never # the image `pod` builds
     network_mode: service:pod
     working_dir: /app/knowledge
     command: ["python", "-m", "agent.server", "/data/documents", "--http", "--host", "0.0.0.0", "--port", "8765",
@@ -105,10 +117,11 @@ services:
               "--zones", "/data/knowledge/zones.toml", "--embedder", "${AUTODOCS_EMBEDDER:-bge-small}"]
     environment:
       ROUTER_URL: http://127.0.0.1:8000
+      AUTODOCS_SESSIONS: /data/sessions
       AUTODOCS_MODEL_CACHE: /data/cache/models
       HF_HOME: /data/cache/huggingface
     volumes:
-      - ${AUTODOCS_SESSIONS_DIR:-./data/samples/schema_v1_sessions}:/data/sessions:ro
+      - ${AUTODOCS_SESSIONS:-$HOME/.autodocs/sessions}:/data/sessions:ro
       - ${AUTODOCS_DOCS_DIR:-./docs}:/data/documents:ro
       - knowledge-index:/data/knowledge
       - model-cache:/data/cache

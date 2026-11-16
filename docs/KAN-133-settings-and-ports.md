@@ -67,7 +67,8 @@ template. It holds working values for the Laya demo (`JEV_MODEL=english`, `JEV_T
 rather than the code defaults.
 
 What the test checks:
-1. Every variable the code reads is listed in `.env.example`, and nothing in the file is unused. Python is
+1. Every variable the code reads is listed in `.env.example`, and nothing in the file is unused. `docker-compose.yml`
+   counts as code: its `${NAME:-default}` reads are scanned like a shell script's (KAN-51). Python is
    read with `ast`: `os.environ.get`, `os.getenv`, `os.environ.setdefault`/`.pop`, `os.environ[...]`,
    `"NAME" in os.environ`, an `*_ENV = "NAME"` constant, and a name held in a constant
    (`NAME = "X"; os.getenv(NAME)`). Shell scripts: `$NAME`, `${NAME}`, `${NAME:-default}` and

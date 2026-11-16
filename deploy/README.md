@@ -22,6 +22,7 @@ You need Docker with Compose v2.24 or newer (`docker compose version`).
 ```sh
 cp .env.example .env              # optional: router settings, folders; see "Settings" below
 mkdir -p ~/.config/autodocs       # the dashboard's privacy settings live here, shared with capture
+mkdir -p ~/.autodocs/sessions     # the session store (KAN-124), or set AUTODOCS_SESSIONS
 docker compose up -d --build      # build the image and start the stack in the background
 docker compose ps                 # every service should reach "healthy"
 ```
@@ -40,7 +41,9 @@ every service back after a crash, a reboot or a logout once the Docker daemon st
 Logs: `docker compose logs -f router`.
 
 Capture still runs on the host, in your shell (`python -m capture.live start ...`): it hooks your terminal,
-so it can't run in a container. It reaches the router at 127.0.0.1:8000 as before.
+so it can't run in a container. It reaches the router at 127.0.0.1:8000 as before, and writes finished
+sessions to the session store (`$AUTODOCS_SESSIONS`, default `~/.autodocs/sessions`), which the stack mounts
+into the dashboard and knowledge: a session captured on the host shows up in both without a restart.
 
 ## Services
 
@@ -48,10 +51,13 @@ so it can't run in a container. It reaches the router at 127.0.0.1:8000 as befor
 |---|---|---|---|
 | `pod` | sleeps; owns the shared network namespace and the published ports | on | see Layout |
 | `router` | `uvicorn --factory model_router.app:create_app` (KAN-9) | on | `ROUTING_ENABLED=false`, `CLOUD_ALLOWED=false` unless `.env` says otherwise. Decision log in the `router-logs` volume |
-| `dashboard` | `python -m web.dashboard` (KAN-111, KAN-115) | on | reads sessions read-only; writes `privacy.json` to the host's settings folder |
-| `knowledge` | `python -m agent.server --http` (KAN-94) | on | indexes the docs folder and the sessions; the index is in `knowledge-index`, the embedding model in `model-cache` |
+| `dashboard` | `python -m web.dashboard` (KAN-111..115) | on | reads the session store, and writes Session review corrections into it (read-write mount); Ask searches the store and the docs folder (keyword search; answers only with `--answers` and a model); writes `privacy.json` to the host's settings folder |
+| `knowledge` | `python -m agent.server --http` (KAN-94) | on | indexes the docs folder and the session store (read-only mount); the index is in `knowledge-index`, the embedding model in `model-cache` |
 | `model1` | Model 1 server slot (llama.cpp) | **off** (profile `model`) | placeholder until KAN-50, see below |
 
+**What runs where.** The stack runs the router, the dashboard and the knowledge MCP. It does **not** serve a
+model: no Model 1 weights exist yet (KAN-50), so `model1` is an off-by-default slot, and without it the router
+answers `/health` and refuses chat calls with a clean 502 while knowledge's `ask` falls back to search results.
 Not in the stack: the **Model 0** boundary service (port 8081) doesn't exist yet (KAN-50); the **Laya**
 routing classifier (11436) is only needed with `ROUTING_ENABLED=true`, and its image (torch, CPU wheels, model
 download) is a follow-up; the router demo page, sessions MCP and hint API are developer tools.
@@ -91,28 +97,34 @@ restarts under the others; a restart of `router`, `dashboard` or `knowledge` doe
   to the router; nothing secret-named is set inline (tested). `.dockerignore` keeps every `.env`, `runs/` and
   weights out of the image, so `runtime/.env` is never baked in.
 - **Least privilege.** Non-root user (uid 1000), read-only root filesystem with a tmpfs `/tmp`,
-  `cap_drop: ALL`, `no-new-privileges`, `init: true`. Session folders are mounted read-only.
+  `cap_drop: ALL`, `no-new-privileges`, `init: true`. The session store is read-only for knowledge; the
+  dashboard needs it writable for Session review corrections (KAN-112). The docs folder is read-only.
+- **One builder, no pulls.** Only `pod` builds `autodocs-app`; the others use `pull_policy: never`, so a
+  registry image of the same name can't replace the local build, and parallel builds of one tag can't clash.
 - **Healthchecks are loopback only**, never use a proxy, never follow a redirect, and the MCP check closes
   the session it opens.
 
 ## Settings
 
-Compose reads the root `.env` for these (all optional; documented in `.env.example`):
+Compose reads the root `.env` for these (all optional; listed in `.env.example` with their defaults, which
+`evals/integration/test_settings_and_ports.py` now also checks against `docker-compose.yml`). The ports are
+the KAN-133 table's (`docs/KAN-133-settings-and-ports.md`): 8000, 8398 and 8765, nothing new.
 
 | Variable | Default | What |
 |---|---|---|
-| `AUTODOCS_SESSIONS_DIR` | `./data/samples/schema_v1_sessions` | folder of `*.events.jsonl` for the dashboard and knowledge (mounted read-only) |
-| `AUTODOCS_DOCS_DIR` | `./docs` | documents the knowledge endpoint indexes (read-only) |
-| `AUTODOCS_SETTINGS_DIR` | `~/.config/autodocs` | host folder holding `privacy.json`, which host-side capture reads too |
+| `AUTODOCS_SESSIONS` | `$HOME/.autodocs/sessions` | the session store (KAN-124), the same setting capture uses; mounted at `/data/sessions` in the dashboard (read-write) and knowledge (read-only), where `AUTODOCS_SESSIONS=/data/sessions` |
+| `AUTODOCS_DOCS_DIR` | `./docs` | documents the knowledge endpoint and Ask index (read-only) |
+| `AUTODOCS_SETTINGS_DIR` | `$HOME/.config/autodocs` | host folder holding `privacy.json`, which host-side capture reads too |
 | `AUTODOCS_EMBEDDER` | `bge-small` | `hash` starts with no download (lexical search only) |
 | `AUTODOCS_IMAGE_TAG` | `dev` | tag of the locally built image |
 | `MODEL1_IMAGE`, `MODEL1_GGUF` | see compose file | the Model 1 slot (KAN-50) |
 
 The router reads its own settings (`ROUTING_ENABLED`, `CLOUD_ALLOWED`, `LOCAL_MODEL`, `CLOUD_*`, ...) from the
 same root `.env`; their meaning is in `runtime/.env.example`. `runtime/.env` is **not** read by the stack.
-`DECISION_LOG_PATH` is fixed to the `router-logs` volume.
+`DECISION_LOG_PATH` is fixed to the `router-logs` volume. Since #79 every line of `.env.example` is commented
+out, so `cp .env.example .env` changes nothing until you uncomment a line.
 
-On Linux, the settings folder (and the session and docs folders, for reading) must be accessible to uid 1000,
+On Linux, the settings folder and the session store (and the docs folder, for reading) must be accessible to uid 1000,
 the image's user. Docker Desktop on macOS and Windows maps ownership itself.
 
 ## The Model 1 slot (KAN-50)
@@ -129,23 +141,29 @@ knowledge `ask` tool falls back to search results ("answered_by: search").
 
 ## Verified, and not
 
-Verified (Nov 14, 2026, macOS):
-- `docker compose config -q` accepts the file (Compose v5.1.0), with and without `--profile model`.
-- `evals/integration/test_compose_file.py`: every service has a healthcheck and `restart: unless-stopped`;
-  ports are loopback only and keep their number; images are pinned; no inline secrets; one shared namespace;
-  `model1` is off by default; `.dockerignore` is an allowlist; every compose variable is in `.env.example`;
-  and the rules catch broken variants. Python 3.11 and 3.12.
-- `deploy/healthcheck.py` against the real router, dashboard and knowledge server started on the host
-  (`http` and `mcp` modes all healthy), and against stub servers in the test.
-- The `--host` guards: refused on a bare machine; with a 0.0.0.0 bind the dashboard still answers 421 to a
-  foreign Host and 403 to a foreign Origin.
+Verified (Nov 16, 2026, macOS, Docker Desktop, Compose v5.1.0), with a temporary session store holding one
+imported sample session (`python -m capture.live import data/samples/golden/nginx-fix.cast ...`) and
+`AUTODOCS_EMBEDDER=hash`:
+- `docker compose build` (pip install of capture, runtime and knowledge requirements in the image) and
+  `docker compose up -d`: pod, router, dashboard and knowledge all reach `healthy`, with the read-only root
+  filesystem.
+- From the host through the published ports: dashboard home lists the imported session, its review page
+  renders, `/ask?q=nginx` returns results linking into the session; a foreign `Host` gets 421 and a foreign
+  `Origin` 403, while `127.0.0.1:8398` and `localhost:8398` are accepted. Router `/health` and `/routing`
+  answer 200; `POST /v1/chat/completions` answers 502 "local backend failed" (no model served). Knowledge MCP
+  initializes, lists its 9 tools, `search("nginx")` returns the session's commands, `ask` falls back to
+  search ("The local model isn't available"), and a foreign `Host` gets 421.
+- The dashboard can write the mounted store; knowledge gets "Read-only file system".
+- Killing the router's uvicorn: Docker restarts it and it is healthy again within a minute.
+- The first build found two problems that static checks missed, both fixed: the dashboard imports
+  `understanding/` and `artifacts/` since #71 (now copied, and a test checks every imported repo package is
+  in the image), and three services building one tag in parallel failed with "image already exists" (now
+  only `pod` builds).
 
-**Not verified** (building and starting containers wasn't approved in the session that wrote this):
-- `docker compose build` and `up`: the base image tag `python:3.12.12-slim-bookworm`, installing the
-  requirements in the image, the read-only root filesystem, and the services reaching `healthy` in containers.
-- Restart after a crash or reboot, and the knowledge service's first-start model download.
-- The `model1` image tag, and anything that needs Model 1 or Model 0 weights (KAN-50).
-- DEP-5 on a second machine.
+**Not verified:**
+- The knowledge service's first-start `bge-small` download inside the container (the run used `hash`).
+- Restart after a reboot, and DEP-5 on a second machine or on Linux (uid 1000 ownership).
+- The `model1` image tag, and anything that needs Model 1 or Model 0 weights (KAN-50), or Laya (11436).
 
 To check, from a fresh clone:
 

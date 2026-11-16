@@ -130,16 +130,34 @@ def test_services_bind_all_interfaces_only_where_the_code_allows_it():
         assert svcs[name]["environment"]["ROUTER_URL"] == "http://127.0.0.1:8000", name
 
 
-def test_session_data_is_mounted_read_only_and_state_is_in_named_volumes():
+def test_dashboard_and_knowledge_share_the_session_store_and_state_is_in_named_volumes():
+    """Both read the one session store (KAN-124, $AUTODOCS_SESSIONS on the host, ~/.autodocs/sessions by default),
+    at the same path inside, with AUTODOCS_SESSIONS pointing there. Knowledge only reads it; the dashboard writes
+    review corrections into session files (KAN-112), so its mount is read-write."""
     doc = load()
     svcs = services(doc)
+    store = "${AUTODOCS_SESSIONS:-$HOME/.autodocs/sessions}:/data/sessions"
+    assert store in svcs["dashboard"]["volumes"]
+    assert store + ":ro" in svcs["knowledge"]["volumes"]
     for name in ("dashboard", "knowledge"):
-        mounts = [v for v in svcs[name]["volumes"] if ":/data/sessions" in v]
-        assert mounts and all(v.endswith(":ro") for v in mounts), name
+        assert svcs[name]["environment"]["AUTODOCS_SESSIONS"] == "/data/sessions", name
+        cmd = svcs[name]["command"]
+        assert cmd[cmd.index("--sessions") + 1] == "/data/sessions", name
     named = set(doc["volumes"])
     assert {"router-logs", "knowledge-index", "model-cache", "models"} <= named
     assert "router-logs:/data/router" in svcs["router"]["volumes"]
     assert svcs["router"]["environment"]["DECISION_LOG_PATH"].startswith("/data/router/")
+
+
+def test_the_session_store_default_matches_the_code():
+    """The host side defaults to the same folder contracts/store.py uses when AUTODOCS_SESSIONS is unset."""
+    sys.path.insert(0, str(ROOT))
+    from contracts import store
+
+    text = COMPOSE.read_text(encoding="utf-8")
+    default = re.search(r"\$\{AUTODOCS_SESSIONS:-([^}]*)\}", text).group(1)
+    assert store.ENV == "AUTODOCS_SESSIONS"
+    assert default.replace("$HOME", str(Path.home())) == str(Path.home() / ".autodocs" / "sessions")
 
 
 def test_no_secret_shaped_literal_in_the_file():
@@ -163,8 +181,41 @@ def test_dockerignore_keeps_secrets_and_recordings_out_of_the_image():
 def test_every_compose_variable_is_documented_in_env_example():
     text = COMPOSE.read_text(encoding="utf-8")
     used = set(re.findall(r"\$\{([A-Z0-9_]+)", text)) - {"HOME"}
-    documented = set(re.findall(r"^([A-Z0-9_]+)=", (ROOT / ".env.example").read_text(encoding="utf-8"), re.M))
+    documented = set(re.findall(r"^#?[ \t]*([A-Z0-9_]+)=", (ROOT / ".env.example").read_text(encoding="utf-8"), re.M))
     assert used - documented == set()
+
+
+def test_only_pod_builds_the_image_and_the_others_never_pull_it():
+    """Several services building one tag at once fail ("image already exists"); and a service that may pull
+    autodocs-app from a registry could run someone else's image of that name."""
+    svcs = services(load())
+    builders = [n for n, s in svcs.items() if "build" in s]
+    assert builders == ["pod"]
+    for name in ("router", "dashboard", "knowledge"):
+        assert svcs[name]["image"] == svcs["pod"]["image"], name
+        assert svcs[name]["pull_policy"] == "never", name
+
+
+def test_the_image_has_every_repo_package_the_services_import():
+    """The dashboard imports understanding/ and artifacts/ (since #71); a package missing from the image only
+    shows up as a crash loop at `docker compose up`. Every top-level package that copied code imports is copied."""
+    dockerfile = (ROOT / "deploy" / "Dockerfile").read_text(encoding="utf-8")
+    copied = set(re.findall(r"^COPY\s+([\w-]+)/\s", dockerfile, re.M))
+    packages = {p.name for p in ROOT.iterdir() if p.is_dir() and (p / "__init__.py").exists() or
+                p.is_dir() and any(p.glob("*/__init__.py")) and p.name not in {"data", "docs", "evals"}}
+    needed: dict[str, str] = {}
+    for top in copied:
+        for path in (ROOT / top).rglob("*.py"):
+            if "tests" in path.parts or path.name.startswith("test_") or ".venv" in path.parts:
+                continue
+            for m in re.finditer(r"^\s*(?:from|import)\s+([a-z_]+)", path.read_text(encoding="utf-8", errors="replace"), re.M):
+                if m.group(1) in packages:
+                    needed.setdefault(m.group(1), path.relative_to(ROOT).as_posix())
+    missing = {pkg: by for pkg, by in needed.items() if pkg not in copied}
+    assert missing == {}, f"COPY these into deploy/Dockerfile (and allow them in .dockerignore): {missing}"
+    allowed = {line.strip()[1:].rstrip("/") for line in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+               if line.strip().startswith("!")}
+    assert copied <= allowed
 
 
 # -- the rules themselves catch what they should ---------------------------------------------------

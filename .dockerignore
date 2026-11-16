@@ -7,6 +7,8 @@
 !deploy/healthcheck.py
 !knowledge/
 !runtime/
+!understanding/
+!artifacts/
 !web/
 
 # ...and, inside those folders, never secrets, local state, tests or caches.
