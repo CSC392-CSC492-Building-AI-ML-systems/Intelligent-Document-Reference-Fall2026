@@ -624,9 +624,10 @@ set and not a score for the integrated search, and no result file was committed 
 - **Consent vocabulary.** Sessions carry `provenance.consent` and `license`, and the training export accepts only
   `recorded-by-owner`, `consented` or `synthetic` with an allowed license. The agreed consent and license vocabulary
   does not exist yet, so interview consent records accept only `synthetic` (`docs/KAN-10-interviewer.md`).
-- **Ethics document.** The project's ethics document (KAN-116) is not in the repository
-  (`docs/presentation/outline.md` O5). It is also the document that must approve any cloud provider and teacher model
-  (`docs/KAN-9-llm-router.md`; `docs/KAN-12-flywheel.md` §8). [TODO: summarize KAN-116 here once it exists.]
+- **Ethics document.** The project's ethics System Card is in the repository as
+  [`docs/KAN-116-ethics-system-card.md`](../KAN-116-ethics-system-card.md) (KAN-116). It covers consent, capture and
+  cloud policies, correction provenance and generated-code safety, and it is the document that must approve any cloud
+  provider and teacher model (`docs/KAN-9-llm-router.md`; `docs/KAN-12-flywheel.md` §8).
 - **People in the data.** Reviewer and interview authors are stored as handles, never names. Interview audio is
   never committed; consent records live outside git (`docs/KAN-10-interviewer.md`). [TODO: who consented to the
   recordings used in §5.3–§5.4, and under what terms.]
