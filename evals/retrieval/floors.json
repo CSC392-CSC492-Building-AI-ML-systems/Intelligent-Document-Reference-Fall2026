@@ -1,17 +1,35 @@
 {
-  "_about": "KAN-72 gate floors: each committed result's overall mrr, recall@5, recall@10 minus 0.03, rounded down to two decimals. Regenerate with `python -m evals.retrieval.score --write-floors RESULT.json ...`; never edit by hand.",
+  "_about": "KAN-72 gate floors: each committed result's mrr, recall@5, recall@10 minus 0.03, rounded down to two decimals: overall at the top of each entry, and for the `source=both` queries (sessions and documents together) under `by`. The gate fails if any of them drops below its floor. Regenerate with `python -m evals.retrieval.score --write-floors RESULT.json ...`; never edit by hand.",
   "keyword": {
     "from": "evals/results/retrieval/2026-11-16-keyword.json",
     "margin": 0.03,
     "mrr": 0.66,
     "recall@5": 0.74,
-    "recall@10": 0.83
+    "recall@10": 0.83,
+    "by": {
+      "source": {
+        "both": {
+          "mrr": 0.59,
+          "recall@5": 0.51,
+          "recall@10": 0.67
+        }
+      }
+    }
   },
   "unified-hash-64": {
     "from": "evals/results/retrieval/2026-11-16-unified-hash-64.json",
     "margin": 0.03,
     "mrr": 0.55,
     "recall@5": 0.62,
-    "recall@10": 0.72
+    "recall@10": 0.72,
+    "by": {
+      "source": {
+        "both": {
+          "mrr": 0.57,
+          "recall@5": 0.47,
+          "recall@10": 0.51
+        }
+      }
+    }
   }
 }
