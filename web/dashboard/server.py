@@ -69,7 +69,11 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
         def _session_file(self, name: str) -> Path | None:
             """One of the folder's session files (``generator.session_files``), or None: traversal, wrong suffix
             and missing files are all simply not in that list."""
-            f = (sessions_dir / name).resolve()
+            try:
+                f = (sessions_dir / name).resolve()
+            except (OSError, RuntimeError):  # a symlink loop
+                return None
+            # session_files leaves out anything whose real location is outside the folder (symlinks)
             return f if f in {p.resolve() for p in session_files(sessions_dir)} else None
 
         def _name(self, f: Path) -> str:
@@ -80,7 +84,9 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             self.send_response(code)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+                             "frame-ancestors 'none'")
+            self.send_header("X-Frame-Options", "DENY")  # no page of this server inside another site's frame
             self.send_header("X-Content-Type-Options", "nosniff")
             for k, v in (headers or {}).items():
                 self.send_header(k, v)
@@ -107,8 +113,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 if f is None:
                     return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
                 one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
-                return self._send(200, render_review(f, one("step"), csrf=csrf, author=one("author") or "",
-                                                     saved="saved" in q, name=self._name(f)))
+                # the handle is never taken from the address: a link or a framing page must not pick it
+                return self._send(200, render_review(f, one("step"), csrf=csrf, saved="saved" in q, name=self._name(f)))
             if u.path == "/generate":
                 return self._send(200, render_generator(sessions_dir, (q.get("session") or [None])[0],
                                                         (q.get("kind") or [None])[0]))
@@ -130,7 +136,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             self.send_header("Content-Length", str(len(data)))
             # filename is [A-Za-z0-9._-] only (generator._safe_name), so it needs no quoting rules
             self.send_header("Content-Disposition", f'attachment; filename="{art.filename}"')
-            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox; frame-ancestors 'none'")
+            self.send_header("X-Frame-Options", "DENY")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(data)
@@ -171,7 +178,7 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             except ReviewError as e:
                 return self._send(400, render_review(f, step, csrf=csrf, author=author, problem=f"Not saved: {e}",
                                                      name=self._name(f)))
-            where = f"/session/{quote(self._name(f))}?step={quote(step or '')}&saved=1&author={quote(author)}#detail"
+            where = f"/session/{quote(self._name(f))}?step={quote(step or '')}&saved=1#detail"
             self._send(303, "", {"Location": where})
 
         def do_POST(self) -> None:  # noqa: N802

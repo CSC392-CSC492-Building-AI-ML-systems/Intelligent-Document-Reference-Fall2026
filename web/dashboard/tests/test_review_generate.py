@@ -27,7 +27,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def _req(url, data=None, headers=None):
     req = urllib.request.Request(url, data=data, headers=headers or {})
     try:
-        r = urllib.request.build_opener(_NoRedirect).open(req)
+        # ProxyHandler({}): an http_proxy in the environment must not intercept requests to the test server
+        r = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect).open(req)
         return r.status, r.read().decode(), dict(r.headers)
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode(), dict(e.headers)
@@ -75,7 +76,7 @@ def _post(base, path, fields: dict):
 def test_goal_tree_and_highlights_match_postmortem():
     html = render_review(FIX / DOCKER, csrf="t")
     assert "Build the API image" in html  # a goal node
-    assert 'class="mistake' in html and "fix" in html
+    assert '<a class="mistake sel"' in html and '<a class="fix"' in html and '<span class="tag ok">fix</span>' in html
     # the first mistake is selected by default and its real terminal output is shown
     assert "requirement.txt" in html and "id=detail" in html
     h, evs = loads_session((FIX / DOCKER).read_text())
@@ -96,7 +97,8 @@ def test_step_selection_and_unknown_step():
     html = render_review(FIX / DOCKER, "c1", csrf="t")
     assert "Step c1" in html and "cd ~/src/api" in html
     html = render_review(FIX / DOCKER, "nope", csrf="t")
-    assert "not in this session" in html and "Step " in html
+    # the first mistake (c2) is shown instead
+    assert "Step nope is not in this session" in html and "<section id=detail><h2>Step c2 " in html
 
 
 def test_session_values_are_escaped(tmp_path):
@@ -255,3 +257,139 @@ def test_an_ask_link_opens_its_step_in_session_review(server):
     code, html, _ = _req(f"{base}/session/{NGINX}?step=c2#detail")
     assert code == 200 and "<section id=detail><h2>Step c2 " in html
     assert re.search(r'<li id="c2"><a class="[^"]*\bsel\b', html)  # and marks it selected in the tree
+
+
+# -- Review findings on PR #71 ---------------------------------------------------------------
+
+
+def _copy_as(src: Path, dst: Path, new_id: str) -> Path:
+    """A fixture session under another id (the store reads one file per id, so a copy must not share it)."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    text = src.read_text()
+    old_id = json.loads(text.splitlines()[0])["id"]
+    dst.write_text(text.replace(f'"id": "{old_id}"', f'"id": "{new_id}"', 1))
+    return dst
+
+
+def test_symlinks_out_of_the_folder_are_not_served_and_nothing_crashes(server, tmp_path):
+    """A file symlink, or a symlinked sub-folder, whose real location is outside the sessions folder is not a
+    session of this folder: not listed, 404 everywhere, never written to, and the other sessions still work."""
+    base, d = server
+    outside = _copy_as(FIX / NGINX, tmp_path / "elsewhere" / "outside.events.jsonl", "outside-file")
+    _copy_as(FIX / NGINX, tmp_path / "elsewhere-dir" / "session.events.jsonl", "outside-dir")
+    (d / "linked.events.jsonl").symlink_to(outside)
+    (d / "linkdir").symlink_to(tmp_path / "elsewhere-dir", target_is_directory=True)
+    before = outside.read_bytes()
+    before_dir = (tmp_path / "elsewhere-dir" / "session.events.jsonl").read_bytes()
+
+    code, html, _ = _req(f"{base}/generate")
+    assert code == 200 and f'value="{NGINX}"' in html  # the other sessions are still offered
+    assert "linked" not in html and "linkdir" not in html
+    code, html, _ = _req(f"{base}/generate?session={NGINX}&kind=script")
+    assert code == 200 and "set -euo pipefail" in html
+    for name in ("linked.events.jsonl", "linkdir/session.events.jsonl"):
+        assert _req(f"{base}/session/{name}")[0] == 404
+        assert _req(f"{base}/generate/download?session={name}&kind=postmortem")[0] == 404
+        assert "Can't generate" not in _req(f"{base}/generate?session={name}&kind=script")[1]
+    token = _csrf(_req(f"{base}/session/{DOCKER}?step=c2")[1])
+    for name in ("linked.events.jsonl", "linkdir/session.events.jsonl"):
+        code, _, _ = _post(base, f"/session/{name}/correct", {
+            "csrf": token, "annotation": "a3", "action": "accept", "author": "jack"})
+        assert code == 404
+    assert outside.read_bytes() == before
+    assert (tmp_path / "elsewhere-dir" / "session.events.jsonl").read_bytes() == before_dir
+
+
+def test_session_name_never_raises(tmp_path):
+    from web.dashboard.generator import session_files, session_name
+
+    d = tmp_path / "s"
+    d.mkdir()
+    target = _copy_as(FIX / NGINX, tmp_path / "out" / "x.events.jsonl", "x")
+    (d / "x.events.jsonl").symlink_to(target)
+    assert session_files(d) == []
+    assert session_name(d, d / "x.events.jsonl") == "x.events.jsonl"
+    assert session_name(d, tmp_path / "out" / "x.events.jsonl") == "x.events.jsonl"
+
+
+def test_ask_never_links_a_symlink_out_of_the_folder(tmp_path):
+    from types import SimpleNamespace
+
+    from web.dashboard.ask import Asker
+
+    d = tmp_path / "s"
+    d.mkdir()
+    inside = _copy_as(FIX / NGINX, d / "in.events.jsonl", "in")
+    target = _copy_as(FIX / NGINX, tmp_path / "out" / "x.events.jsonl", "x")
+    (d / "x.events.jsonl").symlink_to(target)
+    asker = Asker.__new__(Asker)
+    asker.sessions_dir = d
+    asker._live = SimpleNamespace(current={"in": (inside,), "x": (d / "x.events.jsonl",)})
+    assert asker._href("in#c2") == "/session/in.events.jsonl?step=c2#detail"
+    assert asker._href("x#c2") is None
+
+
+def test_html_responses_refuse_framing_and_ignore_author_in_the_address(server):
+    base, _ = server
+    for path in ("/", f"/session/{DOCKER}", "/generate", "/privacy", "/nope"):
+        _, _, headers = _req(base + path)
+        assert "frame-ancestors 'none'" in headers["Content-Security-Policy"], path
+        assert headers["X-Frame-Options"] == "DENY", path
+    _, html, _ = _req(f"{base}/session/{DOCKER}?step=c2&author=mallory")
+    assert "mallory" not in html and 'name=author required' in html
+    code, _, headers = _post(base, f"/session/{DOCKER}/correct", {
+        "csrf": _csrf(html), "annotation": "a3", "action": "accept", "author": "jack"})
+    assert code == 303 and "author" not in headers["Location"]
+
+
+def test_a_session_with_a_bad_byte_renders_and_is_listed(server):
+    """KAN-137: every reader replaces bytes that aren't UTF-8 instead of refusing the whole file."""
+    base, d = server
+    f = _copy_as(FIX / NGINX, d / "badbyte.events.jsonl", "badbyte")
+    lines = f.read_bytes().split(b"\n")
+    lines[1] = lines[1].replace(b'"command": "', b'"command": "\xff', 1)
+    f.write_bytes(b"\n".join(lines))
+    code, html, _ = _req(f"{base}/session/badbyte.events.jsonl")
+    assert code == 200 and "can't be read" not in html and "<section id=detail><h2>Step " in html
+    assert "�" in html
+    code, html, _ = _req(f"{base}/generate")
+    assert code == 200 and 'value="badbyte.events.jsonl"' in html
+    assert "set -euo pipefail" in _req(f"{base}/generate?session=badbyte.events.jsonl&kind=script")[1]
+
+
+def test_unscrubbed_session_hides_output_and_diffs(tmp_path):
+    raw = tmp_path / "raw.events.jsonl"
+    raw.write_text((FIX / DOCKER).read_text().replace('"redaction": {"version": "synthetic", "replaced": {}}',
+                                                       '"redaction": {}'))
+    assert "No such file or directory" in render_review(FIX / DOCKER, "c2", csrf="t")  # scrubbed: output shown
+    html = render_review(raw, "c2", csrf="t")
+    assert "class='err unscrubbed'" in html and "Not scrubbed." in html
+    assert "No such file or directory" not in html and "docker build -t api:dev ." in html
+    assert "The output is hidden" in html and "Save correction" not in html
+    html = render_review(raw, "f7", csrf="t")
+    assert "The diff is hidden" in html and "+++" not in html and "@@" not in html
+
+
+def test_parallel_corrections_are_all_appended_with_unique_ids(server):
+    base, sessions = server
+    before = (sessions / DOCKER).read_text()
+    token = _csrf(_req(f"{base}/session/{DOCKER}?step=c2")[1])
+    results = []
+
+    def post(i):
+        results.append(_post(base, f"/session/{DOCKER}/correct", {
+            "csrf": token, "annotation": "a3", "action": "correct", "author": "jack",
+            "summary": f"Parallel summary number {i}."})[0])
+
+    threads = [threading.Thread(target=post, args=(i,)) for i in range(10)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert results == [303] * 10
+    after = (sessions / DOCKER).read_text()
+    assert after.startswith(before)
+    new = [json.loads(line) for line in after[len(before):].splitlines()]
+    assert len(new) == 10 and all(e["type"] == "correction" and e["field"] == "summary" for e in new)
+    assert len({e["id"] for e in new}) == 10
+    assert {e["new"] for e in new} == {f"Parallel summary number {i}." for i in range(10)}

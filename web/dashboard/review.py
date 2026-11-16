@@ -15,7 +15,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-from contracts import loads_session, parse_evidence_id, validate_session
+from contracts import parse_evidence_id, read_session, validate_session
 from contracts.annotation_v1 import goal_tree
 from contracts.events import MISTAKES, RESULTS
 
@@ -47,7 +47,7 @@ def _steps(path: Path):
     """(header, raw events, steps): steps carry corrected annotations, ordered like the post-mortems."""
     from artifacts.postmortem.core import build_steps
 
-    h, evs = loads_session(path.read_text(encoding="utf-8"), strict=False)
+    h, evs = read_session(path)  # bad bytes become U+FFFD (KAN-137), as in every reader
     return h, evs, build_steps(h.get("id", path.stem), evs)
 
 
@@ -70,6 +70,11 @@ def highlights(header: dict, events: list[dict], steps, reports: list[dict] | No
             for eid in item.get("evidence", []):
                 fixes.add(parse_evidence_id(eid)[1])
     return mistakes, fixes - mistakes
+
+
+def is_scrubbed(header: dict) -> bool:
+    """The Sessions home's "scrubbed" chip rule: the header carries a redaction record with a version."""
+    return bool((header.get("redaction") or {}).get("version"))
 
 
 def _step_line(s) -> str:
@@ -172,7 +177,9 @@ def _history(events: list[dict], ann_id: str) -> str:
             f"<th>Now</th><th>By</th><th>When</th></tr>{trs}</table></div>")
 
 
-def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: set[str], csrf: str, author: str) -> str:
+def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: set[str], csrf: str, author: str,
+                  scrubbed: bool = True) -> str:
+    """One step. When the session was never scrubbed, its output, diff and correction form are withheld."""
     ev = s.ev
     head = ('<span class="chip bad">mistake</span>' if ev["id"] in mistakes
             else '<span class="chip ok">fix</span>' if ev["id"] in fixes else "")
@@ -188,8 +195,14 @@ def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: s
         meta = (f"<p class=muted>at {float(ev.get('t') or 0):.1f}s · {escape(str(ev.get('change', '')))} "
                 f"<code>{escape(str(ev.get('path', '')))}</code> with {escape(str(ev.get('tool') or '?'))}</p>")
         body = f"<pre class=term>{escape(ev.get('diff') or '(binary or too large to diff)')}</pre>"
+    if not scrubbed:
+        what = "output" if s.kind == "command" else "diff"
+        body = (f"<pre class=term>$ {escape(str(ev.get('command', '')))}</pre>" if s.kind == "command" else "")
+        body += f"<p class='muted withheld'>The {what} is hidden: this session was not scrubbed.</p>"
     if s.ann is None:
         tags = "<p class=muted>No tags on this step yet: the annotation model has not labelled it.</p>"
+    elif not scrubbed:  # corrections can't be stored in an unscrubbed session (understanding.review refuses)
+        tags = _tags(s.ann) + _history(events, s.ann["id"])
     else:
         tags = _tags(s.ann) + _correction_form(file, s.ann, csrf, author) + _history(events, s.ann["id"])
     return f"<section id=detail><h2>Step {escape(ev['id'])} {head}</h2>{meta}{body}<h2 style='margin-top:16px'>Tags</h2>{tags}</section>"
@@ -215,6 +228,11 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
         notes += "<div class=note>Saved.</div>"
     if problem:
         notes += f"<div class=err>{escape(problem)}</div>"
+    scrubbed = is_scrubbed(h)
+    if not scrubbed:
+        notes += ("<div class='err unscrubbed'><strong>Not scrubbed.</strong> This session has no redaction record, "
+                  "so it may hold secrets: terminal output and file diffs are hidden, and it can't be corrected or "
+                  "used to generate artifacts until it is scrubbed.</div>")
     if validate_session(h, evs) or h.get("_skipped_lines"):
         notes += ("<div class=err>This session has format problems (schema events-v1); some events may be "
                   "missing from the review.</div>")
@@ -229,7 +247,7 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
     if step is None and steps:
         first_mistake = next((s for s in steps if s.ev["id"] in mistakes), None)
         step = (first_mistake or steps[0]).ev["id"]
-    detail = (render_detail(file, by_id[step], evs, mistakes, fixes, csrf, author) if step
+    detail = (render_detail(file, by_id[step], evs, mistakes, fixes, csrf, author, scrubbed) if step
               else "<section><p class=muted>Nothing to review yet.</p></section>")
     n_ann = sum(1 for s in steps if s.ann is not None)
     n_rev = sum(1 for s in steps if (s.ann or {}).get("reviewed"))

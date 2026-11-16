@@ -16,7 +16,6 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from contracts import store
 
 KNOWLEDGE = next(p for p in Path(__file__).resolve().parents if (p / "knowledge" / "agent").is_dir()) / "knowledge"
 MAX_QUESTION = 500
@@ -104,9 +103,15 @@ class Asker:
         found = self._live.current.get(session_id)
         # The same rule the /session/ route applies: any finished file under the folder, sub-folders
         # included (the session store keeps one per capture).
-        if not found or found[0].resolve() not in {p.resolve() for p in store.finished_files(self.sessions_dir)}:
+        # Symlinks whose real location is outside the folder are not served (generator.session_files), so never linked.
+        from .generator import session_files, session_name
+
+        try:
+            if not found or found[0].resolve() not in {p.resolve() for p in session_files(self.sessions_dir)}:
+                return None
+        except (OSError, RuntimeError):
             return None
-        return f"/session/{quote(found[0].resolve().relative_to(self.sessions_dir.resolve()).as_posix())}?step={quote(event_id)}#detail"
+        return f"/session/{quote(session_name(self.sessions_dir, found[0]))}?step={quote(event_id)}#detail"
 
     def _source(self, c) -> Source:
         if c.source == "document":

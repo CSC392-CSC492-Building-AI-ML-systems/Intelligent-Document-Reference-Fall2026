@@ -15,7 +15,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-from contracts import loads_session
+from contracts import read_session
 from contracts import store as session_store
 
 from .pages import page
@@ -56,13 +56,35 @@ def is_reviewed(events: list[dict]) -> bool:
 def session_files(sessions_dir: Path) -> list[Path]:
     """Every session file the Review and Generate screens offer: the session store's finished files
     (``contracts.store.finished_files``, KAN-124), so per-capture sub-folders are listed too, live streams
-    and spools are not, and the list matches the Sessions home and Ask."""
-    return session_store.finished_files(sessions_dir)
+    and spools are not, and the list matches the Sessions home and Ask.
+
+    A file whose real location is outside the folder (a symlinked file, or any file under a symlinked
+    sub-folder, pointing elsewhere) is left out: the screens would read it, corrections would be
+    appended to it, and it has no name inside the folder."""
+    root = Path(sessions_dir).resolve()
+    return [p for p in session_store.finished_files(sessions_dir) if is_inside(root, p)]
+
+
+def is_inside(root: Path, path: Path) -> bool:
+    """Whether ``path``'s real location (symlinks followed) is inside the already-resolved ``root``."""
+    try:
+        return Path(path).resolve().is_relative_to(root)
+    except (OSError, RuntimeError):  # a symlink loop
+        return False
 
 
 def session_name(sessions_dir: Path, path: Path) -> str:
-    """The name a URL uses for a session: its path inside the folder, ``/``-separated."""
-    return Path(path).resolve().relative_to(Path(sessions_dir).resolve()).as_posix()
+    """The name a URL uses for a session: its path inside the folder, ``/``-separated. Never raises:
+    a path that isn't inside the folder (``session_files`` never returns one) falls back to its path
+    relative to the folder as given, then to its file name."""
+    try:
+        return Path(path).resolve().relative_to(Path(sessions_dir).resolve()).as_posix()
+    except (ValueError, OSError, RuntimeError):
+        pass
+    try:
+        return Path(path).relative_to(Path(sessions_dir)).as_posix()
+    except ValueError:
+        return Path(path).name
 
 
 def _safe_name(stem: str) -> str:
@@ -74,7 +96,7 @@ def generate(path: Path, kind: str, name: str | None = None) -> Artifact:
     if kind not in KINDS:
         raise NotGenerated(f"unknown output type {kind!r}")
     try:
-        h, evs = loads_session(path.read_text(encoding="utf-8"), strict=False)
+        h, evs = read_session(path)
     except (OSError, ValueError) as e:
         raise NotGenerated(f"the session file can't be read ({type(e).__name__})") from None
     if "version" not in (h.get("redaction") or {}):
@@ -109,7 +131,7 @@ def _session_options(sessions_dir: Path, selected: str | None) -> tuple[str, dic
     for p in session_files(sessions_dir):
         name = session_name(sessions_dir, p)
         try:
-            _, evs = loads_session(p.read_text(encoding="utf-8"), strict=False)
+            _, evs = read_session(p)
             reviewed[name] = is_reviewed(evs)
         except (OSError, ValueError):
             continue
