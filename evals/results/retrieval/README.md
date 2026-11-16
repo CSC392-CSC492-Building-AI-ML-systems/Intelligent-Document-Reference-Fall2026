@@ -59,6 +59,13 @@ top 5.
 | | `session` | 72 | 0.30 | 0.66 | 0.76 | 0.87 | 0.67 | 0.67 |
 | | `document` | 30 | 0.53 | 0.80 | 0.93 | 0.93 | 0.78 | 0.78 |
 | | `both` (mixed) | 12 | 0.08 | 0.25 | 0.54 | 0.71 | 0.62 | 0.61 |
+| [`2026-11-16-unified-bge-small`](2026-11-16-unified-bge-small.json) | **all** | 114 | 0.34 | 0.63 | 0.75 | 0.88 | 0.71 | 0.69 |
+| | `session` | 72 | 0.34 | 0.64 | 0.76 | 0.89 | 0.73 | 0.72 |
+| | `document` | 30 | 0.43 | 0.73 | 0.83 | 0.93 | 0.70 | 0.69 |
+| | `both` (mixed) | 12 | 0.12 | 0.38 | 0.46 | 0.71 | 0.60 | 0.58 |
+
+`unified-bge-small` (code at `88a82a4`, model `BAAI/bge-small-en-v1.5`) is a committed result, not a CI
+gate: CI has no model cache, so it has no floors and is never rerun there.
 
 ### By difficulty (`by.difficulty`)
 
@@ -72,6 +79,10 @@ top 5.
 | | `paraphrase` | 48 | 0.43 | 0.72 | 0.87 | 0.95 | 0.74 |
 | | `semantic` | 40 | 0.08 | 0.50 | 0.65 | 0.76 | 0.52 |
 | | `test` split | 22 | 0.27 | 0.57 | 0.78 | 0.91 | 0.69 |
+| `unified-bge-small` | `verbatim` | 26 | 0.48 | 0.60 | 0.81 | 0.92 | 0.83 |
+| | `paraphrase` | 48 | 0.39 | 0.72 | 0.80 | 0.95 | 0.74 |
+| | `semantic` | 40 | 0.19 | 0.56 | 0.65 | 0.77 | 0.58 |
+| | `test` split | 22 | 0.31 | 0.61 | 0.80 | 0.89 | 0.73 |
 
 ### KAN-88: the document queries against the target
 
