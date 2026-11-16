@@ -33,16 +33,34 @@ class _Terminal:
         self.line_start = 0
         self.pending_cr = False
         self.last_resize = float("-inf")
+        self.drawn_since_resize = False  # text drawn after the last resize that no repaint drew
+        self.alt = False  # on the alternate screen (less, vim, man)
+        self.resize_unanswered = False  # a resize no screen has followed yet
         self.screen: list[str] = []  # lines drawn since the screen was last cleared, kept or not
-        self.before = ""  # while a resize repaint is drawn: the screen it replaces, whitespace removed
+        # while a resize repaint is drawn: the lines of the screens it replaces (every screen since
+        # the resizes began, so shrink-then-grow doesn't record rows again), whitespace removed
+        self.before: set[str] = set()
         self.repaint_until = float("-inf")
+
+    def resize(self, t: float) -> None:
+        self.last_resize = t
+        self.drawn_since_resize = False
+        self.resize_unanswered = True
+
+    def output(self, t: float) -> None:
+        """An output event. On the alternate screen, the first output right after a resize is
+        the program's answer to it even when it doesn't clear first: less on a taller window
+        prints "...skipping..." and the page again from where the cursor is."""
+        if (self.alt and self.resize_unanswered and not self.drawn_since_resize
+                and t - self.last_resize <= RESIZE_REDRAW_S):
+            self.new_screen(t, cleared=True)
 
     def _drop_line_if_repainted(self, t: float) -> bool:
         line = "".join(self.out[self.line_start :])
         self.screen.append(line)
         if line:
             t = self.times[self.line_start]  # the line belongs to the repaint if it was drawn by it
-        if t <= self.repaint_until and _norm(line) in self.before:
+        if t <= self.repaint_until and _norm(line) and _norm(line) in self.before:
             del self.out[self.line_start :]
             del self.times[self.line_start :]
             return True
@@ -69,22 +87,30 @@ class _Terminal:
             elif ch == "\t" or ch >= " ":
                 out.append(ch)
                 times.append(t)
+                if t > self.repaint_until and not ch.isspace():
+                    self.drawn_since_resize = True
 
     def new_screen(self, t: float, cleared: bool) -> None:
         """A new screen: cleared (the line it interrupts ends, and a repaint that answers a
-        resize leaves out what the cleared screen already showed) or the alternate screen
-        entered or left (a different screen: nothing on it was drawn by a repaint)."""
+        resize leaves out what the cleared screens already showed) or the alternate screen
+        entered or left (a different screen: nothing on it was drawn by a repaint).
+
+        A clear is a repaint only when it comes soon after a resize and nothing was drawn in
+        between: text typed or printed after the resize (`clear; make`) means the clear is a
+        new command's, and its output is new even when it repeats the old screen."""
         if cleared and len(self.out) > self.line_start:
             self.pending_cr = False
             self.text("\n", t)
-        if cleared and t - self.last_resize <= RESIZE_REDRAW_S:
-            if any(_norm(line) for line in self.screen):  # else (home, then clear): the same repaint
-                self.before = _norm("".join(self.screen))
+        if cleared and t - self.last_resize <= RESIZE_REDRAW_S and not self.drawn_since_resize:
+            old = {n for n in map(_norm, self.screen) if n}
+            # a repaint inside the window of the one before (dragging, shrink then grow) adds to it
+            self.before = self.before | old if t <= self.repaint_until else old
             if self.before:
                 self.repaint_until = t + RESIZE_REDRAW_S
         else:
-            self.before, self.repaint_until = "", float("-inf")
+            self.before, self.repaint_until = set(), float("-inf")
         self.screen = []
+        self.resize_unanswered = False
 
     def end(self) -> None:
         if len(self.out) > self.line_start and self.times:
@@ -107,11 +133,12 @@ def render(events: Sequence[Sequence[Any]], code: str = "o") -> tuple[str, list[
             continue
         t = float(ev[0])
         if ev[1] == "r":
-            term.last_resize = t
+            term.resize(t)
             continue
         if ev[1] != code:
             continue
         data, pos = ev[2], 0
+        term.output(t)
         for m in _ESC.finditer(data):
             term.text(data[pos : m.start()], t)
             pos = m.end()
@@ -119,6 +146,7 @@ def render(events: Sequence[Sequence[Any]], code: str = "o") -> tuple[str, list[
                 term.new_screen(t, cleared=True)
             elif _ALT.fullmatch(m.group()):
                 term.new_screen(t, cleared=False)
+                term.alt = m.group().endswith("h")
         term.text(data[pos:], t)
     term.end()
     return "".join(term.out), term.times

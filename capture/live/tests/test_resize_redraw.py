@@ -7,6 +7,7 @@ output, so a command's output must not hold the page once per resize."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -106,3 +107,69 @@ def test_stop_records_the_page_once(tmp_path, sess):
     _, evs = loads_session(out.read_text(encoding="utf-8"))
     cmd = next(e for e in evs if e["type"] == "command")
     assert cmd["output"].count("line 0 of app.cfg") == 1
+
+
+# Review fixes: a repaint line is left out only when the same whole line was on an earlier screen.
+
+def test_short_lines_a_taller_window_shows_are_kept_even_inside_old_text():
+    # "port=80" and "cfg" are parts of lines already on screen, but they are new lines
+    old = "server_port=8080\r\nname=app.cfg\r\n:"
+    new = "server_port=8080\r\nname=app.cfg\r\nport=80\r\ncfg\r\n:"
+    ev = [[1.0, "o", "\x1b[?1049h" + CLEAR + old], [2.0, "r", "80x40"], [2.05, "o", CLEAR + new],
+          [3.5, "o", "\x1b[?1049l\r$ "]]
+    text, _ = render(ev)
+    assert lines(text) == ["server_port=8080", "name=app.cfg", ":", "port=80", "cfg", "$ "]
+
+
+def test_clear_and_make_right_after_a_resize_is_recorded():
+    # make ran, the window was resized, then `clear; make` within a second: the second make's output is new
+    build = "cc -c main.c -o main.o\r\ncc -c util.c -o util.o\r\ncc -o app main.o util.o\r\n"
+    ev = [[1.0, "o", "$ make\r\n" + build + "$ "], [2.0, "r", "100x30"], [2.1, "o", "$ "],
+          [2.3, "o", "clear; make\r\n"], [2.4, "o", CLEAR + build + "$ "]]
+    text, _ = render(ev)
+    assert text.count("cc -o app main.o util.o") == 2 and text.count("cc -c main.c -o main.o") == 2
+
+
+def test_repaint_lines_that_are_only_pieces_of_old_lines_are_kept():
+    # each new line is a piece of the old screen, but none was on it whole ("$ " was, so it goes)
+    ev = [[1.0, "o", "$ make all-tests\r\nrunning all-tests now\r\n$ "], [2.0, "r", "100x30"],
+          [2.05, "o", CLEAR + "make\r\nall\r\ntests\r\n$ "]]
+    text, _ = render(ev)
+    assert lines(text) == ["$ make all-tests", "running all-tests now", "$ ", "make", "all", "tests"]
+
+
+def test_shrink_then_grow_records_the_page_once():
+    text, _ = render(pager((2.0, "80x10", 3), (2.3, "80x24", 5)))
+    assert [line for line in lines(text) if line.startswith("line")] == [f"line {i} of app.cfg" for i in range(5)]
+
+
+def test_shrink_then_grow_still_keeps_rows_never_shown():
+    text, _ = render(pager((2.0, "80x10", 3), (2.3, "80x40", 8)))
+    assert [line for line in lines(text) if line.startswith("line")] == [f"line {i} of app.cfg" for i in range(8)]
+
+
+def test_a_repaint_that_does_not_clear_first_is_not_recorded_again():
+    # macOS less on a taller window: no clear, "...skipping..." and the page again from the bottom row
+    ev = [[1.0, "o", "less app.cfg\r\n"], [1.2, "o", "\x1b[?1049h\x1b[24;1H\r" + page(5)],
+          [2.0, "r", "100x40"], [2.01, "o", "...skipping...\r\n" + page(7)],
+          [3.5, "o", "\r\x1b[K\x1b[?1049l"], [3.6, "o", "$ "]]
+    text, _ = render(ev)
+    assert [line for line in lines(text) if line.startswith("line")] == [f"line {i} of app.cfg" for i in range(7)]
+
+
+def test_output_on_the_main_screen_after_a_resize_is_new():
+    # no full-screen program: what the shell prints after a resize is never a repaint
+    ev = [[1.0, "o", "$ cat a\r\nsame\r\n$ "], [2.0, "r", "100x30"], [2.1, "o", "cat a\r\nsame\r\n$ "]]
+    assert render(ev)[0].count("same") == 2
+
+
+def test_import_of_a_real_less_recording_with_resizes_records_each_line_once():
+    # recorded from bash + /usr/bin/less 668 in a pty on macOS: 80x24 -> 100x40 (less repaints without
+    # clearing) -> 80x10 -> 100x40 (shrink then grow), then q and `head -3 app.cfg`
+    cast = (Path(__file__).parent / "data" / "less-resize.cast").read_text(encoding="utf-8")
+    _, evs, _, _ = import_cast(cast, source="test", consent="synthetic", license="none")
+    out = {e["command"]: e["output"] for e in evs if e["type"] == "command"}
+    shown = [line for line in out["less app.cfg"].split("\n") if line.startswith("setting_")]
+    assert shown == [f"setting_{i:02d} = value {i}" for i in range(39)]
+    assert out["head -3 app.cfg"].split("\n") == [f"setting_{i:02d} = value {i}" for i in range(3)]
+    assert [(e["cols"], e["rows"]) for e in evs if e["type"] == "resize"] == [(100, 40), (80, 10), (100, 40)]
