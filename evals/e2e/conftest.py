@@ -198,9 +198,12 @@ class E2E:
         else:
             zdot = self.root / "zdotdir"
             zdot.mkdir(exist_ok=True)
+            # -d (no global rc files) is zsh's --noprofile: Ubuntu's /etc/zsh/zshrc runs compinit, which stops at
+            # an "insecure directories" question on CI runners; skip_global_compinit covers any that still run it
+            (zdot / ".zshenv").write_text("skip_global_compinit=1\n", encoding="utf-8")
             (zdot / ".zshrc").write_text(f"source '{rc}'\n", encoding="utf-8")
             env["ZDOTDIR"] = str(zdot)
-            argv = [exe, "-i"]
+            argv = [exe, "-d", "-i"]
 
         screen = bytearray()
         with warnings.catch_warnings():
