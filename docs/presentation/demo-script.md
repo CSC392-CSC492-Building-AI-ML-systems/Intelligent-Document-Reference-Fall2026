@@ -1,13 +1,13 @@
 # AutoDocs demo script and backup-recording plan
 
 **Ticket:** KAN-117 · **Owner:** Jack Le · **Written:** 2026-11-05 · **Demo slot:** slide 12, 5 minutes
+**Updated:** 2026-11-16 — Path B one-command driver is `python docs/presentation/autodocs_demo.py` (also `--auto`);
+dashboard path A is on `main` (KAN-111–115, e2e KAN-143). Decision D4: dashboard = `python -m web.dashboard`.
 
-> **Status of this file.** The structure is final; the *expected output* column is deliberately empty.
-> Nothing in this script was executed in this session. What was checked is weaker and is stated as such: the
-> module files the commands invoke **exist** at the local integration base (`integration/local`, `b9c6100`,
-> file listing on 2026-11-05). Their output, their timing and their failure modes are unknown until Rehearsal 1.
-> **Do not fill an "expected" cell from a PR body or from memory. Fill it by running the command and pasting what
-> it printed, with the date and the base SHA.**
+> **Status of this file.** Structure + many Expected cells are filled from the KAN-132 smoke run (2026-11-12).
+> Still empty until **Rehearsal 1**: live timings, backup-recording links, and any Expected cell marked UNSET.
+> Prefer Path B for the talk unless Path A is rehearsed end-to-end the same day.
+> **Do not invent numbers.** Re-run `python -m evals.demo` or `autodocs_demo.py --auto` and paste output with SHA.
 
 ---
 

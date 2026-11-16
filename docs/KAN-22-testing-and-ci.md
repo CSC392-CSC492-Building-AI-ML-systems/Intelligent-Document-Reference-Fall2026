@@ -117,6 +117,16 @@ or simply the first run on GitHub. Tracked in `docs/jira-handoffs/BLOCKERS.md`
 Tests needing hardware, a GPU, Docker, network or real recordings must **skip, not fail**, and the skip
 reason must name the ticket that would provide the resource.
 
+## KAN-107 status (16 Nov 2026)
+
+| Part | State |
+|---|---|
+| Workflow on every PR (pytest matrix, Gitleaks, bypass check, …) | **Done on `main`** — see [Approach](#approach-one-workflow-file-one-job-per-group-folder) |
+| Bypass job fails the PR (KAN-134) | **Done** — no `continue-on-error`; Decision D6 |
+| GitHub branch protection “required checks” | **Admin only** — still open below; team rule until then: nobody merges on a red check (D6) |
+
+Jira can treat the *workflow* half of KAN-107 as Done and leave only the admin runbook as a known leftover, or keep the ticket In Progress until protection is on — owner call (Jack / Nathan).
+
 ## Admin runbook: making checks block merging
 
 This is the half of KAN-107's "done when" that no agent and no push-only collaborator can do. Verified

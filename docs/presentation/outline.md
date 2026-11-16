@@ -22,7 +22,7 @@ These are not rhetorical. Each one changes the deck, and none of them can be res
 | O2 | Presentation date within Nov 23 – Dec 8 | Course staff | Numbers may improve after the Nov 20 freeze; keep the "last updated" line on every numbers slide and plan one re-export |
 | O3 | Who presents which slide | Team, at the Nov 13 circulation | Speaker column stays `TBD`; Jack presents by default, which is not the intent |
 | O4 | ~~**Decision D2 — dashboard stack**~~ **resolved 16 Nov:** the dependency-free Python server in `web/` ([decisions](../decisions-2026-11-16.md), D4). Original note: | Team | Slide 11 and demo path A (KAN-112 → KAN-113 → KAN-79) do not exist; the deck runs demo path B (CLIs) and slide 11 becomes a design slide, not a product slide |
-| O5 | KAN-116 ethics document (Nathan, due Oct 22, not in the repo) | Nathan | Slide 14 must be sourced from the root README safety rules and the router policy doc instead, and must say the ethics document is pending |
+| O5 | ~~KAN-116 ethics document~~ **on `main`:** `docs/KAN-116-ethics-system-card.md` (#100) | Nathan / Richelle | Slide 14 can cite the System Card; still needs a one-slide summary written for the talk |
 | O6 | Which PRs are merged into `main` by Nov 18 | Team | The demo runs from branch worktrees or from the local integration branch, and the deck must say so on slide 12 |
 | O7 | Slide tool and where the deck lives (Google Slides / Keynote / reveal.js) | Jack + team | Link below stays unset |
 
@@ -41,8 +41,8 @@ These are not rhetorical. Each one changes the deck, and none of them can be res
 
 Rules for using it on a slide:
 
-- Say "local integration base, 2026-11-05". **Do not say CI** — there is no CI workflow yet (KAN-107 is open), so no
-  check has ever run on a pull request.
+- Prefer a green **CI run on `main`** (KAN-107 workflow exists; branch protection still admin — Decision D6). The
+  "422 passed" local-integration figure below is **obsolete** — re-measure or quote CI, do not put 422 on a slide.
 - Do not present it as a quality result. It is a *health* result: the six folders coexist and their tests pass
   together. It says nothing about model quality, retrieval quality or latency.
 - Re-run it on the morning of the presentation and update the line, or delete the slide. A stale green number is

@@ -68,18 +68,18 @@ Team must supply:
 3. Description of the mentors' recording archive, in approved wording (§1.1).
 4. Formal citations for every item in §2, including the earlier repositories, Hugging Face artefacts, the reference
    repository `phintruong/CSC398`, and "Bowyer et al., 2025" (§2, References).
-5. ~~The "System Card" cited for §3.5 / §4.3 rules~~ — landing as `docs/KAN-116-ethics-system-card.md` (PR branch `KAN-116-ethics-in-repo-v2`); cite that path in §2 / §6 once merged.
+5. ~~The "System Card" cited for §3.5 / §4.3 rules~~ — **done:** `docs/KAN-116-ethics-system-card.md` is on `main` (#100).
 6. A short survey of prior work on docs from command histories, shell process mining and log redaction (§2).
-7. Session review and Artifact generator screens, if KAN-112/KAN-113 merge before submission (§4.9).
+7. ~~Session review and Artifact generator screens~~ — on `main` (KAN-112/113); still need screenshots / wording for §4.9 if the paper wants figures.
 8. Permission status of the 26 recordings used for same-task labels (§5.1).
 9. Re-run `python -m pytest capture/scrubbing` on the final commit (§5.2).
 10. Expanded tag test set results; sign-off of the 0.10 margin; streaming-vs-batch S8 (KAN-105, KAN-101, KAN-44) (§5.3).
-11. Commit a results file for the same-task run (§5.4).
+11. ~~Commit a results file for the same-task run~~ — `understanding/procedures/results/same_task_v1-2026-11-16.json` (cite in §5.4).
 12. Commit the router ablation output as a results file (§5.5).
 13. Served-model latency, quantization results, agreed target and machine (KAN-50, KAN-52, KAN-49, KAN-101) (§5.6).
 14. Re-run `pytest artifacts/acceptance -rs` and report counts and mode (§5.7).
-15. Hybrid and integrated retrieval scores (KAN-71) (§5.9).
-16. KAN-116 ethics document summary (§6.1).
+15. ~~Hybrid and integrated retrieval scores (KAN-71)~~ — `evals/results/retrieval/` + Decision D1/D2; still need prose refresh in §5.9 if numbers moved.
+16. ~~KAN-116 ethics document summary (§6.1)~~ — System Card on `main`; paper §6 already points at it.
 17. Who consented to the recordings in §5.3–§5.4, and on what terms (§6.1).
 18. Team contributions table by GitHub handle or agreed name (§8).
 19. AI-use statement (§8).
@@ -100,11 +100,9 @@ These are between repository files, not in the paper. The paper follows the more
    default on `main` is now module mode (commit `d9af853`), so the count is not current.
 5. `docs/KAN-3-file-edit.md` §5 puts `file_edit` events in a sidecar `<name>.edits.jsonl`; `contracts/events.py` and
    `docs/KAN-2-live-capture.md` put them inline in `*.events.jsonl`.
-6. `knowledge/README.md` and `knowledge/idr/eval.py` cite `docs/KAN-17-idr.md`, which does not exist.
-7. "System Card" §3.5 / §4.3 is cited in `docs/KAN-5-tagging.md`, `understanding/tagging/HANDOVER.md` and
-   `pass_rule_v1.json`; no such document is in the repository.
-8. `docs/presentation/outline.md` (2026-11-05) says there is no CI and the dashboard stack is undecided; `main` has
-   `.github/workflows/ci.yml`, `clean-install.yml` and `web/dashboard/`.
+6. ~~`docs/KAN-17-idr.md` missing~~ — added (with KAN-19 / KAN-20 design docs) on the docs PR.
+7. ~~"System Card" missing~~ — `docs/KAN-116-ethics-system-card.md` on `main` (#100).
+8. ~~Outline said no CI / undecided dashboard~~ — CI on `main`; dashboard Decision D4 (`web/`). Outline still needs a numbers pass.
 9. `docs/KAN-9-llm-router.md` "Open questions" says the router uses a regex placeholder until KAN-34 merges; KAN-131
    made capture's scrubber the default (`runtime/model_router/scrub.py`).
 10. `docs/KAN-13-retrieval-eval.md` says "35 mock events plus the 119 document chunks, 119 records"; 35 + 119 = 154.
