@@ -353,10 +353,10 @@ def e8_dashboard(d: Demo) -> str:
             d.say("GET /ask -> not checked: knowledge/requirements.txt is not installed")
             return seen + "; Ask not checked"
         question = "why did the nginx config test fail"
-        asked = urllib.request.urlopen(base + "/ask?q=" + urllib.parse.quote(question), timeout=30).read().decode("utf-8")
+        asked = NO_PROXY_OPENER.open(base + "/ask?q=" + urllib.parse.quote(question), timeout=30).read().decode("utf-8")
         top = re.search(r'<li id="s1">.*?<a href="(/session/[^"#]+)#([^"]+)">', asked, re.S)
         expect(top is not None, "Ask's first result does not link to a session step")
-        step = urllib.request.urlopen(base + top.group(1), timeout=5).read().decode("utf-8")
+        step = NO_PROXY_OPENER.open(base + top.group(1), timeout=5).read().decode("utf-8")
         expect(f'<tr id="{top.group(2)}">' in step, "Ask's first result links to a step its session page does not have")
         d.say(f"GET /ask?q={question} -> {asked.count('<li id=')} results; result 1 links to {top.group(1)}#{top.group(2)}")
         return seen + f"; Ask's first result links to step {top.group(2)} of its session"

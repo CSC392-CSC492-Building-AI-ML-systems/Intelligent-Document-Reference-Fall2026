@@ -16,6 +16,8 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from contracts import store
+
 KNOWLEDGE = next(p for p in Path(__file__).resolve().parents if (p / "knowledge" / "agent").is_dir()) / "knowledge"
 MAX_QUESTION = 500
 EMBEDDERS = ("none", "hash", "bge-small", "granite-small")
@@ -100,9 +102,11 @@ class Asker:
 
         session_id, _, event_id = record_id.rpartition("#")
         found = self._live.current.get(session_id)
-        if not found or found[0].parent.resolve() != self.sessions_dir.resolve():
+        # The same rule the /session/ route applies: any finished file under the folder, sub-folders
+        # included (the session store keeps one per capture).
+        if not found or found[0].resolve() not in {p.resolve() for p in store.finished_files(self.sessions_dir)}:
             return None
-        return f"/session/{quote(found[0].name)}#{quote(event_id)}"
+        return f"/session/{quote(found[0].resolve().relative_to(self.sessions_dir.resolve()).as_posix())}#{quote(event_id)}"
 
     def _source(self, c) -> Source:
         if c.source == "document":

@@ -104,13 +104,22 @@ def test_a_session_recorded_after_the_first_question_is_found(tmp_path):
     assert live.ask("platypus").sources[0].href == "/session/two.events.jsonl#c1"
 
 
-def test_a_session_in_a_subfolder_is_found_but_not_linked(tmp_path):
-    # Capture writes <run>/session.events.jsonl; the dashboard only serves files directly in its folder (KAN-124).
-    (tmp_path / "run-1").mkdir()
-    write_session(tmp_path / "run-1" / "session.events.jsonl", "nested", "echo echidna", "echidna here")
-    source = Asker(tmp_path).ask("echidna").sources[0]
-    assert source.href is None
-    assert "<a href" not in render_ask(Reply("echidna", [source])).split("<ol")[1]
+def test_a_session_in_a_subfolder_links_to_its_step(tmp_path):
+    # The session store keeps one sub-folder per capture (<run>/session.events.jsonl), and the dashboard
+    # serves every finished file under its folder, so a result from one must link to that file's page.
+    (tmp_path / "run 1").mkdir()
+    write_session(tmp_path / "run 1" / "session.events.jsonl", "nested", "echo echidna", "echidna here")
+    asker = Asker(tmp_path)
+    source = asker.ask("echidna").sources[0]
+    assert source.href == "/session/run%201/session.events.jsonl#c1"
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(tmp_path, tmp_path / "privacy.json", asker))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        page_, step = source.href.split("#")
+        status, html, _ = get(f"http://127.0.0.1:{srv.server_address[1]}{page_}")
+        assert status == 200 and f'<tr id="{step}">' in html
+    finally:
+        srv.shutdown()
 
 
 def test_everything_from_a_session_or_the_question_is_escaped():
