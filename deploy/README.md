@@ -21,8 +21,8 @@ You need Docker with Compose v2.24 or newer (`docker compose version`).
 
 ```sh
 cp .env.example .env              # optional: router settings, folders; see "Settings" below
-mkdir -p ~/.config/autodocs       # the dashboard's privacy settings live here, shared with capture
-mkdir -p ~/.autodocs/sessions     # the session store (KAN-124), or set AUTODOCS_SESSIONS
+mkdir -m 700 -p ~/.config/autodocs  # the dashboard's privacy settings live here, shared with capture
+mkdir -m 700 -p ~/.autodocs/sessions # the session store (KAN-124), or set AUTODOCS_SESSIONS
 docker compose up -d --build      # build the image and start the stack in the background
 docker compose ps                 # every service should reach "healthy"
 ```

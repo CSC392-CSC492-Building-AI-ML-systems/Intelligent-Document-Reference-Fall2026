@@ -33,3 +33,14 @@
 **/*.onnx
 **/*.ckpt
 **/.DS_Store
+# Recordings and audio, mirrored from .gitignore, in case one sits inside an allowlisted folder.
+**/*.cast
+**/*.rec
+**/*.session
+**/*.log
+**/*.wav
+**/*.mp3
+**/*.m4a
+**/*.flac
+**/*.ogg
+!data/samples/**/*.cast

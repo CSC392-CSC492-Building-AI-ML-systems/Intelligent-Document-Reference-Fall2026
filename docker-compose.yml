@@ -46,6 +46,10 @@ services:
       interval: 60s
       timeout: 5s
       retries: 3
+      # Without these the first probe waits a full interval, so every `up` stalled ~60 s before the
+      # services that depend on pod being healthy could start.
+      start_period: 10s
+      start_interval: 1s
 
   # Every chat model call goes through here (KAN-9). ROUTING_ENABLED and CLOUD_ALLOWED default to false, so
   # nothing leaves the machine unless .env says so. Its local model is LOCAL_BASE_URL, 127.0.0.1:8080 by

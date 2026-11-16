@@ -51,7 +51,13 @@ def in_container() -> bool:
 
 
 def bind_host_ok(host: str) -> bool:
-    """A loopback address always; any other address only inside a container (KAN-51)."""
+    """A loopback address always; any other address only inside a container (KAN-51).
+
+    "Inside a container" only means a container marker file exists. It does not prove the published
+    port is loopback-only: under `docker run --network host`, or a devcontainer that publishes the
+    port on all interfaces, a non-loopback bind puts the dashboard on the LAN. The compose file
+    publishes on 127.0.0.1 only (its test forbids host networking); don't run it any other way.
+    """
     if host == "localhost":
         return True
     try:
