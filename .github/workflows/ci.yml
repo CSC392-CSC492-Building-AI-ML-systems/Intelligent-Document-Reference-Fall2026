@@ -164,16 +164,17 @@ jobs:
           # No GITLEAKS_LICENSE: that is for organisation-owned repos only. Never commit a key.
   # --- end KAN-107 (gitleaks) ---
 
-  # --- begin KAN-107 (router bypass check, advisory) ---
+  # --- begin KAN-107 (router bypass check) ---
   # Group 3's check for model calls that go around the router (Danny, PRs #11/#13).
-  # ADVISORY: it runs with continue-on-error and is not a required check. It exits 0 on main since
-  # model1.py's vllm imports were marked router-exempt and the 8080 rule stopped matching demo web
-  # servers; promoting it is the owners' call. When and how: docs/KAN-22-testing-and-ci.md.
+  # BLOCKING (KAN-134): no continue-on-error, so a model call that bypasses the router fails the PR.
+  # It exits 0 on main since model1.py's vllm imports were marked router-exempt and the 8080 rule
+  # stopped matching demo web servers. It becomes a required check once an admin turns on branch
+  # protection (KAN-107/KAN-134). Fix a hit by routing the call through model_router or marking the
+  # line `# router-exempt: <reason>`. Details: docs/KAN-22-testing-and-ci.md.
   router-bypass-check:
-    name: router bypass check (advisory)
+    name: router bypass check
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -215,7 +216,7 @@ jobs:
         if: steps.detect.outputs.present == 'true'
         working-directory: runtime
         run: python -m model_router.check_calls .. --exclude .
-  # --- end KAN-107 (router bypass check, advisory) ---
+  # --- end KAN-107 (router bypass check) ---
 
   # =============================================================================================
   # Extension point. Append new jobs below, each in its own
