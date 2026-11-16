@@ -129,3 +129,28 @@ def test_mcp_server_offers_merged_and_per_source_tools(knowledge):
     assert fix.structured_content["result"]["success"]["record_id"] == "evt_pg_10"
     assert never.structured_content["result"] is None
     assert docs.structured_content["result"][0]["citation"].endswith("postgres.md › Postgres")
+
+
+def test_http_bind_host_is_loopback_unless_in_a_container(monkeypatch, tmp_path):
+    """KAN-51: --host 0.0.0.0 is for the compose stack only, and is refused on a bare machine."""
+    import agent.server as srv
+
+    monkeypatch.setattr(srv, "CONTAINER_MARKERS", (tmp_path / "no-dockerenv",))
+    assert all(srv.bind_host_ok(h) for h in ("127.0.0.1", "localhost", "::1"))
+    assert not srv.bind_host_ok("0.0.0.0")
+    with pytest.raises(SystemExit):
+        srv.main(["--http", "--host", "0.0.0.0", "--embedder", "hash", "--db", str(tmp_path / "k.db")])
+    assert not (tmp_path / "k.db").exists()  # refused before anything is opened
+    (tmp_path / "no-dockerenv").touch()
+    assert srv.bind_host_ok("0.0.0.0")
+
+
+def test_dns_rebinding_protection_does_not_depend_on_the_bind_address():
+    """The SDK only protects a server bound to a loopback name by itself; ours passes the same rules always."""
+    from agent.server import loopback_only
+
+    rules = loopback_only()
+    assert rules.enable_dns_rebinding_protection
+    assert set(rules.allowed_hosts) == {"127.0.0.1:*", "localhost:*", "[::1]:*"}
+    assert all(o.startswith("http://") and ("127.0.0.1" in o or "localhost" in o or "[::1]" in o)
+               for o in rules.allowed_origins)

@@ -1,19 +1,28 @@
-"""python -m web.dashboard [--sessions DIR] [--port 8398]
+"""python -m web.dashboard [--sessions DIR] [--port 8398] [--host 127.0.0.1]
 
 Local web dashboard: Sessions home (KAN-111), Session review (KAN-112),
 Ask (KAN-114), Artifact generator (KAN-113/KAN-79) and Privacy settings
-(KAN-115). Binds to 127.0.0.1 only. Standard library, no build step.
+(KAN-115). Binds to 127.0.0.1 by default. Standard library, no build step.
 
     python -m web.dashboard --sessions runs/ --docs ~/notes     # Ask also searches the notes folder
     python -m web.dashboard --sessions runs/ --answers          # Ask answers through the model router
 
 Ask needs knowledge/requirements.txt. Without it the screen says so and the rest works.
+
+``--host 0.0.0.0`` exists only for the docker-compose stack (KAN-51): a server
+bound to 127.0.0.1 inside a container can't be reached through a published
+port. It is refused outside a container, where it would put the dashboard on the
+network, and compose publishes the port on the host's 127.0.0.1 only. The Host
+and Origin checks don't change: requests must still be addressed to a loopback
+name and this port.
 """
 
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import secrets
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from html import escape
@@ -33,6 +42,30 @@ from .pages import cloud_from_form, page, render_ask, render_home, render_privac
 from .review import changes_from_form, render_review
 
 MAX_FORM = 64 * 1024
+# Docker creates /.dockerenv in every container, Podman /run/.containerenv.
+CONTAINER_MARKERS = (Path("/.dockerenv"), Path("/run/.containerenv"))
+
+
+def in_container() -> bool:
+    return any(m.exists() for m in CONTAINER_MARKERS)
+
+
+def bind_host_ok(host: str) -> bool:
+    """A loopback address always; any other address only inside a container (KAN-51).
+
+    "Inside a container" only means a container marker file exists. It does not prove the published
+    port is loopback-only: under `docker run --network host`, or a devcontainer that publishes the
+    port on all interfaces, a non-loopback bind puts the dashboard on the LAN. The compose file
+    publishes on 127.0.0.1 only (its test forbids host networking); don't run it any other way.
+    """
+    if host == "localhost":
+        return True
+    try:
+        if ipaddress.ip_address(host).is_loopback:
+            return True
+    except ValueError:
+        return False
+    return in_container()
 
 
 def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = None):
@@ -223,21 +256,29 @@ def build(argv: list[str] | None = None) -> ThreadingHTTPServer:
                    help="session folder (default: the session store, $AUTODOCS_SESSIONS or ~/.autodocs/sessions)")
     p.add_argument("--settings", type=Path, default=None)
     p.add_argument("--port", type=int, default=8398)
+    p.add_argument("--host", default="127.0.0.1",
+                   help="address to bind; anything but loopback is refused outside a container (default 127.0.0.1)")
     p.add_argument("--docs", type=Path, action="append", default=[], help="a folder of documents Ask also searches (repeatable)")
     p.add_argument("--embedder", choices=EMBEDDERS, default="none",
                    help="none (default) is keyword search; bge-small adds search by meaning and downloads a model once")
     p.add_argument("--answers", action="store_true", help="Ask answers through the model router at ROUTER_URL, with sources")
     a = p.parse_args(argv)
+    if not bind_host_ok(a.host):
+        print(f"refusing --host {a.host}: outside a container only a loopback address may be bound", file=sys.stderr)
+        raise SystemExit(2)
     if a.sessions is None:
         a.sessions = session_store.default_dir()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(a.sessions, a.settings or settings_mod.path(), Asker(a.sessions, a.docs, a.embedder, a.answers)))
+    srv = ThreadingHTTPServer((a.host, a.port), make_handler(a.sessions, a.settings or settings_mod.path(), Asker(a.sessions, a.docs, a.embedder, a.answers)))
     srv.sessions_dir = a.sessions  # type: ignore[attr-defined]
     return srv
 
 
 def main(argv: list[str] | None = None) -> int:
-    srv = build(argv)
-    print(f"http://127.0.0.1:{srv.server_address[1]}/  (sessions: {srv.sessions_dir})")  # type: ignore[attr-defined]
+    try:
+        srv = build(argv)
+    except SystemExit as e:
+        return e.code if isinstance(e.code, int) else 2
+    print(f"http://127.0.0.1:{srv.server_address[1]}/  (sessions: {srv.sessions_dir})", flush=True)  # type: ignore[attr-defined]
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

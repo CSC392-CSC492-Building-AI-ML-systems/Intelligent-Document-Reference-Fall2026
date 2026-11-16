@@ -297,3 +297,38 @@ def test_session_summary_survives_mixed_time_types(tmp_path):
     p.write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
     s = session_summary(p)
     assert s["valid"] is False and s["duration"] == 3.5
+
+
+def test_bind_host_is_loopback_unless_in_a_container(monkeypatch, tmp_path):
+    """KAN-51: --host 0.0.0.0 is for the compose stack only; on a bare machine it would put the dashboard
+    on the network, so it is refused there."""
+    from web.dashboard import server as srv
+
+    monkeypatch.setattr(srv, "CONTAINER_MARKERS", (tmp_path / "no-dockerenv",))
+    for host in ("127.0.0.1", "127.0.0.2", "::1", "localhost"):
+        assert srv.bind_host_ok(host), host
+    for host in ("0.0.0.0", "192.168.1.5", "::", "example.com"):
+        assert not srv.bind_host_ok(host), host
+    assert srv.main(["--host", "0.0.0.0", "--sessions", str(tmp_path)]) == 2  # refused before binding
+    (tmp_path / "no-dockerenv").touch()
+    assert srv.bind_host_ok("0.0.0.0")
+    assert not srv.bind_host_ok("example.com")  # a name is never a bind address here
+
+
+def test_wildcard_bind_keeps_the_host_and_origin_checks(tmp_path, monkeypatch):
+    """Bound to 0.0.0.0 (as in the container), requests must still name a loopback host and this port."""
+    monkeypatch.setenv("ROUTER_URL", "http://127.0.0.1:9")
+    srv = ThreadingHTTPServer(("0.0.0.0", 0), make_handler(FIX, tmp_path / "privacy.json"))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        port = srv.server_address[1]
+        base = f"http://127.0.0.1:{port}"
+        assert _req(base + "/")[0] == 200
+        assert _req(base + "/", headers={"Host": f"evil.example:{port}"})[0] == 421
+        assert _req(base + "/", headers={"Host": f"0.0.0.0:{port}"})[0] == 421
+        assert _req(base + "/", headers={"Host": f"127.0.0.1:{port + 1}"})[0] == 421
+        form = f"extra_terms=x&csrf={_csrf(base)}".encode()
+        assert _req(base + "/privacy", form, {"Origin": "http://evil.example"})[0] == 403
+        assert not (tmp_path / "privacy.json").exists()
+    finally:
+        srv.shutdown()

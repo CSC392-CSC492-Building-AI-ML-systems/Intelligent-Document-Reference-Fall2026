@@ -59,6 +59,13 @@ top 5.
 | | `session` | 72 | 0.30 | 0.66 | 0.76 | 0.87 | 0.67 | 0.67 |
 | | `document` | 30 | 0.53 | 0.80 | 0.93 | 0.93 | 0.78 | 0.78 |
 | | `both` (mixed) | 12 | 0.08 | 0.25 | 0.54 | 0.71 | 0.62 | 0.61 |
+| [`2026-11-16-unified-bge-small`](2026-11-16-unified-bge-small.json) | **all** | 114 | 0.34 | 0.63 | 0.75 | 0.88 | 0.71 | 0.69 |
+| | `session` | 72 | 0.34 | 0.64 | 0.76 | 0.89 | 0.73 | 0.72 |
+| | `document` | 30 | 0.43 | 0.73 | 0.83 | 0.93 | 0.70 | 0.69 |
+| | `both` (mixed) | 12 | 0.12 | 0.38 | 0.46 | 0.71 | 0.60 | 0.58 |
+
+`unified-bge-small` (code at `88a82a4`, model `BAAI/bge-small-en-v1.5`) is a committed result, not a CI
+gate: CI has no model cache, so it has no floors and is never rerun there.
 
 ### By difficulty (`by.difficulty`)
 
@@ -72,23 +79,35 @@ top 5.
 | | `paraphrase` | 48 | 0.43 | 0.72 | 0.87 | 0.95 | 0.74 |
 | | `semantic` | 40 | 0.08 | 0.50 | 0.65 | 0.76 | 0.52 |
 | | `test` split | 22 | 0.27 | 0.57 | 0.78 | 0.91 | 0.69 |
+| `unified-bge-small` | `verbatim` | 26 | 0.48 | 0.60 | 0.81 | 0.92 | 0.83 |
+| | `paraphrase` | 48 | 0.39 | 0.72 | 0.80 | 0.95 | 0.74 |
+| | `semantic` | 40 | 0.19 | 0.56 | 0.65 | 0.77 | 0.58 |
+| | `test` split | 22 | 0.31 | 0.61 | 0.80 | 0.89 | 0.73 |
 
 ### KAN-88: the document queries against the target
 
-The only written target for document retrieval is KAN-17's proposal, `recall@5 >= 0.80` and
-`MRR@5 >= 0.60` (`knowledge/idr/eval.py`, `RECALL_AT_5`, `MRR_AT_5`, marked "TBD with Jack", set for
-the previous IDR team's corpus). On this set's 30 `document` queries:
+The document target is KAN-17's proposal, `recall@5 >= 0.80` and `MRR@5 >= 0.60`
+(`knowledge/idr/eval.py`, `RECALL_AT_5`, `MRR_AT_5`), written on 22 Oct for the previous IDR team's
+corpus, before any of these results. **Decision D1 (16 Nov,
+[docs/decisions-2026-11-16.md](../../../docs/decisions-2026-11-16.md)): it is adopted for this corpus,
+and it is met with both embedders; KAN-88 is closed.** On this set's 30 `document` queries:
 
 - `unified-hash-64`: recall@5 **0.80** >= 0.80, MRR@5 **0.65** >= 0.60: **met**, recall exactly on the
   line (24 of the 30 queries have their one expected chunk in the top 5, 6 have none).
+- `unified-bge-small`: recall@5 **0.83**, MRR@5 **0.69**: **met**.
 - `keyword`: recall@5 0.93, MRR@5 0.78: met.
 
 `--targets` prints this line, and
 `test_the_kan_88_target_check_is_computed_and_reported_on_the_unified_search` checks that the line is
 computed and that its met / NOT met agrees with the numbers; it does not require the target to be met.
-The target is reported, not gated: the CI floors are the gate. The target was proposed for another
-corpus and is not yet agreed for this one (KAN-69, item 5 in the KAN-13 doc). The
-mixed-source (`both`) queries have no target; their numbers are above.
+The target is reported, not gated: the CI floors are the gate.
+
+**Mixed-source (`both`) queries: no numeric target (decision D2, 16 Nov).** No target was agreed for
+them before the results, and inventing one afterwards would not be honest. They pass if the unified
+endpoint's integration checks pass (KAN-96 below) and their numbers are recorded here (hash: recall@5
+0.50, MRR 0.60; bge-small: 0.46 / 0.60). What stops them getting worse is the CI gate, which holds the
+`both` slice to its own floors (below). Those floors were set after the results, from the committed
+files, and only guard against regression; they are not a target.
 
 ### KAN-96: the number is the endpoint's
 
@@ -113,8 +132,9 @@ own tests use; it is not a semantic model. Fusing its ranking with the keyword o
 headline number here (MRR 0.70 → 0.58), and lowers `semantic` most. That is a finding about the
 toy embedder, not about the endpoint's production configuration, which uses `bge-small-en-v1.5`. A
 `bge-small` run needs a ~130 MB model download, which this repository's tests and CI never do; it is
-the next result to commit (`--embedder bge-small`, run once on a machine with the model cached), and
-it is the number that answers "is hybrid better than keyword".
+committed as [`2026-11-16-unified-bge-small`](2026-11-16-unified-bge-small.json) (#95, run once on a
+machine with the model cached). It is the number that answers "is hybrid better than keyword": overall
+MRR 0.71 against keyword's 0.70, with `semantic` up from 0.52 to 0.58.
 
 Per-kind and per-family numbers are in the files (`by.kind`, `by.family`); for example keyword
 `how_did_i_fix` has recall@1 0.06, because a fix rarely shares words with the failure it fixes.
@@ -123,7 +143,9 @@ Per-kind and per-family numbers are in the files (`by.kind`, `by.family`); for e
 
 `retrieval eval gate` in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) reruns both
 committed searchers on every CI run and fails if an overall `mrr`, `recall@5` or `recall@10` falls below
-[`../../retrieval/floors.json`](../../retrieval/floors.json). The floors are derived from the files
+[`../../retrieval/floors.json`](../../retrieval/floors.json), or if the `source=both` (mixed) slice's own
+`mrr`, `recall@5` or `recall@10` falls below its floor there (#96; both sets come from `--write-floors`).
+The floors are derived from the files
 above, not chosen: see [`docs/KAN-13-retrieval-eval.md`](../../../docs/KAN-13-retrieval-eval.md),
 "The CI gate". A deliberate change to Group 6's search that moves these numbers commits a new result
 file and regenerates the floors from it in the same pull request.
@@ -139,8 +161,8 @@ breakdown and the KAN-88 target line to the run's job summary.
    deterministic) and `ok: ... floor`.
 3. To make the gate required, add `retrieval eval gate` to the branch protection list once it is green
    on `main` (docs/KAN-22-testing-and-ci.md, "Admin runbook: making checks block merging").
-4. Still open: the `bge-small` run (needs the model cached), a second labeller (KAN-13 doc,
-   "Labelling protocol"), and agreeing the document target with Group 6 (KAN-69, item 5).
+4. Done: the `bge-small` run (#95) and the document target (agreed 16 Nov, D1). Still open: a second
+   labeller (KAN-13 doc, "Labelling protocol").
 
 ## Not a result: the KAN-70 calibration
 

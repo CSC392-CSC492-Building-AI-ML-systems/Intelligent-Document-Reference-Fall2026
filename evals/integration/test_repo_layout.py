@@ -111,3 +111,13 @@ def test_the_matrix_guard_refuses_exclude_and_include():
     for extra in ("        exclude:\n          - folder: web\n", "        include:\n          - folder: web\n"):
         assert any("exclude/include" in g for g in ci_gaps(_CI.replace(line, line + extra)))
     assert any("detect step" in g for g in ci_gaps(_CI.replace(" -o -name '*_test.py'", "")))
+
+
+def test_the_router_bypass_check_blocks():
+    """KAN-134: the bypass job fails the PR on a hit. `continue-on-error` would turn a hit green again,
+    and its `name` is the required-check name the branch-protection runbook lists."""
+    job = re.search(r"^  router-bypass-check:\n(.*?)(?=^  \S|\Z)", _CI, re.M | re.S)
+    assert job, "ci.yml has no `router-bypass-check` job"
+    assert re.search(r"^    name: router bypass check$", job.group(1), re.M)
+    assert "continue-on-error" not in job.group(1)
+    assert "python -m model_router.check_calls" in job.group(1)

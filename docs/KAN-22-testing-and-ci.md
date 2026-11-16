@@ -51,7 +51,7 @@ and a Monday 06:00 UTC `schedule` for the benchmark reports.
 | `tests (<folder>)` for knowledge, understanding, runtime, capture, contracts, artifacts, evals, web | Python 3.12 · pip cache · zsh and GNU patch · `pip install -r requirements-dev.txt` · `python -m pytest <folder>` from the repo root | KAN-107, KAN-130 |
 | `all tests (Python 3.11)` | `python -m pytest` over the whole repo on the oldest supported Python, then every published `python -m <module> --help` | KAN-130 |
 | `gitleaks` | `fetch-depth: 0`, `gitleaks/gitleaks-action@v2`, config [`.gitleaks.toml`](../.gitleaks.toml) | KAN-107 |
-| `router bypass check (advisory)` | `cd runtime && python -m model_router.check_calls .. --exclude .` — **advisory, must not be required**, see [below](#the-advisory-bypass-check-do-not-make-it-required) | Danny (job content), KAN-107 (wiring) |
+| `router bypass check` | `cd runtime && python -m model_router.check_calls .. --exclude .` — **blocking** since KAN-134: a hit fails the PR, see [below](#the-bypass-check-blocks-kan-134) | Danny (job content), KAN-107 (wiring) |
 | `benchmark`, `full-benchmark` | the KAN-63 gate on the synthetic sessions; reports uploaded on weekly and manual runs; the full run waits for the mentors' runner | KAN-63 |
 | `retrieval eval gate` | Python 3.12 · `pip install -r evals/retrieval/requirements.txt -r knowledge/requirements.txt` (own pip cache key) · `python -m evals.retrieval.score --floor --targets` for the unified endpoint (`HashEmbedder`) and the keyword index (the `--targets` line, the KAN-88 document target, is printed, never gated), then proves an `empty` searcher fails · reports to the job summary and a 30-day artifact. Floors and margin: [`docs/KAN-13-retrieval-eval.md`](KAN-13-retrieval-eval.md#the-ci-gate-kan-72) | KAN-72 |
 | `weekly full run` | added by KAN-110 (adds a `schedule:` trigger) | KAN-110 |
@@ -129,12 +129,13 @@ After the workflow's first run on a PR, the admin does either of these.
 **GitHub UI** — Settings → Branches → Add branch protection rule for `main`:
 
 - [x] Require a pull request before merging
-- [x] Require status checks to pass before merging, adding these five names **exactly**:
+- [x] Require status checks to pass before merging, adding these six names **exactly**:
   - `tests (knowledge)`
   - `tests (understanding)`
   - `tests (runtime)`
   - `tests (capture)`
   - `gitleaks`
+  - `router bypass check`
 - [x] Require branches to be up to date before merging
 
 **Or the API equivalent:**
@@ -147,6 +148,7 @@ gh api -X PUT repos/pyturtle/autodocs/branches/main/protection \
   -F 'required_status_checks.contexts[]=tests (runtime)' \
   -F 'required_status_checks.contexts[]=tests (capture)' \
   -F 'required_status_checks.contexts[]=gitleaks' \
+  -F 'required_status_checks.contexts[]=router bypass check' \
   -F required_pull_request_reviews.required_approving_review_count=1 \
   -F enforce_admins=false -F restrictions=
 ```
@@ -161,9 +163,17 @@ Two things that will bite whoever does this:
 
 - **A job's `name` is its required-check name.** Renaming a job silently un-requires it. The names above
   are a stable interface; change them only together with the protection rule.
-- **Do not require `router bypass check (advisory)`.** See the next section.
+- **The bypass job was renamed by KAN-134** from `router bypass check (advisory)` to
+  `router bypass check`. Require the new name; the old one no longer reports. See the next section.
 
-## The advisory bypass check: do not make it required
+## The bypass check blocks (KAN-134)
+
+**Update 2026-11-16 (KAN-134):** the job no longer has `continue-on-error` and is named
+`router bypass check`, so a model call that goes around the router turns the PR red. It becomes a
+required check — one that stops the merge button — once an admin turns on branch protection with it in
+the list ([runbook](#admin-runbook-making-checks-block-merging), KAN-107/KAN-134). To clear a hit, send
+the call through `model_router.client.RouterClient`, or, for a deliberate exception, mark the line
+`# router-exempt: <reason>`. The history that follows is kept for context.
 
 **Update 2026-11-12:** the check now **exits 0 on `main`**. Group 2 marked the five `vllm` lines in
 `model1.py` `# router-exempt: --backend vllm ...`, and the remaining six hits were all `localhost:8080`
@@ -279,9 +289,10 @@ New allowlist entries in `.gitleaks.toml` are append-only, one commit per batch,
 
 - **Sprint 2 (KAN-107, done except the admin step):** the workflow, the four folder jobs, the Gitleaks
   job and config, the advisory bypass job, this doc, one line in the root README.
-- **Sprint 2/3, admin:** branch protection with the five required checks ([runbook](#admin-runbook-making-checks-block-merging)).
+- **Sprint 2/3, admin:** branch protection with the six required checks ([runbook](#admin-runbook-making-checks-block-merging)).
   Until then "failing checks block merging" is not satisfied and KAN-107 is not done.
 - **Sprint 3:** KAN-63 benchmark gate and KAN-72 retrieval gate as fenced jobs (both landed); KAN-110 adds
   the weekly schedule and, if a self-hosted runner is used, the hardware notes.
 - **Later:** KAN-28/KAN-32 contract and integration tests join the folder jobs; the bypass check goes
-  strict once the owners agree (the `vllm` precondition was met on 2026-11-12, see above).
+  strict once the owners agree (the `vllm` precondition was met on 2026-11-12, see above). Done in
+  KAN-134: the job blocks; requiring it waits on the admin step above.

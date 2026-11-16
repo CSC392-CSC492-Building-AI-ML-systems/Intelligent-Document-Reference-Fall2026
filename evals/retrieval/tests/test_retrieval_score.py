@@ -104,6 +104,21 @@ RESULT_FILES = sorted(scoring.RESULTS.glob("*.json"))
 NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-(?P<label>[a-z]+(?:-[a-z0-9-]+)?)\.json$")
 
 
+def model_short_names() -> dict:
+    """fastembed model id -> the short --embedder name (``BAAI/bge-small-en-v1.5`` -> ``bge-small``)."""
+    scoring._knowledge_on_path()
+    from search.embed import MODELS    # the dict only: no model is constructed or downloaded
+
+    return {full: short for short, full in MODELS.items()}
+
+
+def file_label(result: dict) -> str:
+    """The label a result file is named by. A model run's own label holds the model id, slash included
+    (``unified-BAAI/bge-small-en-v1.5``), so it is filed under the short --embedder name instead."""
+    short = model_short_names().get(result["embedder"])
+    return f"{result['searcher']}-{short}" if short else result["label"]
+
+
 def test_there_is_a_committed_result_for_each_gated_searcher():
     labels = {json.loads(p.read_text(encoding="utf-8"))["label"] for p in RESULT_FILES}
     assert {"keyword", "unified-hash-64"} <= labels
@@ -112,13 +127,14 @@ def test_there_is_a_committed_result_for_each_gated_searcher():
 @pytest.mark.parametrize("path", RESULT_FILES, ids=lambda p: p.name)
 def test_committed_results_say_what_produced_them(path):
     result = json.loads(path.read_text(encoding="utf-8"))
-    assert NAME.match(path.name) and NAME.match(path.name)["label"] == result["label"]
+    assert NAME.match(path.name) and NAME.match(path.name)["label"] == file_label(result)
     assert path.name.startswith(result["date"])
     assert result["format"] == scoring.REPORT_FORMAT
     assert result["corpus"] == schema.load_corpus()["version"]
     assert re.fullmatch(r"[0-9a-f]{40}", result["git_sha"]) and result["git_dirty"] is False
     assert result["searcher"] in scoring.SEARCHERS
-    assert result["embedder"] in (None, "hash-64")       # nothing that needs a model download
+    # hash-64 or none for the gated runs; a model run (bge-small) is committed but never gated or rerun here
+    assert result["embedder"] in (None, "hash-64", *model_short_names())
     assert result["overall"]["n"] == len(schema.load_queries()) and len(result["queries"]) == result["overall"]["n"]
     for row in result["queries"]:   # machine independent: references, never checkout-specific doc_ ids
         assert all(schema.is_event_ref(r) or schema.parse_doc_ref(r) for r in row["returned"])

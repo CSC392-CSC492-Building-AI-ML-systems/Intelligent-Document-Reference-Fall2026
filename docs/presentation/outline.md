@@ -21,7 +21,7 @@ These are not rhetorical. Each one changes the deck, and none of them can be res
 | O1 | Presentation length and rubric (course syllabus) | Jack, from the syllabus | Timing column in §3 is a planning budget only; build the deck to the 12-minute core and keep slides marked `[CUT]` out of the base run |
 | O2 | Presentation date within Nov 23 – Dec 8 | Course staff | Numbers may improve after the Nov 20 freeze; keep the "last updated" line on every numbers slide and plan one re-export |
 | O3 | Who presents which slide | Team, at the Nov 13 circulation | Speaker column stays `TBD`; Jack presents by default, which is not the intent |
-| O4 | **Decision D2 — dashboard stack** (open blocker, see `BLOCKERS.md`) | Team | Slide 11 and demo path A (KAN-112 → KAN-113 → KAN-79) do not exist; the deck runs demo path B (CLIs) and slide 11 becomes a design slide, not a product slide |
+| O4 | ~~**Decision D2 — dashboard stack**~~ **resolved 16 Nov:** the dependency-free Python server in `web/` ([decisions](../decisions-2026-11-16.md), D4). Original note: | Team | Slide 11 and demo path A (KAN-112 → KAN-113 → KAN-79) do not exist; the deck runs demo path B (CLIs) and slide 11 becomes a design slide, not a product slide |
 | O5 | KAN-116 ethics document (Nathan, due Oct 22, not in the repo) | Nathan | Slide 14 must be sourced from the root README safety rules and the router policy doc instead, and must say the ethics document is pending |
 | O6 | Which PRs are merged into `main` by Nov 18 | Team | The demo runs from branch worktrees or from the local integration branch, and the deck must say so on slide 12 |
 | O7 | Slide tool and where the deck lives (Google Slides / Keynote / reveal.js) | Jack + team | Link below stays unset |
@@ -194,7 +194,7 @@ Built for the questions this deck invites, each one a stated gap rather than a c
 - B1 Why targets are missing: the five "set at M1" numbers and where they should have been recorded.
 - B2 KAN-101 dependency chain: real data → KAN-61 → KAN-64 → KAN-68 → KAN-118 → paper.
 - B3 Decision D1 (schema v1 adopted, 2026-11-05) and what was ported versus written here.
-- B4 Decision D2 (dashboard stack) still open, and the two options with their cost.
+- B4 Decision D2 (dashboard stack): resolved 16 Nov, the dependency-free Python server in `web/` ([decisions](../decisions-2026-11-16.md), D4).
 - B5 Demo path B command list, as static text, for when the demo is cut for time.
 - B6 The local test baseline from §1 with the exact commands.
 - B7 Capacity: the §6 estimate against the Nov 19 cutoff.
@@ -206,7 +206,7 @@ Built for the questions this deck invites, each one a stated gap rather than a c
 | # | Risk | Reality today | Mitigation in this deck |
 |---|---|---|---|
 | R1 | **Capacity.** README §E estimates **≈355–576 engineering hours** remaining (midpoint ≈465 h) against a **Nov 19 feature cutoff** — 14 days from Nov 5. Even the low end exceeds one person's remaining time, and the plan only closes if several agents run in parallel and D1/D2 are settled within days | D1 settled 2026-11-05; D2 open | Assume most of slides 6–11 lands as `MEASURED, NO TARGET` or `NOT MEASURED`; slide 9 is built for that outcome, not bolted on. Re-scoping KAN-40/44/48/52/67 to "measured and documented" is the documented fallback in README §E and the deck should say so rather than imply targets |
-| R2 | **D2 undecided** → KAN-112/113/79 unstarted, so the planned demo path A does not exist | open blocker | Demo path B (CLIs) is the default; path A is only switched in if the screens exist by the Nov 17 rehearsal. Slide 11 degrades to a design slide |
+| R2 | **D2 undecided** → KAN-112/113/79 unstarted, so the planned demo path A does not exist | resolved 16 Nov: D2 is the Python server in `web/` ([decisions](../decisions-2026-11-16.md), D4) | Demo path B (CLIs) is the default; path A is only switched in if the screens exist by the Nov 17 rehearsal. Slide 11 degrades to a design slide |
 | R3 | **No real data** (KAN-101) → no reproduced baselines | no artefact | Every affected row on slide 9 reads `NOT MEASURED — blocked on KAN-101`; mock/planted/synthetic data only on screen |
 | R4 | **Ethics document** (KAN-116) overdue and not in the repository | not in repo | Slide 14 is sourced from the README safety rules and the router policy, and states that the ethics document is pending |
 | R5 | **No CI** (KAN-107 open, `main` unprotected) | no `.github/` anywhere | Never call the §1 baseline a CI result |

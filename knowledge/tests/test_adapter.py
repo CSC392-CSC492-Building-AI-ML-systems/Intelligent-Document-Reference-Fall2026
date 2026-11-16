@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 from search.records import Record
-from sessions.adapter import adapt, corrected_annotations, goal_paths, load_event_sessions, load_events, read_session
+from sessions.adapter import (adapt, corrected_annotations, goal_paths, load_event_sessions, load_events, read_session,
+                              resolve_session_dir)
 from sessions.mock import load_sessions
 from sessions.server import build_server
 from sessions.tools import SessionTools, only_looks, same_file
@@ -266,6 +267,45 @@ def test_with_no_folder_the_session_store_is_read_when_it_exists(tmp_path, monke
     (tmp_path / "store").mkdir()
     shutil.copy(DATA / "imported.events.jsonl", tmp_path / "store")
     assert {e.session_id for e in load_events()} == {"test-imported"}
+
+
+def test_a_store_with_only_an_empty_live_folder_gives_the_mock_sessions(tmp_path, monkeypatch, caplog):
+    """KAN-124: a store that exists but holds no session file yet (a capture started, nothing stopped) would show
+    zero sessions, which looks broken in a demo; it gives the mock sessions, as a missing store does."""
+    store = tmp_path / "store"
+    (store / "live").mkdir(parents=True)
+    monkeypatch.setenv("AUTODOCS_SESSIONS", str(store))
+    assert resolve_session_dir() is None
+    with caplog.at_level("INFO", logger="sessions.adapter"):
+        assert len(load_events()) == len(load_sessions())
+    assert "so using the mock sessions" in caplog.text
+
+
+def test_a_store_with_one_finished_session_gives_that_session(tmp_path, monkeypatch):
+    store = tmp_path / "store"
+    (store / "live").mkdir(parents=True)
+    shutil.copy(DATA / "imported.events.jsonl", store)
+    monkeypatch.setenv("AUTODOCS_SESSIONS", str(store))
+    assert resolve_session_dir() == store
+    assert {e.session_id for e in load_events()} == {"test-imported"}  # not the mock sessions
+
+
+def test_a_store_with_only_a_live_session_gives_the_store(tmp_path, monkeypatch):
+    store = tmp_path / "store"
+    (store / "live" / "cap1").mkdir(parents=True)
+    shutil.copy(DATA / "deploy.events.jsonl", store / "live" / "cap1" / "live.events.jsonl")
+    monkeypatch.setenv("AUTODOCS_SESSIONS", str(store))
+    assert resolve_session_dir() == store
+    assert {e.session_id for e in load_events()} == {"test-deploy"}
+
+
+def test_a_spool_alone_is_not_a_session(tmp_path, monkeypatch):
+    """capture's spool holds raw data, never read: a store with only that still gives the mock sessions."""
+    store = tmp_path / "store"
+    (store / "live" / "cap1" / ".spool").mkdir(parents=True)
+    shutil.copy(DATA / "deploy.events.jsonl", store / "live" / "cap1" / ".spool" / "raw.events.jsonl")
+    monkeypatch.setenv("AUTODOCS_SESSIONS", str(store))
+    assert resolve_session_dir() is None
 
 
 def test_a_damaged_file_loses_only_its_damaged_lines(tmp_path, caplog):

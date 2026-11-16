@@ -76,7 +76,8 @@ def shown(hit) -> dict:
     return row
 
 
-def through_knowledge(folder: Path) -> dict:
+def through_knowledge(folder: Path) -> tuple[dict, list]:
+    """What each tool shows for the sessions in the folder, and the events the adapter loaded."""
     knowledge = ROOT / "knowledge"
     sys.path.insert(0, str(knowledge))
     try:
@@ -102,14 +103,21 @@ def through_knowledge(folder: Path) -> dict:
         answer = ask(both, question)
         out["ask"][question] = {"answered_by": answer.answered_by, "text": answer.text,
                                 "citations": [c.record_id for c in answer.citations]}
-    return out
+    return out, events
 
 
 @pytest.fixture(scope="module")
-def result(tmp_path_factory):
+def loaded(tmp_path_factory):
     folder = tmp_path_factory.mktemp("golden-sessions")
     ids = write_sessions(folder)
-    return ids, through_knowledge(folder)
+    out, events = through_knowledge(folder)
+    return ids, out, events
+
+
+@pytest.fixture(scope="module")
+def result(loaded):
+    ids, out, _ = loaded
+    return ids, out
 
 
 def test_search_and_answers_match_golden(result):
@@ -138,11 +146,10 @@ def test_every_tool_finds_what_the_recording_shows(result):
     assert answer["answered_by"] == "search" and top["id"] in answer["citations"]
 
 
-def test_each_event_is_loaded_once(result):
-    ids, out = result
-    every = [row["id"] for rows in out["search_events"].values() for row in rows]
-    assert all(every.count(i) <= len(SEARCHES) for i in every)
-    assert out["events_loaded"] > 0 and {i.split("#")[0] for i in every} <= set(ids)
+def test_each_event_is_loaded_once(loaded):
+    ids, out, events = loaded
+    assert len(events) == len({e.id for e in events}), "the adapter loaded an event more than once"
+    assert out["events_loaded"] == len(events) > 0 and {e.id.split("#")[0] for e in events} <= set(ids)
 
 
 def test_no_planted_value_reaches_search(result):
