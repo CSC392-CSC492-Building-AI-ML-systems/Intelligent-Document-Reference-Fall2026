@@ -106,7 +106,7 @@ class Asker:
         # included (the session store keeps one per capture).
         if not found or found[0].resolve() not in {p.resolve() for p in store.finished_files(self.sessions_dir)}:
             return None
-        return f"/session/{quote(found[0].resolve().relative_to(self.sessions_dir.resolve()).as_posix())}#{quote(event_id)}"
+        return f"/session/{quote(found[0].resolve().relative_to(self.sessions_dir.resolve()).as_posix())}?step={quote(event_id)}#detail"
 
     def _source(self, c) -> Source:
         if c.source == "document":

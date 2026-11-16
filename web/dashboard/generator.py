@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from contracts import loads_session
+from contracts import store as session_store
 
 from .pages import page
 
@@ -53,12 +54,10 @@ def is_reviewed(events: list[dict]) -> bool:
 
 
 def session_files(sessions_dir: Path) -> list[Path]:
-    """Every session file the Review and Generate screens offer.
-
-    The one place that knows the folder layout: when KAN-124's session store lands (per-capture folders, each
-    with a ``session.events.jsonl``), only this body changes, to ``contracts.store.finished_files``.
-    """
-    return sorted(Path(sessions_dir).glob("*.events.jsonl"))
+    """Every session file the Review and Generate screens offer: the session store's finished files
+    (``contracts.store.finished_files``, KAN-124), so per-capture sub-folders are listed too, live streams
+    and spools are not, and the list matches the Sessions home and Ask."""
+    return session_store.finished_files(sessions_dir)
 
 
 def session_name(sessions_dir: Path, path: Path) -> str:

@@ -219,6 +219,10 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
         notes += ("<div class=err>This session has format problems (schema events-v1); some events may be "
                   "missing from the review.</div>")
     by_id = {s.ev["id"]: s for s in steps}
+    # A command that edited a file is shown as its edit step (as in the post-mortems), so a link to the command
+    # (an Ask result, say) opens that edit.
+    edit_of = {s.ev.get("command_id"): s.ev["id"] for s in steps if s.kind == "file_edit" and s.ev.get("command_id")}
+    step = edit_of.get(step, step)
     if step is not None and step not in by_id:
         notes += f"<div class=err>Step {escape(step)} is not in this session; showing the first step instead.</div>"
         step = None

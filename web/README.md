@@ -14,7 +14,7 @@ Shared: browser dashboard
 
 **Generate** (KAN-113, KAN-79, `/generate`): pick a session and a Bash script, Dockerfile or post-mortem; preview; download (`Content-Disposition: attachment`). Uses `artifacts.generate` and `artifacts.postmortem` only, no model. Refuses sessions that weren't scrubbed or that nobody has reviewed yet (at least one correction or accept). Nothing generated is executed.
 
-**Ask (KAN-114):** the Ask screen searches the recorded sessions, and any folder given with `--docs`, through Group 6's search in `knowledge/`. Each result shows the command, whether it failed, what the tagger said about it and what the terminal printed, and links to that exact step on its session page, which is highlighted when you arrive. A session recorded while the dashboard is running is found without a restart. A step marked as showing a secret is never a result.
+**Ask (KAN-114):** the Ask screen searches the recorded sessions, and any folder given with `--docs`, through Group 6's search in `knowledge/`. Each result shows the command, whether it failed, what the tagger said about it and what the terminal printed, and links to that exact step: the link (`/session/<file>?step=<id>#detail`) opens Session review with that step selected and its terminal output and tags in the detail pane. A session recorded while the dashboard is running is found without a restart. A step marked as showing a secret is never a result.
 
 ```
 python -m web.dashboard --sessions data/samples/schema_v1_sessions --docs data/samples/docs
