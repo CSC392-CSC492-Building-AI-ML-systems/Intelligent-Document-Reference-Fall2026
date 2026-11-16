@@ -13,16 +13,17 @@ session that stops while they run, or a session file that is deleted, is in or o
 of their results by the next request, with no restart and no file-watching
 dependency. ``fresh()`` lists the folder at most once per ``min_interval`` seconds.
 
-The folder may not exist yet (the session store before the first capture stops):
-it then reads as empty, and ``fallback`` (the mock sessions) is served instead
-until it exists (review R6-store-7).
+The folder may not exist yet, or hold no session file yet (the session store
+before the first capture starts or stops, say only an empty live/): ``fallback``
+(the mock sessions) is then served instead, until the first session file appears
+(review R6-store-7, KAN-124: the same rule as ``resolve_session_dir``).
 """
 import time
 from pathlib import Path
 from typing import Optional
 
 from search.index import Index
-from sessions.adapter import LIVE_FILE, SPOOL, adapt, read_session, session_files
+from sessions.adapter import LIVE_FILE, SPOOL, adapt, has_sessions, read_session, session_files
 from sessions.events import Event
 from sessions.tools import SessionTools
 
@@ -33,7 +34,7 @@ class LiveSessions:
     def __init__(self, directory: Path, index: Optional[Index] = None, tools: Optional[SessionTools] = None,
                  min_interval: float = 1.0, fallback: Optional[list[Event]] = None):
         """tools: keep these up to date (agent.server shares its tools' index with documents) instead of new ones.
-        fallback: sessions to serve while the folder doesn't exist (they may already be in tools)."""
+        fallback: sessions to serve while the folder holds no session file (they may already be in tools)."""
         self.directory = Path(directory)
         self.tools = tools if tools is not None else SessionTools([], index=index or Index())
         self.min_interval = min_interval
@@ -55,7 +56,7 @@ class LiveSessions:
     def refresh(self) -> SessionTools:
         """The tools, with any session file added, changed or removed since last time applied."""
         self.checked = time.monotonic()
-        self._use_fallback(bool(self.fallback) and not self.directory.is_dir())
+        self._use_fallback(bool(self.fallback) and not has_sessions(self.directory))  # resolve_session_dir's rule
         seen: dict[Path, Stamp] = {}
         for path in session_files(self.directory):
             try:

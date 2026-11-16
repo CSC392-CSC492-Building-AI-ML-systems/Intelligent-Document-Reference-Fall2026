@@ -229,18 +229,24 @@ def default_session_dir() -> Path:
     return Path(env).expanduser() if env else Path.home() / ".autodocs" / "sessions"
 
 
+def has_sessions(directory: Path) -> bool:
+    """Whether a folder holds at least one session file, finished or live (a spool doesn't count)."""
+    return bool(session_files(directory))
+
+
 def resolve_session_dir(directory: Optional[Path] = None) -> Optional[Path]:
-    """The folder to read: the one given, else the session store if it exists, else None (the mock sessions)."""
+    """The folder to read: the one given, else the session store if it holds a session file (finished or live),
+    else None (the mock sessions). A store with nothing in it yet, say only an empty live/, is not worth showing."""
     if directory is not None:
         return Path(directory)
     store = default_session_dir()
-    return store if store.is_dir() else None
+    return store if has_sessions(store) else None
 
 
 def load_events(directory: Optional[Path] = None) -> list[Event]:
     """Real sessions from a folder (by default the session store), or the mock sessions if there is none."""
     directory = resolve_session_dir(directory)
     if directory is None:
-        log.info("no session folder given and no session store at %s, so using the mock sessions", default_session_dir())
+        log.info("no session folder given and no sessions in the store at %s, so using the mock sessions", default_session_dir())
         return load_sessions()
     return load_event_sessions(directory)

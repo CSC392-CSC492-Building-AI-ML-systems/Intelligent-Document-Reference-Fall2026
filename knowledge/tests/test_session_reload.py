@@ -21,10 +21,12 @@ from copilot.hints import Hinter
 from copilot.live import LiveSessions
 from search.embed import HashEmbedder
 from sessions.adapter import load_events
+from sessions.mock import load_sessions
 from sessions.server import build_server as build_sessions_server
 from sessions.server import open_sessions
 
 REPO = Path(__file__).resolve().parents[2]
+MOCK_IDS = {e.session_id for e in load_sessions()}
 WITHIN_S = 5.0
 
 
@@ -85,7 +87,8 @@ def test_servers_pick_up_a_stopped_session_and_drop_a_deleted_one(tmp_path, capt
     work.mkdir()
 
     session_tools, session_live = open_sessions(None)
-    assert session_live is not None and session_tools.events == []
+    # KAN-124: a store with no session file in it yet gives the mock sessions, as a missing one does
+    assert session_live is not None and {e.session_id for e in session_tools.events} == MOCK_IDS
     sessions_server = build_sessions_server(session_tools, session_live)
     knowledge = Knowledge(str(tmp_path / "k.db"), HashEmbedder(), load_events(None))
     agent_server = build_agent_server(knowledge, watch_sessions(knowledge, None))
@@ -110,15 +113,15 @@ def test_servers_pick_up_a_stopped_session_and_drop_a_deleted_one(tmp_path, capt
         return connection.getresponse().status
 
     try:
-        assert session_ids(sessions_server, "search_events") == set() and session_ids(agent_server, "search") == set()
+        assert session_ids(sessions_server, "search_events") and session_ids(agent_server, "search")  # the mocks
         assert hint_status() == 204 and error_hinter.hint("make deploy", 2, error="") is None
 
         # capture outside the store, so the store only ever holds the finished file
         final = run_session(capture, tmp_path / "capturing", store, work)
         sid = final.name.split(".")[0]
         assert final.parent == store
-        took = [within(WITHIN_S, lambda: sid in session_ids(sessions_server, "search_events")),
-                within(WITHIN_S, lambda: sid in session_ids(agent_server, "search")),
+        took = [within(WITHIN_S, lambda: session_ids(sessions_server, "search_events") == {sid}),  # and no mock
+                within(WITHIN_S, lambda: session_ids(agent_server, "search") == {sid}),
                 within(WITHIN_S, lambda: hint_status() == 200),
                 within(WITHIN_S, lambda: error_hinter.hint("make deploy", 2, error="") is not None)]
 
@@ -194,3 +197,47 @@ def test_a_file_removed_between_listing_and_reading_is_skipped(tmp_path, monkeyp
         assert live.fresh().events == []  # skipped for now, not an error
     monkeypatch.setattr(live_module, "read_session", real)
     assert live.fresh().events  # and back once it can be read
+
+
+@pytest.mark.parametrize("first", ["finished", "live"])
+def test_servers_started_on_an_empty_store_switch_to_its_first_session(tmp_path, monkeypatch, first):
+    """KAN-124: a store that exists with only an empty live/ in it gives the mock sessions, so a server started on it
+    must move to the store once the first session file appears there, finished or still being captured. Covers
+    sessions.server, agent.server and the hint API's LiveSessions as copilot builds it with no --sessions."""
+    import json
+
+    from mcp import Client
+
+    from sessions.adapter import default_session_dir
+
+    store = tmp_path / "home" / "sessions"
+    (store / "live").mkdir(parents=True)  # what the first capture.live start leaves before anything stops
+    monkeypatch.setenv("AUTODOCS_SESSIONS", str(store))
+    session_tools, session_live = open_sessions(None)
+    sessions_server = build_sessions_server(session_tools, session_live)
+    knowledge = Knowledge(str(tmp_path / "k.db"), HashEmbedder(), load_events(None))
+    agent_server = build_agent_server(knowledge, watch_sessions(knowledge, None))
+    copilot_live = LiveSessions(default_session_dir(), fallback=load_sessions())  # copilot/__main__.py, no --sessions
+
+    def session_ids(server, tool):
+        async def call():
+            async with Client(server) as client:
+                result = await client.call_tool(tool, {"query": "nginx", "k": 50})
+                return {h["record_id"].split("#")[0] for h in result.structured_content["result"]}
+        return asyncio.run(call())
+
+    def copilot_ids():
+        return {e.session_id for e in copilot_live.fresh().events}
+
+    assert {e.session_id for e in session_tools.events} == MOCK_IDS == copilot_ids()
+    assert {e.session_id for e in knowledge.sessions.events} == MOCK_IDS
+    assert session_ids(sessions_server, "search_events") and session_ids(agent_server, "search")  # the mocks
+    if first == "finished":
+        (store / "live-0123456789ab.events.jsonl").write_bytes(DEPLOY.read_bytes())
+    else:
+        (store / "live" / "cap1").mkdir()
+        (store / "live" / "cap1" / "live.events.jsonl").write_bytes(DEPLOY.read_bytes())
+    sid = json.loads(DEPLOY.read_text(encoding="utf-8").splitlines()[0])["id"]
+    for server, tool in ((sessions_server, "search_events"), (agent_server, "search")):
+        within(WITHIN_S, lambda: session_ids(server, tool) == {sid})  # the store's session, and no mock any more
+    within(WITHIN_S, lambda: copilot_ids() == {sid})
