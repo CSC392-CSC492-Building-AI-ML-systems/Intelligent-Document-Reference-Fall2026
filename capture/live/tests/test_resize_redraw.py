@@ -1,7 +1,7 @@
 """A resize doesn't record the screen again (KAN-147).
 
-less, vim, man and git's pager repaint their whole screen when the terminal
-is resized (SIGWINCH). The repaint is the same page drawn again, not new
+less, vim and man repaint their whole screen when the terminal is resized
+(SIGWINCH). The repaint is the same page drawn again, not new
 output, so a command's output must not hold the page once per resize."""
 
 from __future__ import annotations
@@ -199,3 +199,36 @@ def test_a_new_row_on_the_alternate_screen_right_after_a_resize_is_kept():
     # no clear and not the whole screen again: the program printed a new row that repeats one on screen
     ev = [[1.0, "o", "\x1b[?1049hhello\r\nworld\r\n"], [2.0, "r", "81x24"], [2.2, "o", "world\r\n"]]
     assert render(ev)[0].count("world") == 2
+
+
+# Third review: the no-clear check looks at each line once, not at how often the screen list holds it.
+
+def _cast_events(name: str) -> list[list]:
+    cast = (Path(__file__).parent / "data" / name).read_text(encoding="utf-8")
+    return [json.loads(line) for line in cast.splitlines()[1:] if line.strip()]
+
+
+def test_a_no_clear_repaint_after_scrolling_back_is_not_recorded_again():
+    # less on 80x10: j, then k (ESC M and the top row drawn again, so the screen list holds "1" twice),
+    # then a taller window: less answers without clearing, "...skipping..." and rows 1-19
+    ev = [[1.0, "o", "\x1b[?1049h\x1b[10;1H\r" + "".join(f"{i}\r\n" for i in range(1, 10)) + "nums.txt"],
+          [1.5, "o", "\r\x1b[K10\r\n:\x1b[K"], [2.0, "o", "\r\x1b[K\x1b[H\x1bM1\r\n\x1b[10;1H\r\x1b[K:\x1b[K"],
+          [2.5, "r", "80x20"],
+          [2.51, "o", "...skipping...\r\n" + "".join(f"{i}\r\n" for i in range(1, 20)) + ":\x1b[K"],
+          [4.0, "o", "\r\x1b[K\x1b[?1049l$ "]]
+    before, _ = render(ev[:3])
+    text, _ = render(ev)
+    assert lines(text) == [*lines(before), "...skipping...", *[str(i) for i in range(11, 20)], "$ "]
+
+
+def test_import_of_a_real_less_recording_scrolled_back_then_resized_records_each_line_once():
+    # recorded from bash + /usr/bin/less 668 in a pty on macOS: `less nums.txt` (seq 1 100) on 80x10,
+    # j, k, then 80x20, q and `head -3 nums.txt`
+    evs = _cast_events("less-jk-resize.cast")
+    resize_at = next(i for i, e in enumerate(evs) if e[1] == "r")
+    before = lines(render(evs[:resize_at])[0])  # what was recorded up to the resize ("1" twice: k drew it)
+    _, out, _, _ = import_cast((Path(__file__).parent / "data" / "less-jk-resize.cast").read_text(encoding="utf-8"),
+                               source="test", consent="synthetic", license="none")
+    cmd = {e["command"]: e["output"] for e in out if e["type"] == "command"}
+    assert cmd["less nums.txt"].split("\n") == [*before[1:], "...skipping...", *[str(i) for i in range(11, 20)]]
+    assert cmd["head -3 nums.txt"].split("\n") == ["1", "2", "3"]

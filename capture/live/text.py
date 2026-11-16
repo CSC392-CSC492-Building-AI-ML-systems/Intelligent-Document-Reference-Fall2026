@@ -59,10 +59,12 @@ class _Terminal:
         """An output event. On the alternate screen, the first output right after a resize is
         the program's answer to it even when it doesn't clear first, if it draws every line the
         screen showed again: less on a taller window prints "...skipping..." and the page again
-        from where the cursor is. Output that doesn't (a new row) is new."""
+        from where the cursor is. Output that doesn't (a new row) is new. Each line is checked
+        once, not counted: the screen list holds a line twice when less scrolls back (k draws
+        the top row again), and the repaint draws it once."""
         if (self.alt and self.resize_unanswered and not self.drawn_since_resize
                 and t - self.last_resize <= RESIZE_REDRAW_S
-                and not Counter(n for n in map(_norm, self.screen) if n) - _drawn_lines(data)):
+                and {n for n in map(_norm, self.screen) if n} <= set(_drawn_lines(data))):
             self.new_screen(t, cleared=True)
 
     def _drop_line_if_repainted(self, t: float) -> bool:
@@ -137,10 +139,11 @@ def render(events: Sequence[Sequence[Any]], code: str = "o") -> tuple[str, list[
     where times[i] is the time of the event that produced text[i].
 
     A cleared screen starts a new line. When a program repaints its whole
-    screen because the terminal was resized (less, vim, man and git's pager
-    do on SIGWINCH), the repaint is not new output: its lines that the screen
+    screen on the alternate screen because the terminal was resized (less,
+    vim and man do on SIGWINCH), the repaint is not new output: its lines that the screen
     already showed are left out, so a resize doesn't record the page again
-    (KAN-147). Lines a bigger window shows for the first time are kept."""
+    (KAN-147). Lines a bigger window shows for the first time are kept. A
+    repaint on the main screen (git's default pager: less -X) is recorded again."""
     term = _Terminal()
     for ev in events:
         if len(ev) < 3 or not isinstance(ev[2], str):
