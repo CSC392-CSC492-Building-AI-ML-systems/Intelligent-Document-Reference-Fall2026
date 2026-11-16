@@ -16,29 +16,86 @@ sha of the code that produced it (`git_dirty: false`), the searcher, the embedde
 version. Returned records are stored as references (`evt_*`, `doc:<path>#<chunk>`), not as
 checkout-specific `doc_…` ids, so a file is comparable across machines.
 
+## Re-running it
+
+From the repo root, in the root venv; nothing is downloaded and the index is built in memory, so a
+run takes a few seconds. Point `HOME` and `AUTODOCS_SESSIONS` anywhere you like: the scorer reads the
+mock sessions and the frozen corpus only, never the session store.
+
 ```bash
-# from the repo root; nothing is downloaded, the index is built in memory
-python -m evals.retrieval.score --searcher unified --embedder hash -o evals/results/retrieval/<date>-unified-hash-64.json
-python -m evals.retrieval.score --searcher keyword                 -o evals/results/retrieval/<date>-keyword.json
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt     # once
+.venv/bin/python -m evals.retrieval.score --searcher unified --embedder hash --targets --by source,kind \
+    -o evals/results/retrieval/<date>-unified-hash-64.json
+.venv/bin/python -m evals.retrieval.score --searcher keyword --targets --by source,kind \
+    -o evals/results/retrieval/<date>-keyword.json
+.venv/bin/python -m pytest -q evals/retrieval                                   # scorer, gate and handover tests
 ```
+
+Commit result files only from a clean tree (`git_dirty: false`), and if the numbers moved regenerate
+the floors from them in the same commit (see the CI gate below).
 
 ## Headline numbers (`autodocs-local@v1`, 114 queries, k = 10)
 
-All runs are deterministic: identical rankings on a rerun and on Python 3.11 and 3.12.
-Recall counts `expected` only; MRR (MRR@10) counts the first `expected` **or** `also_relevant` hit.
+Latest: **2026-11-16**, code at `6bc0206` (main after the session store #72, the session reload #77
+and #79-#83), Python 3.12. The rankings are identical, query for query, to the 2026-11-14 files (code
+at `b4c388c`): nothing #72-#83 changed reaches `Knowledge.search` over this corpus. The 14 Nov files
+are kept as the first result; they lack `mrr@5`, which the scorer added on 16 Nov. All runs are
+deterministic: identical rankings on a rerun and on Python 3.11 and 3.12. Recall counts `expected`
+only; MRR (MRR@10) counts the first `expected` **or** `also_relevant` hit; MRR@5 the same within the
+top 5.
+
+### By query source (`by.source`)
+
+`session` queries are answered by terminal events, `document` queries by document chunks, and `both`
+(the mixed-source `cross_source` kind) need an event **and** a document in the results.
+
+| run | source | n | recall@1 | recall@3 | recall@5 | recall@10 | MRR | MRR@5 |
+|---|---|---|---|---|---|---|---|---|
+| [`2026-11-16-unified-hash-64`](2026-11-16-unified-hash-64.json) | **all** | 114 | 0.27 | 0.53 | 0.66 | 0.75 | 0.58 | 0.57 |
+| | `session` | 72 | 0.21 | 0.49 | 0.62 | 0.71 | 0.55 | 0.54 |
+| | `document` | 30 | 0.43 | 0.73 | **0.80** | 0.93 | 0.67 | **0.65** |
+| | `both` (mixed) | 12 | 0.17 | 0.25 | 0.50 | 0.54 | 0.60 | 0.60 |
+| [`2026-11-16-keyword`](2026-11-16-keyword.json) | **all** | 114 | 0.34 | 0.65 | 0.78 | 0.87 | 0.70 | 0.69 |
+| | `session` | 72 | 0.30 | 0.66 | 0.76 | 0.87 | 0.67 | 0.67 |
+| | `document` | 30 | 0.53 | 0.80 | 0.93 | 0.93 | 0.78 | 0.78 |
+| | `both` (mixed) | 12 | 0.08 | 0.25 | 0.54 | 0.71 | 0.62 | 0.61 |
+
+### By difficulty (`by.difficulty`)
 
 | run | slice | n | recall@1 | recall@3 | recall@5 | recall@10 | MRR |
 |---|---|---|---|---|---|---|---|
-| [`2026-11-14-unified-hash-64`](2026-11-14-unified-hash-64.json) | all | 114 | 0.27 | 0.53 | 0.66 | 0.75 | 0.58 |
-| | `verbatim` | 26 | 0.44 | 0.67 | 0.85 | 0.88 | 0.78 |
+| `unified-hash-64` | `verbatim` | 26 | 0.44 | 0.67 | 0.85 | 0.88 | 0.78 |
 | | `paraphrase` | 48 | 0.30 | 0.59 | 0.76 | 0.86 | 0.62 |
 | | `semantic` | 40 | 0.11 | 0.35 | 0.41 | 0.54 | 0.42 |
 | | `test` split | 22 | 0.25 | 0.50 | 0.61 | 0.75 | 0.60 |
-| [`2026-11-14-keyword`](2026-11-14-keyword.json) | all | 114 | 0.34 | 0.65 | 0.78 | 0.87 | 0.70 |
-| | `verbatim` | 26 | 0.56 | 0.77 | 0.81 | 0.88 | 0.89 |
+| `keyword` | `verbatim` | 26 | 0.56 | 0.77 | 0.81 | 0.88 | 0.89 |
 | | `paraphrase` | 48 | 0.43 | 0.72 | 0.87 | 0.95 | 0.74 |
 | | `semantic` | 40 | 0.08 | 0.50 | 0.65 | 0.76 | 0.52 |
 | | `test` split | 22 | 0.27 | 0.57 | 0.78 | 0.91 | 0.69 |
+
+### KAN-88: the document queries against the target
+
+The only written target for document retrieval is KAN-17's proposal, `recall@5 >= 0.80` and
+`MRR@5 >= 0.60` (`knowledge/idr/eval.py`, `RECALL_AT_5`, `MRR_AT_5`, marked "TBD with Jack", set for
+the previous IDR team's corpus). On this set's 30 `document` queries:
+
+- `unified-hash-64`: recall@5 **0.80** >= 0.80, MRR@5 **0.65** >= 0.60: **met**, recall exactly on the
+  line (24 of the 30 queries have their one expected chunk in the top 5, 6 have none).
+- `keyword`: recall@5 0.93, MRR@5 0.78: met.
+
+`--targets` prints this line, and `test_the_unified_document_queries_meet_kan_17s_targets` fails if
+the unified number drops below it. It is not part of the CI gate's exit code: the target was proposed
+for another corpus and is not yet agreed for this one (KAN-69, item 5 in the KAN-13 doc). The
+mixed-source (`both`) queries have no target; their numbers are above.
+
+### KAN-96: the number is the endpoint's
+
+`test_the_adapter_ranks_what_the_mcp_search_tool_returns` starts the MCP server
+(`agent.server.build_server`) on the same in-memory index, calls its `search` tool through a real MCP
+client for all 114 queries (72 session, 30 document, 12 mixed) and requires the record ids to equal
+the adapter's ranking, in order. So the table above is what a connected client gets from `search` over
+this corpus with `HashEmbedder`. Client setup is in [`knowledge/README.md`](../../../knowledge/README.md),
+"Connecting a client (KAN-96)".
 
 What the two runs are:
 
@@ -68,6 +125,20 @@ committed searchers on every CI run and fails if an overall `mrr`, `recall@5` or
 above, not chosen: see [`docs/KAN-13-retrieval-eval.md`](../../../docs/KAN-13-retrieval-eval.md),
 "The CI gate". A deliberate change to Group 6's search that moves these numbers commits a new result
 file and regenerates the floors from it in the same pull request.
+
+Where the automatic results are recorded: each CI run writes both reports (the same JSON as the files
+here) to the `retrieval-eval-reports` artifact, kept 30 days, and the tables, the `by.source`
+breakdown and the KAN-88 target line to the run's job summary.
+
+**Handover checklist** for whoever takes this over:
+
+1. Set up the root venv (`requirements-dev.txt`, Python 3.12) and run `python -m pytest -q evals/retrieval`.
+2. Re-run both commands under "Re-running it"; they must print the numbers above (the run is
+   deterministic) and `ok: ... floor`.
+3. To make the gate required, add `retrieval eval gate` to the branch protection list once it is green
+   on `main` (docs/KAN-22-testing-and-ci.md, "Admin runbook: making checks block merging").
+4. Still open: the `bge-small` run (needs the model cached), a second labeller (KAN-13 doc,
+   "Labelling protocol"), and agreeing the document target with Group 6 (KAN-69, item 5).
 
 ## Not a result: the KAN-70 calibration
 

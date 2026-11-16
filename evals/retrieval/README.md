@@ -34,7 +34,12 @@ From the repo root, in the root venv (`requirements-dev.txt`). The adapters impo
 python -m evals.retrieval.score --searcher unified                  # the KAN-94 endpoint, HashEmbedder
 python -m evals.retrieval.score --searcher keyword --by difficulty,kind
 python -m evals.retrieval.score --searcher unified --split dev -o runs/retrieval.json
+python -m evals.retrieval.score --searcher unified --targets --by source       # sessions / documents / mixed, KAN-88 line
 ```
+
+`--targets` adds one line: whether the 30 `document` queries reach KAN-17's proposed document target
+(`recall@5 >= 0.80`, `MRR@5 >= 0.60`, the numbers in `knowledge/idr/eval.py`). It never changes the
+exit code. Reports carry `mrr@5` next to `mrr` (MRR@10) for that comparison.
 
 | `--searcher` | What it scores |
 |---|---|

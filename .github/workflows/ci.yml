@@ -286,7 +286,8 @@ jobs:
   # memory, deterministic, no model download. Fails if an overall mrr, recall@5 or recall@10 is below
   # evals/retrieval/floors.json, which is the first committed KAN-71 result minus 0.03 (rule, margin and
   # how to move the floors: docs/KAN-13-retrieval-eval.md, "The CI gate"). Required-check name:
-  # "retrieval eval gate". The reports go to the job summary and a 30-day artifact.
+  # "retrieval eval gate". The reports go to the job summary and a 30-day artifact; --targets adds the
+  # KAN-88 document-target line to the summary (printed, never gated).
   retrieval-eval:
     name: retrieval eval gate
     runs-on: ubuntu-latest
@@ -312,12 +313,12 @@ jobs:
       - name: Gate the unified endpoint (KAN-94, HashEmbedder)
         run: |
           set -o pipefail
-          python -m evals.retrieval.score --searcher unified --embedder hash --floor --by difficulty,kind \
+          python -m evals.retrieval.score --searcher unified --embedder hash --floor --targets --by source,difficulty,kind \
             -o runs/retrieval-unified-hash-64.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Gate the keyword index
         run: |
           set -o pipefail
-          python -m evals.retrieval.score --searcher keyword --floor --by difficulty,kind \
+          python -m evals.retrieval.score --searcher keyword --floor --targets --by source,difficulty,kind \
             -o runs/retrieval-keyword.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: The gate fails a searcher that returns nothing
         run: |

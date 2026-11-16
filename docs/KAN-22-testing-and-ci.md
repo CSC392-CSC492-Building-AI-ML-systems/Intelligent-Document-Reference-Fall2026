@@ -53,7 +53,7 @@ and a Monday 06:00 UTC `schedule` for the benchmark reports.
 | `gitleaks` | `fetch-depth: 0`, `gitleaks/gitleaks-action@v2`, config [`.gitleaks.toml`](../.gitleaks.toml) | KAN-107 |
 | `router bypass check (advisory)` | `cd runtime && python -m model_router.check_calls .. --exclude .` — **advisory, must not be required**, see [below](#the-advisory-bypass-check-do-not-make-it-required) | Danny (job content), KAN-107 (wiring) |
 | `benchmark`, `full-benchmark` | the KAN-63 gate on the synthetic sessions; reports uploaded on weekly and manual runs; the full run waits for the mentors' runner | KAN-63 |
-| `retrieval eval gate` | Python 3.12 · `pip install -r evals/retrieval/requirements.txt -r knowledge/requirements.txt` (own pip cache key) · `python -m evals.retrieval.score --floor` for the unified endpoint (`HashEmbedder`) and the keyword index, then proves an `empty` searcher fails · reports to the job summary and a 30-day artifact. Floors and margin: [`docs/KAN-13-retrieval-eval.md`](KAN-13-retrieval-eval.md#the-ci-gate-kan-72) | KAN-72 |
+| `retrieval eval gate` | Python 3.12 · `pip install -r evals/retrieval/requirements.txt -r knowledge/requirements.txt` (own pip cache key) · `python -m evals.retrieval.score --floor --targets` for the unified endpoint (`HashEmbedder`) and the keyword index (the `--targets` line, the KAN-88 document target, is printed, never gated), then proves an `empty` searcher fails · reports to the job summary and a 30-day artifact. Floors and margin: [`docs/KAN-13-retrieval-eval.md`](KAN-13-retrieval-eval.md#the-ci-gate-kan-72) | KAN-72 |
 | `weekly full run` | added by KAN-110 (adds a `schedule:` trigger) | KAN-110 |
 
 The reference repo's `.github/workflows/eval.yml` (phintruong/CSC398, `kan-102-event-schema`) is **not**

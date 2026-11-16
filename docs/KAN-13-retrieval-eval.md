@@ -217,9 +217,31 @@ old code. It confirms the scorer's semantics (recall over `expected`, MRR over `
 ## Results on Group 6's search (KAN-71)
 
 `python -m evals.retrieval.score --searcher unified|keyword` from the repo root. Result files and the
-headline table: [`evals/results/retrieval/`](../evals/results/retrieval/). Both runs on 2026-11-14,
-code at `b4c388c`, all 114 queries, deterministic (identical rankings on a rerun, on Python 3.11 and
-3.12):
+headline tables: [`evals/results/retrieval/`](../evals/results/retrieval/). First run on 2026-11-14,
+code at `b4c388c`; re-run on 2026-11-16 at `6bc0206`, on main after the session store (#72) and the
+session reload (#77), with identical rankings query for query. All 114 queries, deterministic
+(identical rankings on a rerun, on Python 3.11 and 3.12).
+
+By query source, the split the handover asks for (`session` answered by terminal events, `document` by
+document chunks, `both` the 12 mixed-source `cross_source` queries that need one of each):
+
+| run | source | recall@1 | recall@3 | recall@5 | recall@10 | MRR | MRR@5 |
+|---|---|---|---|---|---|---|---|
+| `unified` (KAN-94 endpoint, `HashEmbedder`) | `session` (72) | 0.21 | 0.49 | 0.62 | 0.71 | 0.55 | 0.54 |
+| | `document` (30) | 0.43 | 0.73 | 0.80 | 0.93 | 0.67 | 0.65 |
+| | `both` (12) | 0.17 | 0.25 | 0.50 | 0.54 | 0.60 | 0.60 |
+| `keyword` | `session` (72) | 0.30 | 0.66 | 0.76 | 0.87 | 0.67 | 0.67 |
+| | `document` (30) | 0.53 | 0.80 | 0.93 | 0.93 | 0.78 | 0.78 |
+| | `both` (12) | 0.08 | 0.25 | 0.54 | 0.71 | 0.62 | 0.61 |
+
+**KAN-88.** The `document` queries on the unified endpoint reach KAN-17's proposed document target
+(`recall@5 >= 0.80`, `MRR@5 >= 0.60`, from `knowledge/idr/eval.py`) with recall@5 exactly 0.80 and
+MRR@5 0.65. `--targets` prints the check and a test holds it; it is not in the gate's exit code because
+the target is still "TBD" for this set (item 5 below). **KAN-96.** A test calls the MCP `search` tool
+through a real client for all 114 queries, mixed-source included, and requires the same ranking the
+adapter scores.
+
+By difficulty:
 
 | run | slice | recall@1 | recall@3 | recall@5 | recall@10 | MRR |
 |---|---|---|---|---|---|---|
@@ -236,8 +258,10 @@ How the adapters meet the endpoint:
 
 - **`unified` calls `agent.knowledge.Knowledge.search`**, the function the MCP `search` tool wraps,
   on a `Knowledge` built in memory from `sessions.mock.load_sessions()` and every document in
-  `corpus.json` (each must come back `indexed`). Not the MCP transport: the tool only caps `k` at 50
-  and relabels hits, neither of which changes the ranking.
+  `corpus.json` (each must come back `indexed`). Not the MCP transport: the tool only caps `k` at 50,
+  refreshes live sessions (#77; nothing to refresh here) and relabels hits, none of which changes the
+  ranking, and `test_the_adapter_ranks_what_the_mcp_search_tool_returns` proves it on every query. It
+  never reads the session store (#72), so `AUTODOCS_SESSIONS` and `~/.autodocs` do not affect it.
 - **Record ids map one to one; KAN-94 introduced no composite id.** Events keep their `evt_*` id and
   document chunks keep `doc_<sha1(absolute path)[:12]>_<chunk>`. The adapter does not trust that: it
   reads each document record's `path` and `chunk` from the index and requires
@@ -272,10 +296,10 @@ python -m evals.retrieval.score --searcher empty --floor --floor-of keyword  # m
 Each run exits 1 if its overall `mrr`, `recall@5` or `recall@10` is below
 `evals/retrieval/floors.json`. Both reports go to the job summary and a 30-day artifact.
 
-**The floors are derived, not chosen.** Each is the first committed KAN-71 result's overall number
-minus **0.03**, rounded down to two decimals, written by
+**The floors are derived, not chosen.** Each is the newest committed KAN-71 result's overall number
+(2026-11-16; the same values as the first, 2026-11-14) minus **0.03**, rounded down to two decimals, written by
 `python -m evals.retrieval.score --write-floors <result files>`; a test fails if the file and the rule
-disagree.
+disagree, and another if floors.json does not cite the newest result file.
 
 | searcher | metric | committed | floor |
 |---|---|---|---|
@@ -359,7 +383,8 @@ ids rather than index ids.
 | 2 | KAN-69 format + first 20 queries | format proposed here; the 20 queries are subsumed by the 114 |
 | 2 | **KAN-70** 100+ queries with expected ids | **done**: 114 queries, corpus manifest, validator, tests |
 | 3 | **KAN-71** recall@k and MRR on the integrated search | **done** for the deterministic configurations: scorer + adapters in `evals/retrieval/score.py`, results for `unified` (KAN-94, `HashEmbedder`) and `keyword` committed; the `bge-small` run is still to commit |
-| 3 | **KAN-72** the eval runs in CI | **done**: `retrieval eval gate` job, floors from the first KAN-71 results, proven to fail an empty searcher |
+| 3 | **KAN-72** the eval runs in CI | **done**: `retrieval eval gate` job, floors from the committed KAN-71 results, proven to fail an empty searcher; reports in the job summary and a 30-day artifact |
+| 3 | KAN-71 re-run on main (16 Nov) | **done**: unchanged after #72-#83; `by.source` and MRR@5 reported, KAN-88 document target met, MCP `search` equivalence tested (KAN-96) |
 
 ## Open risks
 
