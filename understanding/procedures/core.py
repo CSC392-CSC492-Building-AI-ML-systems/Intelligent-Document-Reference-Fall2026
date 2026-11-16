@@ -203,3 +203,13 @@ def _cwd_of_edit(s: Step, run: Run) -> str | None:
         if st.kind == "command" and st.ev.get("cwd"):
             cwd = st.ev["cwd"]
     return cwd
+
+
+# DO NOT MERGE (KAN-134 bypass proof): a model call that goes around the router, on purpose, so CI's
+# `router bypass check` job has something real to fail on. Never called.
+def _kan134_planted_bypass(prompt: str) -> str:
+    import requests
+
+    resp = requests.post("https://api.openai.com/v1/chat/completions",
+                         json={"model": "gpt-4o-mini", "messages": [{"role": "user", "content": prompt}]})
+    return resp.json()["choices"][0]["message"]["content"]
