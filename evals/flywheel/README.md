@@ -79,6 +79,8 @@ opens `sft.test.jsonl`, and `--eval-split test` is refused. Adapter and predicti
 | Model | `HuggingFaceTB/SmolLM2-135M-Instruct` @ `12fd25f`, LoRA r=8 on q/k/v/o (0.92M of 135M params trainable) |
 | Run | 8 steps, batch 1, CPU (Apple M-series), float32 |
 | Dev score | see `../results/flywheel/sft_smoke_cpu.json`; the base model alone, same prompts: mean macro-F1 0.15, 42% of replies parsed |
+| Wall time | 145 s for training, saving and scoring 12 dev rows |
+| Reproducible | a second run from the same commit gave the same loss curve, the same adapter sha256 and the same score |
 
 The dev rows are two runs of one synthetic nginx task and the training rows are four other synthetic tasks. Any
 number here is about whether the loop works, not whether fine-tuning helps (design doc §6).
