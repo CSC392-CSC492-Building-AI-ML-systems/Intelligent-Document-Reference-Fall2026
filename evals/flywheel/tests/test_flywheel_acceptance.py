@@ -10,8 +10,8 @@ section 7). State after KAN-66:
 * F1-F6 run against the exporter and dataset builder the training run reads, ``artifacts.trainrec`` (KAN-82/83,
   which took the place of the ``records.py`` / ``export.py`` / ``dataset.py`` the design named), on the synthetic
   sample sessions. Corrections come from ``contracts.events.apply_corrections`` (KAN-39).
-* F3's last clause (design section 2.1 R4) is a strict xfail: ``artifacts.trainrec`` trains every AnnotationStandard
-  field, so a correction to ``depth`` still makes a preference pair. Open question 6 in the design doc.
+* F3's last clause (design section 2.1 R4) passes since KAN-67: ``artifacts.trainrec.core.TRAINED_FIELDS`` decides
+  which corrections make a preference pair, so a correction to ``depth`` alone makes none.
 * F7 checks every committed ``evals/results/flywheel/*.json`` and the failure path of ``train_sft.run``. Training
   itself needs ``requirements-train.txt`` and is not run in CI; see ``test_flywheel_train_sft.py``.
 * F8 waits on KAN-68 and KAN-118.
@@ -118,9 +118,12 @@ def test_f3_corrections_reach_the_records() -> None:
     assert export_preferences(h, no_change) == []
 
 
-@pytest.mark.xfail(strict=True, reason="R4 not enforced: artifacts.trainrec trains every AnnotationStandard field "
-                                       "(docs/KAN-12-flywheel.md open question 6); matters for KAN-67 DPO")
 def test_f3_untrained_field_correction_makes_no_pair() -> None:
+    """F3, last clause (design section 2.1 R4, enforced by artifacts.trainrec since KAN-67): a correction to a field
+    outside TRAINED_FIELDS makes no preference pair, and a pair never differs in such a field."""
+    from artifacts.trainrec.core import TRAINED_FIELDS as EXPORTER_TRAINED_FIELDS
+
+    assert EXPORTER_TRAINED_FIELDS == TRAINED_FIELDS
     h, evs = SESSIONS["mock-nginx-port"]
     base = [e for e in evs if e["type"] != "correction"]
     ann = next(e for e in base if e["type"] == "annotation")
@@ -129,6 +132,13 @@ def test_f3_untrained_field_correction_makes_no_pair() -> None:
         c = {"type": "correction", "id": "x900", "target": ann["id"], "field": field, "author": "r",
              "new": new, "t_created": "2026-12-01T00:00:00Z"}
         assert export_preferences(h, base + [c]) == [], field
+    # a correction to depth next to one to summary: one pair, and it differs in summary only
+    both = base + [{"type": "correction", "id": "x901", "target": ann["id"], "field": "depth", "author": "r",
+                    "new": (ann.get("depth") or 0) + 1, "t_created": "2026-12-01T00:00:00Z"},
+                   {"type": "correction", "id": "x902", "target": ann["id"], "field": "summary", "author": "r",
+                    "new": "A corrected summary.", "t_created": "2026-12-01T00:00:01Z"}]
+    (pref,) = export_preferences(h, both)
+    assert [f for f in pref["chosen"] if pref["chosen"][f] != pref["rejected"][f]] == ["summary"]
 
 
 def test_f4_unscrubbed_and_unconsented_are_refused(tmp_path) -> None:

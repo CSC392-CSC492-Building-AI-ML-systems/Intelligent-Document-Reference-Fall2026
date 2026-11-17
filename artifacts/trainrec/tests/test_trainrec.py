@@ -69,6 +69,22 @@ def test_t3_corrections():
     assert export_preferences(h, reverted) == []
 
 
+def test_t3_only_trained_fields_make_pairs():
+    """docs/KAN-12-flywheel.md section 2.1 R4: a correction to depth alone gives an SFT change but no pair."""
+    from artifacts.trainrec.core import TRAINED_FIELDS
+
+    h, evs = SESSIONS["mock-nginx-port"]
+    base = [e for e in evs if e["type"] != "correction"]
+    ann = next(e for e in base if e["type"] == "annotation")
+    depth = {"type": "correction", "id": "x98", "target": ann["id"], "field": "depth", "author": "r",
+             "new": (ann.get("depth") or 0) + 1, "t_created": "2026-12-01T00:00:00Z"}
+    sft = {r["provenance"]["annotation"]: r for r in export_sft(h, base + [depth])}
+    assert sft[ann["id"]]["output"]["depth"] == depth["new"]
+    assert export_preferences(h, base + [depth]) == []
+    for r in export_preferences(h, evs):
+        assert {f for f in r["chosen"] if r["chosen"][f] != r["rejected"][f]} <= set(TRAINED_FIELDS)
+
+
 def test_t4_policy():
     h, evs = SESSIONS["mock-docker-build"]
     with pytest.raises(NotScrubbed):

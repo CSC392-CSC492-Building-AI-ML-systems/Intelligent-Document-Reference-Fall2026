@@ -1,0 +1,34 @@
+# KAN-67 matrix row distil_v0: a student smaller than Model 1 trained on a teacher's labels and rationales.
+# Blocked until DECISIONS.md D-TEACHER is decided (no teacher is approved) and D-GPU is booked.
+#
+#   python -m evals.flywheel.rationales --dataset DS --mode label --out data/private/flywheel/teacher/<name>.label.jsonl
+#   python -m evals.flywheel.distill --dataset DS --teacher-outputs data/private/flywheel/teacher/<name>.label.jsonl \
+#       --mode labels -o data/private/flywheel/datasets/<name>-distil
+#   python -m evals.flywheel.train_sft --config evals/flywheel/configs/distil_v0.yaml \
+#       --dataset data/private/flywheel/datasets/<name>-distil
+#
+# Student candidate (licence unverified until someone reads the model card): Qwen/Qwen2.5-0.5B-Instruct.
+run_id: distil_v0
+run_type: gpu
+kind: distill
+base_model: Qwen/Qwen2.5-0.5B-Instruct
+revision: null          # pin a commit before the real run
+device: cuda
+dtype: bfloat16
+seed: 42
+max_seq_len: 4096
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+train:
+  epochs: 3
+  max_steps: null
+  lr: 2.0e-4
+  grad_accum: 4
+  warmup_steps: 5
+eval:
+  max_new_tokens: 900
+  limit: null
+push_to_hub: null

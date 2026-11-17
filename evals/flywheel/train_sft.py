@@ -75,8 +75,9 @@ def load_dataset(folder: Path) -> dict:
         raise RunError("sft.train.jsonl is empty: nothing to train on")
     if not dev:
         raise RunError("sft.dev.jsonl is empty: nothing to score on (the test split is never used instead)")
+    teacher = manifest.get("teacher")  # a distill.py folder: which teacher labelled it, as counts
     return {
-        "train": train, "dev": dev,
+        "train": train, "dev": dev, "teacher": teacher if isinstance(teacher, dict) else None,
         "info": {"manifest_sha256": _sha256(manifest_path), "train_sha256": _sha256(folder / "sft.train.jsonl"),
                  "dev_sha256": _sha256(folder / "sft.dev.jsonl"), "n_train": len(train), "n_dev": len(dev),
                  "redaction_versions": list(manifest.get("redaction_versions") or [])},
@@ -215,7 +216,7 @@ def _adapter_sha256(folder: Path) -> str | None:
 def run(cfg: dict, dataset_dir: Path, run_dir: Path, results_path: Path, notes: str | None = None) -> dict:
     """One run end to end. Always writes ``results_path``; returns the document it wrote."""
     doc: dict[str, Any] = {
-        "schema": R.RESULT_SCHEMA, "run_id": cfg["run_id"], "kind": "sft", "run_type": cfg["run_type"],
+        "schema": R.RESULT_SCHEMA, "run_id": cfg["run_id"], "kind": cfg["kind"], "run_type": cfg["run_type"],
         "counts_as_result": cfg["run_type"] != "cpu-smoke", "status": "failed", "reason": None,
         "base_model": cfg["base_model"], "revision": cfg["revision"], "config_sha256": C.sha256(cfg),
         "dataset": None, "split": "dev", "score": None, "training": None, "adapter": None,
@@ -226,8 +227,14 @@ def run(cfg: dict, dataset_dir: Path, run_dir: Path, results_path: Path, notes: 
     started = time.monotonic()
     try:
         run_dir = check_private(run_dir)
+        if cfg["kind"] == "dpo":
+            raise RunError("a dpo config runs with python -m evals.flywheel.train_dpo")
         ds = load_dataset(dataset_dir)
         doc["dataset"] = dict(ds["info"])
+        if ds["teacher"] is not None:
+            doc["teacher"] = ds["teacher"]
+        if cfg["kind"] in ("sft-rationale", "distill") and ds["teacher"] is None:
+            raise RunError(f"a {cfg['kind']} run needs a dataset folder built by python -m evals.flywheel.distill")
         device = resolve_device(cfg["device"])
         seed_everything(cfg["seed"])
         model, tok = load_model(cfg, device, train=True)

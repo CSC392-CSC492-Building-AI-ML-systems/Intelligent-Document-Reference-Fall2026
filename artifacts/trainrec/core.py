@@ -18,6 +18,9 @@ TASK = "annotate"
 # Training answers and the serving parser (understanding.streaming) use exactly
 # these fields, always all of them, so the model is trained on what it is asked for.
 ANN_FIELDS = ("goal", "tool", "subtools", "result", "mistake", "mistake_note", "secrets", "summary", "depth")
+# The fields a preference pair may teach (docs/KAN-12-flywheel.md section 2.1 R4): the scored tags plus goal and
+# summary. A correction to any other field still reaches the SFT answer and the provenance, but makes no pair.
+TRAINED_FIELDS = ("goal", "tool", "result", "mistake", "summary")
 CONTEXT_EVENTS = 8
 
 
@@ -238,7 +241,8 @@ def _authors(events: Sequence[dict]) -> dict[str, list[str]]:
 
 
 def export_preferences(header: dict, events: Sequence[dict], n_context: int = CONTEXT_EVENTS) -> list[dict]:
-    """chosen = the human-corrected labels, rejected = what the model said. Only where a correction exists."""
+    """chosen = the human-corrected labels, rejected = what the model said. Only where a correction changed a
+    field in ``TRAINED_FIELDS``; the other fields of ``rejected`` are set to the corrected values (R4)."""
     sc = label_scrubber(header, events)  # shared: a value gets the same placeholder in chosen and rejected
     _, steps, order, anns, ann_by_target, by_id = _prepare(header, events, sc)
     originals = {e["id"]: e for e in scrub_labels(header, [e for e in events if e.get("type") == "annotation"], events, sc)}
@@ -248,8 +252,10 @@ def export_preferences(header: dict, events: Sequence[dict], n_context: int = CO
         if not a.get("corrected_fields") or a["id"] not in originals:
             continue
         chosen, rejected = _labels(a), _labels(originals[a["id"]])
-        if chosen == rejected:
-            continue  # a correction that set the same value: no preference signal
+        if all(chosen[f] == rejected[f] for f in TRAINED_FIELDS):
+            continue  # no trained field changed (same value, or only depth/subtools/...): no preference signal (R4)
+        # the pair differs in trained fields only, so DPO never learns from a bookkeeping correction (R4)
+        rejected = {**chosen, **{f: rejected[f] for f in TRAINED_FIELDS}}
         target = by_id[a["target"]]
         inp = _input(header, steps, order, ann_by_target, target, n_context)
         ev_ids = [evidence_id(header["id"], c["id"]) for c in inp["context"]] + [evidence_id(header["id"], target["id"])]

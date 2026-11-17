@@ -14,12 +14,19 @@ from pathlib import Path
 from typing import Any
 
 RUN_TYPES = ("gpu", "cpu-smoke")
+# sft: gold labels (train_sft). sft-rationale: gold labels after a teacher rationale, and distill: a teacher's
+# labels, both trained by train_sft on a folder distill.py builds. dpo: preference pairs (train_dpo).
+KINDS = ("sft", "sft-rationale", "distill", "dpo")
+# Where DPO pairs come from: human corrections (artifacts.trainrec dpo.train.jsonl), the gold-vs-rules bootstrap
+# (gold answer chosen, rule-baseline answer rejected; a stand-in until corrections exist), or both.
+PAIR_SOURCES = ("corrections", "gold-vs-rules", "corrections+gold-vs-rules")
 DEVICES = ("auto", "cuda", "mps", "cpu")
 DTYPES = ("float32", "bfloat16", "float16")
 
 DEFAULTS: dict[str, Any] = {
     "run_id": None,
     "run_type": None,
+    "kind": "sft",
     "base_model": None,
     "revision": None,
     "device": "auto",
@@ -29,6 +36,7 @@ DEFAULTS: dict[str, Any] = {
     "lora": {"r": 8, "alpha": 16, "dropout": 0.05, "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj"]},
     "train": {"epochs": 1, "max_steps": None, "lr": 2.0e-4, "grad_accum": 1, "warmup_steps": 0},
     "eval": {"max_new_tokens": 700, "limit": None},
+    "dpo": {"beta": 0.1, "init_adapter": None, "pairs": "corrections"},
     "push_to_hub": None,
 }
 
@@ -60,6 +68,15 @@ def check(cfg: dict) -> dict:
         raise ConfigError("run_id may only hold letters, digits, '-', '_' and '.' (it names the results file)")
     if full["run_type"] not in RUN_TYPES:
         raise ConfigError(f"run_type must be one of {RUN_TYPES}")
+    if full["kind"] not in KINDS:
+        raise ConfigError(f"kind must be one of {KINDS}")
+    d = full["dpo"]
+    if d["pairs"] not in PAIR_SOURCES:
+        raise ConfigError(f"dpo.pairs must be one of {PAIR_SOURCES}")
+    if not isinstance(d["beta"], (int, float)) or isinstance(d["beta"], bool) or d["beta"] <= 0:
+        raise ConfigError("dpo.beta must be a positive number")
+    if d["init_adapter"] is not None and (not isinstance(d["init_adapter"], str) or not d["init_adapter"].strip()):
+        raise ConfigError("dpo.init_adapter is a path to a LoRA adapter folder, or null")
     if full["device"] not in DEVICES:
         raise ConfigError(f"device must be one of {DEVICES}")
     if full["dtype"] not in DTYPES:
@@ -86,5 +103,13 @@ def load(path: str | Path) -> dict:
 
 
 def sha256(cfg: dict) -> str:
-    """Hash of the filled-in config, so two files that mean the same run hash the same."""
-    return hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
+    """Hash of the filled-in config, so two files that mean the same run hash the same.
+
+    ``dpo`` only counts for a DPO run and ``kind`` only when it is not ``sft``, so an SFT config hashes the same
+    as it did before KAN-67 added those keys (``sft_smoke_cpu.json`` keeps a hash that can be re-checked)."""
+    c = dict(cfg)
+    if c.get("kind") != "dpo":
+        c.pop("dpo", None)
+    if c.get("kind") == "sft":
+        c.pop("kind")
+    return hashlib.sha256(json.dumps(c, sort_keys=True).encode()).hexdigest()

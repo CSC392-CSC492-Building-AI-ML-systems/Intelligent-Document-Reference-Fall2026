@@ -1,0 +1,38 @@
+# CPU smoke run of the DPO path: proves pairs -> LoRA DPO -> dev score runs end to end on a laptop.
+# NOT a result (run_type cpu-smoke => counts_as_result false): a 135M model, 8 steps, synthetic sample sessions,
+# and pairs that are mostly the gold-vs-rules bootstrap. Starts from the sft_smoke_cpu adapter, as dpo_v0 starts
+# from sft_v0's.
+#
+#   python -m artifacts.trainrec dataset data/samples/schema_v1_sessions -o data/private/flywheel/datasets/samples
+#   python -m evals.flywheel.train_sft --config evals/flywheel/configs/sft_smoke_cpu.yaml \
+#       --dataset data/private/flywheel/datasets/samples --results data/private/flywheel/runs/sft_smoke_cpu.rerun.json
+#   python -m evals.flywheel.train_dpo --config evals/flywheel/configs/dpo_smoke_cpu.yaml \
+#       --dataset data/private/flywheel/datasets/samples
+run_id: dpo_smoke_cpu
+run_type: cpu-smoke
+kind: dpo
+base_model: HuggingFaceTB/SmolLM2-135M-Instruct
+revision: 12fd25f77366fa6b3b4b768ec3050bf629380bac
+device: cpu
+dtype: float32
+seed: 42
+max_seq_len: 2048
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+train:
+  epochs: 1
+  max_steps: 8
+  lr: 5.0e-4
+  grad_accum: 1
+  warmup_steps: 0
+eval:
+  max_new_tokens: 384
+  limit: null
+dpo:
+  beta: 0.1
+  init_adapter: data/private/flywheel/runs/sft_smoke_cpu/adapter
+  pairs: corrections+gold-vs-rules
+push_to_hub: null
