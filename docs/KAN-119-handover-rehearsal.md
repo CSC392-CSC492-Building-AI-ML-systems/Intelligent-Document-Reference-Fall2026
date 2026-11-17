@@ -1,0 +1,111 @@
+# KAN-119 — Handover rehearsal (README-only rebuild)
+
+**Goal:** Someone who did not build AutoDocs can install, run the README "try it" block, and run
+the Path B demo in **under 15 minutes**. Rehearsal checklist: [`docs/presentation/rehearsal-checklist.md`](presentation/rehearsal-checklist.md).
+
+**Verifier:** `python evals/install/rehearsal_check.py` (gaps list, exit 1 if broken paths).
+
+---
+
+## 1. Prerequisites
+
+- Python **3.11+** (CI uses 3.12; on Windows use `py -3.12` if available).
+- git clone of this repository.
+- Shell at the **repository root** (folder that contains `README.md`, `capture/`, …).
+
+Windows note: the root README shows bash activation (`. .venv/bin/activate`). On Windows use:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+---
+
+## 2. Install (copy from root README)
+
+One virtual environment for every group folder:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate   # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r capture/requirements.txt -r understanding/requirements.txt -r runtime/requirements.txt -r artifacts/requirements.txt -r knowledge/requirements.txt
+```
+
+For **all tests and CI parity**, also install dev dependencies once:
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+(`capture/` has no requirements file on some branches — the line above is still valid if the file is absent; use `pip install -r requirements-dev.txt` alone when in doubt.)
+
+---
+
+## 3. Try it on the sample recording (README block)
+
+Still at the repo root, with venv active:
+
+```bash
+python -m capture.live import data/samples/golden/nginx-fix.cast -o runs/nginx-fix.events.jsonl --source sample --consent synthetic --license CC0-1.0
+```
+
+Search (runs inside `knowledge/`):
+
+```bash
+cd knowledge
+python -m sessions.tools --sessions ../runs search "nginx -t"
+cd ..
+```
+
+Generate a script:
+
+```bash
+python -m artifacts.generate script runs/nginx-fix.events.jsonl -o runs/nginx-fix.sh
+```
+
+Create `runs/` first if import fails with "No such file": `mkdir runs` (PowerShell: `New-Item -ItemType Directory runs`).
+
+---
+
+## 4. Path B demo (KAN-117 / handover)
+
+One command, synthetic data only, no GPU:
+
+```bash
+python docs/presentation/autodocs_demo.py --auto
+```
+
+Output goes to `data/private/cli-demo/` (gitignored).
+
+---
+
+## 5. Optional health checks
+
+```bash
+python -m pytest -q                    # full suite; slow on first run
+python evals/install/rehearsal_check.py
+```
+
+Green **CI on `main`** is the number to quote on slides ([`docs/KAN-22-testing-and-ci.md`](KAN-22-testing-and-ci.md)).
+
+---
+
+## 6. Gaps found during this rehearsal (fix here, not in chat)
+
+| Issue | Fix |
+|---|---|
+| README install line lists `capture/requirements.txt` but capture may be stdlib-only | Use `pip install -r requirements-dev.txt` for a single source of truth; `rehearsal_check` allows missing `capture/requirements.txt`. |
+| `sessions.tools` must run with `cwd=knowledge/` | Documented above; README uses `(cd knowledge && …)`. |
+| Windows activation path | §1 and §2 above |
+
+---
+
+## 7. Timings (fill at rehearsal)
+
+| Step | Budget | Measured |
+|---|---|---|
+| §2 Install | 5 min | TBD |
+| §3 Try-it block | 3 min | TBD |
+| §4 Path B demo | 5 min | TBD |
+| **Total** | **< 15 min** | TBD |

@@ -7,11 +7,17 @@ recording content cannot reach this folder by accident.
 
 ## What is here today
 
-Nothing but this file. No candidate has been scored yet:
+| File | Written by | Notes |
+|---|---|---|
+| [`baseline_m1_rule_floor.json`](baseline_m1_rule_floor.json) | KAN-61 | Rule floor **`run` report** on **synthetic** `schema_v1_sessions` only (Nov 2026). Not the real dev floor. |
+| `retrieval/2026-11-16-*.json` | KAN-71 | Hybrid / keyword / bge-small runs — see [`retrieval/README.md`](retrieval/README.md) |
+| [`dev_compare_proposal.md`](dev_compare_proposal.md) | KAN-64 | How to freeze and run `compare()` — no invented margins |
+
+Still expected (not committed):
 
 | Expected file | Written by | Blocked on |
 |---|---|---|
-| `baseline_m1.json` (tag floor + candidates) | KAN-61 | KAN-101 (labelled recordings, model access) |
+| `baseline_m1.json` (tag floor + candidates on **real** dev) | KAN-61 | KAN-101 (labelled recordings, model access) |
 | `baseline_m0.json` (boundary floor) | KAN-61 | KAN-101, plus the WindowDiff unit decision |
 | `dev_comparison.md` / `dev_comparison.json` | KAN-64 (`python -m evals.bench compare`) | the floor runs above, candidate predictions from KAN-67/KAN-68/KAN-50 and Richelle's dev-tuned prompt, and the agreed margins in `evals/rules.json` |
 

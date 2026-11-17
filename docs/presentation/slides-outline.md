@@ -1,0 +1,82 @@
+# AutoDocs — slide outline (KAN-117)
+
+Markdown slides for deck import. Numbers cite committed files unless marked TBD.
+**Backup recording still required** for live demo (`demo-script.md` §B).
+
+---
+
+## Slide 1 — Title
+
+**AutoDocs** · CSC398 Fall 2026 · Turning terminal sessions into cited docs and automation.
+
+---
+
+## Slide 2 — Problem
+
+Engineers repeat the same terminal work; raw recordings are not teachable and contain secrets.
+
+---
+
+## Slide 3 — Core functions (pipeline)
+
+1. **Capture & scrub** — events-v1 JSONL, secrets replaced at import (`capture/`).
+2. **Understand** — streaming tags + goal tree (`understanding/streaming/`).
+3. **Route models** — local/cloud policy (`runtime/model_router/`).
+4. **Artifacts** — scripts, Dockerfiles, post-mortems with citations (`artifacts/`).
+5. **Knowledge** — search, MCP, dashboard (`knowledge/`, `web/`).
+
+---
+
+## Slide 4 — Design decisions
+
+- **One event contract** — every group reads/writes `contracts/events.py` (KAN-21, KAN-108).
+- **Scrub before store** — no raw secrets in session files (KAN-4).
+- **Evidence everywhere** — generated text cites `session#event` ids.
+- **One model path** — router bypass check blocks direct LLM calls (KAN-134).
+- **Eval before freeze** — pass rules relative to no-model floor (`evals/rules.json`, KAN-64).
+
+---
+
+## Slide 5 — Ethics (summary)
+
+From [`docs/KAN-116-ethics-system-card.md`](../KAN-116-ethics-system-card.md):
+
+- Synthetic samples in git only; real recordings stay outside.
+- Consent + license on every session header.
+- Cloud calls gated by router policy; decision log hashes prompts, not text.
+- Demo uses fake data and rule tagger — no customer content on stage.
+
+---
+
+## Slide 6 — Demo Path B
+
+`python docs/presentation/autodocs_demo.py --auto` — nginx fix story, rule annotations, post-mortem, search.
+
+Measured: see rehearsal checklist §4 (`TBD` until Nov 17 rehearsal).
+
+---
+
+## Slide 7 — Evaluation snapshot (honest)
+
+| Area | Status |
+|---|---|
+| CI pytest matrix + Gitleaks + bypass | On `main` (KAN-107) |
+| Contract + golden integration | Done (KAN-108, KAN-109) |
+| Fixture benchmark rule floor | `evals/results/baseline_m1_rule_floor.json` |
+| Retrieval (synthetic corpus) | `evals/results/retrieval/2026-11-16-unified-hash-64.json` |
+| Tagging test vs rule floor | Provisional — 2 sessions (`kan40_v1.json`) |
+| Model 0 WindowDiff | **N/A** (not computed, KAN-61) |
+| Weekly full bench on mentors machine | **Not run** (KAN-110) |
+
+---
+
+## Slide 8 — Open work
+
+KAN-101 real data access · KAN-64 margin sign-off · KAN-110 first weekly artifact · backup recording.
+
+---
+
+## Speaker notes
+
+- Jack: router + evals · Richelle: tagging + streaming · Nathan: knowledge retrieval numbers ·
+  Group leads: own folder README for commands.

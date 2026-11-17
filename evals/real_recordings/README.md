@@ -1,0 +1,28 @@
+# Real recordings pipeline (KAN-129)
+
+Manual check that each `.cast` in a mentor-held directory survives import → scrub →
+rule annotation → postmortem → session search. **No files from that directory are
+committed.**
+
+## When to run
+
+Set `AUTODOCS_REAL_RECORDINGS_DIR` to the folder of recordings (outside git), from
+the repo root with the root venv active:
+
+```bash
+export AUTODOCS_REAL_RECORDINGS_DIR=/path/to/casts   # PowerShell: $env:AUTODOCS_REAL_RECORDINGS_DIR = '...'
+python -m evals.real_recordings.pipeline_run -o runs/real-pipeline-log.json
+```
+
+If the variable is unset, the module exits **0** and prints a skip message (safe for CI).
+
+## Output
+
+A JSON log listing per-file stage results (`import`, `annotate_rules`, `postmortem`,
+`search`). Only pass/fail and short error tails appear — no recording text.
+
+## Requirements
+
+- Root venv with `requirements-dev.txt` installed (same as CI).
+- Recordings must be importable asciicast; provenance flags are fixed synthetic-safe
+  defaults for the harness only — update consent in production imports separately.

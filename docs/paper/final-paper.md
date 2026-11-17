@@ -1,6 +1,6 @@
 # AutoDocs: turning recorded terminal sessions into scrubbed, cited documentation and automation
 
-**Draft for KAN-121.** First full draft, written from the repository at `origin/main` `dad3cf3` (2026-11-14).
+**Draft for KAN-121.** Updated from the repository at `0e043fc` (2026-11-16, batch branch `richelle-batch-10-tickets`).
 Every number below cites the file it comes from. `[TODO: …]` marks what the team still has to supply. The full
 list of TODOs and numbers, with sources, is in [`README.md`](README.md) in this folder.
 
@@ -591,20 +591,28 @@ games the rubric.
 The query set has 114 queries over 4 mock sessions (35 events) and 19 documents (119 chunks). To check that the set
 is not solvable by string matching, it was scored once with a keyword-only index (`docs/KAN-13-retrieval-eval.md`,
 "Is the set honest?"): MRR 0.63 and recall@10 0.82 overall; MRR 0.91 on the 26 verbatim queries and 0.37 on the 40
-semantic ones; recall@1 0.00 on the 16 `how_did_i_fix` queries. The doc states that this is a property of the query
-set and not a score for the integrated search, and no result file was committed (`evals/results/retrieval/README.md`).
-[TODO: recall@k and MRR for the hybrid index and the integrated endpoint (KAN-71).]
+semantic ones; recall@1 0.00 on the 16 `how_did_i_fix` queries. That keyword-only pass is a property of the query
+set, not a production deployment score.
+
+Committed integrated runs (114 queries, k = 10, corpus `autodocs-local@v1`, 2026-11-16 —
+[`evals/results/retrieval/README.md`](../../evals/results/retrieval/README.md)):
+
+| Searcher | MRR | recall@10 | recall@5 | Source file |
+|---|---|---|---|---|
+| unified (hash embedder, CI gate) | 0.58 | 0.75 | 0.66 | `evals/results/retrieval/2026-11-16-unified-hash-64.json` |
+| keyword-only | 0.70 | 0.87 | 0.78 | `evals/results/retrieval/2026-11-16-keyword.json` |
+| unified (bge-small-en-v1.5) | 0.71 | 0.88 | 0.75 | `evals/results/retrieval/2026-11-16-unified-bge-small.json` |
 
 ### 5.10 What is not measured
 
 | Claim | Status | Blocked on |
 |---|---|---|
-| Model 0 boundary F1 / WindowDiff reproduced | not measured | KAN-61, KAN-101 |
-| Model 1 tag floor and candidates on the benchmark | not measured | KAN-61, KAN-101 (`evals/results/README.md`) |
+| Model 0 boundary F1 / WindowDiff reproduced | WindowDiff **N/A**; segmentation 1.0 on fixtures only | KAN-61, KAN-101 |
+| Model 1 rule floor on benchmark fixtures | `baseline_m1_rule_floor.json` (synthetic) | real dev floor: KAN-101 |
 | Tagging beats the rule floor with a final verdict | provisional (2 test sessions) | KAN-105, KAN-101 |
-| Streaming within margin of batch annotation | not measured | KAN-44 |
+| Streaming within margin of batch annotation | ReplayModel fixtures only (`evals.bench.streaming_compare`); margin unset | KAN-44, real Model 1 |
 | Fine-tuned candidate (SFT/DPO) and frozen audit | not started; freeze manifest all `UNSET` | KAN-66, KAN-67, KAN-68, KAN-118 (`evals/FREEZE.md`) |
-| Hybrid and integrated retrieval quality | not measured | KAN-71 |
+| Hybrid and integrated retrieval quality | measured on synthetic corpus (not production index) | committed under `evals/results/retrieval/` |
 | Per-event latency with a served model on named hardware | not measured | KAN-50, KAN-52, KAN-101 |
 | Hints help users | not measured; usefulness cases were labelled by the code's author | user study (`knowledge/README.md`) |
 | Any stage on AutoDocs' own captures of real work | not measured | KAN-101 |
