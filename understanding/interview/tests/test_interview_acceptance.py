@@ -184,4 +184,5 @@ def test_a8_typed_round_trip_ends_quoted_in_the_postmortem(tmp_path):
 
 
 def test_a8_spoken_round_trip_on_a_real_session():
-    pytest.skip("needs consented clips of a real session (KAN-101); KAN-60 runs the spoken round trip")
+    pytest.skip("needs consented clips of a real session (KAN-101). The spoken round trip on the mock sessions "
+                "is test_interview_integration.py (I1, I4); real Whisper on a self-recorded clip is I5")

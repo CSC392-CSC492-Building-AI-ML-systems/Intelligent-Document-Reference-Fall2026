@@ -2,7 +2,7 @@
 
 Jira: epic [KAN-10](https://alexsworkspace-43428909.atlassian.net/browse/KAN-10) · design and fixtures KAN-57 · questions and typed answers [KAN-58](https://alexsworkspace-43428909.atlassian.net/browse/KAN-58) · Whisper [KAN-59](https://alexsworkspace-43428909.atlassian.net/browse/KAN-59) · integration [KAN-60](https://alexsworkspace-43428909.atlassian.net/browse/KAN-60) · one implementation [KAN-141](https://alexsworkspace-43428909.atlassian.net/browse/KAN-141)
 Code: [`understanding/interview/`](../understanding/interview) · Fixtures: [`data/samples/interview/`](../data/samples/interview)
-Tests: [`test_interview_acceptance.py`](../understanding/interview/tests/test_interview_acceptance.py) (A1–A8), [`test_transcribe.py`](../understanding/interview/tests/test_transcribe.py), [`test_interview.py`](../understanding/interview/tests/test_interview.py), [`test_interview_fixtures.py`](../understanding/interview/tests/test_interview_fixtures.py)
+Tests: [`test_interview_acceptance.py`](../understanding/interview/tests/test_interview_acceptance.py) (A1–A8), [`test_interview_integration.py`](../understanding/interview/tests/test_interview_integration.py) (I1–I5), [`test_transcribe.py`](../understanding/interview/tests/test_transcribe.py), [`test_interview.py`](../understanding/interview/tests/test_interview.py), [`test_interview_fixtures.py`](../understanding/interview/tests/test_interview_fixtures.py) · Handover: [`runtime/HANDOVER.md` §10](../runtime/HANDOVER.md#10-voice-interviewer-kan-10)
 
 This is the one design doc for the interviewer. Until KAN-141 there were two: this one (written with the code, PR #32) and `KAN-10-voice-interviewer.md` (written with the fixtures, PR #40, before schema v1 and the capture scrubber were on `main`). That file is now a pointer here. Where they disagreed, this doc describes what the code does, and the differences are listed at the end.
 
@@ -100,7 +100,7 @@ python -m understanding.interview transcribe clip.wav [--download]              
 * **Speed:** `base` took about 6 s wall time for a 5 s clip on an Apple-silicon laptop CPU (including the model
   load); `small` is about real time. Fine for "right after a session", not for a live back-and-forth.
 * **Known limits:** spoken values are not written the way the scrubber's rules expect ("ten dot zero dot four"
-  is not an IP to a regex), and a password said in prose is not caught. Technical words
+  is not an IP to a regex), and a password said in prose is not caught (check I2-gap below). Technical words
   are often misheard (`nginx` came back as "in ginks"). Keep a human review step before a transcript is used
   for training. The same `transcribe()` could serve the mentors' labelling-session audio (KAN-101/KAN-105);
   that is not this ticket, but please reuse it rather than writing a second transcriber.
@@ -145,8 +145,24 @@ All in `understanding/interview/tests/test_interview_acceptance.py`, run by CI w
 | A5 | Each planted value (an IP, an internal host, a quoted SQL password) is absent from the stored session file, stdout, stderr and logs after `answer` | IP and host pass. The SQL password (`PASSWORD 'swordfish-fake'` in prose) is an expected failure until KAN-145 (PR #67) adds SQL credentials to the scrubber; the bare username `deployer` is a documented gap |
 | A6 | `evt_pg_03` (secret-tagged) is never a target and `example-password` never appears in a question or CLI output, including when that step is made the root of a chain | passes |
 | A7 | A voice answer is stored with `source: "voice"` and its `confidence` | passes, including a generated WAV through `answer --audio` (Whisper faked; the real model is in `test_transcribe.py`, skipped without one) |
-| A8 | Questions, answer, stored explanation, quoted with a citation in the post-mortem | typed round trip passes; spoken on the mock sessions is KAN-60; on a real session skips until KAN-101 (consented clips) |
+| A8 | Questions, answer, stored explanation, quoted with a citation in the post-mortem | typed round trip passes; spoken on the mock sessions passes (I4 below); on a real session skips until KAN-101 (consented clips) |
 
+### Integration checks (KAN-60)
+
+`understanding/interview/tests/test_interview_integration.py` drives the command line end to end with a fake
+Whisper backend and generated WAVs; `test_transcribe.py` holds the KAN-59 unit tests.
+
+| # | Check | State |
+|---|---|---|
+| I1 | On each of the four mock sessions, `run --audio-dir` with one clip per question answers every question; the session stays valid and `questions` is then empty. A second run asks only what is left; no clips is exit 3 with nothing written | passes |
+| I2 | A planted token and an IP in a spoken answer never reach the session file, stdout, stderr or the kept transcript; `evt_pg_03` is never asked, its clip is never transcribed, and `answer --audio` on it is refused | passes |
+| I2-gap | A password said in prose (`The password was example-password`) is not removed by the capture scrubber | strict xfail: it flips when the scrubber learns it |
+| I3 | A session file cut mid-line still takes the answer on its own line; a file that is not a session, a missing clip and a corrupt clip are clean errors (exit 2, or skipped and asked again in `run`); a read-only session file is exit 4 | passes |
+| I4 | The nginx post-mortem quotes the spoken answer under "In the author's words" with `[s_2026-09-14_nginx#e1]` and passes `check_wording` | passes |
+| I5 | Real Whisper end to end through `run` on a self-recorded clip | skips unless `faster-whisper`, `AUTODOCS_WHISPER_MODEL_DIR` and `AUTODOCS_WHISPER_TEST_CLIP` are set; passed on 17 Nov with `base` |
+
+I3 found a real bug: `answer()` appended to a file whose last line had been cut by a crash, so the new event was
+glued onto the damaged line and silently skipped by every reader. It now starts on a new line.
 
 ## Open questions
 

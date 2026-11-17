@@ -174,8 +174,12 @@ def answer(path: Path, target: str, question: str, text: str, author: str, sourc
     errs = validate_event(ev)
     if errs:
         raise ValueError("; ".join(errs))
+    raw = Path(path).read_bytes()
+    # A file cut mid-line (a crash while writing) has no final newline; without one, this event would be
+    # glued onto the damaged line and skipped with it by every reader.
+    lead = "\n" if raw and not raw.endswith(b"\n") else ""
     with Path(path).open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
+        fh.write(lead + json.dumps(ev, ensure_ascii=False) + "\n")
     return ev
 
 
