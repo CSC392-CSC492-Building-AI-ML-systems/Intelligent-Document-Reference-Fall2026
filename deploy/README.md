@@ -53,12 +53,13 @@ into the dashboard and knowledge: a session captured on the host shows up in bot
 | `router` | `uvicorn --factory model_router.app:create_app` (KAN-9) | on | `ROUTING_ENABLED=false`, `CLOUD_ALLOWED=false` unless `.env` says otherwise. Decision log in the `router-logs` volume |
 | `dashboard` | `python -m web.dashboard` (KAN-111..115) | on | reads the session store, and writes Session review corrections into it (read-write mount); Ask searches the store and the docs folder (keyword search; answers only with `--answers` and a model); writes `privacy.json` to the host's settings folder |
 | `knowledge` | `python -m agent.server --http` (KAN-94) | on | indexes the docs folder and the session store (read-only mount); the index is in `knowledge-index`, the embedding model in `model-cache` |
-| `model1` | Model 1 server slot (llama.cpp) | **off** (profile `model`) | placeholder until KAN-50, see below |
+| `model1` | Model 1 on CPU (llama.cpp, KAN-50) | **off** (profile `model`) | needs the GGUF in `$AUTODOCS_MODELS_DIR`, see below |
+| `model0-llama`, `model0` | Model 0 on CPU: llama.cpp with the LoRA, and the `/boundary` service (KAN-50) | **off** (profile `model0`) | needs the base GGUF and the converted LoRA, see below |
 
-**What runs where.** The stack runs the router, the dashboard and the knowledge MCP. It does **not** serve a
-model: no Model 1 weights exist yet (KAN-50), so `model1` is an off-by-default slot, and without it the router
-answers `/health` and refuses chat calls with a clean 502 while knowledge's `ask` falls back to search results.
-Not in the stack: the **Model 0** boundary service (port 8081) doesn't exist yet (KAN-50); the **Laya**
+**What runs where.** By default the stack runs the router, the dashboard and the knowledge MCP, and serves no
+model: without `model1` the router answers `/health` and refuses chat calls with a clean 502 while knowledge's
+`ask` falls back to search results. The models are opt-in profiles because they need several GB of weights
+and RAM (below). Not in the stack: the **Laya**
 routing classifier (11436) is only needed with `ROUTING_ENABLED=true`, and its image (torch, CPU wheels, model
 download) is a follow-up; the router demo page, sessions MCP and hint API are developer tools.
 
@@ -117,7 +118,8 @@ the KAN-133 table's (`docs/KAN-133-settings-and-ports.md`): 8000, 8398 and 8765,
 | `AUTODOCS_SETTINGS_DIR` | `$HOME/.config/autodocs` | host folder holding `privacy.json`, which host-side capture reads too |
 | `AUTODOCS_EMBEDDER` | `bge-small` | `hash` starts with no download (lexical search only) |
 | `AUTODOCS_IMAGE_TAG` | `dev` | tag of the locally built image |
-| `MODEL1_IMAGE`, `MODEL1_GGUF` | see compose file | the Model 1 slot (KAN-50) |
+| `AUTODOCS_MODELS_DIR` | `$HOME/.autodocs/models` | host folder with the GGUF files, mounted read-only at `/models` in the model services |
+| `MODEL1_IMAGE`, `MODEL1_GGUF`, `MODEL0_BASE_GGUF`, `MODEL0_LORA_GGUF` | see compose file | the llama.cpp image and the model files (KAN-50) |
 
 The router reads its own settings (`ROUTING_ENABLED`, `CLOUD_ALLOWED`, `LOCAL_MODEL`, `CLOUD_*`, ...) from the
 same root `.env`; their meaning is in `runtime/.env.example`. `runtime/.env` is **not** read by the stack.
@@ -127,17 +129,25 @@ out, so `cp .env.example .env` changes nothing until you uncomment a line.
 On Linux, the settings folder and the session store (and the docs folder, for reading) must be accessible to uid 1000,
 the image's user. Docker Desktop on macOS and Windows maps ownership itself.
 
-## The Model 1 slot (KAN-50)
+## The model services (KAN-50)
 
-`docker compose --profile model up -d` adds `model1`: a llama.cpp server reading
-`/models/${MODEL1_GGUF}` from the `models` volume, on 127.0.0.1:8080 inside the namespace, where the router's
-default `LOCAL_BASE_URL` already points. It is a **placeholder**: there are no weights yet, the image tag is
-not verified, and KAN-50 decides the server (llama.cpp or vLLM), the model, the quantization, the image pin
-and how weights reach the volume (KAN-8 §2.3: pulled from Hugging Face with `HF_TOKEN`). Without a model file
-it exits and restarts; that is expected.
+Weights are files in the host's `$AUTODOCS_MODELS_DIR`, written by the same scripts that serve the models
+without Docker, and mounted read-only:
 
-Until then the router is healthy but `POST /v1/chat/completions` answers 502 (no local model), and the
-knowledge `ask` tool falls back to search results ("answered_by: search").
+```sh
+runtime/serve/fetch.sh unsloth/phi-4-GGUF phi-4-Q4_K_M.gguf     # the Model 1 file, and Model 0's base
+runtime/serve/model0.sh convert ~/src/llama.cpp                 # once: the Model 0 LoRA to GGUF
+docker compose --profile model --profile model0 up -d
+```
+
+- `model1`: llama.cpp `server-b12352` on 127.0.0.1:8080 inside the namespace, where the router's default
+  `LOCAL_BASE_URL` points, answering to `${LOCAL_MODEL}`. `--jinja` enables `response_format` JSON schemas.
+- `model0-llama` (127.0.0.1:8082) holds the Phi-4 base and the Model 0 LoRA; `model0` (127.0.0.1:8081) is
+  `python -m model0` from the stack image. Callers inside the stack use `http://127.0.0.1:8081/boundary`;
+  it is not published to the host, like Model 1 (§3.1).
+- Both llama.cpp services run with `--device none -ngl 0`: CPU only.
+- Memory: Phi-4 Q4_K_M is 8.9 GB; with both profiles up it is loaded twice (two servers), so give Docker
+  Desktop at least 24 GB, or run only one profile. Without the files the services exit and restart.
 
 ## Verified, and not
 
@@ -163,7 +173,11 @@ imported sample session (`python -m capture.live import data/samples/golden/ngin
 **Not verified:**
 - The knowledge service's first-start `bge-small` download inside the container (the run used `hash`).
 - Restart after a reboot, and DEP-5 on a second machine or on Linux (uid 1000 ownership).
-- The `model1` image tag, and anything that needs Model 1 or Model 0 weights (KAN-50), or Laya (11436).
+- `docker compose --profile model --profile model0 up` as a whole (KAN-50, 17 Nov): not run, because the
+  dev Mac was already swapping (runtime/eval/results/model0_cpu_*.json). What was checked: the pinned `server-b12352` image starts with the
+  `model1` command, passes its `curl` healthcheck and answers a chat completion (with a 0.5B stand-in model),
+  and `docker compose config` accepts the file. The same llama.cpp commands ran outside Docker with the real
+  Model 0 files (runtime/README.md). Laya (11436) is still not in the stack.
 
 To check, from a fresh clone:
 
