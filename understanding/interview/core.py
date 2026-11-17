@@ -11,7 +11,7 @@ and from how the person found the way out. For each incident chain
 Questions are deterministic templates; an optional model can rephrase them
 through the runtime interface, accepted only if it stays a short question.
 Answers are stored as ``explanation`` events, scrubbed first. Voice answers
-(KAN-59) will use the same event with ``source: "voice"``.
+(KAN-59, ``voice.py``) use the same event with ``source: "voice"`` and the transcription ``confidence``.
 """
 
 from __future__ import annotations
@@ -75,6 +75,11 @@ def _secret(s: Step) -> bool:
     the scrubber missed (A6). Its annotation saw a password prompt or a credential, or, when there is no
     annotation tag to go on (the annotation stage was down, KAN-139), the command itself looks like one."""
     return bool((s.ann or {}).get("secrets")) or _looks_secret(_what(s))
+
+
+def secret_targets(header: dict, events: list[dict]) -> set[str]:
+    """Ids of the steps that are never asked about or quoted (see ``_secret``)."""
+    return {s.ev["id"] for s in build_steps(header["id"], events) if _secret(s)}
 
 
 def explained_targets(events: list[dict]) -> set[str]:
@@ -145,6 +150,8 @@ def answer(path: Path, target: str, question: str, text: str, author: str, sourc
         raise ValueError("author must be a short handle, not a full name")
     if source not in ("typed", "voice"):
         raise ValueError("source must be typed or voice")
+    if confidence is not None and not 0.0 <= confidence <= 1.0:
+        raise ValueError("confidence must be between 0 and 1")
     header, events = loads_session(Path(path).read_text(encoding="utf-8"), strict=False)
     if target not in {e["id"] for e in events if e.get("type") in ("command", "file_edit")}:
         raise ValueError(f"{target!r} is not a command or file edit in this session")
