@@ -14,6 +14,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -252,3 +254,91 @@ def test_served_mode_measures_real_per_event_latency(tmp_path):
     assert code in (0, 4)  # 4 = measured, but over an agreed target
     payload = json.loads(out.read_text(encoding="utf-8"))
     assert payload["runs"]["router"]["summary"]["ok"] >= 1
+
+
+# --------------------------------------------------------------------------- #
+# model0 mode against the real Model 0 service, with a fake llama.cpp behind it (KAN-50)
+# --------------------------------------------------------------------------- #
+
+class _FakeLlamaServer:
+    """Answers /health and /completion like llama-server, with no model."""
+
+    def __init__(self):
+        import json as _json
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        prompts = self.prompts = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def _send(self, body):
+                data = _json.dumps(body).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):  # noqa: N802
+                self._send({"status": "ok"})
+
+            def do_POST(self):  # noqa: N802
+                body = _json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                prompts.append(body["prompt"])
+                ts = body["grammar"].split('"')[1].split(",")[0]
+                self._send({"content": f"{ts}, old event"})
+
+            def log_message(self, *a):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def _serve(app):
+    import uvicorn
+
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=bench._free_port(), log_level="warning"))
+    threading.Thread(target=server.run, daemon=True).start()
+    while not server.started:
+        time.sleep(0.02)
+    return server, f"http://127.0.0.1:{server.config.port}"
+
+
+def test_model0_mode_times_the_service_with_distinct_windows(tmp_path):
+    from model0.config import Model0Settings
+    from model0.service import LlamaServerClassifier, create_app
+
+    llama = _FakeLlamaServer()
+    settings = Model0Settings(llama.url, "test-model", "Q4_K_M", 5)
+    server, url = _serve(create_app(LlamaServerClassifier(llama.url), settings))
+    try:
+        out = tmp_path / "m0.json"
+        code = bench.main(["model0", "--label", "pytest", "--model0-url", url, "--n", "3", "--warmup", "1",
+                           "--out", str(out)])
+    finally:
+        server.should_exit = True
+        llama.stop()
+    assert code == 0
+    result = json.loads(out.read_text())
+    assert result["mode"] == "model0" and result["runs"]["model0"]["summary"]["ok"] == 3
+    assert result["stack"]["service_health"]["quant"] == "Q4_K_M"
+    assert len(set(llama.prompts)) == 4  # warmup + 3, all different: no free prompt-cache hits
+    assert "demo@box" not in out.read_text()  # timings only, no window text
+
+
+def test_model0_mode_refuses_a_service_that_is_not_backed_by_llama_cpp(capsys):
+    from fastapi import FastAPI
+
+    app = FastAPI()
+    app.get("/health")(lambda: {"status": "ok", "backend": "fake"})
+    server, url = _serve(app)
+    try:
+        assert bench.main(["model0", "--label", "pytest", "--model0-url", url]) == 3
+    finally:
+        server.should_exit = True
+    assert "NOT measured" in capsys.readouterr().err

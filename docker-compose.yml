@@ -2,7 +2,8 @@
 # deploy/README.md. Settings: the root .env (copy .env.example); nothing secret belongs in this file.
 #
 #   docker compose up -d --build        # router, dashboard, knowledge MCP; restarts on its own, survives logout
-#   docker compose --profile model up -d   # plus the Model 1 server slot (KAN-50; no weights yet)
+#   docker compose --profile model up -d   # plus Model 1 on CPU (KAN-50; weights from runtime/serve/model1.sh)
+#   docker compose --profile model0 up -d  # plus the Model 0 boundary service (KAN-50; runtime/serve/model0.sh)
 #
 # Layout: every service joins one network namespace, owned by `pod`, like the containers of a Kubernetes pod.
 # Inside it the services reach each other on 127.0.0.1 at the ports in docs/KAN-133-settings-and-ports.md,
@@ -53,7 +54,7 @@ services:
 
   # Every chat model call goes through here (KAN-9). ROUTING_ENABLED and CLOUD_ALLOWED default to false, so
   # nothing leaves the machine unless .env says so. Its local model is LOCAL_BASE_URL, 127.0.0.1:8080 by
-  # default: the `model1` service below, once KAN-50 provides weights.
+  # default: the `model1` service below (profile "model").
   router:
     <<: *app
     pull_policy: never # the image `pod` builds
@@ -141,21 +142,22 @@ services:
       retries: 3
       start_period: 300s
 
-  # PLACEHOLDER, off by default (profile "model"): the Model 1 server slot from docs/KAN-8-model-deployment.md
-  # section 3.1. KAN-50 picks the server (llama.cpp on CPU first), the model and its quantization, pins the
-  # image, and decides how weights reach the `models` volume. Until then this does not start: there is no
-  # model file. It binds 127.0.0.1 inside the shared namespace, so only the router can reach it.
+  # Model 1 on CPU, off by default (profile "model"; KAN-50). llama.cpp serves the GGUF from the host's models
+  # folder (runtime/serve/model1.sh downloads it there) under the name the router asks for, LOCAL_MODEL. It binds
+  # 127.0.0.1 inside the shared namespace, so only the router can reach it. --device none keeps it on the CPU.
   model1:
     profiles: ["model"]
-    image: ${MODEL1_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-b4500}
+    image: ${MODEL1_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-b12352}
     restart: unless-stopped
     network_mode: service:pod
     depends_on:
       pod:
         condition: service_healthy
-    command: ["-m", "/models/${MODEL1_GGUF:-model1.gguf}", "--host", "127.0.0.1", "--port", "8080"]
+    command: ["-m", "/models/${MODEL1_GGUF:-phi-4-Q4_K_M.gguf}", "--alias", "${LOCAL_MODEL:-phi-4-q4_k_m}", "--jinja",
+              "--device", "none", "-ngl", "0", "-c", "8192", "-np", "1",
+              "--host", "127.0.0.1", "--port", "8080", "--no-webui"]
     volumes:
-      - models:/models:ro
+      - ${AUTODOCS_MODELS_DIR:-$HOME/.autodocs/models}:/models:ro
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -165,8 +167,55 @@ services:
       retries: 3
       start_period: 600s
 
+  # Model 0, the boundary classifier, on CPU (profile "model0"; KAN-50): the Phi-4 base GGUF plus the Model 0
+  # LoRA in llama.cpp (runtime/serve/model0.sh prepares both files), and the /boundary service in front of it.
+  # Not a chat call, so not behind the router (docs/KAN-8-model-deployment.md section 2.1). Both bind
+  # 127.0.0.1 inside the namespace: callers in the stack use http://127.0.0.1:8081.
+  model0-llama:
+    profiles: ["model0"]
+    image: ${MODEL1_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-b12352}
+    restart: unless-stopped
+    network_mode: service:pod
+    depends_on:
+      pod:
+        condition: service_healthy
+    command: ["-m", "/models/${MODEL0_BASE_GGUF:-phi-4-Q4_K_M.gguf}", "--lora", "/models/${MODEL0_LORA_GGUF:-model0-lora-f16.gguf}",
+              "--alias", "model0", "--device", "none", "-ngl", "0", "-c", "8192", "-np", "1",
+              "--host", "127.0.0.1", "--port", "8082", "--no-webui"]
+    volumes:
+      - ${AUTODOCS_MODELS_DIR:-$HOME/.autodocs/models}:/models:ro
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8082/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
+
+  model0:
+    <<: *app
+    profiles: ["model0"]
+    pull_policy: never # the image `pod` builds
+    network_mode: service:pod
+    working_dir: /app/runtime
+    command: ["python", "-m", "model0", "--host", "127.0.0.1", "--port", "8081"]
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      pod:
+        condition: service_healthy
+      model0-llama:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "/usr/local/bin/autodocs-healthcheck.py", "http", "http://127.0.0.1:8081/health", "--expect-json", "status=ok"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
 volumes:
   router-logs: # the router's decision log: one JSON line per request, prompt hashes only
   knowledge-index: # the knowledge index (SQLite + vectors), rebuilt from the mounted folders if lost
   model-cache: # the embedding model, downloaded once
-  models: # Model 1 weights (KAN-50)
