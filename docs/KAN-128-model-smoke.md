@@ -1,7 +1,7 @@
 # Design: real-model smoke test
 
 Jira: [KAN-128](https://alexsworkspace-43428909.atlassian.net/browse/KAN-128)
-Code: `evals/model_smoke/smoke.py` · Tests: `evals/model_smoke/tests/test_model_smoke.py`
+Code: `evals/real_model/smoke.py` · Tests: `evals/real_model/tests/` (`test_smoke_stages.py`, `test_smoke_skip.py`) · CI job: `real-model smoke (KAN-128)`
 
 ## Problem
 
@@ -12,11 +12,12 @@ Every model caller had only been tested with stubs or replayed replies. PR #51 s
 Serve a local model and start the router in front of it (`runtime/README.md`; `LOCAL_BASE_URL` and `LOCAL_MODEL` name the model server, e.g. `llama-server -m model.gguf --port 8080`). Then, from the repo root:
 
 ```bash
-python -m evals.model_smoke                         # router at $ROUTER_URL, default http://localhost:8000
-python -m evals.model_smoke --stage ask --stage interviewer
+python -m evals.real_model                          # router at $ROUTER_URL, default http://localhost:8000
+python -m evals.real_model --stage ask --stage interviewer
+python -m evals.real_model --require-model --out runs/kan128-smoke.json   # exit 1 when there is no model
 ```
 
-It prints one line per stage and writes `data/private/model_smoke/summary.json` (gitignored; `--out` to change it): the router, the local model's name, and per stage the status, seconds and what came back.
+It prints one line per stage and writes a JSON report to `--out` (default `data/private/real_model/summary.json`, gitignored): the router, the local model's name, and per stage the status, seconds and what came back.
 
 ## Stages
 
@@ -34,7 +35,7 @@ The product falls back when a reply is unusable (template questions, recorded co
 
 ## Skipping
 
-Before any stage it checks `GET /health` and sends one short `qa` call. No router, or a router whose local model doesn't answer, skips every stage with the reason and exits 0, so the weekly run (KAN-110) can include it on any machine. Exit status is 1 only if a stage ran and failed.
+Before any stage it checks `GET /health` and sends one short `qa` call. No router, or a router whose local model doesn't answer, skips every stage with the reason and exits 0 (1 with `--require-model`), so CI and the weekly run (KAN-110) can call it on any machine. Exit status is 1 if a stage ran and failed. The report keeps `ready`, `reason` and `skipped` at the top level for the CI job.
 
 ## Tests
 

@@ -12,7 +12,7 @@ All of them listen on 127.0.0.1 unless a flag says otherwise.
 
 | Port | Service | Start it with | Default set in | Callers find it through |
 |---|---|---|---|---|
-| 8000 | model router | `uvicorn --factory model_router.app:create_app --port 8000` (from `runtime/`) | `runtime/model_router/client.py`, `runtime/bench_latency.py`, `evals/model_smoke/smoke.py` | `ROUTER_URL` |
+| 8000 | model router | `uvicorn --factory model_router.app:create_app --port 8000` (from `runtime/`) | `runtime/model_router/client.py`, `runtime/bench_latency.py`, `evals/real_model/smoke.py` | `ROUTER_URL` |
 | 8080 | local model server (llama.cpp serving Model 1) | `llama-server -m <model>.gguf --port 8080` | `runtime/model_router/config.py` | `LOCAL_BASE_URL` |
 | 8081 | Model 0 service (planned, KAN-50) | not built yet | none in code yet ([KAN-8 §3.1](KAN-8-model-deployment.md)) | `MODEL0_URL` (no default) |
 | 8398 | dashboard | `python -m web.dashboard` | `web/dashboard/server.py` | browser |

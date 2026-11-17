@@ -283,6 +283,8 @@ def _annotator_factory(kind: str | None):
         from understanding.modelio.rules import RuleAnnotator
 
         return lambda header: StreamingAnnotator(Guarded(RuleAnnotator()), header, model_name="rules-v1")
+    if kind != "model1":
+        raise ValueError(f"unknown --annotate {kind!r}")
     from understanding.modelio.router import MODEL1_NAME, model1
 
     model = Guarded(model1())  # Model 1 through the router (KAN-127); ROUTER_URL, default http://localhost:8000

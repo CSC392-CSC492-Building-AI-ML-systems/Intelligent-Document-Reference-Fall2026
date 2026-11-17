@@ -1,0 +1,49 @@
+# Dev comparison and freeze proposal (KAN-64)
+
+This is a **procedure**, not committed candidate scores. Nothing here sets margins in
+`evals/rules.json` (they stay `__unset__` until the team signs off).
+
+## Where comparison lives
+
+| Piece | Path |
+|---|---|
+| Pass rules (unset margins) | [`evals/rules.json`](../rules.json) |
+| Rule loader + freeze | [`evals/bench/rules.py`](../bench/rules.py) |
+| Comparison CLI | [`python -m evals.bench.compare`](../bench/compare.py) |
+| Candidate metrics from a harness run | [`evals/bench/candidate.py`](../bench/candidate.py) via `run --candidate-out` |
+| Held-out tag margin (proposed, not bench) | [`understanding/tagging/data/pass_rule_v1.json`](../../understanding/tagging/data/pass_rule_v1.json) |
+| Design | [`docs/KAN-11-pass-rules.md`](../../docs/KAN-11-pass-rules.md) |
+
+Tagging's KAN-40 rule file is **proposed**; benchmark gating uses `evals/rules.json` once
+margins are agreed and frozen.
+
+## How to freeze (team, after floor runs exist)
+
+1. Run floor candidates on the **real dev split** (not fixtures) and write metrics files under
+   `evals/results/` (see [`evals/results/README.md`](README.md)).
+2. Agree each slot in `evals/rules.json` → `parameters` (`value`, `agreed_on`, `agreed_by`).
+3. Call `evals.bench.rules.freeze(doc, at_commit=..., on=..., signed_off_by=[...])` or set the
+   `freeze` block by hand with `content_hash` from `rules.content_hash(doc)`.
+4. Commit the frozen `evals/rules.json` in its own commit; bump the version string if anything
+   changes later.
+
+## How to compare (report vs gate)
+
+```bash
+python -m evals.bench run --gold DEV_GOLD --pred runs/pred \
+  --candidate-out evals/results/candidates/model1.prompt_r4/dev.json \
+  --candidate-id model1.prompt_r4 --split dev
+
+python -m evals.bench compare --rules evals/rules.json \
+  --candidate evals/results/baseline_m1_rule_floor.json \
+  --candidate evals/results/candidates/model1.prompt_r4/dev.json \
+  --split dev \
+  --out-json evals/results/dev_comparison.json \
+  --out-md evals/results/dev_comparison.md
+```
+
+* **`report` mode** (default while `freeze.frozen` is false): deltas only, no pass/fail.
+* **`gate` mode** (after freeze): pass/fail per rule and optional `recommended_candidate`.
+
+Do not invent floor numbers before KAN-61 writes `baseline_m1.json` / `baseline_m0.json` from
+labelled real sessions.

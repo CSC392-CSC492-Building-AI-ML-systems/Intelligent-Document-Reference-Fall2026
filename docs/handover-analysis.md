@@ -44,7 +44,7 @@ Every model call in this pipeline goes through `understanding.modelio` (`complet
 ## 4. Extending
 
 * **New event types:** add them to `contracts/events.py` (`EVENT_FIELDS`), then to `contracts/tests/test_contracts.py` and the golden test. Unknown types are rejected on purpose.
-* **Plugging in Model 1:** serve it through the model router, then use `Guarded(RouterModel())` in Python: `StreamingAnnotator(Guarded(RouterModel()), header)`, or `CaptureDaemon(session, lambda h: StreamingAnnotator(Guarded(RouterModel()), h))`. The capture CLI's `--annotate` only offers `rules` so far; adding a `router` choice is a few lines in `capture/live/__main__.py`. Then run `bench` against `--model rules`. Pass rules must be set relative to that floor (`docs/KAN-11-benchmark.md`).
+* **Plugging in Model 1:** serve it through the model router, then `python -m capture.live start --daemon --annotate model1 …` (KAN-127). Same path in Python: `StreamingAnnotator(Guarded(RouterModel()), header)`. Events the router cannot answer in time are listed under `annotation.unannotated`. Run `bench` against `--model rules` for the no-model floor; pass rules stay relative to that (`docs/KAN-11-benchmark.md`).
 * **Changing a fixture or golden output:** `python -m contracts.fixtures build` / `GOLDEN_UPDATE=1 pytest evals/golden/test_golden.py`, then **review the diff**.
 
 ## 5. Open issues

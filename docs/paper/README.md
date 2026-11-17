@@ -1,7 +1,7 @@
 # docs/paper/
 
 Final paper for [KAN-121](https://alexsworkspace-43428909.atlassian.net/browse/KAN-121). The draft is
-[`final-paper.md`](final-paper.md), written from `origin/main` at `dad3cf3` (2026-11-14).
+[`final-paper.md`](final-paper.md), updated at commit `0e043fc` (2026-11-16).
 
 No paper template or required structure was found in the repository (searched `docs/` and every README for "paper"
 and "final report"; the only hit is `docs/presentation/outline.md` backup slide B2). [TODO: add the course's required
@@ -55,6 +55,7 @@ recordings held outside git.
 | 5.8 | fixture rubric 0.86; rule floor result 0.94, mistake 0.94, rubric 0.92 | synthetic | `docs/KAN-11-benchmark.md` |
 | 5.9 | 114 queries; corpus 4 sessions / 35 events, 19 docs / 119 chunks | synthetic | `docs/KAN-13-retrieval-eval.md`; `evals/retrieval/corpus.json` |
 | 5.9 | keyword-only calibration: MRR 0.63, R@10 0.82; verbatim MRR 0.91 (26 q); semantic 0.37 (40 q); `how_did_i_fix` R@1 0.00 (16 q) | synthetic, **not a result** | `docs/KAN-13-retrieval-eval.md` "Is the set honest?" |
+| 5.9 | unified hash: MRR 0.58, R@10 0.75; keyword: MRR 0.70, R@10 0.87; unified bge-small: MRR 0.71, R@10 0.88 | synthetic corpus | `evals/results/retrieval/2026-11-16-*.json` |
 
 Not used on purpose: the "422 passed" test count in `docs/presentation/outline.md` §1. It was taken on a local
 integration branch on 2026-11-05, before CI existed, and is a health check, not a result.

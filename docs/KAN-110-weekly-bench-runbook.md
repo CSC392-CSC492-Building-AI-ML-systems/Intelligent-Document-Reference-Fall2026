@@ -1,0 +1,60 @@
+# KAN-110 — Weekly full benchmark runbook
+
+Epic: [KAN-11](https://alexsworkspace-43428909.atlassian.net/browse/KAN-11) · CI wiring:
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) jobs `benchmark` and `full-benchmark`.
+
+## Two jobs
+
+| Job | When it runs | Machine | Purpose |
+|---|---|---|---|
+| `benchmark` | Every PR, push to `main`, weekly schedule, manual `workflow_dispatch` | `ubuntu-latest` | Quick gate on **six synthetic** sessions in `data/samples/schema_v1_sessions/` |
+| `full-benchmark` | Weekly schedule or manual dispatch **only if enabled** | `[self-hosted, mentors]` | Full harness on the **labelled real dev set** (~8 h) |
+
+Quick gate steps (from `ci.yml`):
+
+1. `python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs/pred-rules --model rules`
+2. `python -m evals.bench run --gold … --pred runs/pred-rules -o runs/bench-rules.json`
+3. Same for `replay` upper bound → `runs/pred-replay`, `runs/bench-replay.json`
+4. Negative test: empty predictions must **fail** the gate
+
+Reports upload as artifacts **only** on `schedule` or `workflow_dispatch` (`benchmark-reports`, 90 days).
+
+## Enabling the mentors weekly run
+
+The `full-benchmark` job is **off by default**. On the GitHub repo (admin):
+
+1. Add repository variable **`FULL_BENCH_ENABLED`** = `true`.
+2. Add repository variable **`FULL_BENCH_GOLD`** = absolute path on the mentors runner to the labelled session directory (same layout as `data/samples/schema_v1_sessions/*.events.jsonl`).
+3. Register a self-hosted runner on the mentors machine with labels **`self-hosted`** and **`mentors`** (see mentor runbook / infra ticket).
+
+Job guard (already in workflow):
+
+```yaml
+if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.FULL_BENCH_ENABLED == 'true'
+runs-on: [self-hosted, mentors]
+```
+
+The step checks `test -d "$GOLD"` where `GOLD` is `vars.FULL_BENCH_GOLD`. Outputs:
+
+- `runs/full-pred-rules/` (rule floor predictions)
+- `runs/full-bench-rules.json`
+- Artifact `full-benchmark-reports` (90 days)
+
+## Local reproduction (synthetic only)
+
+From repo root with `requirements-dev.txt` installed:
+
+```bash
+python -m evals.bench baseline --gold data/samples/schema_v1_sessions --out runs/pred-rules --model rules
+python -m evals.bench run --gold data/samples/schema_v1_sessions --pred runs/pred-rules -o evals/results/baseline_m1_rule_floor.json
+```
+
+Committed copy for M1 fixture floor: [`evals/results/baseline_m1_rule_floor.json`](../evals/results/baseline_m1_rule_floor.json) (synthetic split only).
+
+## Not done yet (honest status)
+
+- No mentors runner has executed `full-benchmark` in production.
+- No labelled real gold path is in git; `FULL_BENCH_GOLD` points at mentor storage.
+- KAN-22 epic stays **open** until the weekly mentors job has run at least once and artifacts are retained.
+
+See also [`docs/KAN-22-testing-and-ci.md`](KAN-22-testing-and-ci.md) and [`docs/KAN-11-benchmark.md`](KAN-11-benchmark.md).

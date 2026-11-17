@@ -131,6 +131,6 @@ class RouterModel:
 
 def model1(client: Any = None) -> RouterModel:
     """Model 1 for live annotation: ``annotate`` as ``tag_event``, local only, with Model 1's decoding."""
-    m = RouterModel(client, local_only=True, params={"annotate": model1_params()})
+    m = RouterModel(client=client, local_only=True, params={"annotate": model1_params()})
     m.name = MODEL1_NAME
     return m

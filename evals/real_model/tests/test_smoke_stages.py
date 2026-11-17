@@ -20,7 +20,7 @@ import pytest
 pytest.importorskip("uvicorn")
 pytest.importorskip("sqlite_vec")
 
-from evals.model_smoke import smoke  # noqa: E402
+from evals.real_model import smoke  # noqa: E402
 
 TAG = {"goal": "Change the nginx listen port", "tool": "vim", "subtools": ["sudo"], "result": "success",
        "mistake": "none", "summary": "Edit the nginx site config.", "depth": 0}
@@ -127,8 +127,8 @@ def stack(tmp_path, monkeypatch):
 
 def test_every_caller_reaches_the_served_model_through_the_router(tmp_path, stack):
     model, router = stack(good_reply)
-    assert smoke.main(["--router", router.url, "--out", str(tmp_path / "out")]) == 0
-    summary = json.loads((tmp_path / "out" / "summary.json").read_text(encoding="utf-8"))
+    assert smoke.main(["--router", router.url, "--out", str(tmp_path / "out.json")]) == 0
+    summary = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
     stages = summary["stages"]
     assert summary["model"] == "fake-llama"
     assert {n: s["status"] for n, s in stages.items()} == {
@@ -148,8 +148,8 @@ def test_every_caller_reaches_the_served_model_through_the_router(tmp_path, stac
 def test_replies_the_callers_reject_fail_their_stage(tmp_path, stack):
     _, router = stack(lambda body: "OK" if "Reply with the word OK" in body["messages"][-1]["content"]
                       else "I am not sure what you mean.")
-    assert smoke.main(["--router", router.url, "--out", str(tmp_path / "out")]) == 1
-    stages = json.loads((tmp_path / "out" / "summary.json").read_text(encoding="utf-8"))["stages"]
+    assert smoke.main(["--router", router.url, "--out", str(tmp_path / "out.json")]) == 1
+    stages = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["stages"]
     assert {n: s["status"] for n, s in stages.items()} == {
         "model1_tagging": "failed", "interviewer": "failed", "generate_runbook": "failed", "ask": "failed",
         "model0": "skipped"}
@@ -157,14 +157,14 @@ def test_replies_the_callers_reject_fail_their_stage(tmp_path, stack):
 
 
 def test_no_router_or_no_model_skips_everything(tmp_path, stack):
-    assert smoke.main(["--router", f"http://127.0.0.1:{_free_port()}", "--out", str(tmp_path / "a")]) == 0
-    stages = json.loads((tmp_path / "a" / "summary.json").read_text(encoding="utf-8"))["stages"]
+    assert smoke.main(["--router", f"http://127.0.0.1:{_free_port()}", "--out", str(tmp_path / "a.json")]) == 0
+    stages = json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))["stages"]
     assert {s["status"] for s in stages.values()} == {"skipped"}
     assert "no router" in stages["ask"]["reason"]
 
     model, router = stack(good_reply)
     model.stop()  # the router is up, its local model is not
-    assert smoke.main(["--router", router.url, "--out", str(tmp_path / "b")]) == 0
-    stages = json.loads((tmp_path / "b" / "summary.json").read_text(encoding="utf-8"))["stages"]
+    assert smoke.main(["--router", router.url, "--out", str(tmp_path / "b.json")]) == 0
+    stages = json.loads((tmp_path / "b.json").read_text(encoding="utf-8"))["stages"]
     assert {s["status"] for s in stages.values()} == {"skipped"}
     assert "didn't answer" in stages["ask"]["reason"]

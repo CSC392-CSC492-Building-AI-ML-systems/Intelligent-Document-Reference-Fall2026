@@ -1,0 +1,63 @@
+# M4 handover package index (KAN-120)
+
+One-page map of what a receiving team needs at milestone M4. **Synthetic / fixture numbers only**
+unless a path below says `real`.
+
+## Handover documents
+
+| Area | Document |
+|---|---|
+| Capture & privacy | [`docs/handover-capture-and-privacy.md`](../handover-capture-and-privacy.md) |
+| Downstream pipeline | [`docs/handover-analysis.md`](../handover-analysis.md) |
+| Model runtime | [`runtime/HANDOVER.md`](../../runtime/HANDOVER.md) |
+| Tagging / Model 1 | [`understanding/tagging/HANDOVER.md`](../../understanding/tagging/HANDOVER.md) |
+| Install / rehearse from README | [`docs/KAN-119-handover-rehearsal.md`](../KAN-119-handover-rehearsal.md) |
+| CI & weekly bench | [`docs/KAN-22-testing-and-ci.md`](../KAN-22-testing-and-ci.md), [`docs/KAN-110-weekly-bench-runbook.md`](../KAN-110-weekly-bench-runbook.md) |
+| Benchmark & pass rules | [`docs/KAN-11-benchmark.md`](../KAN-11-benchmark.md), [`docs/KAN-11-pass-rules.md`](../KAN-11-pass-rules.md) |
+| Retrieval eval | [`docs/KAN-13-retrieval-eval.md`](../KAN-13-retrieval-eval.md) |
+| Ethics | [`docs/KAN-116-ethics-system-card.md`](../KAN-116-ethics-system-card.md) |
+| Final paper draft | [`docs/paper/final-paper.md`](../paper/final-paper.md) |
+
+## Setup (repo root)
+
+```bash
+python -m venv .venv && . .venv/bin/activate    # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+python evals/install/rehearsal_check.py
+python -m pytest -q                           # optional full suite
+```
+
+Docker stack (optional): [`deploy/README.md`](../../deploy/README.md), `docker-compose.yml`.
+
+## Contracts & sample paths
+
+| What | Where |
+|---|---|
+| Event schema | [`contracts/`](../../contracts/), [`contracts/README.md`](../../contracts/README.md) |
+| Golden nginx cast | `data/samples/golden/nginx-fix.cast` |
+| Schema-v1 mock sessions | `data/samples/schema_v1_sessions/*.events.jsonl` |
+| Planted secrets (synthetic) | `data/samples/planted_secrets/` |
+| Retrieval corpus & queries | `evals/retrieval/` |
+
+## Committed result files (metrics only)
+
+| File | Ticket |
+|---|---|
+| `evals/results/baseline_m1_rule_floor.json` | KAN-61 (fixture rule floor) |
+| `evals/results/retrieval/2026-11-16-*.json` | KAN-71 |
+| `understanding/tagging/results/kan40_v1.json` | KAN-40 (provisional, 2 test sessions) |
+| `runtime/eval/results/*.json` | Router / latency floors |
+| Compare procedure (no scores) | [`evals/results/dev_compare_proposal.md`](../../evals/results/dev_compare_proposal.md) |
+
+## Gaps (do not pretend Done)
+
+| Gap | Ticket |
+|---|---|
+| Labelled 100–200-event benchmark set | KAN-62, KAN-101 |
+| Model 0 WindowDiff computed | KAN-61 |
+| Real dev floor `baseline_m1.json` on labelled data | KAN-61, KAN-101 |
+| Frozen margins in `evals/rules.json` | KAN-64 |
+| Mentors weekly `full-benchmark` run | KAN-110 |
+| Model 1 on real captures in golden run | KAN-109 stretch, KAN-127 |
+| Real recording pipeline (local only) | KAN-129 (`AUTODOCS_REAL_RECORDINGS_DIR`) |
+| Branch protection required checks | KAN-107 admin |

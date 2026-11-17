@@ -1,11 +1,11 @@
 # Design: live annotation with Model 1
 
 Jira: [KAN-127](https://alexsworkspace-43428909.atlassian.net/browse/KAN-127) · follows KAN-42
-Code: `understanding/modelio/router.py` (`model1`), `capture/live/__main__.py` (`--annotate model1`) · Tests: `evals/integration/test_live_model1.py`
+Code: `understanding/modelio/router.py` (`model1`), `capture/live/__main__.py` (`--annotate model1`) · Tests: `evals/integration/test_live_model1.py`, `capture/live/tests/test_annotate_model1.py`
 
 ## Problem
 
-Live capture could only annotate with the rule stand-in (`--annotate rules`). `RouterModel` existed, but nothing used it for live annotation, and it sent annotation calls without Model 1's decoding settings, so a served Model 1 would answer free-form.
+`--annotate model1` first sent `annotate` through a plain `RouterModel()`: no Model 1 decoding settings (a served Model 1 answered free-form), not `local_only`, and the daemon's 2 s limit could not be changed. This adds those.
 
 ## How to run it
 

@@ -1,7 +1,8 @@
 """Real-model smoke test (KAN-128): every model caller through the router to a served model.
 
-    python -m evals.model_smoke                     # router at $ROUTER_URL, default http://localhost:8000
-    python -m evals.model_smoke --router http://localhost:8000 --out data/private/model_smoke
+    python -m evals.real_model                      # router at $ROUTER_URL, default http://localhost:8000
+    python -m evals.real_model --router http://localhost:8000 --out runs/kan128-smoke.json
+    python -m evals.real_model --require-model      # exit 1 instead of skipping when there is no model
 
 Start a local model (llama.cpp's ``llama-server``, or Ollama or vLLM; ``LOCAL_BASE_URL``)
 and the router in front of it (runtime/README.md) first. Each stage sends its real
@@ -25,7 +26,8 @@ recorded. Every call is ``local_only``: nothing goes to a cloud model.
 
 With no router, or a router whose local model doesn't answer, every stage is skipped
 with the reason and the exit status is 0, so the weekly job (KAN-110) can run it on any
-machine. Exit status is 1 if a stage failed. Results go to ``<out>/summary.json``; the
+machine (``--require-model`` makes that exit 1). Exit status is 1 if a stage failed.
+The report goes to ``--out`` (default ``data/private/real_model/summary.json``); the
 inputs are synthetic samples, but replies are kept under the gitignored ``data/private/``.
 """
 
@@ -44,7 +46,7 @@ ROOT = next(p for p in Path(__file__).resolve().parents if (p / "data" / "sample
 SAMPLES = ROOT / "data" / "samples"
 SESSION = SAMPLES / "schema_v1_sessions" / "mock-nginx-port.events.jsonl"
 DOCS = SAMPLES / "docs"
-DEFAULT_OUT = ROOT / "data" / "private" / "model_smoke"
+DEFAULT_OUT = ROOT / "data" / "private" / "real_model" / "summary.json"
 GOAL = "Serve the site on port 8080 instead of 80"
 QUESTION = "Why did sudo nginx -t fail after changing the listen port?"
 PROBE_TIMEOUT_S = 120.0  # the first call can load the model
@@ -60,18 +62,34 @@ def _paths() -> None:
             sys.path.append(str(p))
 
 
-def probe(router_url: str) -> str | None:
-    """None if the router answers and its local model does; otherwise why not."""
+def router_url() -> str:
+    return os.environ.get("ROUTER_URL", "http://localhost:8000").rstrip("/")
+
+
+def router_ready(timeout_s: float = 5.0, url: str | None = None) -> tuple[bool, str]:
+    """(True, "ok") if the router's /health answers, else (False, why not)."""
+    url = (url or router_url()).rstrip("/")
     try:
         import httpx
     except ImportError:
-        return "httpx is not installed (runtime/requirements.txt)"
+        return False, "httpx is not installed (runtime/requirements.txt)"
     try:
-        r = httpx.get(router_url.rstrip("/") + "/health", timeout=5)
+        r = httpx.get(url + "/health", timeout=timeout_s)
         r.raise_for_status()
-        local = r.json().get("local_model")
+        r.json()
     except (httpx.HTTPError, ValueError) as e:
-        return f"no router at {router_url} ({type(e).__name__})"
+        return False, f"no router at {url} ({type(e).__name__})"
+    return True, "ok"
+
+
+def probe(router_url: str) -> str | None:
+    """None if the router answers and its local model does; otherwise why not."""
+    ready, reason = router_ready(url=router_url)
+    if not ready:
+        return reason
+    import httpx
+
+    local = _local_model(router_url)
     try:
         r = httpx.post(router_url.rstrip("/") + "/v1/chat/completions", timeout=PROBE_TIMEOUT_S,
                        json={"messages": [{"role": "user", "content": "Reply with the word OK."}],
@@ -201,9 +219,11 @@ def run(router_url: str, out: Path, only: list[str] | None = None) -> dict:
     _paths()
     os.environ["ROUTER_URL"] = router_url  # RouterClient() in every caller reads it
     stages = [(n, f) for n, f in STAGES if not only or n in only]
-    summary: dict[str, Any] = {"router": router_url, "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "stages": {}}
+    summary: dict[str, Any] = {"router": router_url, "router_url": router_url,
+                               "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "stages": {}}
     why_not = probe(router_url)
-    summary["model"] = None if why_not else _local_model(router_url)
+    summary.update(ready=why_not is None, reason=why_not or "ok", skipped=why_not is not None,
+                   model=None if why_not else _local_model(router_url))
     for name, fn in stages:
         if why_not:
             summary["stages"][name] = {"status": "skipped", "reason": why_not}
@@ -219,8 +239,8 @@ def run(router_url: str, out: Path, only: list[str] | None = None) -> dict:
             entry = {"status": "failed", "error": f"{type(e).__name__}: {e}"[:500]}
         entry["seconds"] = round(time.perf_counter() - t0, 2)
         summary["stages"][name] = entry
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return summary
 
 
@@ -234,16 +254,20 @@ def _local_model(router_url: str) -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m evals.model_smoke", description=__doc__.split("\n\n")[0])
-    p.add_argument("--router", default=os.environ.get("ROUTER_URL", "http://localhost:8000"))
-    p.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    p = argparse.ArgumentParser(prog="python -m evals.real_model", description=__doc__.split("\n\n")[0])
+    p.add_argument("--router", default=None, help="router URL (default $ROUTER_URL, else http://localhost:8000)")
+    p.add_argument("--out", type=Path, default=DEFAULT_OUT, help="JSON report path")
+    p.add_argument("--require-model", action="store_true", help="exit 1 instead of skipping when there is no model")
     p.add_argument("--stage", action="append", choices=[n for n, _ in STAGES], help="run only this stage (repeatable)")
     a = p.parse_args(argv)
-    summary = run(a.router, a.out, a.stage)
+    summary = run(a.router or router_url(), a.out, a.stage)
     print(f"router {summary['router']}, model {summary['model'] or '-'}")
     for name, s in summary["stages"].items():
         detail = s.get("reason") or s.get("error") or ""
         secs = f" {s['seconds']:.1f} s" if "seconds" in s else ""
         print(f"  {s['status']:7} {name}{secs}{'  ' + detail if detail else ''}")
-    print(f"results: {a.out / 'summary.json'}")
+    print(f"results: {a.out}")
+    if summary["skipped"]:
+        print(f"KAN-128 smoke: SKIP ({summary['reason']})")
+        return 1 if a.require_model else 0
     return 1 if any(s["status"] == "failed" for s in summary["stages"].values()) else 0
