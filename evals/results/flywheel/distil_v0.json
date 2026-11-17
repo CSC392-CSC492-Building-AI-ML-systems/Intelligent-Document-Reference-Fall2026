@@ -1,0 +1,20 @@
+{
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "config_sha256": "f6616cceb9c794bdf46fe3d84f12a0ac5a615699d7a99eab860c2bbab8a8e4bf",
+  "counts_as_result": false,
+  "dataset": null,
+  "date": "2026-11-17T23:56:54Z",
+  "git": {
+    "dirty": true,
+    "sha": "672bb42ff9e6ce86244b8e2a0f3d121e36a7c1dc"
+  },
+  "kind": "distill",
+  "reason": "D-TEACHER pending: no approved teacher to label train events; D-GPU also pending. distil_smoke_cpu checks the student folder with the rule baseline as a stand-in.",
+  "revision": null,
+  "run_id": "distil_v0",
+  "run_type": "gpu",
+  "schema": "autodocs-flywheel-run/1",
+  "score": null,
+  "split": "dev",
+  "status": "blocked-no-teacher"
+}

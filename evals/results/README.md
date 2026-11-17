@@ -13,6 +13,8 @@ recording content cannot reach this folder by accident.
 | `retrieval/2026-11-16-*.json` | KAN-71 | Hybrid / keyword / bge-small runs — see [`retrieval/README.md`](retrieval/README.md) |
 | [`dev_compare_proposal.md`](dev_compare_proposal.md) | KAN-64 | How to freeze and run `compare()` — no invented margins |
 | [`flywheel/sft_smoke_cpu.json`](flywheel/sft_smoke_cpu.json) | KAN-66 | CPU smoke run of the SFT pipeline on **synthetic** sessions, 135M model, 8 steps. `counts_as_result: false`; not a model result. Format: `evals/flywheel/results.py` |
+| `flywheel/{dpo,distil}_smoke_cpu.json` | KAN-67 | CPU smoke runs of the DPO and distillation paths, same data and model. `counts_as_result: false` |
+| `flywheel/{sft_v0,dpo_v0,rat_v0,distil_v0}.json` | KAN-67 | Matrix rows recorded as `blocked-no-gpu` / `blocked-no-teacher` with the decision they wait on; no score. Table: `docs/KAN-12-flywheel.md` §13 |
 
 Still expected (not committed):
 

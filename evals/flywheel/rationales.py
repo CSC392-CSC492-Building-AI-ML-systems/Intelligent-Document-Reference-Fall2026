@@ -140,14 +140,14 @@ def generate(rows: Iterable[dict], client: Any, mode: str, targets: frozenset[st
     return counts
 
 
-def router_client():
-    """The router's own client (runtime/model_router/client.py); never a provider SDK."""
+def router_client(**kwargs: Any):
+    """The router's own client (runtime/model_router/client.py, ROUTER_URL); never a provider SDK."""
     try:
         from model_router.client import RouterClient
     except ImportError:
         sys.path.insert(0, str(REPO / "runtime"))
         from model_router.client import RouterClient
-    return RouterClient()
+    return RouterClient(**kwargs)
 
 
 def main(argv: list[str] | None = None, client: Any = None) -> int:

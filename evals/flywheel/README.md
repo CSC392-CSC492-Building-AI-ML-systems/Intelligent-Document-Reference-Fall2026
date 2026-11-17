@@ -28,7 +28,7 @@ Export and dataset packaging are `artifacts.trainrec` (KAN-82/83), which took th
 |---|---|---|
 | [KAN-65](https://alexsworkspace-43428909.atlassian.net/browse/KAN-65) | this README, `DECISIONS.md`, `tests/test_flywheel_acceptance.py`, the design doc, `../FREEZE.md` skeleton | this branch |
 | [KAN-66](https://alexsworkspace-43428909.atlassian.net/browse/KAN-66) | `train_sft.py`, `predict.py`, `config.py`, `results.py`, `configs/`, `requirements-train.txt`; F1–F7 run (export/dataset are `artifacts.trainrec`) | built; CPU smoke run done, GPU run not done |
-| [KAN-67](https://alexsworkspace-43428909.atlassian.net/browse/KAN-67) | `train_dpo.py`, `rationales.py`, `distill.py`, `results_table.py`, the config matrix | not started |
+| [KAN-67](https://alexsworkspace-43428909.atlassian.net/browse/KAN-67) | `train_dpo.py`, `rationales.py`, `distill.py`, `results_table.py`, the config matrix, R4 in `artifacts.trainrec` | built; DPO and distillation CPU smoke runs done; GPU rows blocked on D-GPU, teacher rows on D-TEACHER |
 | [KAN-68](https://alexsworkspace-43428909.atlassian.net/browse/KAN-68) | `select_candidate.py`, `CANDIDATE.md`; un-skips F8 | not started |
 | [KAN-118](https://alexsworkspace-43428909.atlassian.net/browse/KAN-118) | `freeze.py`, fills `../FREEZE.md` | not started |
 
@@ -39,9 +39,8 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt     # 
 .venv/bin/python -m pytest evals/flywheel -q     # no torch needed: F1-F7, config, masking, scoring, guards
 ```
 
-F8 is skipped until KAN-68/KAN-118. F3's last clause (design §2.1 R4) is a strict xfail: `artifacts.trainrec` trains
-every AnnotationStandard field, so a correction to `depth` still makes a preference pair (open question 6). One test
-does a real 1-step run; it is skipped unless the training stack is installed and `AUTODOCS_FLYWHEEL_MODEL` names a
+F8 is skipped until KAN-68/KAN-118. F3's last clause (design §2.1 R4) passes since KAN-67: a preference pair needs a
+correction to one of `TRAINED_FIELDS` (`artifacts.trainrec.core`). Two tests (SFT, DPO) do a real 1-step run; it is skipped unless the training stack is installed and `AUTODOCS_FLYWHEEL_MODEL` names a
 local model folder, so CI never downloads a model.
 
 ## Running a training run
@@ -84,6 +83,40 @@ opens `sft.test.jsonl`, and `--eval-split test` is refused. Adapter and predicti
 
 The dev rows are two runs of one synthetic nginx task and the training rows are four other synthetic tasks. Any
 number here is about whether the loop works, not whether fine-tuning helps (design doc §6).
+
+## KAN-67: the experiment matrix
+
+One config per matrix row in `configs/`, one results file per config in `../results/flywheel/` (a test checks the
+config hash matches), and the table in `docs/KAN-12-flywheel.md` §13 is generated from those files:
+
+```bash
+.venv/bin/python -m evals.flywheel.results_table --write      # --check in CI-style use: exit 1 on drift
+```
+
+| Step | Command |
+|---|---|
+| DPO (`dpo_v0`) | `python -m evals.flywheel.train_dpo --config evals/flywheel/configs/dpo_v0.yaml --dataset DS` |
+| teacher rationales (`rat_v0`) | `python -m evals.flywheel.rationales --dataset DS --mode explain --out data/private/flywheel/teacher/X.jsonl`, then `python -m evals.flywheel.distill --mode rationale ...`, then `train_sft` with `rat_v0.yaml` |
+| distillation (`distil_v0`) | `rationales --mode label`, then `distill --mode labels`, then `train_sft` with `distil_v0.yaml` |
+| a row that waits on a decision | `python -m evals.flywheel.results blocked --config C --status blocked-no-gpu\|blocked-no-teacher --reason "..."` |
+
+`rationales.py` only calls `RouterClient().chat(..., task="other")`, refuses to start while `DECISIONS.md` D-TEACHER
+is not `decided`, accepts replies only from the targets that row names, sends train rows only (dev is scored, test is
+the final audit), and stops with no fallback if the router is down. DPO pairs come from corrections, and until real
+corrections exist from the gold-vs-rules bootstrap (`dpo.pairs`); the results file counts which.
+
+### The 17 Nov 2026 CPU smoke runs (not results)
+
+Same six synthetic sample sessions (17 train / 12 dev rows), SmolLM2-135M-Instruct @ `12fd25f`, CPU, float32, 8 steps.
+
+| Run | What it checks | Wall time | Peak RSS | Dev mean macro-F1 |
+|---|---|---|---|---|
+| `sft_smoke_cpu` re-run (adapter only, results file not replaced) | the KAN-66 run reproduces | 87 s | 3.0 GB | 0.507, same adapter sha256 as the committed file |
+| `dpo_smoke_cpu` | 17 gold-vs-rules pairs → LoRA DPO on the merged SFT adapter; loss 0.693 → 0.330, reward accuracy 0.875 on the last 8 pairs | 154 s | 3.3 GB | 0.481 |
+| `distil_smoke_cpu` | `distill.py --stand-in rules` folder → `train_sft`; the rule baseline stands in for a teacher | 84 s | 3.1 GB | 0.507 |
+
+These say the loops run and write valid results files. With 12 synthetic dev rows from one task they say nothing
+about whether DPO or distillation helps (design doc §6).
 
 ## Rules for this folder
 

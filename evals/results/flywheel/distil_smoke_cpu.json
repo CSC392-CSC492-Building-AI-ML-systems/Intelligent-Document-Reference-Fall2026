@@ -1,0 +1,88 @@
+{
+  "adapter": {
+    "hub_repo": null,
+    "location": "local",
+    "sha256": "1a93708a1f8ffd1af6bc5f7bbc95ca3778921027716aefac652ed3c35647fe22"
+  },
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "config_sha256": "edd96b2b8685a84f870aa732a25c59c71f6bcbd26772024fdda544fc70232493",
+  "counts_as_result": false,
+  "dataset": {
+    "dev_sha256": "e56deb5c86d1a86c5483aa135032856d514396497cc953fb9452478b146b09c0",
+    "manifest_sha256": "ff5b963f3abe59122e45a30973be675a82d470cf7cfa75e9ac6a0472ba2eb72c",
+    "n_dev": 12,
+    "n_dropped_too_long": 0,
+    "n_train": 17,
+    "n_train_used": 17,
+    "redaction_versions": [
+      "synthetic"
+    ],
+    "train_sha256": "ad1c9dff153063df832c2113cec82afc7fbde4d403eb58b8b68d4539fecb5c2f"
+  },
+  "date": "2026-11-17T23:55:06Z",
+  "environment": {
+    "machine": "arm64",
+    "peft": "0.21.3",
+    "platform": "darwin",
+    "python": "3.12.13",
+    "torch": "2.15.0",
+    "transformers": "5.23.0"
+  },
+  "git": {
+    "dirty": false,
+    "sha": "672bb42ff9e6ce86244b8e2a0f3d121e36a7c1dc"
+  },
+  "kind": "distill",
+  "reason": null,
+  "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "run_id": "distil_smoke_cpu",
+  "run_type": "cpu-smoke",
+  "schema": "autodocs-flywheel-run/1",
+  "score": {
+    "mean_macro_f1": 0.5067,
+    "mistake_accuracy": 0.9167,
+    "mistake_macro_f1": 0.8095,
+    "n_events": 12,
+    "parse_rate": 0.8333,
+    "result_accuracy": 0.6667,
+    "result_macro_f1": 0.2105,
+    "scorer": "understanding.tagging.score",
+    "tool_accuracy": 0.6667,
+    "tool_macro_f1": 0.5
+  },
+  "split": "dev",
+  "status": "completed",
+  "teacher": {
+    "mode": "labels",
+    "model": "rules-v2",
+    "n_no_json": 0,
+    "n_requested": 17,
+    "n_used": 17,
+    "n_with_labels": 17,
+    "n_with_rationale": 0,
+    "stand_in": true,
+    "target": "local"
+  },
+  "training": {
+    "device": "cpu",
+    "dtype": "float32",
+    "epochs": 0.471,
+    "loss_curve": [
+      0.787631,
+      0.81026,
+      0.684154,
+      0.472332,
+      0.510679,
+      0.48369,
+      0.367452,
+      0.706424
+    ],
+    "loss_first": 0.787631,
+    "loss_last": 0.706424,
+    "loss_min": 0.367452,
+    "steps": 8,
+    "total_params": 135436608,
+    "trainable_params": 921600,
+    "wall_seconds": 83.6
+  }
+}

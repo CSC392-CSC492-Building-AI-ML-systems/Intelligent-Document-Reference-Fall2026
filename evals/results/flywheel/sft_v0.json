@@ -1,0 +1,20 @@
+{
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "config_sha256": "9d3abe94bd4387cc24518540ef79aad24dd35fff0d6077b66761deea8bcdcea0",
+  "counts_as_result": false,
+  "dataset": null,
+  "date": "2026-11-17T23:56:54Z",
+  "git": {
+    "dirty": true,
+    "sha": "672bb42ff9e6ce86244b8e2a0f3d121e36a7c1dc"
+  },
+  "kind": "sft",
+  "reason": "D-GPU pending: no GPU booked, no base model chosen or pinned; real labelled sessions wait on KAN-101. The CPU smoke run of this pipeline is sft_smoke_cpu.",
+  "revision": null,
+  "run_id": "sft_v0",
+  "run_type": "gpu",
+  "schema": "autodocs-flywheel-run/1",
+  "score": null,
+  "split": "dev",
+  "status": "blocked-no-gpu"
+}

@@ -189,7 +189,6 @@ def _resolve(path: str) -> Path:
 
 def policy_model(cfg: dict, device: str):
     """The model DPO trains: base (+ merged SFT adapter when ``dpo.init_adapter`` is set) + a fresh LoRA."""
-    _, _, peft = _stack()
     init = cfg["dpo"]["init_adapter"]
     if init is None:
         model, tok = load_model(cfg, device, train=True)
@@ -197,6 +196,7 @@ def policy_model(cfg: dict, device: str):
     folder = _resolve(init)
     if not (folder / "adapter_config.json").is_file():
         raise RunError(f"dpo.init_adapter {init!r} is not a LoRA adapter folder (no adapter_config.json)")
+    _, _, peft = _stack()
     model, tok = load_model(cfg, device, adapter=folder)
     model = model.merge_and_unload()  # the SFT model becomes the base, and the reference
     lora = cfg["lora"]

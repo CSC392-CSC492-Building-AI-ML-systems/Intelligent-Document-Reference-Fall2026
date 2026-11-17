@@ -1,0 +1,20 @@
+{
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "config_sha256": "00b2c16416bc168d53430d0f927f1d018a41cc629083fce4ad1c1dc7080d64af",
+  "counts_as_result": false,
+  "dataset": null,
+  "date": "2026-11-17T23:56:54Z",
+  "git": {
+    "dirty": true,
+    "sha": "672bb42ff9e6ce86244b8e2a0f3d121e36a7c1dc"
+  },
+  "kind": "sft-rationale",
+  "reason": "D-TEACHER pending: rationales.py refuses to call a teacher until a teacher is approved (DECISIONS.md); D-GPU also pending.",
+  "revision": null,
+  "run_id": "rat_v0",
+  "run_type": "gpu",
+  "schema": "autodocs-flywheel-run/1",
+  "score": null,
+  "split": "dev",
+  "status": "blocked-no-teacher"
+}
