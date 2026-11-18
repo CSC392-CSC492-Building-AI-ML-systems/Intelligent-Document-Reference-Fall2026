@@ -218,7 +218,7 @@ KAN-52. Model 1 through the router has run live only with a 0.5B stand-in (runti
 open: the agreed hardware, the latency target, quantization choice (KAN-52), and held-out Model 0 accuracy.
 
 **KAN-52 results (18 Nov 2026).** `runtime/eval/quant_eval.py` runs speed and quality for every GGUF given to it,
-one at a time, through the router (handover: `runtime/HANDOVER.md` §10). Committed run:
+one at a time, through the router (handover: `runtime/HANDOVER.md` §11). Committed run:
 `runtime/eval/results/quant_jack-dev-mac-m5pro_20261118.json`, on the dev Mac (not the lab machine; Docker
 running, ~36 GB swap in use), with **Qwen2.5-0.5B-Instruct as a stand-in for Model 1**, because Phi-4's F16 file
 (29 GB) does not fit in 24 GB of memory. 5 synthetic prompts (1.3k-8k tokens), each timed twice, n=10 per file,

@@ -172,7 +172,100 @@ What the results show:
 | `eval/` | Test sets, the eval runner and the Laya results |
 | `tests/test_router_acceptance.py`, `tests/test_deployment.py` | AT-1 to AT-4 and DT-1 |
 
-## 10. Quantized models: check speed and quality, serve, re-check (KAN-52)
+## 10. Voice interviewer (KAN-10)
+
+The "why?" interviewer asks the person a few short questions about their mistakes and fixes and stores the
+answers, typed or spoken, on the events they explain. It lives in `understanding/interview/`, not in
+`runtime/`; it is here because Group 3 owns the voice path. Design, rules and acceptance tests:
+[docs/KAN-10-interviewer.md](../docs/KAN-10-interviewer.md).
+
+### Set up
+
+Typed answers need only the root install (`requirements-dev.txt`). Spoken answers need local Whisper, in its
+own venv because it pulls in CTranslate2 and PyAV:
+
+```bash
+python3.12 -m venv .venv-whisper
+.venv-whisper/bin/pip install -r requirements-dev.txt -r understanding/requirements-whisper.txt
+export AUTODOCS_WHISPER_MODEL_DIR=~/.autodocs/models/whisper     # optional; default is the Hugging Face cache
+.venv-whisper/bin/python -m understanding.interview transcribe any-clip.wav --model base --download   # once
+```
+
+After that one download no run touches the network: the model loads with `local_files_only`.
+
+### Run
+
+```bash
+S=~/.autodocs/sessions/<session>.events.jsonl
+python -m understanding.interview questions $S                                   # what it will ask
+sox -d -r 16000 -c 1 ~/.autodocs/interview/audio/evt_nginx_04.wav                 # record one answer (any tool)
+.venv-whisper/bin/python -m understanding.interview answer $S --target evt_nginx_04 --question "..." \
+    --audio ~/.autodocs/interview/audio/evt_nginx_04.wav --author handle --model base \
+    --consent-dir ~/.autodocs/interview/consent
+.venv-whisper/bin/python -m understanding.interview run $S --audio-dir ~/.autodocs/interview/audio \
+    --author handle --model base --wait 120                                     # every open question in turn
+```
+
+`run` prints each question with the file name to record (`<audio-dir>/<target>.wav`), waits for it, then
+transcribes and stores it. Exit codes: 0 ok · 2 input or usage error (also: Whisper or its model missing) ·
+3 nothing transcribed · 4 the session file could not be written.
+
+### Connect
+
+Answers are `explanation` events appended to the session file (`source: "voice"`, `confidence`), scrubbed
+with the capture scrubber first. The post-mortems (`python -m artifacts.postmortem`) quote them under "In the
+author's words" with a citation; nothing else needs changing downstream. Whisper does not go through the router.
+
+### Check
+
+```bash
+python -m pytest understanding/interview -q        # 93 passed, 5 skipped, 2 xfailed without Whisper
+AUTODOCS_WHISPER_MODEL_DIR=... AUTODOCS_WHISPER_TEST_CLIP=/path/outside/repo/clip.wav \
+  .venv-whisper/bin/python -m pytest understanding/interview -q     # also runs the three real-model tests
+cd runtime && python -m model_router.check_calls .. --exclude .     # the Whisper import is router-exempt
+```
+
+The integration checks I1-I5 are listed in the design doc. Real runs so far (counts only, never content):
+
+| Date | Session | Audio | Model | Questions | Voice answers | Confidence | Quoted in post-mortem | Time per clip |
+|---|---|---|---|---|---|---|---|---|
+| 2026-11-17 | mock `s_2026-09-14_nginx` (stand-in, not a real session) | one 4.8 s self-made clip (macOS `say`, not a person) | `base`, int8, CPU | 1 of 6 | 1 | 0.77 | yes (I4 path) | about 6 s wall, model load included |
+
+That row is a stand-in. No real session has been run: it needs a session with real tags and a consented clip
+from a real person (KAN-101). When one exists, add a row here with the same columns.
+
+### Deleting a person's voice data
+
+Everything is on the capture machine; nothing is in git. To remove one clip: delete the audio file (its
+`storage_path`), its consent record (`~/.autodocs/interview/consent/<clip_id>.json`) and any kept transcript
+(`<keep-dir>/<clip_id>.transcript.json`). The `explanation` event itself is a line in the local session file:
+session files are append-only and there is no tool to drop one line yet, so remove it by hand (find it by its
+`id` and `author`) and re-run `python -m artifacts.postmortem` for that session.
+
+### Known limitations
+
+- **No real session or consented clip yet** (KAN-101). The only real Whisper run is the stand-in above.
+- **Spoken secrets:** the scrubber's rules are written for typed text. A spoken IP ("ten dot zero dot four")
+  and a password said in prose are not caught (strict xfail I2-gap). Review transcripts before training on them.
+- **Technical words are misheard** by small models (`nginx` became "in ginks"). Use `small` or larger for
+  real clips, and `--language en` when you know it.
+- **PyAV 19** breaks faster-whisper 1.2.1 decoding, so `requirements-whisper.txt` pins `av<19`.
+- **No microphone capture** and no live back-and-forth: `small` on CPU is about real time.
+- **One answer per target;** a spoken answer to an already explained target is appended, not merged.
+
+### Code map
+
+| File | Responsibility |
+|---|---|
+| `understanding/interview/core.py` | Questions, `answer()` (scrub, append), `secret_targets()` |
+| `understanding/interview/transcribe.py` | `transcribe()`, the confidence formula, the faster-whisper backend |
+| `understanding/interview/voice.py` | Spoken answers: consent check, secret guard, kept transcript, clip lookup |
+| `understanding/interview/__main__.py` | `questions`, `answer [--text/--audio]`, `run`, `transcribe` |
+| `understanding/requirements-whisper.txt` | The optional Whisper install |
+| `understanding/interview/tests/test_transcribe.py` | KAN-59 unit tests (fake backend; real model if present) |
+| `understanding/interview/tests/test_interview_integration.py` | KAN-60 checks I1-I5 |
+
+## 11. Quantized models: check speed and quality, serve, re-check (KAN-52)
 
 One command measures every quantization you give it, on this machine, through the production path, and
 writes one results file. Weights stay in `$AUTODOCS_MODELS_DIR` (never in git); one model is in memory at a time.

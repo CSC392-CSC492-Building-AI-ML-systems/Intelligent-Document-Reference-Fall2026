@@ -47,7 +47,7 @@ curl -s localhost:8081/boundary -H 'content-type: application/json' -d '{"window
 The numbers measured so far, and what they do and don't show, are in
 `eval/results/model0_cpu_jack-dev-mac-m5pro_20261117.json` and [HANDOVER.md](HANDOVER.md) §2.
 Checking a quantization's speed and quality before serving it: `python eval/quant_eval.py` (KAN-52), see
-[HANDOVER.md](HANDOVER.md) §10.
+[HANDOVER.md](HANDOVER.md) §11.
 
 ## Local/cloud router (KAN-9)
 

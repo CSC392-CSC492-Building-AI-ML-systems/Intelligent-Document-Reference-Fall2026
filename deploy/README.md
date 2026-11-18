@@ -149,7 +149,7 @@ docker compose --profile model --profile model0 up -d
 - Memory: Phi-4 Q4_K_M is 8.9 GB; with both profiles up it is loaded twice (two servers), so give Docker
   Desktop at least 24 GB, or run only one profile. Without the files the services exit and restart.
 - Which quantization to serve, and how to re-check speed and quality before changing it:
-  `runtime/HANDOVER.md` §10 (KAN-52, `runtime/eval/quant_eval.py`). The default stays Phi-4 Q4_K_M.
+  `runtime/HANDOVER.md` §11 (KAN-52, `runtime/eval/quant_eval.py`). The default stays Phi-4 Q4_K_M.
 
 ## Verified, and not
 

@@ -1,6 +1,6 @@
 """KAN-52 - speed and quality check on quantized models, one command, one results file.
 
-Design: ../../docs/KAN-8-model-deployment.md (DEP-4) · Handover: ../HANDOVER.md section 10
+Design: ../../docs/KAN-8-model-deployment.md (DEP-4) · Handover: ../HANDOVER.md section 11
 
 What it does, per model file given with --model (one at a time, so only one model is in memory):
 
