@@ -194,7 +194,7 @@ in `docs/jira-handoffs/BLOCKERS.md`.
 | **DEP-1** | This page names the hardware, the models, the quantization, the ports and the latency target, and Danny (epic owner) plus the mentors have agreed it in a Jira comment or PR approval. Today the hardware and the target are TBD, so DEP-1 is **not** passed. | KAN-49 |
 | **DEP-2** | `runtime/eval/results/latency_*.json` exists for at least one named machine, produced by the committed harness, with p50/p95 per event, and each file states which parts are real measurements and which are not. **Partly passed:** the `floor` run above is committed; the `served` run is not possible yet. | KAN-49 → KAN-50 |
 | **DEP-3** | `runtime/eval/latency_target.json` holds a number, with the machine and who agreed it, and nothing else in the repo hard-codes a latency threshold. **Not passed** (unset by design, not by omission). | KAN-49 |
-| **DEP-4** | The chosen quantization is faster than the unquantized baseline on the same prompts and machine, meets DEP-3's target, and stays within the KAN-64 quality rules on the dev split. | KAN-52 |
+| **DEP-4** | The chosen quantization is faster than the unquantized baseline on the same prompts and machine, meets DEP-3's target, and stays within the KAN-64 quality rules on the dev split. **Not passed (18 Nov):** checked by `runtime/eval/quant_eval.py`; on the stand-in model the quantized files were not faster at p95, the target is unset, and quality is blocked (§7, KAN-52 results). | KAN-52 |
 | **DEP-5** | `docker compose up -d` from a fresh clone plus `.env` brings the core services up healthy on a second machine, with no Colab and no ngrok anywhere. | KAN-51 |
 
 ## 7. Plan by sprint
@@ -216,6 +216,30 @@ while it was swapping: 28-67 s per decision, agreeing with the training label on
 1,500-2,000 prompt tokens per timestamp, so per-decision latency, not quality, is the open question for
 KAN-52. Model 1 through the router has run live only with a 0.5B stand-in (runtime/HANDOVER.md §8). Still
 open: the agreed hardware, the latency target, quantization choice (KAN-52), and held-out Model 0 accuracy.
+
+**KAN-52 results (18 Nov 2026).** `runtime/eval/quant_eval.py` runs speed and quality for every GGUF given to it,
+one at a time, through the router (handover: `runtime/HANDOVER.md` §10). Committed run:
+`runtime/eval/results/quant_jack-dev-mac-m5pro_20261118.json`, on the dev Mac (not the lab machine; Docker
+running, ~36 GB swap in use), with **Qwen2.5-0.5B-Instruct as a stand-in for Model 1**, because Phi-4's F16 file
+(29 GB) does not fit in 24 GB of memory. 5 synthetic prompts (1.3k-8k tokens), each timed twice, n=10 per file,
+llama.cpp b12359, CPU only, 5 threads, prompt cache off.
+
+| File | p50 per event | p95 per event | llama-bench pp / tg tok/s | faster than F16? |
+|---|---|---|---|---|
+| F16 | 13.4 s | 94.5 s | 505 / 27 | reference |
+| Q8_0 | 10.6 s (1.26x) | 96.8 s (0.98x) | 597 / 161 | no: p95 not lower |
+| Q4_K_M | 12.3 s (1.09x) | 97.0 s (0.97x) | 393 / 113 | no: p95 not lower |
+
+- **Speed:** quantization speeds up generation 4-6x, but a tagging call is mostly prompt processing (long event
+  XML in, ~90 tokens out), so on CPU the per-event gain is small at p50 and none at p95. Against the KAN-49
+  baseline (router + HTTP ≈ 1.5 ms per call), the stack is under 0.02 % of a call: the time is the model.
+  Shorter prompts (or a GPU) would move p95 more than a smaller quantization.
+- **Quality:** not measured. The dev split's event XML (real recordings) is not on this machine, and
+  `evals/rules.json` is a draft with every margin and the floor unset, so even with the data the comparison
+  runs in report mode with no pass marks. Neither was changed to get a result. Both quantized files gave the
+  same tool/result/mistake as F16 on all 5 prompts (a fidelity check, not the quality test).
+- **Decision:** none taken. The compose default stays Phi-4 Q4_K_M (KAN-50). Needs: the latency target, the
+  KAN-64 margins and freeze, the dev XML on the measuring machine, and a Phi-4 run on a machine that holds F16.
 
 ## 8. Open questions and blockers
 

@@ -1,0 +1,383 @@
+{
+  "schema": "autodocs_quant_eval_v1",
+  "ticket": "KAN-52",
+  "label": "jack-dev-mac-m5pro",
+  "measured_at": "2026-11-18T00:13:29+00:00",
+  "git": {
+    "commit": "d3ef295d15a348d50faba9f35ca1e0b4a04147e8",
+    "branch": "KAN-52-quant-speed-quality"
+  },
+  "run_context": "KAN-52 branch on the KAN-50 branch; brew llama.cpp b12359, CPU only, 5 threads, prompt cache off; Qwen2.5-0.5B-Instruct (Qwen/Qwen2.5-0.5B-Instruct-GGUF) as a stand-in for Model 1, because Phi-4 F16 (29 GB) does not fit in 24 GB; Docker Desktop running (12 GB VM) and macOS swap ~36 GB in use, so absolute times are pessimistic; the files were measured one after another on the same machine in the same state",
+  "hardware": {
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "cpu": "Apple M5 Pro",
+    "logical_cpus": 15,
+    "memory_bytes": 25769803776,
+    "python": "3.12.13",
+    "accelerator": null,
+    "is_agreed_lab_hardware": false,
+    "agreed_lab_hardware": null,
+    "note": "Epic KAN-8 and KAN-49 both say latency is measured 'on the agreed lab hardware', but no machine is named in Jira or in this repository. This record names the machine that was actually measured; is_agreed_lab_hardware stays false until someone names the lab machine. Access to it is KAN-101 (access to the agreed lab hardware, which is unnamed)."
+  },
+  "models": [
+    {
+      "family": "qwen2.5-0.5b",
+      "quant": "F16",
+      "file": "qwen2.5-0.5b-instruct-fp16.gguf",
+      "unquantized": true,
+      "exists": true,
+      "bytes": 1266425696,
+      "sha256": "8e0ae26000627ed62de0e78e41860af70094558b9d2913385c842a6aa06cf3fc",
+      "stand_in_for_model1": true
+    },
+    {
+      "family": "qwen2.5-0.5b",
+      "quant": "Q8_0",
+      "file": "qwen2.5-0.5b-instruct-q8_0.gguf",
+      "unquantized": false,
+      "exists": true,
+      "bytes": 675710816,
+      "sha256": "ca59ca7f13d0e15a8cfa77bd17e65d24f6844b554a7b6c12e07a5f89ff76844e",
+      "stand_in_for_model1": true
+    },
+    {
+      "family": "qwen2.5-0.5b",
+      "quant": "Q4_K_M",
+      "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "unquantized": false,
+      "exists": true,
+      "bytes": 491400032,
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "stand_in_for_model1": true
+    }
+  ],
+  "stack": {
+    "path": "RouterClient -> router (FastAPI/uvicorn, loopback, ROUTING_ENABLED=false, CLOUD_ALLOWED=false) -> llama-server on CPU (--device none -ngl 0 -np 1)",
+    "threads": 5,
+    "ctx": 8192,
+    "prompt_cache": "off (--cache-ram 0)",
+    "response_format": "tagging.model1_schema.generation_schema (annotation_v1), sent as OpenAI response_format",
+    "generation_params": "model_router.integrations.model1.tagging_params (temperature 0, max_tokens 700, seed 42)",
+    "prompts": {
+      "source": "eval/bench_prompts_synthetic.jsonl",
+      "used": 10,
+      "cycled": true,
+      "synthetic": true,
+      "warmup_calls_discarded": 1
+    },
+    "one_model_in_memory_at_a_time": true
+  },
+  "kan49_baseline": {
+    "file": "eval/results/latency_floor_jack-dev-mac-m5pro_20261105.json",
+    "label": "jack-dev-mac-m5pro",
+    "measured_at": "2026-11-05T21:57:18+00:00",
+    "router_p50_ms": 1.545,
+    "router_p95_ms": 2.359,
+    "router_dispatch_p50_ms": 1.132,
+    "note": "KAN-49 baseline: the stack's own cost with a stub model, no inference."
+  },
+  "target": {
+    "schema": "autodocs_latency_target_v1",
+    "ticket": "KAN-49",
+    "status": "unset",
+    "parameter": "p95_per_event_ms",
+    "p95_per_event_ms": null,
+    "model0_p95_per_decision_ms": null,
+    "agreed_at": null,
+    "agreed_by": null,
+    "hardware": null,
+    "owner": "Jack Le",
+    "needed_before": "KAN-52 (speed test on quantized models, due 2026-11-19)",
+    "why_null": "Jira KAN-49 says 'the proposal sets the numeric latency target at M1'. No number appears in KAN-49, in epic KAN-8, in KAN-50/51/52, or anywhere in this repository, as of 2026-11-05. It has not been guessed. See docs/jira-handoffs/BLOCKERS.md, entry 'KAN-49 - M1 per-event latency target is not written down'.",
+    "definitions": {
+      "p95_per_event_ms": "95th percentile wall time, in milliseconds, of ONE Model 1 annotation of ONE captured terminal event, measured end to end through RouterClient.chat -> router -> local OpenAI-compatible server -> model, with temperature 0, max_tokens 700, seed 42 and the annotation_v1 generation schema sent as response_format. Percentile is nearest-rank over successful calls.",
+      "model0_p95_per_decision_ms": "95th percentile wall time, in milliseconds, of ONE Model 0 boundary decision for one timestamp, given the previous 15 timestamps as context (AutoDocs-Winter2026 model0/Readme.md).",
+      "hardware": "The machine the target applies to. A latency target without a machine is meaningless; epic KAN-8 says 'the agreed lab hardware' and names no machine."
+    },
+    "how_to_set_this": [
+      "1. Find the number in the project proposal's M1 section, or agree one with the epic owner (Danny) and the mentors.",
+      "2. Name the machine it applies to in \"hardware\".",
+      "3. Fill \"agreed_at\" (date), \"agreed_by\" (who), and set the numeric fields.",
+      "4. Set \"status\" to \"set\" and resolve the blocker entry.",
+      "Nothing else in the repo hard-codes a latency threshold: bench_latency.py and KAN-52's check read this file."
+    ],
+    "read_by": [
+      "runtime/bench_latency.py (load_target / evaluate_target; reports meets_target=null while unset)",
+      "KAN-52's speed check (should run with --require-target, which fails while this is null)"
+    ]
+  },
+  "runs": {
+    "qwen2.5-0.5b-f16": {
+      "family": "qwen2.5-0.5b",
+      "quant": "F16",
+      "status": "ok",
+      "summary": {
+        "calls": 10,
+        "ok": 10,
+        "failed": 0,
+        "p50_ms": 13363.706,
+        "p95_ms": 94545.955,
+        "p99_ms": 94545.955,
+        "mean_ms": 29636.551,
+        "stdev_ms": 34913.283,
+        "min_ms": 3633.698,
+        "max_ms": 94545.955,
+        "percentile_method": "nearest-rank over successful calls only",
+        "prompt_chars_p50": 6570.0,
+        "prompt_chars_max": 16231,
+        "completion_tokens_total": 904,
+        "tokens_per_second": 3.05,
+        "tokens_note": null,
+        "errors": []
+      },
+      "samples": [
+        {"i":0,"recording_id":"synthetic-bench","idx":0,"prompt_chars":4759,"prompt_sha256":"2f9e1c3fa4ad6211fc104a602b11a8f79822f1a6645a4ae58a3c99a7b9853df9","schema_chars":1038,"ok":true,"ms":3633.698,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1284,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-f16","fallback":false,"error":null},
+        {"i":1,"recording_id":"synthetic-bench","idx":1,"prompt_chars":5109,"prompt_sha256":"59166ee2d58702d0d95285fd866eb0d975db42b31ce3182b5b09bfdcb7374c81","schema_chars":1038,"ok":true,"ms":8042.153,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1480,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-f16","fallback":false,"error":null},
+        {"i":2,"recording_id":"synthetic-bench","idx":2,"prompt_chars":6570,"prompt_sha256":"ceedc6140aadf70bed7b702ffe4cde838e304e73390c1e586f02e4bbea865e3d","schema_chars":1038,"ok":true,"ms":13363.706,"completion_chars":261,"completion_tokens":94,"prompt_tokens":2313,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-f16","fallback":false,"error":null},
+        {"i":3,"recording_id":"synthetic-bench","idx":3,"prompt_chars":8671,"prompt_sha256":"b1ed66ec24b29c6bf6892b9f6b5ee5998ea013ef09b27a3ddd81907dae1270b5","schema_chars":1038,"ok":true,"ms":26979.541,"completion_chars":228,"completion_tokens":85,"prompt_tokens":3544,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-f16","fallback":false,"error":null},
+        {"i":4,"recording_id":"synthetic-bench","idx":4,"prompt_chars":16231,"prompt_sha256":"ab8f9318e4380df82467f4dd070580faec18662047b3dfb41c2f6b60f4690172","schema_chars":1038,"ok":true,"ms":94545.955,"completion_chars":227,"completion_tokens":85,"prompt_tokens":8024,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-f16","fallback":false,"error":null},
+        {"i":5,"recording_id":"synthetic-bench","idx":0,"prompt_chars":4759,"prompt_sha256":"2f9e1c3fa4ad6211fc104a602b11a8f79822f1a6645a4ae58a3c99a7b9853df9","schema_chars":1038,"ok":true,"ms":7571.572,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1284,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-f16","fallback":false,"error":null},
+        {"i":6,"recording_id":"synthetic-bench","idx":1,"prompt_chars":5109,"prompt_sha256":"59166ee2d58702d0d95285fd866eb0d975db42b31ce3182b5b09bfdcb7374c81","schema_chars":1038,"ok":true,"ms":8884.85,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1480,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-f16","fallback":false,"error":null},
+        {"i":7,"recording_id":"synthetic-bench","idx":2,"prompt_chars":6570,"prompt_sha256":"ceedc6140aadf70bed7b702ffe4cde838e304e73390c1e586f02e4bbea865e3d","schema_chars":1038,"ok":true,"ms":13673.179,"completion_chars":261,"completion_tokens":94,"prompt_tokens":2313,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-f16","fallback":false,"error":null},
+        {"i":8,"recording_id":"synthetic-bench","idx":3,"prompt_chars":8671,"prompt_sha256":"b1ed66ec24b29c6bf6892b9f6b5ee5998ea013ef09b27a3ddd81907dae1270b5","schema_chars":1038,"ok":true,"ms":25581.936,"completion_chars":228,"completion_tokens":85,"prompt_tokens":3544,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-f16","fallback":false,"error":null},
+        {"i":9,"recording_id":"synthetic-bench","idx":4,"prompt_chars":16231,"prompt_sha256":"ab8f9318e4380df82467f4dd070580faec18662047b3dfb41c2f6b60f4690172","schema_chars":1038,"ok":true,"ms":94088.924,"completion_chars":227,"completion_tokens":85,"prompt_tokens":8024,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-f16","fallback":false,"error":null}
+      ],
+      "replies": {
+        "distinct_prompts": 5,
+        "parsed_as_annotation": 5
+      },
+      "llama_bench": {
+        "status": "ok",
+        "n_prompt": 512,
+        "n_gen": 128,
+        "repetitions": 2,
+        "build": "b1b770d90",
+        "pp_tokens_per_second": 505.49,
+        "pp_stdev": 41.59,
+        "threads": 5,
+        "tg_tokens_per_second": 27.1,
+        "tg_stdev": 5.18
+      }
+    },
+    "qwen2.5-0.5b-q8_0": {
+      "family": "qwen2.5-0.5b",
+      "quant": "Q8_0",
+      "status": "ok",
+      "summary": {
+        "calls": 10,
+        "ok": 10,
+        "failed": 0,
+        "p50_ms": 10618.928,
+        "p95_ms": 96760.574,
+        "p99_ms": 96760.574,
+        "mean_ms": 27103.134,
+        "stdev_ms": 35890.126,
+        "min_ms": 1014.82,
+        "max_ms": 96760.574,
+        "percentile_method": "nearest-rank over successful calls only",
+        "prompt_chars_p50": 6570.0,
+        "prompt_chars_max": 16231,
+        "completion_tokens_total": 904,
+        "tokens_per_second": 3.34,
+        "tokens_note": null,
+        "errors": []
+      },
+      "samples": [
+        {"i":0,"recording_id":"synthetic-bench","idx":0,"prompt_chars":4759,"prompt_sha256":"2f9e1c3fa4ad6211fc104a602b11a8f79822f1a6645a4ae58a3c99a7b9853df9","schema_chars":1038,"ok":true,"ms":1014.82,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1284,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q8_0","fallback":false,"error":null},
+        {"i":1,"recording_id":"synthetic-bench","idx":1,"prompt_chars":5109,"prompt_sha256":"59166ee2d58702d0d95285fd866eb0d975db42b31ce3182b5b09bfdcb7374c81","schema_chars":1038,"ok":true,"ms":5775.642,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1480,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q8_0","fallback":false,"error":null},
+        {"i":2,"recording_id":"synthetic-bench","idx":2,"prompt_chars":6570,"prompt_sha256":"ceedc6140aadf70bed7b702ffe4cde838e304e73390c1e586f02e4bbea865e3d","schema_chars":1038,"ok":true,"ms":10618.928,"completion_chars":261,"completion_tokens":94,"prompt_tokens":2313,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q8_0","fallback":false,"error":null},
+        {"i":3,"recording_id":"synthetic-bench","idx":3,"prompt_chars":8671,"prompt_sha256":"b1ed66ec24b29c6bf6892b9f6b5ee5998ea013ef09b27a3ddd81907dae1270b5","schema_chars":1038,"ok":true,"ms":20719.056,"completion_chars":228,"completion_tokens":85,"prompt_tokens":3544,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q8_0","fallback":false,"error":null},
+        {"i":4,"recording_id":"synthetic-bench","idx":4,"prompt_chars":16231,"prompt_sha256":"ab8f9318e4380df82467f4dd070580faec18662047b3dfb41c2f6b60f4690172","schema_chars":1038,"ok":true,"ms":96760.574,"completion_chars":227,"completion_tokens":85,"prompt_tokens":8024,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q8_0","fallback":false,"error":null},
+        {"i":5,"recording_id":"synthetic-bench","idx":0,"prompt_chars":4759,"prompt_sha256":"2f9e1c3fa4ad6211fc104a602b11a8f79822f1a6645a4ae58a3c99a7b9853df9","schema_chars":1038,"ok":true,"ms":5159.839,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1284,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q8_0","fallback":false,"error":null},
+        {"i":6,"recording_id":"synthetic-bench","idx":1,"prompt_chars":5109,"prompt_sha256":"59166ee2d58702d0d95285fd866eb0d975db42b31ce3182b5b09bfdcb7374c81","schema_chars":1038,"ok":true,"ms":5989.453,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1480,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q8_0","fallback":false,"error":null},
+        {"i":7,"recording_id":"synthetic-bench","idx":2,"prompt_chars":6570,"prompt_sha256":"ceedc6140aadf70bed7b702ffe4cde838e304e73390c1e586f02e4bbea865e3d","schema_chars":1038,"ok":true,"ms":11463.124,"completion_chars":261,"completion_tokens":94,"prompt_tokens":2313,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q8_0","fallback":false,"error":null},
+        {"i":8,"recording_id":"synthetic-bench","idx":3,"prompt_chars":8671,"prompt_sha256":"b1ed66ec24b29c6bf6892b9f6b5ee5998ea013ef09b27a3ddd81907dae1270b5","schema_chars":1038,"ok":true,"ms":22404.717,"completion_chars":228,"completion_tokens":85,"prompt_tokens":3544,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q8_0","fallback":false,"error":null},
+        {"i":9,"recording_id":"synthetic-bench","idx":4,"prompt_chars":16231,"prompt_sha256":"ab8f9318e4380df82467f4dd070580faec18662047b3dfb41c2f6b60f4690172","schema_chars":1038,"ok":true,"ms":91125.186,"completion_chars":227,"completion_tokens":85,"prompt_tokens":8024,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q8_0","fallback":false,"error":null}
+      ],
+      "replies": {
+        "distinct_prompts": 5,
+        "parsed_as_annotation": 5
+      },
+      "llama_bench": {
+        "status": "ok",
+        "n_prompt": 512,
+        "n_gen": 128,
+        "repetitions": 2,
+        "build": "b1b770d90",
+        "pp_tokens_per_second": 596.99,
+        "pp_stdev": 19.32,
+        "threads": 5,
+        "tg_tokens_per_second": 160.96,
+        "tg_stdev": 4.34
+      }
+    },
+    "qwen2.5-0.5b-q4_k_m": {
+      "family": "qwen2.5-0.5b",
+      "quant": "Q4_K_M",
+      "status": "ok",
+      "summary": {
+        "calls": 10,
+        "ok": 10,
+        "failed": 0,
+        "p50_ms": 12295.214,
+        "p95_ms": 96971.415,
+        "p99_ms": 96971.415,
+        "mean_ms": 28136.325,
+        "stdev_ms": 35921.848,
+        "min_ms": 1674.653,
+        "max_ms": 96971.415,
+        "percentile_method": "nearest-rank over successful calls only",
+        "prompt_chars_p50": 6570.0,
+        "prompt_chars_max": 16231,
+        "completion_tokens_total": 934,
+        "tokens_per_second": 3.32,
+        "tokens_note": null,
+        "errors": []
+      },
+      "samples": [
+        {"i":0,"recording_id":"synthetic-bench","idx":0,"prompt_chars":4759,"prompt_sha256":"2f9e1c3fa4ad6211fc104a602b11a8f79822f1a6645a4ae58a3c99a7b9853df9","schema_chars":1038,"ok":true,"ms":1674.653,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1284,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q4_k_m","fallback":false,"error":null},
+        {"i":1,"recording_id":"synthetic-bench","idx":1,"prompt_chars":5109,"prompt_sha256":"59166ee2d58702d0d95285fd866eb0d975db42b31ce3182b5b09bfdcb7374c81","schema_chars":1038,"ok":true,"ms":6734.837,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1480,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q4_k_m","fallback":false,"error":null},
+        {"i":2,"recording_id":"synthetic-bench","idx":2,"prompt_chars":6570,"prompt_sha256":"ceedc6140aadf70bed7b702ffe4cde838e304e73390c1e586f02e4bbea865e3d","schema_chars":1038,"ok":true,"ms":12497.202,"completion_chars":261,"completion_tokens":94,"prompt_tokens":2313,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q4_k_m","fallback":false,"error":null},
+        {"i":3,"recording_id":"synthetic-bench","idx":3,"prompt_chars":8671,"prompt_sha256":"b1ed66ec24b29c6bf6892b9f6b5ee5998ea013ef09b27a3ddd81907dae1270b5","schema_chars":1038,"ok":true,"ms":24564.236,"completion_chars":261,"completion_tokens":94,"prompt_tokens":3544,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q4_k_m","fallback":false,"error":null},
+        {"i":4,"recording_id":"synthetic-bench","idx":4,"prompt_chars":16231,"prompt_sha256":"ab8f9318e4380df82467f4dd070580faec18662047b3dfb41c2f6b60f4690172","schema_chars":1038,"ok":true,"ms":92807.217,"completion_chars":244,"completion_tokens":91,"prompt_tokens":8024,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q4_k_m","fallback":false,"error":null},
+        {"i":5,"recording_id":"synthetic-bench","idx":0,"prompt_chars":4759,"prompt_sha256":"2f9e1c3fa4ad6211fc104a602b11a8f79822f1a6645a4ae58a3c99a7b9853df9","schema_chars":1038,"ok":true,"ms":5562.342,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1284,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q4_k_m","fallback":false,"error":null},
+        {"i":6,"recording_id":"synthetic-bench","idx":1,"prompt_chars":5109,"prompt_sha256":"59166ee2d58702d0d95285fd866eb0d975db42b31ce3182b5b09bfdcb7374c81","schema_chars":1038,"ok":true,"ms":6246.286,"completion_chars":261,"completion_tokens":94,"prompt_tokens":1480,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q4_k_m","fallback":false,"error":null},
+        {"i":7,"recording_id":"synthetic-bench","idx":2,"prompt_chars":6570,"prompt_sha256":"ceedc6140aadf70bed7b702ffe4cde838e304e73390c1e586f02e4bbea865e3d","schema_chars":1038,"ok":true,"ms":12295.214,"completion_chars":261,"completion_tokens":94,"prompt_tokens":2313,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q4_k_m","fallback":false,"error":null},
+        {"i":8,"recording_id":"synthetic-bench","idx":3,"prompt_chars":8671,"prompt_sha256":"b1ed66ec24b29c6bf6892b9f6b5ee5998ea013ef09b27a3ddd81907dae1270b5","schema_chars":1038,"ok":true,"ms":22009.845,"completion_chars":261,"completion_tokens":94,"prompt_tokens":3544,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q4_k_m","fallback":false,"error":null},
+        {"i":9,"recording_id":"synthetic-bench","idx":4,"prompt_chars":16231,"prompt_sha256":"ab8f9318e4380df82467f4dd070580faec18662047b3dfb41c2f6b60f4690172","schema_chars":1038,"ok":true,"ms":96971.415,"completion_chars":244,"completion_tokens":91,"prompt_tokens":8024,"route_target":"local","route_rule":"routing_disabled","route_model":"qwen2.5-0.5b-q4_k_m","fallback":false,"error":null}
+      ],
+      "replies": {
+        "distinct_prompts": 5,
+        "parsed_as_annotation": 5
+      },
+      "llama_bench": {
+        "status": "ok",
+        "n_prompt": 512,
+        "n_gen": 128,
+        "repetitions": 2,
+        "build": "b1b770d90",
+        "pp_tokens_per_second": 392.6,
+        "pp_stdev": 28.06,
+        "threads": 5,
+        "tg_tokens_per_second": 112.56,
+        "tg_stdev": 2.67
+      }
+    }
+  },
+  "speed_vs_unquantized": [
+    {
+      "family": "qwen2.5-0.5b",
+      "quant": "Q8_0",
+      "reference": "F16",
+      "p50_speedup": 1.258,
+      "p95_speedup": 0.977,
+      "tokens_per_second_ratio": 1.095,
+      "status": "fail",
+      "why": "not faster than the unquantized file at p50 and p95",
+      "share_of_p50_not_stack": 0.999855
+    },
+    {
+      "family": "qwen2.5-0.5b",
+      "quant": "Q4_K_M",
+      "reference": "F16",
+      "p50_speedup": 1.087,
+      "p95_speedup": 0.975,
+      "tokens_per_second_ratio": 1.089,
+      "status": "fail",
+      "why": "not faster than the unquantized file at p50 and p95",
+      "share_of_p50_not_stack": 0.999874
+    }
+  ],
+  "fidelity_vs_unquantized": {
+    "what": "agreement of tool/result/mistake between a quantized file's reply and the unquantized file's reply to the same prompt. Says whether quantization changed the answer on these prompts; it is not the quality test (no gold labels).",
+    "rows": [
+      {
+        "family": "qwen2.5-0.5b",
+        "quant": "Q8_0",
+        "reference": "F16",
+        "prompts": 5,
+        "both_parsed": 5,
+        "raw_agreement": {
+          "tool": 1.0,
+          "result": 1.0,
+          "mistake": 1.0
+        }
+      },
+      {
+        "family": "qwen2.5-0.5b",
+        "quant": "Q4_K_M",
+        "reference": "F16",
+        "prompts": 5,
+        "both_parsed": 5,
+        "raw_agreement": {
+          "tool": 1.0,
+          "result": 1.0,
+          "mistake": 1.0
+        }
+      }
+    ]
+  },
+  "quality": {
+    "split": "dev",
+    "rules": {
+      "path": "evals/rules.json",
+      "version": "rules-v1-draft",
+      "frozen": false,
+      "frozen_at": null,
+      "frozen_on": null,
+      "content_hash": "bcf8699d361491d57fa91892ef4c0a7881f12af491ec9ec8fb2865a1c76a6a6c",
+      "recorded_content_hash": null
+    },
+    "freeze_readiness": [
+      "unset slot floor.model1.rule_v1.source (needs KAN-61)",
+      "unset slot floor.model0.lines_v1.source (needs KAN-61)",
+      "unset slot floor.measured_on (needs KAN-101 (data access) via KAN-61)",
+      "unset slot tags.mean_macro_f1.margin (needs KAN-64 sign-off (Group 4 + Group 2 + Danny for the router thresholds that depend on this benchmark))",
+      "unset slot tags.field_macro_f1.margin (needs KAN-64 sign-off)",
+      "unset slot model0.boundary_f1.margin (needs KAN-64 sign-off)",
+      "unset slot model0.windowdiff.margin (needs KAN-64 sign-off)",
+      "unset slot streaming.mean_macro_f1.max_drop (needs KAN-44)",
+      "unset slot same_task.precision.min (needs KAN-48)",
+      "open decision mistake-enum-or-binary (owner Richelle Hoang + Jack Le)",
+      "open decision windowdiff-unit-and-k (owner Jack Le (KAN-61))",
+      "open decision dev-set-size (owner Group 2 + Group 4)"
+    ],
+    "status": "blocked",
+    "missing_recordings": [
+      "1727009412",
+      "rene.annotated1"
+    ],
+    "why": "the dev split's event XML is not on this machine. It comes from real recordings and stays out of git (understanding/README.md); put it in data/private/model_1/inputs/ or point AUTODOCS_EVENT_XML_DIR at it, then re-run."
+  },
+  "verdict": {
+    "overall": "fail",
+    "checks": [
+      {
+        "check": "faster_than_unquantized.qwen2.5-0.5b.Q8_0",
+        "status": "fail",
+        "why": "not faster than the unquantized file at p50 and p95"
+      },
+      {
+        "check": "faster_than_unquantized.qwen2.5-0.5b.Q4_K_M",
+        "status": "fail",
+        "why": "not faster than the unquantized file at p50 and p95"
+      },
+      {
+        "check": "p95_target.qwen2.5-0.5b-q8_0",
+        "status": "undecided",
+        "why": "p95_per_event_ms is unset in eval/latency_target.json"
+      },
+      {
+        "check": "p95_target.qwen2.5-0.5b-q4_k_m",
+        "status": "undecided",
+        "why": "p95_per_event_ms is unset in eval/latency_target.json"
+      },
+      {
+        "check": "quality.dev",
+        "status": "undecided",
+        "why": "the dev split's event XML is not on this machine. It comes from real recordings and stays out of git (understanding/README.md); put it in data/private/model_1/inputs/ or point AUTODOCS_EVENT_XML_DIR at it, then re-run."
+      }
+    ]
+  }
+}
