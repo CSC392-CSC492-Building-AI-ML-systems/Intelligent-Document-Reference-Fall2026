@@ -1,0 +1,179 @@
+{
+  "audit": {
+    "final_audit_path": "evals/results/freeze/final_audit.json",
+    "test_split_scored": false
+  },
+  "candidate": null,
+  "context": {
+    "prompt_only_model1_dev": {
+      "mean_macro_f1": 0.6032,
+      "mean_macro_f1_no_offload": 0.6365,
+      "model": "openai/gpt-oss-20b",
+      "n_events": 9,
+      "source": "understanding/tagging/results/model1_v1.json splits.dev, dev_no_offload_16k"
+    },
+    "rule_floor_dev": {
+      "mean_macro_f1": 0.9365,
+      "n_events": 9,
+      "source": "understanding/tagging/results/baseline_v1.json splits.dev.rule"
+    }
+  },
+  "gate": {
+    "floor_candidate": "model1.rule_v1",
+    "floor_dev": null,
+    "rules": [
+      "tags.mean_macro_f1.dev",
+      "tags.tool_macro_f1.dev",
+      "tags.result_macro_f1.dev",
+      "tags.mistake_macro_f1.dev"
+    ]
+  },
+  "outcome": "no-eligible-candidate",
+  "reasons": [
+    "none of the 7 results files is eligible (S1); reasons per run below",
+    "evals/rules.json (rules-v1-draft) is not frozen (KAN-64)",
+    "rules.json floor.model1.rule_v1.source is unset (owed by KAN-61)",
+    "rules.json floor.measured_on is unset (owed by KAN-101 (data access) via KAN-61)",
+    "rules.json tags.mean_macro_f1.margin is unset (owed by KAN-64 sign-off (Group 4 + Group 2 + Danny for the router thresholds that depend on this benchmark))",
+    "rules.json tags.field_macro_f1.margin is unset (owed by KAN-64 sign-off)",
+    "rules.json decision mistake-enum-or-binary is open (owner Richelle Hoang + Jack Le)",
+    "rules.json decision dev-set-size is open (owner Group 2 + Group 4)"
+  ],
+  "rules": {
+    "content_hash": "bcf8699d361491d57fa91892ef4c0a7881f12af491ec9ec8fb2865a1c76a6a6c",
+    "frozen": false,
+    "path": "evals/rules.json",
+    "version": "rules-v1-draft"
+  },
+  "runs_compared": [
+    {
+      "counts_as_result": false,
+      "eligible": false,
+      "file": "evals/results/flywheel/distil_smoke_cpu.json",
+      "file_sha256": "7020f5a8a0f06fd9ca78412390184f125b96a8dac16419490af85614f2e455e2",
+      "gate": null,
+      "kind": "distill",
+      "mean_macro_f1": 0.5067,
+      "reasons": [
+        "cpu-smoke run: a plumbing check, never a candidate",
+        "scored on synthetic sessions, not on the real dev split",
+        "adapter.hub_repo not set: weights location pending, nothing to hand over",
+        "teacher is a stand-in, not an approved teacher"
+      ],
+      "run_id": "distil_smoke_cpu",
+      "run_type": "cpu-smoke",
+      "split": "dev",
+      "status": "completed"
+    },
+    {
+      "counts_as_result": false,
+      "eligible": false,
+      "file": "evals/results/flywheel/distil_v0.json",
+      "file_sha256": "c3894551a54f63bea617e58db314b41da515021c1565ec963812c63b61efa1ca",
+      "gate": null,
+      "kind": "distill",
+      "mean_macro_f1": null,
+      "reasons": [
+        "status blocked-no-teacher: D-TEACHER pending: no approved teacher to label train events; D-GPU also pending. distil_smoke_cpu checks the student folder with the rule baseline as a stand-in."
+      ],
+      "run_id": "distil_v0",
+      "run_type": "gpu",
+      "split": "dev",
+      "status": "blocked-no-teacher"
+    },
+    {
+      "counts_as_result": false,
+      "eligible": false,
+      "file": "evals/results/flywheel/dpo_smoke_cpu.json",
+      "file_sha256": "d2095ae6e4e3b256823c0d389b6dc711ede79e299b3cdb76ae0aa8e62ba550bf",
+      "gate": null,
+      "kind": "dpo",
+      "mean_macro_f1": 0.4813,
+      "reasons": [
+        "cpu-smoke run: a plumbing check, never a candidate",
+        "scored on synthetic sessions, not on the real dev split",
+        "adapter.hub_repo not set: weights location pending, nothing to hand over",
+        "DPO pairs are gold-vs-rules bootstrap only (0 human corrections)",
+        "underpowered: 17 pairs, fewer than 20"
+      ],
+      "run_id": "dpo_smoke_cpu",
+      "run_type": "cpu-smoke",
+      "split": "dev",
+      "status": "completed"
+    },
+    {
+      "counts_as_result": false,
+      "eligible": false,
+      "file": "evals/results/flywheel/dpo_v0.json",
+      "file_sha256": "afc8a24710562df973b60950bc3c83d9ce791257ae4109581934ca0e7352dc9d",
+      "gate": null,
+      "kind": "dpo",
+      "mean_macro_f1": null,
+      "reasons": [
+        "status blocked-no-gpu: Needs the sft_v0 adapter (D-GPU pending). No human corrections exist yet (KAN-39/KAN-112), so pairs would be the gold-vs-rules bootstrap. The CPU smoke run of this pipeline is dpo_smoke_cpu."
+      ],
+      "run_id": "dpo_v0",
+      "run_type": "gpu",
+      "split": "dev",
+      "status": "blocked-no-gpu"
+    },
+    {
+      "counts_as_result": false,
+      "eligible": false,
+      "file": "evals/results/flywheel/rat_v0.json",
+      "file_sha256": "6a6cdb45338c4c002f55934c0ac381d88d3865686ed60bc7b51053d66c213427",
+      "gate": null,
+      "kind": "sft-rationale",
+      "mean_macro_f1": null,
+      "reasons": [
+        "status blocked-no-teacher: D-TEACHER pending: rationales.py refuses to call a teacher until a teacher is approved (DECISIONS.md); D-GPU also pending."
+      ],
+      "run_id": "rat_v0",
+      "run_type": "gpu",
+      "split": "dev",
+      "status": "blocked-no-teacher"
+    },
+    {
+      "counts_as_result": false,
+      "eligible": false,
+      "file": "evals/results/flywheel/sft_smoke_cpu.json",
+      "file_sha256": "b1d3eac7429da3764d86b686c65f92cc763ae31f30cdc2f73a37a32d12922869",
+      "gate": null,
+      "kind": "sft",
+      "mean_macro_f1": 0.5067,
+      "reasons": [
+        "cpu-smoke run: a plumbing check, never a candidate",
+        "scored on synthetic sessions, not on the real dev split",
+        "adapter.hub_repo not set: weights location pending, nothing to hand over"
+      ],
+      "run_id": "sft_smoke_cpu",
+      "run_type": "cpu-smoke",
+      "split": "dev",
+      "status": "completed"
+    },
+    {
+      "counts_as_result": false,
+      "eligible": false,
+      "file": "evals/results/flywheel/sft_v0.json",
+      "file_sha256": "d6fd1c8685e4a82af24c196c39aa86b695e6679496a4b3c376e38db7a26fd5c8",
+      "gate": null,
+      "kind": "sft",
+      "mean_macro_f1": null,
+      "reasons": [
+        "status blocked-no-gpu: D-GPU pending: no GPU booked, no base model chosen or pinned; real labelled sessions wait on KAN-101. The CPU smoke run of this pipeline is sft_smoke_cpu."
+      ],
+      "run_id": "sft_v0",
+      "run_type": "gpu",
+      "split": "dev",
+      "status": "blocked-no-gpu"
+    }
+  ],
+  "schema": "autodocs-flywheel-candidate/1",
+  "selection_rule": {
+    "doc": "docs/KAN-12-flywheel.md section 14",
+    "version": "selection-v1",
+    "written": "2026-11-18"
+  },
+  "split": "dev",
+  "warnings": []
+}

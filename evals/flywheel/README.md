@@ -8,6 +8,7 @@ which train a small model, which gets scored on the dev split. Epic
 from a correction record), section 5 (acceptance test F1–F8) and **section 6 (what 9 dev labels can and cannot
 demonstrate)** before reading any number this folder produces.
 **Decisions:** [`DECISIONS.md`](DECISIONS.md) — teacher models, GPU, data permissions. Three rows are `pending`.
+**Candidate:** [`CANDIDATE.md`](CANDIDATE.md) (`python -m evals.flywheel.select_candidate`).
 **Freeze:** [`../FREEZE.md`](../FREEZE.md).
 
 ## State today (2026-11-17)
@@ -29,7 +30,7 @@ Export and dataset packaging are `artifacts.trainrec` (KAN-82/83), which took th
 | [KAN-65](https://alexsworkspace-43428909.atlassian.net/browse/KAN-65) | this README, `DECISIONS.md`, `tests/test_flywheel_acceptance.py`, the design doc, `../FREEZE.md` skeleton | this branch |
 | [KAN-66](https://alexsworkspace-43428909.atlassian.net/browse/KAN-66) | `train_sft.py`, `predict.py`, `config.py`, `results.py`, `configs/`, `requirements-train.txt`; F1–F7 run (export/dataset are `artifacts.trainrec`) | built; CPU smoke run done, GPU run not done |
 | [KAN-67](https://alexsworkspace-43428909.atlassian.net/browse/KAN-67) | `train_dpo.py`, `rationales.py`, `distill.py`, `results_table.py`, the config matrix, R4 in `artifacts.trainrec` | built; DPO and distillation CPU smoke runs done; GPU rows blocked on D-GPU, teacher rows on D-TEACHER |
-| [KAN-68](https://alexsworkspace-43428909.atlassian.net/browse/KAN-68) | `select_candidate.py`, `CANDIDATE.md`; un-skips F8 | not started |
+| [KAN-68](https://alexsworkspace-43428909.atlassian.net/browse/KAN-68) | selection rule (design doc section 14), `select_candidate.py`, [`CANDIDATE.md`](CANDIDATE.md), `../results/flywheel/candidate.json`; F8 runs | built; **no candidate chosen**: only smoke runs and blocked rows exist, and `rules.json` is not frozen |
 | [KAN-118](https://alexsworkspace-43428909.atlassian.net/browse/KAN-118) | `freeze.py`, fills `../FREEZE.md` | not started |
 
 ## Setup and tests
@@ -39,7 +40,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt     # 
 .venv/bin/python -m pytest evals/flywheel -q     # no torch needed: F1-F7, config, masking, scoring, guards
 ```
 
-F8 is skipped until KAN-68/KAN-118. F3's last clause (design §2.1 R4) passes since KAN-67: a preference pair needs a
+F8 checks `candidate.json` (KAN-68); its final-audit half waits on KAN-118. F3's last clause (design §2.1 R4) passes since KAN-67: a preference pair needs a
 correction to one of `TRAINED_FIELDS` (`artifacts.trainrec.core`). Two tests (SFT, DPO) do a real 1-step run; it is skipped unless the training stack is installed and `AUTODOCS_FLYWHEEL_MODEL` names a
 local model folder, so CI never downloads a model.
 
