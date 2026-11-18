@@ -1,0 +1,36 @@
+# KAN-67 matrix row dpo_v0: LoRA DPO on top of the sft_v0 adapter, on the booked GPU (DECISIONS.md D-GPU, pending).
+#
+#   python -m evals.flywheel.train_dpo --config evals/flywheel/configs/dpo_v0.yaml \
+#       --dataset data/private/flywheel/datasets/<name>
+#
+# Pairs: human corrections (dpo.train.jsonl) plus the gold-vs-rules bootstrap, because no real corrections exist
+# yet (KAN-39/KAN-112). The results file says which pairs were used; bootstrap pairs are not human preferences.
+# Same base model and LoRA settings as sft_small.yaml (sft_v0); pin the revision there and here together.
+run_id: dpo_v0
+run_type: gpu
+kind: dpo
+base_model: Qwen/Qwen2.5-1.5B-Instruct
+revision: null          # pin the same commit as sft_v0 before the real run
+device: cuda
+dtype: bfloat16
+seed: 42
+max_seq_len: 4096
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+train:
+  epochs: 2
+  max_steps: null
+  lr: 5.0e-5
+  grad_accum: 4
+  warmup_steps: 5
+eval:
+  max_new_tokens: 700
+  limit: null
+dpo:
+  beta: 0.1
+  init_adapter: data/private/flywheel/runs/sft_v0/adapter
+  pairs: corrections+gold-vs-rules
+push_to_hub: null

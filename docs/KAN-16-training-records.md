@@ -62,7 +62,7 @@ The same envelope serves SFT and preference (DPO) data, so one loader handles bo
 | A session without a `redaction` block is refused (`NotScrubbed`) | nothing unscrubbed goes into training data (KAN-35) |
 | Consent must be in `{recorded-by-owner, consented, synthetic}` and the license must not be `none`, `all-rights-reserved`, `proprietary` or `unknown` (configurable) | only data people agreed to share |
 | SFT: one record per annotation on a command or edit, with labels after corrections | |
-| Preference: only annotations with a correction that changed something. `chosen` = corrected labels, `rejected` = the model's original. | human corrections are the preference signal |
+| Preference: only annotations with a correction that changed a trained field (`TRAINED_FIELDS`: goal, tool, result, mistake, summary; docs/KAN-12-flywheel.md §2.1 R4). `chosen` = corrected labels, `rejected` = the model's original in those fields; the other fields of `rejected` equal `chosen`, so a correction to `depth` alone makes no pair. | human corrections are the preference signal; bookkeeping fields are not |
 
 ```bash
 python -m artifacts.trainrec export data/samples/schema_v1_sessions -o records.jsonl [--kind sft|pref|both] [--context 8]
