@@ -17,14 +17,17 @@ prompts through the router to that model and checks the reply the way the produc
   must be a numbered list (``written_by: model``).
 * ``ask``: ``knowledge`` answers a question over the sample documents and the session.
   The answer must cite a source (``answered_by: model``).
-* ``model0``: skipped until Model 0 is served (KAN-50).
+* ``model0``: Model 0's boundary service (KAN-50, ``$MODEL0_URL``, default
+  http://127.0.0.1:8081) decides every chunk of the sample session. Every answer must be in
+  Model 0's format for that chunk's timestamp. Model 0 isn't behind the router, so this stage
+  runs without one, and is skipped when the service, or the model behind it, isn't up.
 
 A stage passes when the model's output was used. A fallback (template questions,
 recorded commands, search results) is a failure here, even though the product still
 works, because the point is that the model's output is valid. Seconds per stage are
 recorded. Every call is ``local_only``: nothing goes to a cloud model.
 
-With no router, or a router whose local model doesn't answer, every stage is skipped
+With no router, or a router whose local model doesn't answer, every router stage is skipped
 with the reason and the exit status is 0, so the weekly job (KAN-110) can run it on any
 machine (``--require-model`` makes that exit 1). Exit status is 1 if a stage failed.
 The report goes to ``--out`` (default ``data/private/real_model/summary.json``); the
@@ -202,8 +205,74 @@ def stage_ask(router_url: str) -> dict:
             "citations": len(answer.citations), "answer": answer.text[:600]}
 
 
+def model0_url() -> str:
+    return os.environ.get("MODEL0_URL", "http://127.0.0.1:8081").rstrip("/")
+
+
+def _model0_chunks() -> list:
+    """The sample session as Parser 0 chunks: the prompt, what was typed, what was printed.
+
+    Timestamps are the session's seconds with two decimals, the way Parser 0 writes them."""
+    from model0.prompt import Chunk
+
+    _, events = _session()
+    chunks = []
+    for e in events:
+        if e["type"] != "command":
+            continue
+        t = float(e["t"])
+        chunks.append(Chunk("system_output", f"{max(t - 0.5, 0):.2f}", f"demo@box:{e.get('cwd') or '~'}$ "))
+        chunks.append(Chunk("user_input", f"{t:.2f}", e["command"] + "\n"))
+        if e.get("output"):
+            chunks.append(Chunk("system_output", f"{t + 0.5:.2f}", e["output"]))
+    return chunks
+
+
 def stage_model0(router_url: str) -> dict:
-    raise Skip("Model 0 isn't served yet (KAN-50)")
+    """Model 0 boundary decisions from the served model (KAN-50), at ``$MODEL0_URL``.
+
+    Model 0 isn't behind the router (it is its own service), so this stage runs even when the
+    router is down. It passes when the service answers every chunk of the sample session in
+    Model 0's format, for that chunk's timestamp. Whether each decision is right is the
+    benchmark's job (evals.bench), not this smoke test's."""
+    import httpx
+
+    from model0.client import Model0Client
+    from model0.prompt import WINDOW
+
+    url = model0_url()
+    client = Model0Client(url, timeout_s=PROBE_TIMEOUT_S)
+    try:
+        try:
+            health = client.health()
+        except (httpx.HTTPError, ValueError) as e:
+            raise Skip(f"no Model 0 service at {url} ({type(e).__name__})")
+        if not health.get("backend_ready"):
+            raise Skip(f"the Model 0 service at {url} has no model behind it ({health.get('backend')} not ready)")
+        chunks = _model0_chunks()
+        decisions, errors, ms = [], [], []
+        for i, target in enumerate(chunks):
+            try:
+                d = client.boundary(chunks[max(0, i + 1 - WINDOW):i + 1], recording_id="smoke")
+            except httpx.HTTPStatusError as e:
+                errors.append(f"{target.timestamp}: HTTP {e.response.status_code}")
+                continue
+            except httpx.HTTPError as e:
+                errors.append(f"{target.timestamp}: {type(e).__name__}")
+                continue
+            if d.get("timestamp") != target.timestamp or d.get("label") not in ("new event", "old event"):
+                errors.append(f"{target.timestamp}: answer {d.get('timestamp')!r} {d.get('label')!r}")
+                continue
+            decisions.append((target, d))
+            ms.append(float(d.get("latency_ms") or 0))
+    finally:
+        client.close()
+    typed = [d for c, d in decisions if c.kind == "user_input"]
+    ms.sort()
+    return {"ok": bool(decisions) and not errors, "model": health.get("model"), "quant": health.get("quant"),
+            "chunks": len(chunks), "decisions": len(decisions), "new_events": sum(d["new_event"] for _, d in decisions),
+            "commands_marked_new": sum(d["new_event"] for d in typed), "commands": len(typed),
+            "errors": errors[:5], "median_ms": ms[len(ms) // 2] if ms else None, "max_ms": ms[-1] if ms else None}
 
 
 STAGES: list[tuple[str, Callable[[str], dict]]] = [
@@ -215,17 +284,20 @@ STAGES: list[tuple[str, Callable[[str], dict]]] = [
 ]
 
 
+NO_ROUTER = {"model0"}  # stages that don't go through the router
+
+
 def run(router_url: str, out: Path, only: list[str] | None = None) -> dict:
     _paths()
     os.environ["ROUTER_URL"] = router_url  # RouterClient() in every caller reads it
     stages = [(n, f) for n, f in STAGES if not only or n in only]
-    summary: dict[str, Any] = {"router": router_url, "router_url": router_url,
+    summary: dict[str, Any] = {"router": router_url, "router_url": router_url, "model0_url": model0_url(),
                                "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "stages": {}}
     why_not = probe(router_url)
     summary.update(ready=why_not is None, reason=why_not or "ok", skipped=why_not is not None,
                    model=None if why_not else _local_model(router_url))
     for name, fn in stages:
-        if why_not:
+        if why_not and name not in NO_ROUTER:
             summary["stages"][name] = {"status": "skipped", "reason": why_not}
             continue
         t0 = time.perf_counter()
@@ -256,10 +328,13 @@ def _local_model(router_url: str) -> str | None:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m evals.real_model", description=__doc__.split("\n\n")[0])
     p.add_argument("--router", default=None, help="router URL (default $ROUTER_URL, else http://localhost:8000)")
+    p.add_argument("--model0", default=None, help="Model 0 service URL (default $MODEL0_URL, else http://127.0.0.1:8081)")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT, help="JSON report path")
     p.add_argument("--require-model", action="store_true", help="exit 1 instead of skipping when there is no model")
     p.add_argument("--stage", action="append", choices=[n for n, _ in STAGES], help="run only this stage (repeatable)")
     a = p.parse_args(argv)
+    if a.model0:
+        os.environ["MODEL0_URL"] = a.model0
     summary = run(a.router or router_url(), a.out, a.stage)
     print(f"router {summary['router']}, model {summary['model'] or '-'}")
     for name, s in summary["stages"].items():
@@ -267,7 +342,8 @@ def main(argv: list[str] | None = None) -> int:
         secs = f" {s['seconds']:.1f} s" if "seconds" in s else ""
         print(f"  {s['status']:7} {name}{secs}{'  ' + detail if detail else ''}")
     print(f"results: {a.out}")
+    failed = any(s["status"] == "failed" for s in summary["stages"].values())
     if summary["skipped"]:
         print(f"KAN-128 smoke: SKIP ({summary['reason']})")
-        return 1 if a.require_model else 0
-    return 1 if any(s["status"] == "failed" for s in summary["stages"].values()) else 0
+        return 1 if a.require_model or failed else 0
+    return 1 if failed else 0

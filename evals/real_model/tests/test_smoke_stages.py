@@ -111,6 +111,7 @@ class RouterService:
 @pytest.fixture
 def stack(tmp_path, monkeypatch):
     monkeypatch.delenv("ROUTER_URL", raising=False)
+    monkeypatch.setenv("MODEL0_URL", f"http://127.0.0.1:{_free_port()}")  # no Model 0 here: that stage skips
     made = []
 
     def make(answer):
@@ -168,3 +169,114 @@ def test_no_router_or_no_model_skips_everything(tmp_path, stack):
     stages = json.loads((tmp_path / "b.json").read_text(encoding="utf-8"))["stages"]
     assert {s["status"] for s in stages.values()} == {"skipped"}
     assert "didn't answer" in stages["ask"]["reason"]
+
+
+class FakeModel0Llama:
+    """llama-server's /completion and /health for the Model 0 service: typed chunks are new events."""
+
+    def __init__(self, reply=None):
+        self.prompts: list[str] = []
+        self.reply = reply
+        self.healthy = True
+
+    def __call__(self, request):
+        import httpx
+
+        if request.url.path == "/health":
+            return httpx.Response(200 if self.healthy else 503, json={"status": "ok"})
+        body = json.loads(request.content)
+        self.prompts.append(body["prompt"])
+        ts = body["grammar"].split('"')[1].split(",")[0]
+        target = body["prompt"].rsplit("### TARGET LINE", 1)[1]
+        label = "new" if "<user_input" in target else "old"
+        return httpx.Response(200, json={"content": self.reply or f"{ts}, {label} event"})
+
+
+class Model0Service:
+    """runtime/model0's real service under uvicorn, with a fake llama.cpp server behind it."""
+
+    def __init__(self, llama):
+        import httpx
+        import uvicorn
+
+        smoke._paths()
+        from model0.config import Model0Settings
+        from model0.service import LlamaServerClassifier, create_app
+
+        settings = Model0Settings(llama_url="http://llama.test", model="phi-4+model_0_streaming_timestamp",
+                                  quant="Q4_K_M", timeout_s=5)
+        clf = LlamaServerClassifier("http://llama.test", transport=httpx.MockTransport(llama))
+        port = _free_port()
+        self.server = uvicorn.Server(uvicorn.Config(create_app(clf, settings), host="127.0.0.1", port=port,
+                                                    log_level="warning"))
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread.start()
+        deadline = time.monotonic() + 20
+        while not self.server.started:
+            assert time.monotonic() < deadline, "Model 0 service did not start"
+            time.sleep(0.02)
+        self.url = f"http://127.0.0.1:{port}"
+
+    def stop(self):
+        self.server.should_exit = True
+        self.thread.join(timeout=10)
+
+
+@pytest.fixture
+def model0(monkeypatch):
+    made = []
+
+    def make(llama):
+        svc = Model0Service(llama)
+        made.append(svc)
+        monkeypatch.setenv("MODEL0_URL", svc.url)
+        return svc
+
+    yield make
+    for svc in made:
+        svc.stop()
+
+
+def test_model0_stage_checks_the_served_boundary_model_without_a_router(tmp_path, model0, monkeypatch):
+    llama = FakeModel0Llama()
+    model0(llama)
+    out = tmp_path / "out.json"
+    # no router: the router stages skip, Model 0 still runs (it isn't behind the router)
+    assert smoke.main(["--router", f"http://127.0.0.1:{_free_port()}", "--stage", "model0", "--stage", "ask",
+                       "--out", str(out)]) == 0
+    summary = json.loads(out.read_text(encoding="utf-8"))
+    stages = summary["stages"]
+    assert stages["ask"]["status"] == "skipped"
+    m0 = stages["model0"]
+    assert m0["status"] == "passed", m0
+    assert m0["model"] == "phi-4+model_0_streaming_timestamp" and m0["quant"] == "Q4_K_M"
+    assert m0["decisions"] == m0["chunks"] == len(llama.prompts) > 0
+    assert m0["commands"] > 0 and m0["commands_marked_new"] == m0["commands"] == m0["new_events"]
+    assert isinstance(m0["median_ms"], float) and isinstance(m0["seconds"], float)
+    # each call was Model 0's trained prompt layout, and no window is longer than 15 chunks
+    assert all(p.startswith("<|im_start|>user<|im_sep|>") for p in llama.prompts)
+    assert all(p.count("timestamp=") <= 15 for p in llama.prompts)
+
+
+def test_model0_answers_out_of_format_fail_the_stage(tmp_path, model0):
+    model0(FakeModel0Llama(reply="I think this is a new event"))
+    out = tmp_path / "out.json"
+    assert smoke.main(["--router", f"http://127.0.0.1:{_free_port()}", "--stage", "model0", "--out", str(out)]) == 1
+    m0 = json.loads(out.read_text(encoding="utf-8"))["stages"]["model0"]
+    assert m0["status"] == "failed" and m0["decisions"] == 0 and "HTTP 502" in m0["errors"][0]
+
+
+def test_model0_stage_skips_without_the_service_or_its_model(tmp_path, monkeypatch, model0):
+    monkeypatch.setenv("MODEL0_URL", f"http://127.0.0.1:{_free_port()}")
+    out = tmp_path / "a.json"
+    assert smoke.main(["--router", f"http://127.0.0.1:{_free_port()}", "--stage", "model0", "--out", str(out)]) == 0
+    m0 = json.loads(out.read_text(encoding="utf-8"))["stages"]["model0"]
+    assert m0["status"] == "skipped" and "no Model 0 service" in m0["reason"]
+
+    llama = FakeModel0Llama()
+    svc = model0(llama)
+    llama.healthy = False  # the service is up, the llama.cpp server behind it is not
+    assert smoke.main(["--model0", svc.url, "--router", f"http://127.0.0.1:{_free_port()}", "--stage", "model0",
+                       "--out", str(out)]) == 0
+    m0 = json.loads(out.read_text(encoding="utf-8"))["stages"]["model0"]
+    assert m0["status"] == "skipped" and "no model behind it" in m0["reason"]
