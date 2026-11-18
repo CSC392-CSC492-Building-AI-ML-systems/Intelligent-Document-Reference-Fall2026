@@ -1,0 +1,160 @@
+{
+  "schema": "autodocs_latency_v1",
+  "ticket": "KAN-50",
+  "mode": "model0",
+  "label": "jack-dev-mac-m5pro",
+  "measured_at": "2026-11-17T22:56:21+00:00",
+  "git": {
+    "commit": "7576f8e9a87ae7672793412d91d9d5661f3acee5",
+    "branch": "KAN-50-cpu-serving"
+  },
+  "run_context": "KAN-50 branch; brew llama.cpp b12359, CPU only (--device none -ngl 0, 5 threads); Phi-4 Q4_K_M + Model 0 LoRA f16; Docker Desktop and other apps running, macOS swap ~55 GB in use, so this is a memory-starved number",
+  "hardware": {
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "cpu": "Apple M5 Pro",
+    "logical_cpus": 15,
+    "memory_bytes": 25769803776,
+    "python": "3.12.13",
+    "accelerator": null,
+    "is_agreed_lab_hardware": false,
+    "agreed_lab_hardware": null,
+    "note": "Epic KAN-8 and KAN-49 both say latency is measured 'on the agreed lab hardware', but no machine is named in Jira or in this repository. This record names the machine that was actually measured; is_agreed_lab_hardware stays false until someone names the lab machine. Access to it is KAN-101 (access to the agreed lab hardware, which is unnamed)."
+  },
+  "stack": {
+    "path": "POST http://127.0.0.1:18081/boundary -> llama.cpp server",
+    "service_health": {
+      "status": "ok",
+      "backend": "llama.cpp",
+      "backend_ready": true,
+      "model": "phi-4+model_0_streaming_timestamp",
+      "quant": "Q4_K_M",
+      "window": 15
+    },
+    "windows": "model0_window_synthetic.json with shifted timestamps, 15 chunks each (synthetic)",
+    "warmup_calls_discarded": 0
+  },
+  "measured": [
+    "wall time of Model 0 boundary decisions through its HTTP service, inference included",
+    "agreement with training labels on 2 rows",
+    "that python -m model0.dataset rebuilds all 1374 training rows byte for byte"
+  ],
+  "not_measured": [
+    "accuracy on held-out data (none is published; the 200-sample split in model0/Readme.md is not available)",
+    "other quantizations (Q5_K_M, Q6_K, Q8_0 are in unsloth/phi-4-GGUF; KAN-52)",
+    "latency on a machine that is not swapping, or on the agreed lab hardware (unnamed, KAN-101)"
+  ],
+  "target": {
+    "schema": "autodocs_latency_target_v1",
+    "ticket": "KAN-49",
+    "status": "unset",
+    "parameter": "p95_per_event_ms",
+    "p95_per_event_ms": null,
+    "model0_p95_per_decision_ms": null,
+    "agreed_at": null,
+    "agreed_by": null,
+    "hardware": null,
+    "owner": "Jack Le",
+    "needed_before": "KAN-52 (speed test on quantized models, due 2026-11-19)",
+    "why_null": "Jira KAN-49 says 'the proposal sets the numeric latency target at M1'. No number appears in KAN-49, in epic KAN-8, in KAN-50/51/52, or anywhere in this repository, as of 2026-11-05. It has not been guessed. See docs/jira-handoffs/BLOCKERS.md, entry 'KAN-49 - M1 per-event latency target is not written down'.",
+    "definitions": {
+      "p95_per_event_ms": "95th percentile wall time, in milliseconds, of ONE Model 1 annotation of ONE captured terminal event, measured end to end through RouterClient.chat -> router -> local OpenAI-compatible server -> model, with temperature 0, max_tokens 700, seed 42 and the annotation_v1 generation schema sent as response_format. Percentile is nearest-rank over successful calls.",
+      "model0_p95_per_decision_ms": "95th percentile wall time, in milliseconds, of ONE Model 0 boundary decision for one timestamp, given the previous 15 timestamps as context (AutoDocs-Winter2026 model0/Readme.md).",
+      "hardware": "The machine the target applies to. A latency target without a machine is meaningless; epic KAN-8 says 'the agreed lab hardware' and names no machine."
+    },
+    "how_to_set_this": [
+      "1. Find the number in the project proposal's M1 section, or agree one with the epic owner (Danny) and the mentors.",
+      "2. Name the machine it applies to in \"hardware\".",
+      "3. Fill \"agreed_at\" (date), \"agreed_by\" (who), and set the numeric fields.",
+      "4. Set \"status\" to \"set\" and resolve the blocker entry.",
+      "Nothing else in the repo hard-codes a latency threshold: bench_latency.py and KAN-52's check read this file."
+    ],
+    "read_by": [
+      "runtime/bench_latency.py (load_target / evaluate_target; reports meets_target=null while unset)",
+      "KAN-52's speed check (should run with --require-target, which fails while this is null)"
+    ]
+  },
+  "meets_target": null,
+  "runs": {
+    "model0": {
+      "summary": {
+        "calls": 1,
+        "ok": 1,
+        "p50_ms": 44297.6,
+        "p95_ms": 44297.6,
+        "min_ms": 44297.6,
+        "max_ms": 44297.6,
+        "percentile_method": "nearest-rank over successful calls only"
+      },
+      "samples": [
+        {
+          "i": 0,
+          "ok": true,
+          "ms": 44297.6,
+          "status": 200,
+          "service_ms": 44291.7,
+          "new_event": true
+        }
+      ]
+    }
+  },
+  "what": "KAN-50: Model 0 quantized on CPU, served through runtime/model0 (POST /boundary). First real run; one machine, one quantization.",
+  "weights": {
+    "base": "unsloth/phi-4-GGUF phi-4-Q4_K_M.gguf (8.9 GB, Llama-layout Phi-4 14B)",
+    "adapter": "Jaiccc/model_0_streaming_timestamp @ 2a89f09aad20db356a4e0e01f299ca3383f81ae2, converted with llama.cpp convert_lora_to_gguf.py (f16, 131 MB), applied at load time with --lora",
+    "server": "llama.cpp b12359 (Homebrew 1.0.0, commit b1b770d90), --device none -ngl 0 -c 8192 -np 1, 5 threads"
+  },
+  "machine_state": "Not a clean machine: Docker Desktop (12 GB VM) and other apps were running; macOS swap was 54-55 GB in use. Loading took about 3.5 min. Prompt processing ran at 3.6 tok/s for the first 2036-token prompt (cold, paging) and 6.1-7.0 tok/s afterwards; generation (8 tokens per answer, grammar-constrained) at 0.2-3 tok/s. Treat every time here as an upper bound for this hardware, not a baseline.",
+  "server_prompt_eval": [
+    {
+      "tokens": 2036,
+      "ms": 566806,
+      "note": "first decision, cold"
+    },
+    {
+      "tokens": 1755,
+      "ms": 285948
+    },
+    {
+      "tokens": 434,
+      "ms": 62209
+    },
+    {
+      "tokens": 265,
+      "ms": 40402,
+      "note": "the timed bench decision"
+    }
+  ],
+  "agreement_with_training_labels": {
+    "what": "agreement of the served Model 0 with training labels (not held-out)",
+    "dataset": {
+      "file": "train.jsonl",
+      "rows": 1374,
+      "rebuilt_exactly": 1374
+    },
+    "n": 2,
+    "agree": 2,
+    "new_event": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0
+    },
+    "samples": [
+      {
+        "row": 0,
+        "gold_new": true,
+        "pred_new": true,
+        "score": 0.608496,
+        "ms": 28340.7
+      },
+      {
+        "row": 12,
+        "gold_new": false,
+        "pred_new": false,
+        "score": 0.235041,
+        "ms": 67322.6
+      }
+    ],
+    "note": "Training rows (the dataset has only a train split), 1 new + 1 old event. Shows the served Q4_K_M model answers in the trained format and agrees on these two; it is not an accuracy number. Quality per quantization is KAN-52."
+  }
+}

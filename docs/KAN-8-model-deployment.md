@@ -96,9 +96,9 @@ Env names reuse `runtime/.env.example` section 3; new names are marked *new* and
 | Service | Port (loopback) | Key settings | Published to host? |
 |---|---|---|---|
 | router | 8000 | `ROUTER_URL` (callers), `ROUTING_ENABLED=false`, `CLOUD_ALLOWED=false`, `LOCAL_BASE_URL`, `LOCAL_MODEL`, `LOCAL_TIMEOUT_S`, `DECISION_LOG_PATH` | yes |
-| Model 1 server | 8080 | `LOCAL_BASE_URL=http://model1:8080/v1` in compose; model file from the models volume | no |
+| Model 1 server | 8080 | `LOCAL_BASE_URL` (127.0.0.1:8080, unchanged: compose shares one namespace); `MODEL1_HF_REPO`, `MODEL1_GGUF`, `AUTODOCS_MODELS_DIR` (KAN-50) | no |
 | classifier (Laya) | 11436 | `JEV_BASE_URL`, `JEV_MODEL`, `JEV_MAX_CHARS` | no |
-| Model 0 service | 8081 | `MODEL0_URL` *(new)*, `MODEL0_GGUF` *(new)*, `MODEL0_WINDOW=15` *(new)* | no |
+| Model 0 service | 8081 (its llama.cpp server: 8082) | `MODEL0_URL`, `MODEL0_LLAMA_URL`, `MODEL0_BASE_GGUF`, `MODEL0_LORA_GGUF`, `MODEL0_QUANT` (KAN-50). The window is fixed at 15 by the training data, so it is not a setting | no |
 | knowledge MCP | 8765 | needs `--host` to bind in a container (KAN-51's pre-approved one-line change to Nathan's file) | yes |
 | dashboard | 8398 | decision D2 (dashboard stack) is resolved: the dependency-free Python server in `web/` (`python -m web.dashboard`; [D4, 16 Nov](decisions-2026-11-16.md)); not in the core profile | — |
 
@@ -205,6 +205,17 @@ in `docs/jira-handoffs/BLOCKERS.md`.
 | 2 | **KAN-50** | Model 0 exported to quantized GGUF and served on CPU (`runtime/model0/`, `POST /boundary`); a ≤16B Model 1 GGUF served behind the router; `bench_latency.py served` and `model0` runs committed; accuracy per quantization |
 | 3 | **KAN-51** | root `docker-compose.yml` + `deploy/` from §3.1's table; the `is_local_url` / `--host` changes agreed with their owners; CMP-1..5 |
 | 4 | **KAN-52** | speed × quality matrix against the compose stack; `--require-target`; chosen quantization recorded here; handover setup commands |
+
+**KAN-50 status (17 Nov 2026).** Built: `runtime/serve/model1.sh` (Phi-4 Q4_K_M as `phi-4-q4_k_m` on 8080),
+`runtime/serve/model0.sh` and `runtime/model0/` (the Model 0 LoRA on the same Phi-4 Q4_K_M base, CPU only,
+behind `POST /boundary` on 8081), the `model`/`model0` compose profiles, and `bench_latency.py model0`. Model 0
+was not merged or re-uploaded: llama.cpp applies the converted adapter at load time, so the only new artifact
+is a 131 MB LoRA GGUF that `model0.sh convert` rebuilds from the pinned HF commit. Measured on the dev Mac
+while it was swapping: 28-67 s per decision, agreeing with the training label on 2 of 2 training rows
+(`runtime/eval/results/model0_cpu_jack-dev-mac-m5pro_20261117.json`). A 14B classifier on CPU costs about
+1,500-2,000 prompt tokens per timestamp, so per-decision latency, not quality, is the open question for
+KAN-52. Model 1 through the router has run live only with a 0.5B stand-in (runtime/HANDOVER.md §8). Still
+open: the agreed hardware, the latency target, quantization choice (KAN-52), and held-out Model 0 accuracy.
 
 ## 8. Open questions and blockers
 

@@ -37,9 +37,13 @@ fails if a setting is added to the code without being added to the template.
 
 Then start what the router talks to:
 
-1. **Local model** (always). For example `llama-server -m phi-4-Q4_K_M.gguf --port 8080`, or Ollama with
+1. **Local model** (always). `serve/model1.sh` downloads Phi-4 Q4_K_M into `$AUTODOCS_MODELS_DIR` once and
+   runs llama.cpp on 127.0.0.1:8080 under the name `phi-4-q4_k_m` (the router's default `LOCAL_MODEL`), CPU
+   only, with `--jinja` so `response_format` JSON schemas are enforced. Or Ollama with
    `LOCAL_BASE_URL=http://localhost:11434/v1`. Set `LOCAL_MODEL` to the name the server uses. Check the
-   port is free first: on the dev laptop, another program already answers on 8080.
+   port is free first: on the dev laptop, another program has answered on 8080 before. Model 0 (the
+   boundary classifier) is served separately, not through the router: see the README's "Serving the
+   models on CPU".
 2. **Classifier** (once `ROUTING_ENABLED=true`). Laya runs on CPU in its own venv, because it pulls in torch:
    ```sh
    python -m venv .venv-laya
@@ -149,7 +153,7 @@ What the results show:
 - **The scrubber can only hide what the prompt shows.** Since KAN-131 the router uses capture's scrubber (48/48 on capture's planted set, against 22/48 for the old regex placeholder). Customer or project names are hidden only if listed in `SCRUB_EXTRA_TERMS`, and a password typed at a no-echo prompt is caught by capture, not by the router, because it never appears in prompt text.
 - **Laya reads about 512 tokens,** so the classifier sees only the last 1,500 characters (`JEV_MAX_CHARS`). A secret early in a long request is invisible to it, which is another reason the scrubber matters.
 - **No streaming:** `stream: true` returns 400. The terminal copilot will likely want it.
-- **No live run against a real local or cloud chat model yet.** Only the classifier has run live; the chat models are faked in the tests.
+- **Live runs so far used a stand-in Model 1.** On 17 Nov (KAN-50) the router served `Qwen2.5-0.5B-Instruct` Q4_K_M from llama.cpp b12359 on CPU: the KAN-128 smoke (`python -m evals.real_model --require-model`) passed all four stages, and `router_complete` with the real generation schema came back schema-shaped (llama.cpp enforced `response_format`), but the 0.5B model looped inside `summary` until the 700-token cap. Phi-4 Q4_K_M as Model 1 has not been run through the router; its quality is KAN-52's question. No cloud model has run live.
 - **gpt-oss-20b** (Model 1's default) has about 21B parameters in total; check it against the mentors' "under 16B" guidance.
 
 ## 9. Code map

@@ -27,9 +27,9 @@ part it cannot time until a model is actually served:
               machine is not named anywhere - see the blocker filed with this
               ticket). Not runnable before KAN-50.
 
-  ``model0``  Per-boundary-decision latency of the Model 0 boundary classifier.
-              Needs the Model 0 weights or GGUF and its service (KAN-50). Exits
-              without measuring until then, rather than timing a stand-in.
+  ``model0``  Per-boundary-decision latency of the Model 0 boundary classifier,
+              through its service (KAN-50: runtime/serve/model0.sh, python -m model0). Exits 3
+              without measuring when that service is not up, rather than timing a stand-in.
 
   ``synthetic`` Regenerates the committed synthetic prompt fixture. Needs
               ``understanding/tagging`` importable. The fixture is fake event
@@ -858,22 +858,90 @@ def run_served(args: argparse.Namespace) -> int:
     return 0
 
 
+MODEL0_WINDOW = EVAL_DIR / "model0_window_synthetic.json"
+
+
+def model0_windows(n: int, path: Path = MODEL0_WINDOW) -> list[list[dict]]:
+    """n distinct 15-chunk windows from the synthetic fixture: every timestamp is shifted by the sample number.
+
+    In a recording, consecutive windows share the instruction but not the context (the window slides), so
+    llama.cpp can reuse the cached instruction and nothing more. Shifting the timestamps reproduces that;
+    repeating one window would be served from the prompt cache and look far faster than it is."""
+    base = json.loads(path.read_text(encoding="utf-8"))["window"]
+    out = []
+    for i in range(n):
+        out.append([{**c, "timestamp": f"{float(c['timestamp']) + 100 * (i + 1):.3f}"} for c in base])
+    return out
+
+
 def run_model0(args: argparse.Namespace) -> int:
-    """Model 0 per-decision latency. Refuses to invent a stand-in for the classifier."""
+    """Model 0 per-decision latency through its service. Refuses to time a stand-in for the classifier."""
+    import httpx
+
     service_url = args.model0_url or os.environ.get("MODEL0_URL")
-    print(
-        "Model 0 per-boundary-decision latency was NOT measured.\n"
-        f"  It needs the quantized Model 0 weights and its CPU service: {NEEDS_SERVED_MODEL}.\n"
-        f"  It needs the machine the team agreed on: {NEEDS_LAB_HARDWARE}.\n"
-        f"  MODEL0_URL is {'set to ' + service_url if service_url else 'not set'}; this harness will not time a "
-        "stand-in classifier and call the number Model 0's.\n"
-        "  Shape of the measurement once KAN-50 lands: one POST per timestamp with the previous 15 "
-        "timestamps as the window (model0/Readme.md), p50/p95 per decision, recorded with the quantization "
-        f"and the machine, and compared against {MODEL0_TARGET_PARAM} in eval/latency_target.json "
-        "(also unset).",
-        file=sys.stderr,
-    )
-    return 3
+    health: dict[str, Any] = {}
+    if service_url:
+        try:
+            health = httpx.get(f"{service_url.rstrip('/')}/health", timeout=10).json()
+        except Exception as exc:  # noqa: BLE001 - any failure means there is nothing to time
+            health = {"error": _error_label(exc)}
+    if health.get("status") != "ok" or health.get("backend") != "llama.cpp":
+        print(
+            "Model 0 per-boundary-decision latency was NOT measured.\n"
+            f"  It needs the quantized Model 0 weights and its CPU service: {NEEDS_SERVED_MODEL} "
+            "(runtime/serve/model0.sh, then python -m model0).\n"
+            f"  MODEL0_URL is {'set to ' + service_url if service_url else 'not set'}; /health said {health or 'nothing'}. "
+            "This harness only times a service whose /health reports status ok and the llama.cpp backend, "
+            "never a stand-in classifier.",
+            file=sys.stderr,
+        )
+        return 3
+    windows = model0_windows(args.n + args.warmup)
+    times: list[float] = []
+    samples: list[dict[str, Any]] = []
+    with httpx.Client(base_url=service_url.rstrip("/"), timeout=args.timeout) as http:
+        for i, window in enumerate(windows):
+            t0 = time.perf_counter()
+            r = http.post("/boundary", json={"window": window})
+            ms = round((time.perf_counter() - t0) * 1000, 1)
+            if i < args.warmup:
+                continue
+            ok = r.status_code == 200
+            body = r.json() if ok else {}
+            samples.append({"i": i - args.warmup, "ok": ok, "ms": ms, "status": r.status_code,
+                            "service_ms": body.get("latency_ms"), "new_event": body.get("new_event")})
+            if ok:
+                times.append(ms)
+            print(f"  decision {i - args.warmup + 1}/{args.n}: {ms:.0f} ms", file=sys.stderr)
+    target = load_target()
+    p95 = percentile(times, 95)
+    payload = {
+        "schema": RESULT_SCHEMA,
+        "ticket": "KAN-50",
+        "mode": "model0",
+        "label": args.label,
+        "measured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "git": git_provenance(),
+        "run_context": args.context,
+        "hardware": hardware(args.hardware_is_agreed_lab),
+        "stack": {"path": f"POST {service_url}/boundary -> llama.cpp server", "service_health": health,
+                  "windows": f"{MODEL0_WINDOW.name} with shifted timestamps, 15 chunks each (synthetic)",
+                  "warmup_calls_discarded": args.warmup},
+        "measured": ["wall time of one Model 0 boundary decision through its HTTP service, inference included"],
+        "not_measured": ["accuracy (this run uses one synthetic window)", "other quantizations (KAN-52)"],
+        "target": target,
+        "meets_target": evaluate_target(target, p95, MODEL0_TARGET_PARAM),
+        "runs": {"model0": {"summary": {"calls": len(samples), "ok": len(times), "p50_ms": percentile(times, 50),
+                                        "p95_ms": p95, "min_ms": min(times, default=None),
+                                        "max_ms": max(times, default=None),
+                                        "percentile_method": "nearest-rank over successful calls only"},
+                            "samples": samples}},
+    }
+    out = Path(args.out) if args.out else default_out("model0", args.label)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(dumps_result(payload), encoding="utf-8")
+    print(f"p50 {payload['runs']['model0']['summary']['p50_ms']} ms, p95 {p95} ms over {len(times)} decisions; wrote {out}")
+    return 0 if times else 1
 
 
 def run_synthetic(args: argparse.Namespace) -> int:
@@ -919,9 +987,15 @@ def build_parser() -> argparse.ArgumentParser:
     common(served)
     served.add_argument("--router-url", default=None, help="router base URL (default $ROUTER_URL)")
 
-    model0 = modes.add_parser("model0", help="Model 0 per-decision latency (needs KAN-50; refuses to fake it)")
+    model0 = modes.add_parser("model0", help="Model 0 per-decision latency through its service (refuses a stand-in)")
     model0.add_argument("--label", default="unmeasured")
-    model0.add_argument("--model0-url", default=None)
+    model0.add_argument("--model0-url", default=None, help="the Model 0 service (default $MODEL0_URL)")
+    model0.add_argument("--n", type=int, default=5, help="decisions to time (default 5; CPU decisions take seconds)")
+    model0.add_argument("--warmup", type=int, default=1, help="untimed decisions first (default 1)")
+    model0.add_argument("--timeout", type=float, default=900.0)
+    model0.add_argument("--out", default=None)
+    model0.add_argument("--context", default=None)
+    model0.add_argument("--hardware-is-agreed-lab", action="store_true")
 
     synthetic = modes.add_parser("synthetic", help="regenerate the committed synthetic prompt fixture")
     synthetic.add_argument("--out", default=None)

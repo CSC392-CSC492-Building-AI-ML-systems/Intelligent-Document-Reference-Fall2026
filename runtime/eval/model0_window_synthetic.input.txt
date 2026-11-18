@@ -1,0 +1,20 @@
+### CONTEXT (Previous Events):
+<system_output timestamp="0.512">demo@box:~$ </system_output>
+<user_input timestamp="1.204">s</user_input>
+<user_input timestamp="1.391">u</user_input>
+<user_input timestamp="1.588">d</user_input>
+<user_input timestamp="1.790">o apt update
+</user_input>
+<system_output timestamp="2.015">... [TRUNCATED TO SAVE SPACE] ...</system_output>
+<system_output timestamp="3.870">... [TRUNCATED TO SAVE SPACE] ...</system_output>
+<user_input timestamp="4.002"/>
+<system_output timestamp="4.120">... [TRUNCATED TO SAVE SPACE] ...</system_output>
+<system_output timestamp="4.300">demo@box:~$ </system_output>
+<user_input timestamp="6.441">l</user_input>
+<user_input timestamp="6.602">s
+</user_input>
+<system_output timestamp="6.610">notes.txt  build.log</system_output>
+<system_output timestamp="6.700">demo@box:~$ </system_output>
+
+### TARGET LINE (Extract and Classify THIS Timestamp):
+<user_input timestamp="9.013">c</user_input>

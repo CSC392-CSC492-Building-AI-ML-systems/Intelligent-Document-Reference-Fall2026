@@ -144,7 +144,7 @@ def test_dashboard_and_knowledge_share_the_session_store_and_state_is_in_named_v
         cmd = svcs[name]["command"]
         assert cmd[cmd.index("--sessions") + 1] == "/data/sessions", name
     named = set(doc["volumes"])
-    assert {"router-logs", "knowledge-index", "model-cache", "models"} <= named
+    assert {"router-logs", "knowledge-index", "model-cache"} <= named
     assert "router-logs:/data/router" in svcs["router"]["volumes"]
     assert svcs["router"]["environment"]["DECISION_LOG_PATH"].startswith("/data/router/")
 
@@ -191,9 +191,27 @@ def test_only_pod_builds_the_image_and_the_others_never_pull_it():
     svcs = services(load())
     builders = [n for n, s in svcs.items() if "build" in s]
     assert builders == ["pod"]
-    for name in ("router", "dashboard", "knowledge"):
+    for name in ("router", "dashboard", "knowledge", "model0"):
         assert svcs[name]["image"] == svcs["pod"]["image"], name
         assert svcs[name]["pull_policy"] == "never", name
+
+
+def test_model_slots_are_off_by_default_on_loopback_and_read_weights_from_the_models_folder():
+    """KAN-50: Model 1 (profile model) and Model 0 (profile model0) bind 127.0.0.1 inside the namespace, read the
+    GGUFs runtime/serve/*.sh download into $AUTODOCS_MODELS_DIR, read-only, and stay on the CPU."""
+    svcs = services(load())
+    models = "${AUTODOCS_MODELS_DIR:-$HOME/.autodocs/models}:/models:ro"
+    for name, port in (("model1", "8080"), ("model0-llama", "8082"), ("model0", "8081")):
+        cmd = svcs[name]["command"]
+        assert svcs[name]["profiles"] == (["model"] if name == "model1" else ["model0"]), name
+        assert cmd[cmd.index("--host") + 1] == "127.0.0.1" and cmd[cmd.index("--port") + 1] == port, name
+    for name in ("model1", "model0-llama"):
+        assert svcs[name]["volumes"] == [models], name
+        cmd = svcs[name]["command"]
+        assert cmd[cmd.index("--device") + 1] == "none" and cmd[cmd.index("-ngl") + 1] == "0", name
+    assert "--lora" in svcs["model0-llama"]["command"]
+    # the router asks for LOCAL_MODEL; the server must answer to that name
+    assert svcs["model1"]["command"][svcs["model1"]["command"].index("--alias") + 1] == "${LOCAL_MODEL:-phi-4-q4_k_m}"
 
 
 def test_the_image_has_every_repo_package_the_services_import():
