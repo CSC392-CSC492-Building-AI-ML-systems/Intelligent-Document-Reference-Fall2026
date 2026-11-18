@@ -20,6 +20,8 @@ RESULT_SCHEMA = "autodocs-flywheel-run/1"
 BLOCKED = ("blocked-no-gpu", "blocked-no-teacher")
 STATUSES = ("completed", "failed", *BLOCKED)
 KINDS = ("sft", "sft-rationale", "distill", "dpo")
+# Files in evals/results/flywheel/ that are not run results: the KAN-68 selection record.
+NON_RUN_FILES = ("candidate.json",)
 TOP_KEYS = {
     "schema", "run_id", "kind", "run_type", "counts_as_result", "status", "reason", "base_model", "revision",
     "config_sha256", "dataset", "split", "score", "training", "adapter", "environment", "git", "date", "notes",

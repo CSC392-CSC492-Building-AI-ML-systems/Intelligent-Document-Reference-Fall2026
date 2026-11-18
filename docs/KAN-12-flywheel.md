@@ -157,7 +157,7 @@ file is the executable copy of it, and the two must not drift.**
 | **F5** | Running the export twice over the same input yields byte-identical files: identical record `id`s, identical order, identical `manifest.json` apart from an explicitly excluded timestamp field. | KAN-66 `export.py`, `dataset.py` | KAN-66 |
 | **F6** | Every `provenance.evidence` id resolves to an event that exists in its session, and every `provenance.session` resolves to a session header. No dangling ids. | KAN-66 | KAN-66 |
 | **F7** | A small SFT run completes end to end from exported records and writes `evals/results/flywheel/<run>.json` containing the base model, the config hash, the dataset hash, the split used (`dev`), the resulting score and a terminal status. **Beating any baseline is explicitly not required.** A run that fails must still write a record with `status: "failed"` and the reason. | KAN-66 `train_sft.py` | KAN-66, GPU (§6) |
-| **F8** | The candidate is chosen on the **dev** split only. `evals/results/flywheel/candidate.json` records which runs were compared and on which split; any run whose results JSON reports a `test` split is disqualified from selection. The test split is scored exactly **once**, at the final audit, and `audit.test_split_scored` stays `false` until `evals/results/freeze/final_audit.json` exists. | KAN-68 `select_candidate.py`, KAN-118 `freeze.py` | KAN-68, KAN-118 |
+| **F8** | The candidate is chosen on the **dev** split only. `evals/results/flywheel/candidate.json` records which runs were compared and on which split; any run whose results JSON reports a `test` split is disqualified from selection. The test split is scored exactly **once**, at the final audit, and `audit.test_split_scored` stays `false` until `evals/results/freeze/final_audit.json` exists. | KAN-68 `select_candidate.py`, KAN-118 `freeze.py` | KAN-118 (final audit); the KAN-68 half runs |
 
 F1–F6 are adapted from the reference's T1–T6 (`docs/design/training-records.md` §4,
 `tests/test_trainrec.py::test_t1_records_validate … test_t6_evidence_exists`); F3's fourth clause, F4's "no content in
@@ -394,3 +394,98 @@ Dev split only. Smoke rows are plumbing checks on synthetic data, not results (s
 | `sft_smoke_cpu` | sft | smoke | completed | no | `HuggingFaceTB/SmolLM2-135M-Instruct` | 17 train rows | 0.507 | 0.500 | 0.210 | 0.809 | 1.000 | 12 | 8 | CPU smoke run on the six synthetic sample sessions (data/samples/schema_v1_sessions). Plumbing check only: not a result about Model 1. |
 | `sft_v0` | sft | gpu | blocked-no-gpu | no | `Qwen/Qwen2.5-1.5B-Instruct` | — | — | — | — | — | — | — | — | D-GPU pending: no GPU booked, no base model chosen or pinned; real labelled sessions wait on KAN-101. The CPU smoke run of this pipeline is sft_smoke_cpu. |
 <!-- flywheel-results-table:end -->
+
+## 14. KAN-68: candidate selection rule (written 18 Nov 2026)
+
+**Rule version `selection-v1`, written on 2026-11-18, before any matrix run that can count has been scored.** On
+that date the only scored files in `evals/results/flywheel/` are the three CPU smoke runs
+(`counts_as_result: false`); the four GPU rows are `blocked-no-gpu` or `blocked-no-teacher` (section 13.3). The
+rule is applied by `python -m evals.flywheel.select_candidate`, which writes
+[`evals/results/flywheel/candidate.json`](../evals/results/flywheel/candidate.json) and the generated part of
+[`evals/flywheel/CANDIDATE.md`](../evals/flywheel/CANDIDATE.md). Changing this section after a real run is scored
+makes a new rule version, with the date and the reason in section 14.4.
+
+### 14.1 The rule
+
+**S1. Which runs may be chosen.** A results file is eligible only if every line below holds. The script lists each
+line that fails, for every run, so "not chosen" always comes with its reasons.
+
+1. It is a valid `autodocs-flywheel-run/1` file whose `run_id` matches its file name (`results.validate`). That
+   check already refuses any split other than `dev`, so a run scored on test is disqualified here (F8).
+2. `status: "completed"`. Blocked and failed rows are shown with their reason and are never eligible.
+3. `run_type` is not `cpu-smoke` and `counts_as_result` is `true`. **A smoke run is a plumbing check and is never a
+   candidate, whatever its score.**
+4. Its config is in `evals/flywheel/configs/` and its `config_sha256` matches that file today, so the settings that
+   produced it are the ones saved for the handover.
+5. The base model revision is pinned, and `training.total_params` is at most 16B (the mentors' limit, KAN-8 epic
+   text; `DECISIONS.md` T5).
+6. It was scored by the canonical tag scorer, `understanding.tagging.score` (`rules.json` `decisions_required`
+   `canonical-scorer`), with all three per-field macro-F1 values present.
+7. It was not scored on synthetic sessions (`dataset.redaction_versions` does not contain `synthetic`).
+8. It was trained from a clean tree (`git.dirty: false`) with a recorded commit.
+9. Its adapter has a team-accessible location (`adapter.hub_repo` set). Without one there is nothing to hand over.
+10. DPO: at least one human-corrected pair (`pairs.n_human_corrected > 0`). A run on gold-vs-rules bootstrap pairs
+    only is not evidence about human preferences (section 13.2), so it is not chosen on that alone. DPO with fewer
+    than 20 pairs is underpowered (section 6, point 4) and is not compared.
+11. Rationale and distillation runs: the teacher is a real, approved teacher (`teacher.stand_in: false`).
+
+All eligible runs must have been scored on the same dev data (`dataset.dev_sha256`); if they differ, nothing is
+chosen until they are re-scored on one dev set.
+
+**S2. The gate.** An eligible run must pass the dev rules of `evals/rules.json` (KAN-64) for the tag metrics:
+`tags.mean_macro_f1.dev` and the three per-field rules, i.e. beat the rule-tagger floor `model1.rule_v1` on the
+same dev split by `tags.mean_macro_f1.margin` on the mean and by `tags.field_macro_f1.margin` on each field. The
+thresholds are computed by `evals.bench.rules`, not copied. The gate runs only when `rules.json` is frozen, both
+margins are set with a sign-off, and the floor run is recorded (`floor.model1.rule_v1.source`). Until then the
+script names no candidate, as `evals.bench.compare` does in report mode.
+
+**S3. Ranking and ties.** Among runs that pass, the highest `tags.mean_macro_f1` is the candidate (`rules.json`
+`selection.primary_metric`). If the top two are within `selection.tie_tolerance`, the script exits 1 and names no
+candidate; the team decides and records it in `DECISIONS.md`.
+
+**S4. No candidate is a valid outcome.** If no run passes, `candidate.json` says `no-eligible-candidate` with the
+reasons, and the freeze records that (`rules.json` `process.if_no_candidate_passes`). Section 6 point 6: if no run
+beats the floor by more than the dev split can resolve, nothing is chosen. A margin is never lowered after a result
+is seen except as a new `rules.json` version, before the freeze.
+
+**S5. Never the test split.** The script reads dev scores only, never runs a model and never scores anything.
+`candidate.json` carries `audit.test_split_scored`, which is `false` until `evals/results/freeze/final_audit.json`
+exists (KAN-118). Acceptance F8 checks it.
+
+### 14.2 Where this differs from the KAN-68 plan, and why
+
+The 5 Nov plan for this ticket proposed a rule. Where it disagrees with what the repo says now, the repo wins:
+
+| Plan (5 Nov) | Repo now | Rule above |
+|---|---|---|
+| Margin in `DECISIONS.md` D-MARGIN | `rules.json` already has the one margin, `tags.mean_macro_f1.margin`, which the dev gate and the held-out audit both read (`docs/KAN-11-pass-rules.md` section 4: "not a second number") | D-MARGIN **is** `tags.mean_macro_f1.margin` plus `tags.field_macro_f1.margin`; set them in `rules.json` |
+| Floor recomputed here into `rules_floor_dev.json` | The floor is a KAN-61 slot in `rules.json` (`floor.model1.rule_v1.source`); `python -m tagging.baseline` scores dev **and test**, so running it here would score the held-out split | Read the floor from `rules.json`; no new floor file |
+| Fallback: the prompt-only Model 1 (dev 0.637) is the candidate when no adapter beats it | Every rule is relative to the rule-tagger floor, and the floor is above the prompt-only Model 1 on dev (0.9365 vs 0.603/0.637, `understanding/tagging/results/`). Prompt-only Model 1 is `openai/gpt-oss-20b`, above the 16B limit | No automatic fallback. Prompt-only Model 1 is shown as context only; no candidate is a valid outcome (S4) |
+| Tie-break: smaller model, fewer training tokens, more human labels | `rules.json` `selection`: one primary metric, a tie tolerance, and a tie goes to the team | S3 as in `rules.json` |
+| Bootstrap-only DPO allowed if it is the only run that passes, flagged | Section 13.2: "KAN-68 must not pick a model on it alone" | Not eligible (S1.10) |
+| Eligible only with the frozen prompt hash | The results file has no prompt-hash field | Not checkable per run today; KAN-118's freeze manifest hashes `model1_prompt.py` |
+
+The `rules.json` dev rules for `model0.*` are left out of S2: a Model 1 tag adapter produces no segmentation
+metrics, so those rules would fail every flywheel run as `n/a`.
+
+### 14.3 What must happen before a candidate can be chosen
+
+As of 18 Nov 2026 the script reports **no eligible candidate**. In order:
+
+1. **GPU booked** (`DECISIONS.md` D-GPU) and a base model chosen, pinned and licence-checked; then `sft_v0` and
+   `dpo_v0` run on real labelled sessions (KAN-101) and write results files that count.
+2. **Teacher decision** (`DECISIONS.md` D-TEACHER) before `rat_v0` or `distil_v0` can run; otherwise they stay
+   blocked and are left out of the matrix with that reason.
+3. **Human corrections** (KAN-39/KAN-112) for any DPO run to be eligible.
+4. **KAN-64 margins and floor:** `tags.mean_macro_f1.margin` and `tags.field_macro_f1.margin` agreed and signed
+   off, the floor run recorded (KAN-61), the open decisions in `rules.json` closed and the file frozen. Section 6:
+   a margin under about 0.10 cannot be resolved on 9 dev labels.
+5. An adapter pushed to a team-accessible Hugging Face repo, recorded in its results file.
+
+Then run `python -m evals.flywheel.select_candidate --write` and commit the result.
+
+### 14.4 Rule change log
+
+| Date | Version | Change |
+|---|---|---|
+| 2026-11-18 | `selection-v1` | First version, written before any counting run was scored. |

@@ -14,7 +14,8 @@ section 7). State after KAN-66:
   which corrections make a preference pair, so a correction to ``depth`` alone makes none.
 * F7 checks every committed ``evals/results/flywheel/*.json`` and the failure path of ``train_sft.run``. Training
   itself needs ``requirements-train.txt`` and is not run in CI; see ``test_flywheel_train_sft.py``.
-* F8 waits on KAN-68 and KAN-118.
+* F8 checks KAN-68's ``candidate.json`` (chosen on dev only, every run file compared, test not scored); the
+  final-audit half is KAN-118's.
 
 Read ``docs/KAN-12-flywheel.md`` section 6 before reading any number these tests ever produce: the dev split has
 **9 gold labels**, and a single label flip moves ``mistake`` macro-F1 by between 0.097 and 0.50. F7 is a
@@ -219,7 +220,7 @@ def test_f7_small_training_run_completes(tmp_path, monkeypatch) -> None:
     from evals.flywheel import results as R
     from evals.flywheel import train_sft as T
 
-    files = sorted(RESULTS.glob("*.json"))
+    files = sorted(f for f in RESULTS.glob("*.json") if f.name not in R.NON_RUN_FILES)
     if not files:
         pytest.skip("no run has been recorded in evals/results/flywheel/ yet")
     for f in files:
@@ -252,8 +253,30 @@ def test_f8_candidate_chosen_on_dev_only() -> None:
     candidate.json records which runs were compared and on which split. Any run whose results JSON reports a
     "test" split is disqualified from selection. audit.test_split_scored stays false until
     evals/results/freeze/final_audit.json exists.
+
+    The KAN-68 half: candidate.json is produced by the written rule from the committed results files, compares
+    every run file, and never chooses a run that is not on dev. The test split itself is scored by KAN-118's
+    final audit, once; until that file exists the record must say the test split was not scored.
     """
-    pytest.skip(NEEDS_CANDIDATE)
+    from evals.flywheel import results as R
+    from evals.flywheel import select_candidate as S
+
+    path = RESULTS / "candidate.json"
+    if not path.is_file():
+        pytest.skip(NEEDS_CANDIDATE)
+    sel = json.loads(path.read_text(encoding="utf-8"))
+    assert sel == S.select(), "candidate.json is stale; run python -m evals.flywheel.select_candidate --write"
+    assert sel["split"] == "dev"
+    run_files = sorted(f.stem for f in RESULTS.glob("*.json") if f.name not in R.NON_RUN_FILES)
+    assert sorted(r["run_id"] for r in sel["runs_compared"]) == run_files
+    for r in sel["runs_compared"]:
+        if r["split"] != "dev":
+            assert not r["eligible"], f"{r['run_id']} reports split {r['split']!r} and must be disqualified"
+    if sel["candidate"] is not None:
+        chosen = next(r for r in sel["runs_compared"] if r["run_id"] == sel["candidate"]["id"])
+        assert chosen["eligible"] and chosen["split"] == "dev"
+    final_audit = REPO / "evals" / "results" / "freeze" / "final_audit.json"
+    assert sel["audit"]["test_split_scored"] is final_audit.is_file()
 
 
 def test_design_doc_and_this_module_do_not_drift() -> None:

@@ -15,7 +15,7 @@ nobody has set it, it stays `UNSET` with the ticket that will set it.
 | D-GPU | Which GPU, whose budget, which dates? | **pending** | — | mentors / budget owner (unknown) | — | — |
 | D-DATA | Which recordings may feed training? | **pending** (interim rule in force, see below) | — | Nathan (KAN-101) | — | — |
 | D-TRAINREC | Is `trainrec-v1` ratified as the KAN-103 training-record format in `pyturtle/autodocs`? | **pending** | — | contracts owners (Groups 1+2) | — | — |
-| D-MARGIN | Margin a fine-tune must beat the rule floor by, for KAN-68 selection | **UNSET** | — | KAN-68, before the final runs | — | — |
+| D-MARGIN | Margin a fine-tune must beat the rule floor by, for KAN-68 selection | **UNSET** (= `evals/rules.json` `tags.mean_macro_f1.margin` + `tags.field_macro_f1.margin`) | — | KAN-64 sign-off, before the final runs | — | — |
 
 ---
 
@@ -140,7 +140,11 @@ against. **KAN-103 is "In Review" on the strength of the reference repo only; `c
 
 ## D-MARGIN · selection margin
 
-`UNSET`. KAN-68 must write the selection rule, including this margin, **before** the final runs are scored. Input for
+`UNSET`. **This row is the same number as `evals/rules.json` `tags.mean_macro_f1.margin` (mean) and
+`tags.field_macro_f1.margin` (per field), not a second one** (2026-11-18, KAN-68). The selection rule
+(`docs/KAN-12-flywheel.md` section 14, `selection-v1`) was written before any counting run was scored and reads the
+margins from `rules.json`, which KAN-64 signs off and freezes; record the agreed value there, with `agreed_on` and
+`agreed_by`, and mark this row decided with a pointer to it. Input for
 whoever sets it: a single dev label flip moves `mistake` macro-F1 by between **0.097 and 0.50**
 (`docs/KAN-12-flywheel.md` §6.2). A margin smaller than ~0.10 is not measurable on the current dev split, so a rule
 with a 0.02 margin would be selecting on noise.

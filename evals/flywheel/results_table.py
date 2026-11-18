@@ -5,8 +5,8 @@
     python -m evals.flywheel.results_table --check    # exit 1 if the doc and the files disagree, or a file is invalid
 
 The table sits between two marker comments in the design doc, so it is only ever generated, never hand-edited.
-Every file is listed, including failed and blocked runs; a CPU smoke run is marked as such and never shows as a
-result. Scores are on the dev split; the test split is never shown because no file may hold it.
+Every run file is listed, including failed and blocked runs (``candidate.json``, KAN-68's selection record, is
+not a run and is skipped); a CPU smoke run is marked as such and never shows as a result. Scores are on the dev split; the test split is never shown because no file may hold it.
 """
 
 from __future__ import annotations
@@ -61,6 +61,8 @@ def row(doc: dict) -> list[str]:
 def load(folder: Path = RESULTS_DIR) -> tuple[list[dict], list[str]]:
     docs, errs = [], []
     for f in sorted(folder.glob("*.json")):
+        if f.name in R.NON_RUN_FILES:
+            continue
         try:
             doc = json.loads(f.read_text(encoding="utf-8"))
         except ValueError as e:
