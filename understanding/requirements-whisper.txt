@@ -1,0 +1,11 @@
+# Optional: local Whisper for spoken interview answers (KAN-59). No test needs it; the real-model tests
+# skip without it. It pulls in CTranslate2 and PyAV (which decodes and resamples any common audio format),
+# so give it its own venv (from the repo root):
+#   python3.12 -m venv .venv-whisper
+#   .venv-whisper/bin/pip install -r requirements-dev.txt -r understanding/requirements-whisper.txt
+# The model weights (OpenAI Whisper, MIT) download from Hugging Face once, with --download; after that the
+# interviewer loads them with local_files_only and needs no network. Set AUTODOCS_WHISPER_MODEL_DIR to keep
+# them somewhere other than the Hugging Face cache. Sizes: tiny ~75 MB, base ~145 MB, small ~480 MB.
+faster-whisper>=1.0
+# PyAV 19 removed the metadata_errors argument faster-whisper 1.2.1 passes to av.open (every decode fails).
+av<19
