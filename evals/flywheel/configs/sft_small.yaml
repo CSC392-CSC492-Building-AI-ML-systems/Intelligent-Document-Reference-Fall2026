@@ -1,0 +1,32 @@
+# KAN-66 small SFT run on the booked GPU (evals/flywheel/DECISIONS.md D-GPU, still pending).
+# Same commands as the CPU smoke run; only this file differs.
+#
+#   python -m evals.flywheel.train_sft --config evals/flywheel/configs/sft_small.yaml \
+#       --dataset data/private/flywheel/datasets/<name>
+#
+# The base model is not decided: record the choice, its licence and the pinned revision in DECISIONS.md
+# before the run. Candidates (licences unverified until someone reads the model card):
+#   Qwen/Qwen2.5-1.5B-Instruct, Qwen/Qwen2.5-3B-Instruct, microsoft/Phi-4-mini-instruct
+run_id: sft_v0
+run_type: gpu
+base_model: Qwen/Qwen2.5-1.5B-Instruct
+revision: null          # pin a commit hash before the real run
+device: cuda
+dtype: bfloat16
+seed: 42
+max_seq_len: 4096
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+train:
+  epochs: 3
+  max_steps: null
+  lr: 2.0e-4
+  grad_accum: 4
+  warmup_steps: 5
+eval:
+  max_new_tokens: 700   # TAG_MAX_TOKENS in understanding/tagging/model1.py
+  limit: null
+push_to_hub: null       # e.g. <org>/autodocs-model1-sft-v0; needs HF_TOKEN (DECISIONS.md G6)

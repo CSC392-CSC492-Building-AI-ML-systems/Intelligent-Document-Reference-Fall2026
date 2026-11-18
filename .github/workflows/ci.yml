@@ -128,7 +128,8 @@ jobs:
       - name: Every published command answers --help
         run: |
           for m in capture.live capture.scrubbing contracts.fixtures understanding.procedures understanding.review \
-                   understanding.interview artifacts.postmortem artifacts.trainrec artifacts.generate evals.bench web.dashboard; do
+                   understanding.interview artifacts.postmortem artifacts.trainrec artifacts.generate evals.bench web.dashboard \
+                   evals.flywheel.train_sft evals.flywheel.predict; do
             python -m $m --help > /dev/null || { echo "python -m $m --help failed"; exit 1; }
           done
   # --- end KAN-130 (whole suite on Python 3.11, published commands) ---

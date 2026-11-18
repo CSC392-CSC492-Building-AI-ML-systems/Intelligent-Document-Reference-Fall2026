@@ -306,3 +306,28 @@ few dozen records does not need an A100-week. Ask for hours, not weeks, and spen
    Decided by [KAN-61](https://alexsworkspace-43428909.atlassian.net/browse/KAN-61) /
    [KAN-64](https://alexsworkspace-43428909.atlassian.net/browse/KAN-64); this epic uses `tagging/score.py` and will
    follow.
+
+## 12. KAN-66: the small training run (17 Nov 2026)
+
+**Built:** `evals/flywheel/train_sft.py` (LoRA SFT on `sft.train.jsonl`, dev scoring, results file), `predict.py`
+(serving parser + `understanding.tagging.score`), `config.py`, `results.py` (closed results-file format,
+`autodocs-flywheel-run/1`), `configs/sft_small.yaml` (GPU) and `configs/sft_smoke_cpu.yaml`, and
+`requirements-train.txt`. Export and dataset packaging were not rewritten: `artifacts.trainrec` (KAN-82/83) already
+does them with the consent, licence and scrubbing gates, task-level splits, train/serve prompt parity and enum
+`mistake` that §3 asked for, so the run reads its `sft.train.jsonl` / `sft.dev.jsonl` directly. F1–F7 run in CI on
+the synthetic sample sessions; F8 stays skipped.
+
+**Run so far: one CPU smoke run, not a result.** `HuggingFaceTB/SmolLM2-135M-Instruct`, 8 steps, CPU, 17 train /
+12 dev rows from the six synthetic sample sessions; it completed and wrote
+[`evals/results/flywheel/sft_smoke_cpu.json`](../evals/results/flywheel/sft_smoke_cpu.json)
+(`run_type: cpu-smoke`, `counts_as_result: false`). Its dev score says the loop works and the adapter learned the
+answer format; with 12 synthetic dev rows from one task it says nothing about Model 1 quality (§6).
+
+**What is still open for KAN-66's real run**
+
+| Needed | Why | Owner |
+|---|---|---|
+| GPU booking | `configs/sft_small.yaml` targets CUDA, bf16, 1.5B base | D-GPU |
+| Base model + pinned revision + licence | the config lists candidates; nothing is chosen | D-GPU / mentors |
+| Real labelled sessions | the 19 `labels_v1.jsonl` labels are keyed to Parser 1 XML that is not in the repo; they have to become events-v1 sessions with `annotation` events before `artifacts.trainrec dataset` can read them | KAN-101, Group 2 |
+| R4 (`TRAINED_FIELDS`) | `artifacts.trainrec` trains all nine AnnotationStandard fields, so a correction to `depth` makes a preference pair (F3 last clause, strict xfail). It does not affect SFT; it matters for KAN-67's DPO | open question 6 |

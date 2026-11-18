@@ -1,5 +1,5 @@
 # Flywheel (KAN-12) test and tooling dependencies. Training dependencies are NOT here on purpose:
-# torch/transformers/trl/peft arrive in evals/requirements-train.txt with KAN-66, so running these tests
+# torch/transformers/peft are in evals/flywheel/requirements-train.txt (KAN-66), so running these tests
 # never needs a GPU stack.
 #
 # Setup (root README convention: one venv per folder, Python 3.12):
