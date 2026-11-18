@@ -1,0 +1,32 @@
+# CPU smoke run of the distillation path: student folder -> LoRA SFT -> dev score, on a laptop.
+# NOT a result and NOT a distillation: no teacher is approved (DECISIONS.md D-TEACHER), so the rule baseline stands
+# in for the teacher (distill.py --stand-in rules). It proves the folder distill.py writes trains and scores.
+#
+#   python -m evals.flywheel.distill --dataset data/private/flywheel/datasets/samples --stand-in rules \
+#       --mode labels -o data/private/flywheel/datasets/samples-stand-in
+#   python -m evals.flywheel.train_sft --config evals/flywheel/configs/distil_smoke_cpu.yaml \
+#       --dataset data/private/flywheel/datasets/samples-stand-in
+run_id: distil_smoke_cpu
+run_type: cpu-smoke
+kind: distill
+base_model: HuggingFaceTB/SmolLM2-135M-Instruct
+revision: 12fd25f77366fa6b3b4b768ec3050bf629380bac
+device: cpu
+dtype: float32
+seed: 42
+max_seq_len: 2048
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+train:
+  epochs: 1
+  max_steps: 8
+  lr: 1.0e-3
+  grad_accum: 1
+  warmup_steps: 0
+eval:
+  max_new_tokens: 384
+  limit: null
+push_to_hub: null

@@ -1,0 +1,32 @@
+# KAN-67 matrix row rat_v0: SFT on gold labels, each answer preceded by a teacher rationale.
+# Blocked until DECISIONS.md D-TEACHER is decided (no teacher is approved) and D-GPU is booked.
+#
+#   python -m evals.flywheel.rationales --dataset DS --mode explain --out data/private/flywheel/teacher/<name>.explain.jsonl
+#   python -m evals.flywheel.distill --dataset DS --teacher-outputs data/private/flywheel/teacher/<name>.explain.jsonl \
+#       --mode rationale -o data/private/flywheel/datasets/<name>-rat
+#   python -m evals.flywheel.train_sft --config evals/flywheel/configs/rat_v0.yaml \
+#       --dataset data/private/flywheel/datasets/<name>-rat
+run_id: rat_v0
+run_type: gpu
+kind: sft-rationale
+base_model: Qwen/Qwen2.5-1.5B-Instruct
+revision: null          # pin the same commit as sft_v0 before the real run
+device: cuda
+dtype: bfloat16
+seed: 42
+max_seq_len: 4096
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+train:
+  epochs: 3
+  max_steps: null
+  lr: 2.0e-4
+  grad_accum: 4
+  warmup_steps: 5
+eval:
+  max_new_tokens: 900   # room for an 80-word rationale before the JSON
+  limit: null
+push_to_hub: null

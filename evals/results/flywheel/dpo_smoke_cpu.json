@@ -1,0 +1,90 @@
+{
+  "adapter": {
+    "hub_repo": null,
+    "init_adapter_sha256": "5a80c61c2a64f22e104da099f203e0ca13d9536ac8005c2600d3f6ae4d4dd387",
+    "location": "local",
+    "sha256": "f41c751176a1ed8e9eae7835e7ddcdeb317b12e2c0b0eb13b232758fcb6e30d8"
+  },
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "config_sha256": "30e0bf26b807a0910202c40cf54599e9c95c3fd6554799af29a645652575d92f",
+  "counts_as_result": false,
+  "dataset": {
+    "dev_sha256": "e56deb5c86d1a86c5483aa135032856d514396497cc953fb9452478b146b09c0",
+    "dpo_train_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "manifest_sha256": "fcfa9ca796ace5702e0383a99deb3a3cf62eae10b29708e64617738b38a1cf0e",
+    "n_dev": 12,
+    "n_train": 17,
+    "redaction_versions": [
+      "synthetic"
+    ],
+    "train_sha256": "1942289493dd5a3b45b558b90be434b1c89b8a768f10dc18186b6dbb06593698"
+  },
+  "date": "2026-11-17T23:52:31Z",
+  "environment": {
+    "machine": "arm64",
+    "peft": "0.21.3",
+    "platform": "darwin",
+    "python": "3.12.13",
+    "torch": "2.15.0",
+    "transformers": "5.23.0"
+  },
+  "git": {
+    "dirty": false,
+    "sha": "672bb42ff9e6ce86244b8e2a0f3d121e36a7c1dc"
+  },
+  "kind": "dpo",
+  "notes": "Pairs include the gold-vs-rules bootstrap (rejected = the rule baseline), not human preferences.",
+  "pairs": {
+    "n_dropped_too_long": 0,
+    "n_gold_vs_rules": 17,
+    "n_human_corrected": 0,
+    "n_rules_agree": 0,
+    "n_rules_no_answer": 0,
+    "n_used": 17,
+    "source": "corrections+gold-vs-rules"
+  },
+  "reason": null,
+  "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "run_id": "dpo_smoke_cpu",
+  "run_type": "cpu-smoke",
+  "schema": "autodocs-flywheel-run/1",
+  "score": {
+    "mean_macro_f1": 0.4813,
+    "mistake_accuracy": 0.9167,
+    "mistake_macro_f1": 0.8095,
+    "n_events": 12,
+    "parse_rate": 0.8333,
+    "result_accuracy": 0.5833,
+    "result_macro_f1": 0.2059,
+    "scorer": "understanding.tagging.score",
+    "tool_accuracy": 0.5,
+    "tool_macro_f1": 0.4286
+  },
+  "split": "dev",
+  "status": "completed",
+  "training": {
+    "beta": 0.1,
+    "device": "cpu",
+    "dtype": "float32",
+    "epochs": 0.471,
+    "loss_curve": [
+      0.693147,
+      0.6554,
+      0.627547,
+      0.568024,
+      0.531437,
+      0.448997,
+      0.593256,
+      0.330146
+    ],
+    "loss_first": 0.693147,
+    "loss_last": 0.330146,
+    "loss_min": 0.330146,
+    "reward_accuracy_last": 0.875,
+    "reward_margin_last": 0.319127,
+    "steps": 8,
+    "total_params": 135436608,
+    "trainable_params": 921600,
+    "wall_seconds": 153.6
+  }
+}

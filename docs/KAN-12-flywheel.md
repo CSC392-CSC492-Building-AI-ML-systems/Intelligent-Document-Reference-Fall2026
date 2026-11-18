@@ -330,4 +330,67 @@ answer format; with 12 synthetic dev rows from one task it says nothing about Mo
 | GPU booking | `configs/sft_small.yaml` targets CUDA, bf16, 1.5B base | D-GPU |
 | Base model + pinned revision + licence | the config lists candidates; nothing is chosen | D-GPU / mentors |
 | Real labelled sessions | the 19 `labels_v1.jsonl` labels are keyed to Parser 1 XML that is not in the repo; they have to become events-v1 sessions with `annotation` events before `artifacts.trainrec dataset` can read them | KAN-101, Group 2 |
-| R4 (`TRAINED_FIELDS`) | `artifacts.trainrec` trains all nine AnnotationStandard fields, so a correction to `depth` makes a preference pair (F3 last clause, strict xfail). It does not affect SFT; it matters for KAN-67's DPO | open question 6 |
+| R4 (`TRAINED_FIELDS`) | done in KAN-67: `artifacts.trainrec` makes a preference pair only for a correction to a trained field (section 13.2); F3's last clause passes | open question 6 (the field list itself is still to be confirmed) |
+
+## 13. KAN-67: experiment matrix and results (17 Nov 2026)
+
+**Built:** `evals/flywheel/train_dpo.py` (LoRA DPO, scored on dev like SFT), `rationales.py` (teacher rationales and
+teacher labels, router only), `distill.py` (teacher output → a training folder `train_sft` reads),
+`results_table.py` (the table below), configs for every matrix row, and the R4 fix in `artifacts.trainrec`.
+
+**What "recorded in the benchmark" means here.** Every matrix row has a file in `evals/results/flywheel/` in the
+`autodocs-flywheel-run/1` format (`evals/flywheel/results.py`): config hash, dataset hashes, `split: "dev"`, the
+`understanding.tagging.score` macro-F1 on `tool`, `result`, `mistake`, and a status. A row that cannot run yet has a
+`blocked-no-gpu` or `blocked-no-teacher` status and the decision it waits on, so no row is silently missing. The
+table is generated from those files (`python -m evals.flywheel.results_table --write`), and a test fails when the
+two disagree. If KAN-61/KAN-64 adopt another harness, a converter maps these files into it; the metric is not forked.
+
+### 13.1 Matrix
+
+| id | Kind | Base / student | Data | Config | Status today |
+|---|---|---|---|---|---|
+| `sft_v0` | SFT | Qwen2.5-1.5B-Instruct (candidate) | gold labels, train split | `sft_small.yaml` | blocked-no-gpu |
+| `dpo_v0` | DPO from the `sft_v0` adapter | same | corrections + gold-vs-rules bootstrap | `dpo_v0.yaml` | blocked-no-gpu |
+| `rat_v0` | SFT, rationale then JSON | same | gold labels + teacher rationales (train rows) | `rat_v0.yaml` | blocked-no-teacher |
+| `distil_v0` | distillation | Qwen2.5-0.5B-Instruct (candidate) | teacher labels + rationales (train rows) | `distil_v0.yaml` | blocked-no-teacher |
+| `sft_smoke_cpu`, `dpo_smoke_cpu`, `distil_smoke_cpu` | CPU smoke runs | SmolLM2-135M-Instruct | synthetic sample sessions | `*_smoke_cpu.yaml` | completed, `counts_as_result: false` |
+
+`sft_v1` (dev labels + KAN-105 pilot labels + corrections) is the same pipeline with a bigger dataset folder; it gets
+a config when those labels exist.
+
+### 13.2 Choices made here
+
+- **DPO without TRL.** The loss is the standard DPO loss on the summed log-probability of the answer tokens, in the
+  same plain loop as `train_sft.py`. The reference model is the starting model with the new LoRA switched off (the
+  `sft_v0` adapter is merged first), so there is no second copy of the model in memory, and no new dependency.
+- **Bootstrap pairs (gold-vs-rules).** No real corrections exist yet (KAN-39/KAN-112), and the sample sessions'
+  one correction is in the dev split. So `dpo.pairs: corrections+gold-vs-rules` adds pairs where chosen = the gold
+  answer and rejected = the rule baseline's trained fields. Every results file says how many pairs came from where;
+  a run on bootstrap pairs is not evidence about human preferences, and KAN-68 must not pick a model on it alone.
+- **Teacher text only for train rows.** The handoff said rationales for dev events. Dev is what every run is scored
+  on, so training on dev rationales would leak into the score; `rationales.py` sends train rows only and refuses
+  dev and test.
+- **No teacher, so no rationale or distillation run.** D-TEACHER is pending, so `rationales.py` refuses to start
+  (exit 2) and `rat_v0`/`distil_v0` are recorded as `blocked-no-teacher`, as `DECISIONS.md` says. No router or
+  local model server was reachable here either. `distil_smoke_cpu` proves the distillation folder trains and scores,
+  with the rule baseline standing in for a teacher (`teacher.stand_in: true`); it is not a distillation.
+- **R4 (open question 6) is now enforced** in `artifacts.trainrec.core.export_preferences`: a pair exists only if a
+  correction changed a field in `TRAINED_FIELDS = (goal, tool, result, mistake, summary)`, and the other fields of
+  `rejected` are set to the corrected values, so a pair never teaches `depth`. SFT answers are unchanged (all nine
+  fields). F3's last clause passes.
+
+### 13.3 Results
+
+Dev split only. Smoke rows are plumbing checks on synthetic data, not results (section 6).
+
+<!-- flywheel-results-table:begin (python -m evals.flywheel.results_table --write) -->
+| run | kind | type | status | counts | base model | data | dev mean F1 | tool | result | mistake | parsed | n dev | steps | note |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `distil_smoke_cpu` | distill | smoke | completed | no | `HuggingFaceTB/SmolLM2-135M-Instruct` | 17 train rows, stand-in rules-v2 | 0.507 | 0.500 | 0.210 | 0.809 | 0.833 | 12 | 8 |  |
+| `distil_v0` | distill | gpu | blocked-no-teacher | no | `Qwen/Qwen2.5-0.5B-Instruct` | — | — | — | — | — | — | — | — | D-TEACHER pending: no approved teacher to label train events; D-GPU also pending. distil_smoke_cpu checks the student folder with the rule baseline as a stand-in. |
+| `dpo_smoke_cpu` | dpo | smoke | completed | no | `HuggingFaceTB/SmolLM2-135M-Instruct` | 17 pairs (0 corrected, 17 gold-vs-rules) | 0.481 | 0.429 | 0.206 | 0.809 | 0.833 | 12 | 8 | Pairs include the gold-vs-rules bootstrap (rejected = the rule baseline), not human preferences. |
+| `dpo_v0` | dpo | gpu | blocked-no-gpu | no | `Qwen/Qwen2.5-1.5B-Instruct` | — | — | — | — | — | — | — | — | Needs the sft_v0 adapter (D-GPU pending). No human corrections exist yet (KAN-39/KAN-112), so pairs would be the gold-vs-rules bootstrap. The CPU smoke run of this pipeline is dpo_smoke_cpu. |
+| `rat_v0` | sft-rationale | gpu | blocked-no-teacher | no | `Qwen/Qwen2.5-1.5B-Instruct` | — | — | — | — | — | — | — | — | D-TEACHER pending: rationales.py refuses to call a teacher until a teacher is approved (DECISIONS.md); D-GPU also pending. |
+| `sft_smoke_cpu` | sft | smoke | completed | no | `HuggingFaceTB/SmolLM2-135M-Instruct` | 17 train rows | 0.507 | 0.500 | 0.210 | 0.809 | 1.000 | 12 | 8 | CPU smoke run on the six synthetic sample sessions (data/samples/schema_v1_sessions). Plumbing check only: not a result about Model 1. |
+| `sft_v0` | sft | gpu | blocked-no-gpu | no | `Qwen/Qwen2.5-1.5B-Instruct` | — | — | — | — | — | — | — | — | D-GPU pending: no GPU booked, no base model chosen or pinned; real labelled sessions wait on KAN-101. The CPU smoke run of this pipeline is sft_smoke_cpu. |
+<!-- flywheel-results-table:end -->
