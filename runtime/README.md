@@ -17,6 +17,37 @@ cp .env.example .env                           # then follow its header
 python -m pytest tests                         # with the venv active; no network needed
 ```
 
+## Serving the models on CPU (KAN-50)
+
+Both models run quantized on the CPU with llama.cpp (`brew install llama.cpp`, or a release build). Weights
+are downloaded into `$AUTODOCS_MODELS_DIR` (default `~/.autodocs/models`) and never go into git.
+
+| What | Start it | Port | Reached through |
+|---|---|---|---|
+| Model 1 (annotator): Phi-4 14B, Q4_K_M GGUF, named `phi-4-q4_k_m` (the router's default `LOCAL_MODEL`) | `serve/model1.sh` | 8080 | the router only: `RouterClient`, or `model_router.integrations.model1.router_complete` |
+| Model 0 (boundary classifier): the Phi-4 Q4_K_M base plus the `Jaiccc/model_0_streaming_timestamp` LoRA | `serve/model0.sh convert <llama.cpp checkout>` once, then `serve/model0.sh` | 8082 | the Model 0 service only |
+| Model 0 service | `python -m model0` | 8081 | `POST /boundary`, `GET /health`; `model0.client.Model0Client` |
+
+`docker compose --profile model --profile model0 up -d` runs the same three from the root compose file
+(`deploy/README.md`).
+
+Model 0 is not a chat call, so it does not go through the router (`docs/KAN-8-model-deployment.md` §2.1);
+its one HTTP call to llama.cpp carries `# router-exempt: Model 0 boundary classifier`. The service rebuilds
+the prompt exactly as the training data was written (`model0/prompt.py`; `python -m model0.dataset
+train.jsonl` checks it against all 1374 published training rows), sends it greedy with a grammar that only
+allows `<timestamp>, new event` or `<timestamp>, old event`, and answers with the decision, P(new), the
+model and quantization labels, and the time taken. It never logs chunk text.
+
+```sh
+curl -s localhost:8081/boundary -H 'content-type: application/json' -d '{"window": [
+  {"kind": "system_output", "timestamp": "0.5", "text": "demo@box:~$ "},
+  {"kind": "user_input", "timestamp": "1.25", "text": "l"}]}'
+```
+
+The numbers measured so far, and what they do and don't show, are in
+`eval/results/model0_cpu_jack-dev-mac-m5pro_20261117.json` and [HANDOVER.md](HANDOVER.md) §2.
+Choosing the quantization against a latency target is KAN-52.
+
 ## Local/cloud router (KAN-9)
 
 Every model call in the pipeline goes through `model_router`. It answers simple work with the local model and

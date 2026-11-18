@@ -1,0 +1,80 @@
+{
+ "note": "synthetic: no real recording",
+ "window": [
+  {
+   "kind": "system_output",
+   "timestamp": "0.512",
+   "text": "demo@box:~$ "
+  },
+  {
+   "kind": "user_input",
+   "timestamp": "1.204",
+   "text": "s"
+  },
+  {
+   "kind": "user_input",
+   "timestamp": "1.391",
+   "text": "u"
+  },
+  {
+   "kind": "user_input",
+   "timestamp": "1.588",
+   "text": "d"
+  },
+  {
+   "kind": "user_input",
+   "timestamp": "1.790",
+   "text": "o apt update\n"
+  },
+  {
+   "kind": "system_output",
+   "timestamp": "2.015",
+   "text": "Get:1 http://deb.example.test/debian stable/main pkg1 [1 kB]\nGet:2 http://deb.example.test/debian stable/main pkg2 [1 kB]\nGet:3 http://deb.example.test/debian stable/main pkg3 [1 kB]\nGet:4 http://deb.example.test/debian stable/main pkg4 [1 kB]\nGet:5 http://deb.example.test/debian stable/main pkg5 [1 kB]\nGet:6 http://deb.example.test/debian stable/main pkg6 [1 kB]\nGet:7 http://deb.example.test/debian stable/main pkg7 [1 kB]\nGet:8 http://deb.example.test/debian stable/main pkg8 [1 kB]\nGet:9 http://deb.example.test/debian stable/main pkg9 [1 kB]\nGet:10 http://deb.example.test/debian stable/main pkg10 [1 kB]\nGet:11 http://deb.example.test/debian stable/main pkg11 [1 kB]\nGet:12 http://deb.example.test/debian stable/main pkg12 [1 kB]\nGet:13 http://deb.example.test/debian stable/main pkg13 [1 kB]\nGet:14 http://deb.example.test/debian stable/main pkg14 [1 kB]\nGet:15 http://deb.example.test/debian stable/main pkg15 [1 kB]\nGet:16 http://deb.example.test/debian stable/main pkg16 [1 kB]\nGet:17 http://deb.example.test/debian stable/main pkg17 [1 kB]\nGet:18 http://deb.example.test/debian stable/main pkg18 [1 kB]\nGet:19 http://deb.example.test/debian stable/main pkg19 [1 kB]\nGet:20 http://deb.example.test/debian stable/main pkg20 [1 kB]"
+  },
+  {
+   "kind": "system_output",
+   "timestamp": "3.870",
+   "text": "Reading package lists... Done\nBuilding dependency tree <1>\nReading state information... Done\nW: example warning 0\nW: example warning 1\nW: example warning 2\nW: example warning 3\nW: example warning 4\nW: example warning 5"
+  },
+  {
+   "kind": "user_input",
+   "timestamp": "4.002",
+   "text": ""
+  },
+  {
+   "kind": "system_output",
+   "timestamp": "4.120",
+   "text": "All packages are up to date & fine."
+  },
+  {
+   "kind": "system_output",
+   "timestamp": "4.300",
+   "text": "demo@box:~$ "
+  },
+  {
+   "kind": "user_input",
+   "timestamp": "6.441",
+   "text": "l"
+  },
+  {
+   "kind": "user_input",
+   "timestamp": "6.602",
+   "text": "s\n"
+  },
+  {
+   "kind": "system_output",
+   "timestamp": "6.610",
+   "text": "notes.txt  build.log"
+  },
+  {
+   "kind": "system_output",
+   "timestamp": "6.700",
+   "text": "demo@box:~$ "
+  },
+  {
+   "kind": "user_input",
+   "timestamp": "9.013",
+   "text": "c"
+  }
+ ]
+}
