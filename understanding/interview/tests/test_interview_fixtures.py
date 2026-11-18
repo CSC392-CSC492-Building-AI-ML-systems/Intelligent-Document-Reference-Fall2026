@@ -1,7 +1,8 @@
 """KAN-57: the synthetic interview fixtures are usable, and nothing real leaked into them.
 
-These tests run on fake data only and need no model, no audio and no network. Anything that would need a
-real consented clip (KAN-101) or Whisper (KAN-59) skips with a reason naming that ticket.
+These tests run on fake data only and need no model, no audio and no network (the one voice round trip
+fakes Whisper and generates its clip in tmp_path). Anything that would need a real consented clip (KAN-101)
+skips with a reason naming that ticket.
 Moved from `runtime/interview/tests/test_fixtures.py` by KAN-141 (`runtime/`'s pytest never collected it).
 The acceptance tests A1-A8 on the interviewer itself are in `test_interview_acceptance.py`.
 """
@@ -17,6 +18,7 @@ import pytest
 from capture.scrubbing import Scrubber
 from understanding.interview.fixtures import (
     ALLOWED_CONSENT_TERMS,
+    CONSENT_DIR,
     FIXTURES_DIR,
     REPO_ROOT,
     SECRET_TAGS,
@@ -259,13 +261,19 @@ def test_the_known_scrubber_gaps_are_still_the_documented_ones(transcripts):
 # -- things that need resources this repository does not have -------------
 
 
-def test_voice_answers_round_trip():
-    pytest.importorskip(
-        "faster_whisper",
-        reason="voice answers need local Whisper transcription, implemented in KAN-59 "
-               "(runtime/requirements-whisper.txt); KAN-57 ships text fixtures only",
-    )
-    pytest.skip("KAN-59 implements transcribe(); KAN-57 has no voice path to exercise")
+def test_voice_answers_round_trip(tmp_path, wav, fake_whisper):
+    """The consent fixture resolves through --consent-dir, and the spoken answer lands as a voice explanation."""
+    from contracts import dumps_session, loads_session
+    from understanding.interview.__main__ import main as cli
+    from understanding.interview.mock import from_mock
+
+    session = tmp_path / "nginx.events.jsonl"
+    session.write_text(dumps_session(*from_mock(load_mock_sessions()["s_2026-09-14_nginx"])), encoding="utf-8")
+    assert cli(["answer", str(session), "--target", "evt_nginx_04", "--question", "Why?", "--audio",
+                str(wav("clip_fake_nginx_01.wav")), "--author", "author_a", "--consent-dir", str(CONSENT_DIR)],
+               backend=fake_whisper()) == 0
+    assert [e["source"] for e in loads_session(session.read_text(encoding="utf-8"))[1]
+            if e["type"] == "explanation"] == ["voice"]
 
 
 def test_real_consented_clips_match_their_consent_records():
