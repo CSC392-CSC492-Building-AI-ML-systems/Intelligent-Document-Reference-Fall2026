@@ -12,6 +12,7 @@ recording content cannot reach this folder by accident.
 | [`baseline_m1_rule_floor.json`](baseline_m1_rule_floor.json) | KAN-61 | Rule floor **`run` report** on **synthetic** `schema_v1_sessions` only (Nov 2026). Not the real dev floor. |
 | `retrieval/2026-11-16-*.json` | KAN-71 | Hybrid / keyword / bge-small runs — see [`retrieval/README.md`](retrieval/README.md) |
 | [`dev_compare_proposal.md`](dev_compare_proposal.md) | KAN-64 | How to freeze and run `compare()` — no invented margins |
+| [`flywheel/sft_smoke_cpu.json`](flywheel/sft_smoke_cpu.json) | KAN-66 | CPU smoke run of the SFT pipeline on **synthetic** sessions, 135M model, 8 steps. `counts_as_result: false`; not a model result. Format: `evals/flywheel/results.py` |
 
 Still expected (not committed):
 

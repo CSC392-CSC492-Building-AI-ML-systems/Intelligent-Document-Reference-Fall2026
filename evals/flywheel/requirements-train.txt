@@ -1,0 +1,12 @@
+# Training stack for evals/flywheel/train_sft.py and predict.py (KAN-66). Not part of requirements-dev.txt on
+# purpose: CI and the test suite never install torch or download a model.
+#
+#   python3.12 -m venv .venv-train && .venv-train/bin/pip install -r requirements-dev.txt -r evals/flywheel/requirements-train.txt
+#
+# On a CUDA machine install the torch wheel that matches its CUDA version first (https://pytorch.org).
+# The 17 Nov 2026 CPU smoke run used torch 2.15.0, transformers 5.23.0, peft 0.21.3 (Python 3.12, macOS arm64);
+# the exact versions of any run are in its results file under evals/results/flywheel/.
+torch>=2.4
+transformers>=4.56
+peft>=0.13
+pyyaml>=6
