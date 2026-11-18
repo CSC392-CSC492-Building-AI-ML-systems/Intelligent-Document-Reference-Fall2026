@@ -37,9 +37,13 @@ fails if a setting is added to the code without being added to the template.
 
 Then start what the router talks to:
 
-1. **Local model** (always). For example `llama-server -m phi-4-Q4_K_M.gguf --port 8080`, or Ollama with
+1. **Local model** (always). `serve/model1.sh` downloads Phi-4 Q4_K_M into `$AUTODOCS_MODELS_DIR` once and
+   runs llama.cpp on 127.0.0.1:8080 under the name `phi-4-q4_k_m` (the router's default `LOCAL_MODEL`), CPU
+   only, with `--jinja` so `response_format` JSON schemas are enforced. Or Ollama with
    `LOCAL_BASE_URL=http://localhost:11434/v1`. Set `LOCAL_MODEL` to the name the server uses. Check the
-   port is free first: on the dev laptop, another program already answers on 8080.
+   port is free first: on the dev laptop, another program has answered on 8080 before. Model 0 (the
+   boundary classifier) is served separately, not through the router: see the README's "Serving the
+   models on CPU".
 2. **Classifier** (once `ROUTING_ENABLED=true`). Laya runs on CPU in its own venv, because it pulls in torch:
    ```sh
    python -m venv .venv-laya
@@ -149,7 +153,7 @@ What the results show:
 - **The scrubber can only hide what the prompt shows.** Since KAN-131 the router uses capture's scrubber (48/48 on capture's planted set, against 22/48 for the old regex placeholder). Customer or project names are hidden only if listed in `SCRUB_EXTRA_TERMS`, and a password typed at a no-echo prompt is caught by capture, not by the router, because it never appears in prompt text.
 - **Laya reads about 512 tokens,** so the classifier sees only the last 1,500 characters (`JEV_MAX_CHARS`). A secret early in a long request is invisible to it, which is another reason the scrubber matters.
 - **No streaming:** `stream: true` returns 400. The terminal copilot will likely want it.
-- **No live run against a real local or cloud chat model yet.** Only the classifier has run live; the chat models are faked in the tests.
+- **Live runs so far used a stand-in Model 1.** On 17 Nov (KAN-50) the router served `Qwen2.5-0.5B-Instruct` Q4_K_M from llama.cpp b12359 on CPU: the KAN-128 smoke (`python -m evals.real_model --require-model`) passed all four stages, and `router_complete` with the real generation schema came back schema-shaped (llama.cpp enforced `response_format`), but the 0.5B model looped inside `summary` until the 700-token cap. Phi-4 Q4_K_M as Model 1 has not been run through the router; its quality is KAN-52's question. No cloud model has run live.
 - **gpt-oss-20b** (Model 1's default) has about 21B parameters in total; check it against the mentors' "under 16B" guidance.
 
 ## 9. Code map
@@ -167,3 +171,96 @@ What the results show:
 | `model_router/check_calls.py` | The bypass check |
 | `eval/` | Test sets, the eval runner and the Laya results |
 | `tests/test_router_acceptance.py`, `tests/test_deployment.py` | AT-1 to AT-4 and DT-1 |
+
+## 10. Voice interviewer (KAN-10)
+
+The "why?" interviewer asks the person a few short questions about their mistakes and fixes and stores the
+answers, typed or spoken, on the events they explain. It lives in `understanding/interview/`, not in
+`runtime/`; it is here because Group 3 owns the voice path. Design, rules and acceptance tests:
+[docs/KAN-10-interviewer.md](../docs/KAN-10-interviewer.md).
+
+### Set up
+
+Typed answers need only the root install (`requirements-dev.txt`). Spoken answers need local Whisper, in its
+own venv because it pulls in CTranslate2 and PyAV:
+
+```bash
+python3.12 -m venv .venv-whisper
+.venv-whisper/bin/pip install -r requirements-dev.txt -r understanding/requirements-whisper.txt
+export AUTODOCS_WHISPER_MODEL_DIR=~/.autodocs/models/whisper     # optional; default is the Hugging Face cache
+.venv-whisper/bin/python -m understanding.interview transcribe any-clip.wav --model base --download   # once
+```
+
+After that one download no run touches the network: the model loads with `local_files_only`.
+
+### Run
+
+```bash
+S=~/.autodocs/sessions/<session>.events.jsonl
+python -m understanding.interview questions $S                                   # what it will ask
+sox -d -r 16000 -c 1 ~/.autodocs/interview/audio/evt_nginx_04.wav                 # record one answer (any tool)
+.venv-whisper/bin/python -m understanding.interview answer $S --target evt_nginx_04 --question "..." \
+    --audio ~/.autodocs/interview/audio/evt_nginx_04.wav --author handle --model base \
+    --consent-dir ~/.autodocs/interview/consent
+.venv-whisper/bin/python -m understanding.interview run $S --audio-dir ~/.autodocs/interview/audio \
+    --author handle --model base --wait 120                                     # every open question in turn
+```
+
+`run` prints each question with the file name to record (`<audio-dir>/<target>.wav`), waits for it, then
+transcribes and stores it. Exit codes: 0 ok · 2 input or usage error (also: Whisper or its model missing) ·
+3 nothing transcribed · 4 the session file could not be written.
+
+### Connect
+
+Answers are `explanation` events appended to the session file (`source: "voice"`, `confidence`), scrubbed
+with the capture scrubber first. The post-mortems (`python -m artifacts.postmortem`) quote them under "In the
+author's words" with a citation; nothing else needs changing downstream. Whisper does not go through the router.
+
+### Check
+
+```bash
+python -m pytest understanding/interview -q        # 93 passed, 5 skipped, 2 xfailed without Whisper
+AUTODOCS_WHISPER_MODEL_DIR=... AUTODOCS_WHISPER_TEST_CLIP=/path/outside/repo/clip.wav \
+  .venv-whisper/bin/python -m pytest understanding/interview -q     # also runs the three real-model tests
+cd runtime && python -m model_router.check_calls .. --exclude .     # the Whisper import is router-exempt
+```
+
+The integration checks I1-I5 are listed in the design doc. Real runs so far (counts only, never content):
+
+| Date | Session | Audio | Model | Questions | Voice answers | Confidence | Quoted in post-mortem | Time per clip |
+|---|---|---|---|---|---|---|---|---|
+| 2026-11-17 | mock `s_2026-09-14_nginx` (stand-in, not a real session) | one 4.8 s self-made clip (macOS `say`, not a person) | `base`, int8, CPU | 1 of 6 | 1 | 0.77 | yes (I4 path) | about 6 s wall, model load included |
+
+That row is a stand-in. No real session has been run: it needs a session with real tags and a consented clip
+from a real person (KAN-101). When one exists, add a row here with the same columns.
+
+### Deleting a person's voice data
+
+Everything is on the capture machine; nothing is in git. To remove one clip: delete the audio file (its
+`storage_path`), its consent record (`~/.autodocs/interview/consent/<clip_id>.json`) and any kept transcript
+(`<keep-dir>/<clip_id>.transcript.json`). The `explanation` event itself is a line in the local session file:
+session files are append-only and there is no tool to drop one line yet, so remove it by hand (find it by its
+`id` and `author`) and re-run `python -m artifacts.postmortem` for that session.
+
+### Known limitations
+
+- **No real session or consented clip yet** (KAN-101). The only real Whisper run is the stand-in above.
+- **Spoken secrets:** the scrubber's rules are written for typed text. A spoken IP ("ten dot zero dot four")
+  and a password said in prose are not caught (strict xfail I2-gap). Review transcripts before training on them.
+- **Technical words are misheard** by small models (`nginx` became "in ginks"). Use `small` or larger for
+  real clips, and `--language en` when you know it.
+- **PyAV 19** breaks faster-whisper 1.2.1 decoding, so `requirements-whisper.txt` pins `av<19`.
+- **No microphone capture** and no live back-and-forth: `small` on CPU is about real time.
+- **One answer per target;** a spoken answer to an already explained target is appended, not merged.
+
+### Code map
+
+| File | Responsibility |
+|---|---|
+| `understanding/interview/core.py` | Questions, `answer()` (scrub, append), `secret_targets()` |
+| `understanding/interview/transcribe.py` | `transcribe()`, the confidence formula, the faster-whisper backend |
+| `understanding/interview/voice.py` | Spoken answers: consent check, secret guard, kept transcript, clip lookup |
+| `understanding/interview/__main__.py` | `questions`, `answer [--text/--audio]`, `run`, `transcribe` |
+| `understanding/requirements-whisper.txt` | The optional Whisper install |
+| `understanding/interview/tests/test_transcribe.py` | KAN-59 unit tests (fake backend; real model if present) |
+| `understanding/interview/tests/test_interview_integration.py` | KAN-60 checks I1-I5 |

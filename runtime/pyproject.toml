@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["model_router*"]
+include = ["model_router*", "model0*"]
 
 [tool.setuptools.package-data]
 model_router = ["*.html"]

@@ -5,7 +5,8 @@ They were written down for KAN-57 against Group 6's mock sessions and the synthe
 `understanding/interview/`, and neither imported the other (KAN-141). They now run on the kept
 implementation, through `understanding.interview.mock.from_mock`, which turns a mock session into schema v1.
 
-A7 (Whisper) and A8's spoken half need things this repository cannot hold yet; they skip naming the ticket.
+A7 fakes Whisper (KAN-59); the real model is in test_transcribe.py. A8's spoken half on a real session needs
+consented clips (KAN-101) and skips naming the ticket.
 """
 
 from __future__ import annotations
@@ -160,9 +161,13 @@ def test_a7_a_voice_answer_is_stored_with_its_confidence(tmp_path):
     assert validate_session(h, evs) == []
 
 
-def test_a7_whisper_transcribes_a_generated_wav():
-    pytest.importorskip("faster_whisper", reason="local Whisper transcription is KAN-59; not installed here")
-    pytest.skip("KAN-59 implements transcribe(); the store above already takes its output (source='voice')")
+def test_a7_a_generated_wav_is_transcribed_and_stored_as_voice(tmp_path, wav, fake_whisper):
+    # Whisper itself is faked here; the real model runs in test_transcribe.py when it is on the machine.
+    path = write(tmp_path, NGINX)
+    assert cli(["answer", str(path), "--target", "evt_nginx_04", "--question", "Why?", "--audio", str(wav()),
+                "--author", "author_a"], backend=fake_whisper(default="I misread the file name.")) == 0
+    ev = next(e for e in loads_session(path.read_text(encoding="utf-8"))[1] if e["type"] == "explanation")
+    assert ev["source"] == "voice" and ev["answer"] == "I misread the file name." and 0 < ev["confidence"] <= 1
 
 
 def test_a8_typed_round_trip_ends_quoted_in_the_postmortem(tmp_path):
@@ -179,4 +184,5 @@ def test_a8_typed_round_trip_ends_quoted_in_the_postmortem(tmp_path):
 
 
 def test_a8_spoken_round_trip_on_a_real_session():
-    pytest.skip("needs consented clips of a real session (KAN-101) and Whisper (KAN-59); KAN-60 runs it")
+    pytest.skip("needs consented clips of a real session (KAN-101). The spoken round trip on the mock sessions "
+                "is test_interview_integration.py (I1, I4); real Whisper on a self-recorded clip is I5")
