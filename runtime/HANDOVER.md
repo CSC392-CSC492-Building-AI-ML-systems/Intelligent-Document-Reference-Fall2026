@@ -264,3 +264,75 @@ session files are append-only and there is no tool to drop one line yet, so remo
 | `understanding/requirements-whisper.txt` | The optional Whisper install |
 | `understanding/interview/tests/test_transcribe.py` | KAN-59 unit tests (fake backend; real model if present) |
 | `understanding/interview/tests/test_interview_integration.py` | KAN-60 checks I1-I5 |
+
+## 11. Quantized models: check speed and quality, serve, re-check (KAN-52)
+
+One command measures every quantization you give it, on this machine, through the production path, and
+writes one results file. Weights stay in `$AUTODOCS_MODELS_DIR` (never in git); one model is in memory at a time.
+
+**Set up** (once): `brew install llama.cpp` (or a release build, same tag as compose), the venv from §2, and the
+files to compare. Every family needs one unquantized file (F16/BF16), or its speed check is `undecided`:
+
+```sh
+export AUTODOCS_MODELS_DIR=~/.autodocs/models
+serve/fetch.sh unsloth/phi-4-GGUF phi-4-Q4_K_M.gguf                       # what ships today (Model 1 and Model 0's base)
+serve/fetch.sh Qwen/Qwen2.5-0.5B-Instruct-GGUF qwen2.5-0.5b-instruct-fp16.gguf   # small stand-in family
+serve/fetch.sh Qwen/Qwen2.5-0.5B-Instruct-GGUF qwen2.5-0.5b-instruct-q8_0.gguf
+serve/fetch.sh Qwen/Qwen2.5-0.5B-Instruct-GGUF qwen2.5-0.5b-instruct-q4_k_m.gguf
+```
+
+**Run the check** (from `runtime/`; stop Docker Desktop and other large apps first, the machine must not swap):
+
+```sh
+M=$AUTODOCS_MODELS_DIR
+python eval/quant_eval.py --label <machine-name> \
+  --model qwen2.5-0.5b,F16,$M/qwen2.5-0.5b-instruct-fp16.gguf \
+  --model qwen2.5-0.5b,Q8_0,$M/qwen2.5-0.5b-instruct-q8_0.gguf \
+  --model qwen2.5-0.5b,Q4_K_M,$M/qwen2.5-0.5b-instruct-q4_k_m.gguf \
+  --stand-in qwen2.5-0.5b --n 10 --llama-bench --context "<what else was running>"
+```
+
+For each file it starts `llama-server` on CPU on a free loopback port (the `serve/model1.sh` flags, plus
+`--cache-ram 0` so a repeated prompt is not answered from cache), puts the router in front with routing off,
+times one annotation per prompt with the KAN-49 harness, optionally runs `llama-bench`, and stops the server.
+Output: `eval/results/quant_<machine>_<date>.json` (timings, token counts, file sha256s, aggregate scores, never
+prompt or reply text).
+
+| Check | Passes when | Reads |
+|---|---|---|
+| speed | each quantized file has lower p50 **and** p95 than the unquantized file of its family, same prompts, same machine | nothing to agree: the ticket's "faster" |
+| latency target | p95 ≤ `p95_per_event_ms` | `eval/latency_target.json` (unset, so `undecided`) |
+| quality | each quantized Model 1 passes the dev rules against the rule-tagger floor via `evals.bench.compare` | `evals/rules.json` (draft, so report mode, `undecided`) |
+
+Exit 0 = all pass, 1 = something measured failed, 2 = nothing failed but something could not be decided.
+`--split test` is refused: the held-out split is scored once, at the final audit. Quality needs the dev split's
+event XML in `data/private/model_1/inputs/` (or `AUTODOCS_EVENT_XML_DIR`); without it the section says `blocked`
+and names the missing recordings. The file also records a **fidelity** check: whether each quantized file's
+tool/result/mistake agree with the unquantized file's reply to the same prompt. That shows whether quantization
+changed the answer; it is not the quality test (no gold labels).
+
+**What the 18 Nov run showed** (`eval/results/quant_jack-dev-mac-m5pro_20261118.json`; dev Mac M5 Pro, 24 GB,
+not the lab machine, Docker running and ~36 GB of swap in use; Qwen2.5-0.5B stand-in, 5 synthetic prompts of
+1.3k-8k tokens, each timed twice, so n=10 per file):
+
+| File | per-event p50 | per-event p95 | llama-bench prompt tok/s | llama-bench gen tok/s | speed check |
+|---|---|---|---|---|---|
+| F16 (reference) | 13.4 s | 94.5 s | 505 | 27 | - |
+| Q8_0 | 10.6 s (1.26x) | 96.8 s (0.98x) | 597 | 161 | fail at p95 |
+| Q4_K_M | 12.3 s (1.09x) | 97.0 s (0.97x) | 393 | 113 | fail at p95 |
+
+Quantization made generation 4-6x faster, but a tagging call reads a long prompt and writes about 90 tokens,
+so on CPU prompt processing dominates and the per-event gain is small at p50 and nil at p95 (the 8k-token
+prompt takes ~95 s in every file). Both quantized files gave the same tool/result/mistake as F16 on all 5
+prompts. The KAN-49 floor (router + HTTP, about 1.5 ms) is under 0.02 % of a call. Phi-4 has no F16 run here
+(29 GB does not fit in 24 GB), and Phi-4 Q4_K_M as Model 1 has still not been timed through the router; the only
+Phi-4 numbers are KAN-50's Model 0 decisions (28-67 s each on a swapping machine, `eval/results/model0_cpu_*`).
+
+**Serve the chosen file:** `serve/model1.sh` (Model 1, defaults to Phi-4 Q4_K_M as `phi-4-q4_k_m`; another file
+with `MODEL1_HF_REPO`/`MODEL1_GGUF` and a matching `LOCAL_MODEL`), `serve/model0.sh` (Model 0 on the same base;
+`MODEL0_BASE_GGUF` picks another quant of `unsloth/phi-4-GGUF`), or `docker compose --profile model --profile
+model0 up -d` (`deploy/README.md`).
+
+**Add a quantization:** download it with `serve/fetch.sh`, add one `--model family,QUANT,path`, re-run, commit the
+new results file. **Still open:** the latency target, the rule margins and freeze (KAN-64), the dev XML on the
+measuring machine, the lab machine (KAN-101), and a Phi-4 run on a machine that holds its F16 file.
