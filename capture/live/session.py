@@ -310,7 +310,8 @@ class Session:
                     e["t_end"] = round(e["t_end"] + offset, 6)
             for e in events:
                 if e["type"] == "command":
-                    e["output"], e["output_truncated"] = output_between(clean.events, e["t"], e["t_end"])
+                    e["output"], e["output_truncated"] = output_between(clean.events, e["t"], e["t_end"],
+                                                                                  (start_term or {}).get("rows"))
             # resizes come from the cast when it has them (more exact than hooks)
             cast_resizes = [ev for ev in clean.events if len(ev) >= 3 and ev[1] == "r" and parse_resize(ev[2])]
             if cast_resizes:
