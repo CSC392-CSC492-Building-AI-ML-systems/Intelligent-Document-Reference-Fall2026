@@ -227,7 +227,7 @@ def segment(
     """Recover command and resize events from (already scrubbed) output."""
     custom = re.compile(prompt_regex) if prompt_regex else None
     enters = typed_lines(events)
-    text, times = render(events)
+    text, times = render(events, rows=(initial_term or {}).get("rows"))
     end_time = float(events[-1][0]) if events else 0.0
 
     # terminal size over time

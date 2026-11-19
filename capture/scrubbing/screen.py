@@ -120,6 +120,12 @@ if HAVE_PYTE:
         def origins(self, line: dict) -> dict[int, int]:
             return self._entry(line)[1]
 
+        def select_graphic_rendition(self, *attrs: int, private: bool = False) -> None:
+            """``CSI > 4 ; 2 m`` (xterm modifyOtherKeys, which vim 9 sends on start) is not SGR:
+            pyte 0.8.2 passes it here as ``private`` and the base method raises. It draws nothing."""
+            if not private:
+                super().select_graphic_rendition(*attrs)
+
         def history(self, line: dict) -> dict[int, list[int]]:
             """Raw offsets that drew a cell before the one it shows now (the last few)."""
             return self._entry(line)[2]

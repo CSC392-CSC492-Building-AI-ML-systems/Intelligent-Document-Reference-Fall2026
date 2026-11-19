@@ -62,7 +62,7 @@ from capture.scrubbing.core import PLACEHOLDER
 from capture.scrubbing.detect import SECRET_KINDS
 
 from .session import SPOOL, Session, read_cast_lenient
-from .text import output_between
+from .text import output_between, term_size
 
 # Events other tools append to the live file while the capture runs; kept at stop.
 CARRIED = ("annotation", "correction", "explanation")
@@ -165,6 +165,7 @@ class CaptureDaemon:
         clean, _ = scrub_recording(Recording({**rec.header, "version": 2}, events),
                                    extra_terms=self.session.state["extra_terms"], mapping=self.scrubber.map)
         self.cast_events = clean.events
+        self.cast_rows = (term_size(rec.header) or {}).get("rows")  # a pager's repaint needs the height (KAN-148)
         self.cast_seen_t = events[-1][0]
         ts = rec.header.get("timestamp")
         self.offset = self.session.state["started_epoch"] - ts if isinstance(ts, (int, float)) else 0.0
@@ -195,7 +196,8 @@ class CaptureDaemon:
             c, w = self.scrubber.scrub_texts([ev["command"], ev["cwd"] or ""])
             ev["command"], ev["cwd"] = c, (w if ev["cwd"] is not None else None)
             if self.cast_events:
-                ev["output"], ev["output_truncated"] = output_between(self.cast_events, ev["t"], ev["t_end"])
+                ev["output"], ev["output_truncated"] = output_between(self.cast_events, ev["t"], ev["t_end"],
+                                                                            getattr(self, "cast_rows", None))
         elif ev["type"] == "file_edit":
             ev = scrub_edits([ev], self.scrubber)[0]
         return ev
