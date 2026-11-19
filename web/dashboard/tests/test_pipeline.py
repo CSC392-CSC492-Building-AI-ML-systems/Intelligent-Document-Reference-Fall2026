@@ -111,7 +111,7 @@ def test_an_unscrubbed_session_is_blocked_and_a_broken_file_is_named(tmp_path):
         '{"type":"session","schema":"events-v1","id":"<b>raw</b>","origin":"live","provenance":{},"redaction":{}}\n')
     (tmp_path / "junk.events.jsonl").write_text("not json\n")
     html = pipeline.render_pipeline(tmp_path, [], _idle(), [], csrf="t")
-    assert "not scrubbed" in html and "needs scrubbing first" in html and "Tag steps" not in html
+    assert "not scrubbed" in html and "needs scrubbing first" in html and "Tag with rules" not in html
     assert "unreadable" in html
     assert "<b>raw</b>" not in html and "&lt;b&gt;raw&lt;/b&gt;" in html
 
@@ -253,6 +253,63 @@ def test_an_unscrubbed_session_is_not_tagged(tmp_path):
     assert raw.read_bytes() == before
 
 
+class _FakeModel1:
+    """Stands in for understanding.modelio.router.model1(): answers every step the same way, or not at all."""
+
+    name = "model1"
+
+    def __init__(self, reply: str | None):
+        self.reply, self.calls = reply, 0
+
+    def complete(self, task, evidence_ids, prompt):
+        self.calls += 1
+        if self.reply is None:
+            raise ConnectionError("router not running")
+        return self.reply
+
+
+MODEL_REPLY = ('{"goal": "Check the nginx config", "tool": "nginx", "subtools": [], "result": "success", '
+               '"mistake": "none", "summary": "Ran the step.", "depth": 0}')
+
+
+def test_the_local_model_can_tag_instead_of_the_rules(tmp_path, monkeypatch):
+    import understanding.modelio.router as router
+
+    fake = _FakeModel1(MODEL_REPLY)
+    monkeypatch.setattr(router, "model1", lambda client=None: fake)
+    done = pipeline.import_recording(CAST.read_text(encoding="utf-8"), tmp_path, tagger="model1", **PROVENANCE)
+    row = pipeline.session_row(tmp_path / done.name, done.name)
+    assert fake.calls >= 5 and row.annotations >= 5 and row.taggers == ["model1"]
+    header, events = read_session(tmp_path / done.name)
+    assert not validate_session(header, events)
+
+
+def test_a_local_model_that_does_not_answer_stores_nothing(tmp_path, monkeypatch):
+    import understanding.modelio.router as router
+
+    monkeypatch.setattr(router, "model1", lambda client=None: _FakeModel1(None))
+    with pytest.raises(PipelineError, match="local model"):
+        pipeline.import_recording(CAST.read_text(encoding="utf-8"), tmp_path, tagger="model1", **PROVENANCE)
+    assert not list(tmp_path.iterdir())
+    untagged = pipeline.import_recording(CAST.read_text(encoding="utf-8"), tmp_path, tag_it=False, **PROVENANCE)
+    before = (tmp_path / untagged.name).read_bytes()
+    with pytest.raises(PipelineError, match="local model"):
+        pipeline.tag_session(tmp_path / untagged.name, "model1")
+    assert (tmp_path / untagged.name).read_bytes() == before
+
+
+def test_the_model_choice_appears_only_when_the_router_answers(tmp_path):
+    done = pipeline.import_recording(CAST.read_text(encoding="utf-8"), tmp_path, tag_it=False, **PROVENANCE)
+    assert done.name
+    down = [{"name": "Model router", "env": "ROUTER_URL", "url": "http://127.0.0.1:9", "does": "", "start": "", "state": "down"}]
+    up = [{**down[0], "state": "up", "model": "phi-4-mini-q4_k_m", "detail": "local model phi-4-mini-q4_k_m"}]
+    without = pipeline.render_pipeline(tmp_path, pipeline.recording_folders(), _idle(), down, csrf="t")
+    assert "Tag with rules" in without and "local model" not in without.split("id=services")[0].lower()
+    with_model = pipeline.render_pipeline(tmp_path, pipeline.recording_folders(), _idle(), up, csrf="t")
+    assert "Tag with the local model" in with_model and "Local model phi-4-mini-q4_k_m" in with_model
+    assert pipeline.local_model(up) == "phi-4-mini-q4_k_m" and pipeline.local_model(down) == ""
+
+
 # -- checks --------------------------------------------------------------------------------------
 
 STEPS = [("B1", "A captured session"), ("B2", "Privacy first"), ("E1", "Import and tag")]
@@ -376,11 +433,11 @@ def test_the_server_tags_an_untagged_session(server):
     base, sessions = server
     done = pipeline.import_recording(CAST.read_text(encoding="utf-8"), sessions, tag_it=False, **PROVENANCE)
     html = _req(base + "/pipeline")[1]
-    assert "Tag steps" in html
+    assert "Tag with rules" in html
     status, _, headers = _post(base, "/pipeline/tag", {"csrf": _csrf(html), "session": done.name})
     assert status == 303 and headers["Location"] == f"/pipeline?tagged={quote(done.name)}"
     html = _req(base + headers["Location"])[1]
-    assert "Tagged" in html and "5 steps, 1 mistake found" in html and "Tag steps" not in html
+    assert "Tagged" in html and "5 steps, 1 mistake found" in html and "Tag with rules" not in html
     assert _post(base, "/pipeline/tag", {"csrf": _csrf(html), "session": done.name})[0] == 400  # already tagged
 
 

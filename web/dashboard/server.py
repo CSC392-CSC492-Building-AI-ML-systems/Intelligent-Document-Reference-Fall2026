@@ -44,7 +44,7 @@ from . import settings as settings_mod
 from .ask import EMBEDDERS, Asker, AskUnavailable
 from .generator import KINDS, NotGenerated, generate, render_generator, session_files, session_name
 from .pages import cloud_from_form, page, render_ask, render_home, render_privacy, settings_from_form
-from . import pipeline
+from . import explore, pipeline
 from .review import changes_from_form, render_review
 
 MAX_FORM = 64 * 1024
@@ -157,6 +157,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
                 # the handle is never taken from the address: a link or a framing page must not pick it
                 return self._send(200, render_review(f, one("step"), csrf=csrf, saved="saved" in q, name=self._name(f)))
+            if u.path == "/explore":
+                return self._send(*self._explore(q))
             if u.path == "/pipeline":
                 return self._send(200, self._pipeline(imported=(q.get("imported") or [None])[0], existed="existed" in q,
                                                       tagged=(q.get("tagged") or [None])[0]))
@@ -187,6 +189,25 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             self.end_headers()
             self.wfile.write(data)
 
+        def _explore(self, q: dict) -> tuple[int, str]:
+            """The Records screen (KAN-23): one record when ``id`` is given, else a filtered page of the list."""
+            one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
+            try:
+                if one("id"):
+                    detail = asker.record(one("id"))
+                    return (200 if detail else 404), explore.render_record(detail)
+                try:
+                    offset = max(0, int(one("offset") or 0))
+                except ValueError:
+                    offset = 0
+                kind = one("kind") if one("kind") in explore.KINDS else ""
+                filters = {"kind": kind, "session": one("session")[:200], "mistakes": bool(one("mistakes")),
+                           "contains": " ".join(one("q").split())[:200]}
+                listing = asker.browse(offset=offset, limit=explore.PAGE, **filters)
+                return 200, explore.render_records(listing, offset=offset, has_docs=bool(asker.docs), **filters)
+            except AskUnavailable as e:
+                return 200, page("Records", "explore", f"<h1>Records</h1><p class=bad>{escape(str(e))}</p>")
+
         def _pipeline(self, **kw) -> str:
             return pipeline.render_pipeline(sessions_dir, folders, checks.snapshot(), pipeline.services(), csrf=csrf, **kw)
 
@@ -213,7 +234,7 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                     return self._send(404, page("Not found", "pipeline", "<h1>Not found</h1>"))
                 try:
                     with write_lock:  # the same lock as corrections: one writer per session file at a time
-                        pipeline.tag_session(f)
+                        pipeline.tag_session(f, one("tagger") if one("tagger") in pipeline.TAGGERS else "rules")
                 except pipeline.PipelineError as e:
                     return self._send(400, self._pipeline(problem=f"Not tagged: {e}."))
                 return self._send(303, "", {"Location": f"/pipeline?tagged={quote(self._name(f))}"})
@@ -222,7 +243,7 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                     done = pipeline.import_from_form(form, files, sessions_dir, folders,
                                                      settings_mod.load(settings_path)["extra_terms"])
             except pipeline.PipelineError as e:
-                kept = {k: one(k) for k in ("recording", "source", "consent", "license")}
+                kept = {k: one(k) for k in ("recording", "source", "consent", "license", "tagger")}
                 return self._send(400, self._pipeline(problem=f"Not stored: {e}.", form=kept))
             where = f"/pipeline?imported={quote(done.name)}" + ("&existed=1" if done.existed else "")
             self._send(303, "", {"Location": where})

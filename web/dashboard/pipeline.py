@@ -55,6 +55,7 @@ SAMPLE_PROVENANCE = {"source": "samples", "consent": "synthetic", "license": "CC
 MAX_RECORDING = 32 * 1024 * 1024  # bytes: an uploaded or picked .cast larger than this is refused
 MAX_LISTED = 200
 RULE_TAGGER = "rules-v1"
+TAGGERS = ("rules", "model1")
 CHECKS_TIMEOUT_S = 900
 PROBE_TIMEOUT_S = 0.4
 PROBE_CACHE_S = 5.0
@@ -207,13 +208,29 @@ def _provenance(value: str, what: str) -> str:
     return value
 
 
-def tag(header: dict, events: list[dict]) -> list[dict]:
-    """Annotations from the rule tagger, the same call ``capture.live start --annotate rules`` makes."""
+def tag(header: dict, events: list[dict], tagger: str = "rules") -> list[dict]:
+    """Annotations from the rule tagger or from Model 1, the calls ``capture.live start --annotate`` makes.
+
+    ``model1`` is the local model behind the router (``understanding.modelio.router.model1``: local only,
+    temperature 0, the reply held to the annotation schema). Nothing is kept unless it tagged at least one step."""
     from understanding.modelio import Guarded
-    from understanding.modelio.rules import RuleAnnotator
     from understanding.streaming import annotate_session
 
-    annotations, _ = annotate_session(Guarded(RuleAnnotator()), header, events, model_name=RULE_TAGGER)
+    if tagger != "model1":
+        from understanding.modelio.rules import RuleAnnotator
+
+        annotations, _ = annotate_session(Guarded(RuleAnnotator()), header, events, model_name=RULE_TAGGER)
+        return annotations
+    from understanding.modelio.router import MODEL1_NAME, model1
+
+    try:
+        annotations, _ = annotate_session(Guarded(model1()), header, events, model_name=MODEL1_NAME)
+    except Exception as e:  # the router is down, its client is not installed, or the model timed out
+        raise PipelineError(f"the local model could not be reached ({type(e).__name__}); check under Services that "
+                            "the model router and its model are running, or use the rule tagger") from None
+    if not annotations:
+        raise PipelineError("the local model tagged no step; check under Services that the model router and its "
+                            "model are running, or use the rule tagger")
     return annotations
 
 
@@ -224,7 +241,8 @@ class Imported:
 
 
 def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str, license: str,
-                     extra_terms: list[str] | tuple[str, ...] = (), tag_it: bool = True) -> Imported:
+                     extra_terms: list[str] | tuple[str, ...] = (), tag_it: bool = True,
+                     tagger: str = "rules") -> Imported:
     """Scrub a raw ``.cast`` in memory and write the session to the folder. Only the scrubbed session
     is written. The same recording imported twice is not written again (its id is a hash of the file)."""
     problem = unwritable(sessions_dir)
@@ -244,7 +262,7 @@ def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str
     out = session_store.session_path(sessions_dir, header["id"])
     if out.exists():
         return Imported(out.name, existed=True)
-    annotations = tag(header, events) if tag_it else []
+    annotations = tag(header, events, tagger) if tag_it else []
     errors = validate_session(header, events + annotations)
     if errors:
         raise PipelineError(f"the scrubbed session does not match the event schema ({len(errors)} problem(s)), "
@@ -303,11 +321,13 @@ def import_from_form(form: dict[str, list[str]], files: dict[str, bytes], sessio
         text = upload.decode("utf-8", "replace")
     else:
         raise PipelineError("choose a recording from the list, or upload a .cast file")
-    return import_recording(text, sessions_dir, extra_terms=extra_terms, **provenance)
+    tagger = one("tagger") if one("tagger") in TAGGERS else "rules"
+    return import_recording(text, sessions_dir, extra_terms=extra_terms, tagger=tagger, **provenance)
 
 
-def tag_session(path: Path) -> int:
-    """Append rule-tagger annotations to a session that has none. Returns how many were written."""
+def tag_session(path: Path, tagger: str = "rules") -> int:
+    """Append annotations to a session that has none, from the rule tagger or the local model.
+    Returns how many were written."""
     try:
         header, events = read_session(path)
     except (OSError, ValueError) as e:
@@ -316,7 +336,7 @@ def tag_session(path: Path) -> int:
         raise PipelineError("this session was not scrubbed, so it is not tagged")
     if any(e.get("type") == "annotation" for e in events):
         raise PipelineError("this session already has tags; correct them in Session review")
-    annotations = tag(header, events)
+    annotations = tag(header, events, tagger)
     if not annotations:
         raise PipelineError("the tagger found no steps to tag in this session")
     # ids come from every object in the file, not only the events a reader keeps
@@ -438,6 +458,9 @@ SERVICES = (
     ("Local model server", "LOCAL_BASE_URL", "http://localhost:8080/v1",
      "Serves the local model the router sends requests to.",
      "an OpenAI-compatible server on port 8080   (runtime/README.md)"),
+    ("Model 0 service", "MODEL0_URL", "http://127.0.0.1:8081",
+     "Decides where one event ends and the next begins. Live capture does not use it: shell hooks mark the boundaries.",
+     "python -m model0   (from runtime/, with its llama.cpp server on 8082)"),
     ("Terminal hints", "AUTODOCS_HINTS_URL", "http://127.0.0.1:8768",
      "Answers the shell hook with a one-line hint after a failed command.",
      "python -m copilot serve   (from knowledge/)"),
@@ -494,6 +517,7 @@ def services(now: float | None = None) -> list[dict]:
             policy = router_policy.get_policy()
             cloud = "cloud models allowed" if policy.get("cloud_allowed") else "everything stays local"
             router["detail"] = f"local model {policy.get('local_model') or '?'}, {cloud}"
+            router["model"] = str(policy.get("local_model") or "")
         except router_policy.RouterUnavailable:
             router["state"] = "down"  # something else is listening on that port
     with _probe_lock:
@@ -508,7 +532,12 @@ def _plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-def _stage_cells(r: Row, csrf: str) -> str:
+def local_model(found: list[dict]) -> str:
+    """The name of the local model behind the router, or "" when the router is not answering."""
+    return next((s.get("model", "") for s in found if s.get("env") == "ROUTER_URL" and s.get("state") == "up"), "")
+
+
+def _stage_cells(r: Row, csrf: str, model: str = "") -> str:
     link = f"/session/{quote(r.name)}"
     recorded = f'<span class=done>{_plural(r.commands, "command")}</span>' + (
         f'<div class=sub>{_plural(r.edits, "file edit")}</div>' if r.edits else "")
@@ -524,10 +553,14 @@ def _stage_cells(r: Row, csrf: str) -> str:
         reviewed = (f'<span class=done><a href="{escape(link, quote=True)}">{_plural(r.corrections, "correction")}</a></span>'
                     if r.reviewed else f'<a href="{escape(link, quote=True)}">Review the tags</a>')
     else:
-        tagged = ('<form class=inline method=post action="/pipeline/tag">'
-                  f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
-                  f'<input type=hidden name=session value="{escape(r.name, quote=True)}">'
-                  "<button class=small>Tag steps</button></form>")
+        hidden = (f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
+                  f'<input type=hidden name=session value="{escape(r.name, quote=True)}">')
+        tagged = ('<form class=inline method=post action="/pipeline/tag">' + hidden
+                  + "<button class=small>Tag with rules</button></form>")
+        if model:
+            tagged += (' <form class=inline method=post action="/pipeline/tag">' + hidden
+                       + "<input type=hidden name=tagger value=model1>"
+                       '<button class="small secondary">Tag with the local model</button></form>')
         reviewed = "<span class=later>after tagging</span>"
     if r.reviewed:
         kinds = (["postmortem"] if r.incidents else []) + ["script", "dockerfile"]
@@ -538,7 +571,7 @@ def _stage_cells(r: Row, csrf: str) -> str:
     return f"<td>{recorded}</td><td>{scrubbed}</td><td>{tagged}</td><td>{reviewed}</td><td>{documents}</td>"
 
 
-def _sessions_part(sessions_dir: Path, all_rows: list[Row], csrf: str) -> str:
+def _sessions_part(sessions_dir: Path, all_rows: list[Row], csrf: str, model: str = "") -> str:
     if not all_rows:
         return (f"<p class=muted>No sessions in <code>{escape(str(sessions_dir))}</code> yet. "
                 "Add a recording below, or record one with <code>python -m capture.live start</code>.</p>")
@@ -548,7 +581,7 @@ def _sessions_part(sessions_dir: Path, all_rows: list[Row], csrf: str) -> str:
             trs.append(f'<tr><td>{escape(r.name)}</td><td colspan=5><span class=bad>unreadable: {escape(r.broken)}</span></td></tr>')
             continue
         trs.append(f'<tr id="{escape(_row_id(r.name), quote=True)}"><td><a href="/session/{quote(r.name)}">{escape(r.sid)}</a>'
-                   f"<div class=sub>{_date(r.started)}</div></td>{_stage_cells(r, csrf)}</tr>")
+                   f"<div class=sub>{_date(r.started)}</div></td>{_stage_cells(r, csrf, model)}</tr>")
     return ("<div class=wrap><table class=stages><tr><th>Session</th><th>Recorded</th><th>Scrubbed</th><th>Tagged</th>"
             "<th>Reviewed</th><th>Documents</th></tr>" + "".join(trs) + "</table></div>")
 
@@ -557,7 +590,7 @@ def _row_id(name: str) -> str:
     return "s-" + "".join(c if c.isalnum() else "-" for c in name)
 
 
-def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | None = None) -> str:
+def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | None = None, model: str = "") -> str:
     problem = unwritable(sessions_dir)
     head = "<h2 class=part id=add>Add a recording</h2>"
     if problem:
@@ -578,7 +611,11 @@ def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | N
             f'<label for=source>Source</label><input type=text id=source name=source maxlength=80 value="{value("source", "laptop")}" autocomplete=off>'
             f'<label for=consent>Consent</label><input type=text id=consent name=consent maxlength=80 value="{value("consent", "recorded-by-owner")}" autocomplete=off>'
             f'<label for=license>License</label><input type=text id=license name=license maxlength=80 value="{value("license", "CC-BY-SA-4.0")}" autocomplete=off>'
-            "<p class='row muted' style='margin:0'>The bundled samples are synthetic and are always stored as "
+            + (("<label for=tagger>Tagged by</label><select id=tagger name=tagger>"
+                "<option value=rules>Rules, no model</option>"
+                f'<option value=model1{" selected" if form.get("tagger") == "model1" else ""}>'
+                f"Local model {escape(model)}, a few seconds per step</option></select>") if model else "")
+            + "<p class='row muted' style='margin:0'>The bundled samples are synthetic and are always stored as "
             "<code>synthetic</code>, <code>CC0-1.0</code>.</p>"
             "<div class=row><button>Scrub, tag and store</button></div></form>")
 
@@ -602,7 +639,7 @@ def _checks_part(snap: dict, csrf: str) -> str:
     count = {s: sum(x["status"] == s for x in steps) for s in ("passed", "skipped", "failed")}
     if snap["state"] == "never":
         lead = (f"Runs all {len(steps)} demo steps on synthetic recordings, in their own process, and shows what each one "
-                f"did. It takes about a minute and calls no model.")
+                f"did. It takes under a minute.")
     elif snap["state"] == "running":
         lead = (f"Running since {_clock(snap.get('started'))}: {count['passed']} passed so far, "
                 f"{sum(x['status'] in ('running', 'not run') for x in steps)} to go. This page reloads by itself.")
@@ -622,6 +659,8 @@ def _checks_part(snap: dict, csrf: str) -> str:
                     + escape("\n".join(s["commands"])) + "</pre></details>") if s.get("commands") else ""
         cls = CHIP.get(status, "muted")
         chip = f'<span class="chip {cls}">{escape(status)}</span>' if status != "running" else "<span class=chip>running</span>"
+        if snap["state"] == "never":
+            chip = ""  # nothing has run: thirteen identical chips would say nothing
         trs.append(f"<tr><td>{escape(s['step'])}</td><td>{escape(s['title'])}"
                    f"<div class=sub>{detail}</div>{commands}</td><td>{chip}{seconds}</td></tr>")
     return out + ("<div class=wrap><table class=checks><tr><th>Step</th><th>What it shows</th><th>Result</th></tr>"
@@ -671,6 +710,7 @@ def render_pipeline(sessions_dir: Path, folders: list[Path], checks: dict, found
                     imported: str | None = None, existed: bool = False, tagged: str | None = None,
                     problem: str | None = None, form: dict | None = None) -> str:
     all_rows = rows(sessions_dir)
+    model = local_model(found)
     good = [r for r in all_rows if not r.broken]
     counts = (f"{_plural(len(good), 'session')}: {sum(r.scrubbed is not None for r in good)} scrubbed, "
               f"{sum(r.tagged for r in good)} tagged, {sum(r.reviewed for r in good)} reviewed."
@@ -679,6 +719,6 @@ def render_pipeline(sessions_dir: Path, folders: list[Path], checks: dict, found
             + (f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, imported, existed, tagged))
             + f"<h1>Pipeline</h1><p class=sub>Each session by the stage it has reached. {counts} "
             'A reviewed session can be turned into documents; every scrubbed session can be searched on <a href="/ask">Ask</a>.</p>'
-            + _sessions_part(sessions_dir, all_rows, csrf) + _add_part(sessions_dir, folders, csrf, form)
+            + _sessions_part(sessions_dir, all_rows, csrf, model) + _add_part(sessions_dir, folders, csrf, form, model)
             + _checks_part(checks, csrf) + _services_part(found))
     return page("Pipeline", "pipeline", body, refresh=2 if checks.get("state") == "running" else None)

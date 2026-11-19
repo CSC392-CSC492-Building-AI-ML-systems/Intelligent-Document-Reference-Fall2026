@@ -29,7 +29,12 @@ td.num{font-variant-numeric:tabular-nums;text-align:right}tr:last-child td{borde
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.muted{color:var(--muted)}a{color:var(--accent)}
 code{font-size:13px}section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:16px}
 section h2{font-size:16px;margin:0 0 8px}label{display:block;margin:6px 0}textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px}
-button{font:inherit;padding:8px 16px;border-radius:6px;border:0;background:var(--accent);color:var(--bg);cursor:pointer}
+button{font:inherit;padding:8px 16px;border-radius:6px;border:0;background:var(--accent);color:var(--bg);cursor:pointer;transition:transform .12s ease-out}
+button:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){button:hover{filter:brightness(1.1)}}
+@media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1 code{font-size:.85em;overflow-wrap:anywhere}
 .note{padding:10px 14px;border-radius:6px;border:1px solid var(--ok);color:var(--ok);margin-bottom:16px}
 .wrap{overflow-x:auto}pre{white-space:pre-wrap;font-size:13px;margin:4px 0 0}
 form.ask{display:flex;gap:8px;margin:0 0 24px}
@@ -58,6 +63,7 @@ def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
     nav = "".join(
         f'<a href="{href}" class="{"on" if key == active else ""}">{label}</a>'
         for key, href, label in (("home", "/", "Sessions"), ("pipeline", "/pipeline", "Pipeline"), ("ask", "/ask", "Ask"),
+                                ("explore", "/explore", "Records"),
                                 ("generate", "/generate", "Generate"), ("privacy", "/privacy", "Privacy"))
     )
     reload = f"<meta http-equiv=refresh content={int(refresh)}>" if refresh else ""
@@ -202,13 +208,14 @@ def render_session(path: Path) -> str:
 # -- Ask (KAN-114) ------------------------------------------------------------------
 
 
-def _cited(text: str, count: int) -> str:
-    """The answer, escaped, with each [n] that names a listed source linked to it."""
+def _cited(text: str, numbers) -> str:
+    """The answer, escaped, with each [n] that names a listed source linked to it. ``numbers`` are the
+    listed sources' own numbers: a model that cites only source 2 leaves a list that starts at 2."""
     import re
 
     def link(m):
         n = int(m.group(1))
-        return f'<a href="#s{n}">[{n}]</a>' if 1 <= n <= count else m.group(0)
+        return f'<a href="#s{n}">[{n}]</a>' if n in numbers else m.group(0)
 
     marker = re.compile(r"\[(\d+)\]")  # outside the f-string: Python 3.11 allows no backslash inside one
     return "".join(f"<p>{marker.sub(link, p)}</p>" for p in escape(text).split("\n") if p.strip())
@@ -226,7 +233,7 @@ def render_ask(reply=None, problem: str | None = None, has_docs: bool = False) -
         body += f'<p class=bad>{escape(problem)}</p>'
     elif reply and question:
         if reply.text:
-            body += f"<div class=answer>{_cited(reply.text, len(reply.sources))}</div>"
+            body += f"<div class=answer>{_cited(reply.text, {s.number for s in reply.sources})}</div>"
         elif reply.sources and reply.model_tried:
             body += "<p class=muted>The local model did not answer, so these are the closest matches.</p>"
         if not reply.sources:
