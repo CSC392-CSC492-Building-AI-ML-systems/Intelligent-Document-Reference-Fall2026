@@ -14,7 +14,7 @@ All of them listen on 127.0.0.1 unless a flag says otherwise.
 |---|---|---|---|---|
 | 8000 | model router | `uvicorn --factory model_router.app:create_app --port 8000` (from `runtime/`) | `runtime/model_router/client.py`, `runtime/bench_latency.py`, `evals/real_model/smoke.py`, `runtime/scripts/start-local.ps1` | `ROUTER_URL` |
 | 8080 | local model server (llama.cpp serving Model 1) | `runtime/serve/model1.sh` (`llama-server ... --port 8080`) | `runtime/model_router/config.py`, `runtime/serve/model1.sh`, `runtime/scripts/start-local.ps1` | `LOCAL_BASE_URL` |
-| 8081 | Model 0 boundary service (KAN-50) | `python -m model0` (from `runtime/`) | `runtime/model0/service.py`, `runtime/model0/client.py`, `evals/real_model/smoke.py` | `MODEL0_URL` |
+| 8081 | Model 0 boundary service (KAN-50) | `python -m model0` (from `runtime/`) | `runtime/model0/service.py`, `runtime/model0/client.py`, `evals/real_model/smoke.py`, `runtime/scripts/start-local.ps1` | `MODEL0_URL` |
 | 8082 | llama.cpp server holding Model 0 (Phi-4 base + LoRA), behind the 8081 service | `runtime/serve/model0.sh` | `runtime/model0/config.py`, `runtime/serve/model0.sh` | `MODEL0_LLAMA_URL` |
 | 8398 | dashboard | `python -m web.dashboard` | `web/dashboard/server.py`, `runtime/scripts/start-local.ps1` | browser |
 | 8765 | knowledge MCP over HTTP: `agent.server`, or `idr.server` for the document tools alone. They're the same slot, so run one of them | `python -m agent.server FOLDER --http` (from `knowledge/`) | `knowledge/agent/server.py`, `knowledge/idr/server.py` | MCP client config |

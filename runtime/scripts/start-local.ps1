@@ -3,6 +3,7 @@
 #   llama.cpp server   port 8080    the local model the router calls (LOCAL_BASE_URL)
 #   Laya               port 11436   the request classifier (skipped when laya-serve is not found)
 #   model router       port 8000    every stage calls models through it (ROUTER_URL)
+#   Model 0            port 8081    the light backend, when runtime/model0/light.py exists (MODEL0_URL)
 #   dashboard          port 8398    only with -Dashboard (-DashboardPort for another port;
 #                                   -DashboardArgs "--answers --docs data\samples\docs" for its options)
 #
@@ -117,6 +118,16 @@ if (Test-Url "http://127.0.0.1:8000/health") {
     $routerArgs = @("-m", "uvicorn", "--factory", "model_router.app:create_app", "--host", "127.0.0.1", "--port", "8000")
     Start-Process -FilePath $Python -ArgumentList $routerArgs -WorkingDirectory $runtime -WindowStyle Minimized
     if (Wait-Url "router" "http://127.0.0.1:8000/health" 60) { Write-Host "model router   on 8000, local model $ModelName" }
+}
+
+# -- Model 0, the light backend (when this checkout has it) ---------------------------------------
+# The fine-tuned Phi-4 behind Model 0 needs an 8.9 GB model; the light backend needs nothing.
+if (Test-Url "http://127.0.0.1:8081/health") {
+    Write-Host "Model 0        already answering on 8081"
+} elseif (Test-Path (Join-Path $runtime "model0\light.py")) {
+    $m0Args = @("-m", "model0", "--backend", "light", "--port", "8081")
+    Start-Process -FilePath $Python -ArgumentList $m0Args -WorkingDirectory $runtime -WindowStyle Minimized
+    if (Wait-Url "Model 0" "http://127.0.0.1:8081/health" 30) { Write-Host "Model 0        light backend on 8081" }
 }
 
 # -- the dashboard (optional) ---------------------------------------------------------------------
