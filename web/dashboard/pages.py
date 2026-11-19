@@ -19,7 +19,7 @@ CSS = """
 :root{--bg:#fafaf9;--fg:#1c1917;--muted:#78716c;--line:#e7e5e4;--card:#fff;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--accent:#1d4ed8}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1917;--fg:#f5f5f4;--muted:#a8a29e;--line:#44403c;--card:#292524;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--accent:#93c5fd}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
-header{display:flex;gap:24px;align-items:baseline;padding:16px 24px;border-bottom:1px solid var(--line)}
+header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;padding:16px 24px;border-bottom:1px solid var(--line)}
 header b{font-size:17px}header a{color:var(--muted);text-decoration:none}header a.on{color:var(--fg);font-weight:600}
 main{max-width:1100px;margin:0 auto;padding:24px 16px}h1{font-size:22px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 20px}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -52,14 +52,17 @@ tr:target td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 KIND = {"terminal_event": "Command", "file_edit": "File edit", "document": "Document"}
 
 
-def page(title: str, active: str, body: str) -> str:
+def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
+    """One page of the dashboard. ``refresh`` reloads it after that many seconds (the Pipeline screen,
+    while its checks run): the CSP forbids scripts, and a meta refresh needs none."""
     nav = "".join(
         f'<a href="{href}" class="{"on" if key == active else ""}">{label}</a>'
-        for key, href, label in (("home", "/", "Sessions"), ("ask", "/ask", "Ask"),
+        for key, href, label in (("home", "/", "Sessions"), ("pipeline", "/pipeline", "Pipeline"), ("ask", "/ask", "Ask"),
                                 ("generate", "/generate", "Generate"), ("privacy", "/privacy", "Privacy"))
     )
+    reload = f"<meta http-equiv=refresh content={int(refresh)}>" if refresh else ""
     return (f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-            f"<title>{escape(title)}</title><style>{CSS}</style></head><body><header><b>Session learning</b>{nav}</header>"
+            f"{reload}<title>{escape(title)}</title><style>{CSS}</style></head><body><header><b>Session learning</b>{nav}</header>"
             f"<main>{body}</main></body></html>")
 
 
@@ -136,7 +139,8 @@ def render_home(directory: Path, sort: str = "date") -> str:
     if not rows:
         body = (f"<h1>Sessions</h1><p class=sub>No sessions in <code>{escape(str(directory))}</code> yet.</p>"
                 "<section><h2>Record one</h2><pre>eval \"$(python -m capture.live start --source laptop "
-                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop</pre></section>")
+                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop</pre>"
+                "<p>Or add a recording you already have on the <a href='/pipeline#add'>Pipeline</a> page.</p></section>")
         return page("Sessions", "home", body)
     sort_links = " · ".join(f'<a href="/?sort={k}">{k}</a>' if k != sort else f"<b>{k}</b>" for k in ("date", "commands", "incidents"))
     trs = []
