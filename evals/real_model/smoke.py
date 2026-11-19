@@ -199,8 +199,11 @@ def stage_ask(router_url: str) -> dict:
     header, events = _session()
     with tempfile.TemporaryDirectory() as tmp:
         k = Knowledge(str(Path(tmp) / "k.db"), HashEmbedder(), adapt(header, events))
-        k.documents.scan(DOCS)
-        answer = ask(k, QUESTION, complete=_router_complete("qa"))
+        try:
+            k.documents.scan(DOCS)
+            answer = ask(k, QUESTION, complete=_router_complete("qa"))
+        finally:
+            k.documents.index.db.close()  # Windows can't remove the folder while the database is open
     return {"ok": answer.answered_by == "model", "answered_by": answer.answered_by,
             "citations": len(answer.citations), "answer": answer.text[:600]}
 
