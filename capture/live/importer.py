@@ -34,6 +34,75 @@ _PROMPTS = [
 ]
 
 
+# The continuation prompt (PS2) a shell prints while a command is unfinished: bash's
+# default "> ", zsh's "%_> " ("quote> ", "heredoc> ", "for dquote> ", "pipe pipe> ").
+_PS2 = re.compile(r"^(?:[a-z]+(?: [a-z]+)*)?>(?: |$)")
+_HEREDOC = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_.-]*)\2")
+MAX_CONTINUATION_LINES = 500
+
+
+def _unfinished(lines: list[str]) -> bool:
+    """Would the shell still be waiting for more input after these lines?
+
+    True for a trailing backslash, an unclosed quote, a heredoc whose terminator
+    hasn't been typed yet, or a line ending in ``|``, ``&&`` or ``||``. A
+    conservative reading of shell syntax: it only has to agree with the shell on
+    ordinary commands, because a continuation line is also required to carry PS2."""
+    quote: str | None = None
+    pending: list[tuple[str, bool]] = []  # heredoc terminators still to come: (word, strip tabs)
+    last, joined = "", False
+    for line in lines:
+        if pending and quote is None:
+            word, tabs = pending[0]
+            if (line.lstrip("\t") if tabs else line) == word:
+                pending.pop(0)
+            continue
+        escaped = False
+        for i, ch in enumerate(line):
+            if escaped:
+                escaped = False
+            elif quote == "'":
+                if ch == "'":
+                    quote = None
+            elif ch == "\\":
+                escaped = True
+            elif quote == '"':
+                if ch == '"':
+                    quote = None
+            elif ch in "'\"":
+                quote = ch
+            elif ch == "#" and (i == 0 or line[i - 1] in " \t;&|("):
+                break  # a comment runs to the end of the line
+            elif ch == "<" and (m := _HEREDOC.match(line, i)):
+                pending.append((m.group(3), m.group(1) == "-"))
+        joined = escaped  # a backslash-newline joins the next line
+        last = line.rstrip()
+    if quote is not None or pending or joined:
+        return True
+    return last.endswith(("|", "&&"))
+
+
+def continuation(text: str, nl: int, first: str) -> tuple[str, int]:
+    """The whole command that starts with ``first`` (the text after the prompt on
+    the line ending at ``nl``), joined with the PS2 lines the shell printed while it
+    was unfinished, and the index of the newline that ends the last of them.
+
+    A one-line command comes back as it was. Continuation lines keep their own
+    spacing (it matters inside a heredoc); only the PS2 prefix is removed, so the
+    command reads the way it was typed, the same as a shell's history records it."""
+    lines = [first]
+    end = nl
+    while _unfinished(lines) and len(lines) <= MAX_CONTINUATION_LINES and end < len(text):
+        nxt = text.find("\n", end + 1)
+        line = text[end + 1 : nxt if nxt != -1 else len(text)]
+        m = _PS2.match(line)
+        if not m:
+            break
+        lines.append(line[m.end():].rstrip())
+        end = nxt if nxt != -1 else len(text)
+    return "\n".join(lines), end
+
+
 def _match_prompt(line: str, custom: re.Pattern | None) -> re.Match | None:
     for pat in ([custom] if custom else []) + _PROMPTS:
         m = pat.match(line)
@@ -225,6 +294,7 @@ def segment(
         if not cmd:
             continue
         nxt = found[k + 1][0] if k + 1 < len(found) else len(text)
+        cmd, nl = continuation(text[:nxt], nl, cmd)
         t = times[nl] if nl < len(times) else (times[-1] if times else 0.0)
         t_end = times[nxt] if nxt < len(times) else end_time
         t_end = max(t_end, t)

@@ -100,6 +100,54 @@ def test_import_custom_prompt():
     assert [e["command"] for e in out if e["type"] == "command"] == ["uptime"]
 
 
+def _commands(events, **kw):
+    _, out, _, _ = _import(cast(events), **kw)
+    return [e for e in out if e["type"] == "command"]
+
+
+def test_import_joins_backslash_continuations():
+    evs = [[0.1, "o", "$ "], [0.2, "o", "docker run \\\r\n"], [0.3, "o", "> "], [0.4, "o", "  -p 8080:80 nginx\r\n"],
+           [1.0, "o", "started\r\n"], [1.1, "o", "$ "], [1.2, "o", "ls\r\n"], [1.3, "o", "a\r\n"], [1.4, "o", "$ "]]
+    cmds = _commands(evs)
+    assert [c["command"] for c in cmds] == ["docker run \\\n  -p 8080:80 nginx", "ls"]
+    assert cmds[0]["output"] == "started"
+    assert cmds[0]["t"] == pytest.approx(0.4)  # it ran when the last line was entered
+
+
+def test_import_keeps_a_heredoc_with_its_body():
+    evs = [[0.1, "o", "dev@box:~$ "], [0.2, "o", "cat > app.conf <<'EOF'\r\n"],
+           [0.3, "o", "> listen 80;\r\n"], [0.4, "o", ">   root $HOME;\r\n"], [0.5, "o", "> EOF\r\n"],
+           [0.6, "o", "dev@box:~$ "], [0.7, "o", "echo done\r\n"], [0.8, "o", "done\r\n"], [0.9, "o", "dev@box:~$ "]]
+    cmds = _commands(evs)
+    assert [c["command"] for c in cmds] == ["cat > app.conf <<'EOF'\nlisten 80;\n  root $HOME;\nEOF", "echo done"]
+    assert cmds[0]["output"] == ""
+
+
+def test_import_reads_zsh_continuation_prompts():
+    evs = [[0.1, "o", "% "], [0.2, "o", "git commit -m 'first\r\n"], [0.3, "o", "quote> second'\r\n"],
+           [0.4, "o", "[main 1a2b3c] first\r\n"], [0.5, "o", "% "], [0.6, "o", "make &&\r\n"],
+           [0.7, "o", "cmdand> make install\r\n"], [0.8, "o", "% "]]
+    assert [c["command"] for c in _commands(evs)] == ["git commit -m 'first\nsecond'", "make &&\nmake install"]
+
+
+def test_import_does_not_join_output_that_looks_like_ps2():
+    """A finished command's output that starts with "> " (a quoted email, a diff) stays output."""
+    evs = [[0.1, "o", "$ "], [0.2, "o", "cat reply.txt\r\n"], [0.3, "o", "> quoted line\r\n"],
+           [0.4, "o", "$ "], [0.5, "o", "echo 'unclosed\r\n"], [0.6, "o", "bash: interrupted\r\n"], [0.7, "o", "$ "]]
+    cmds = _commands(evs)
+    assert [c["command"] for c in cmds] == ["cat reply.txt", "echo 'unclosed"]
+    assert cmds[0]["output"] == "> quoted line"
+
+
+def test_import_joins_continuations_when_input_was_recorded():
+    evs = [[0.1, "o", "$ "], [0.2, "i", "ls \\"], [0.21, "o", "ls \\"], [0.3, "i", "\r"], [0.31, "o", "\r\n> "],
+           [0.4, "i", "-la"], [0.41, "o", "-la"], [0.5, "i", "\r"], [0.51, "o", "\r\ntotal 0\r\n$ "],
+           [0.6, "i", "pwd"], [0.61, "o", "pwd"], [0.7, "i", "\r"], [0.71, "o", "\r\n/home\r\n$ "]]
+    cmds = _commands(evs)
+    assert [c["command"] for c in cmds] == ["ls \\\n-la", "pwd"]
+    assert [c["output"] for c in cmds] == ["total 0", "/home"]
+
+
 # -- live session ---------------------------------------------------------------
 
 
