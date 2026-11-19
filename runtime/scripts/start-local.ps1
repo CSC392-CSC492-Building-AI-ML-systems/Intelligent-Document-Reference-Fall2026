@@ -3,7 +3,8 @@
 #   llama.cpp server   port 8080    the local model the router calls (LOCAL_BASE_URL)
 #   Laya               port 11436   the request classifier (skipped when laya-serve is not found)
 #   model router       port 8000    every stage calls models through it (ROUTER_URL)
-#   dashboard          port 8398    only with -Dashboard (-DashboardPort for another port)
+#   dashboard          port 8398    only with -Dashboard (-DashboardPort for another port;
+#                                   -DashboardArgs "--answers --docs data\samples\docs" for its options)
 #
 #   powershell -ExecutionPolicy Bypass -File runtime\scripts\start-local.ps1 -Dashboard
 #
@@ -28,7 +29,7 @@ param(
     [string]$LayaServe = "",
     [switch]$Dashboard,
     [int]$DashboardPort = 8398,
-    [string[]]$DashboardArgs = @("--answers")
+    [string]$DashboardArgs = "--answers"
 )
 
 $ErrorActionPreference = "Stop"
@@ -125,7 +126,8 @@ if ($Dashboard) {
         Write-Host "dashboard      already answering on $DashboardPort"
     } else {
         $env:ROUTER_URL = "http://127.0.0.1:8000"
-        $dashArgs = @("-m", "web.dashboard", "--port", $DashboardPort) + $DashboardArgs
+        # one space-separated string: an array does not survive `powershell -File ... -DashboardArgs a,b`
+        $dashArgs = @("-m", "web.dashboard", "--port", $DashboardPort) + @($DashboardArgs -split " +" | Where-Object { $_ })
         Start-Process -FilePath $Python -ArgumentList $dashArgs -WorkingDirectory $repo -WindowStyle Minimized
         if (Wait-Url "dashboard" $dashUrl 60) { Write-Host "dashboard      $dashUrl" }
     }
