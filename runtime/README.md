@@ -132,6 +132,41 @@ uvicorn --factory model_router.app:create_app --port 8000      # from runtime/, 
 The router needs a local model behind an OpenAI-compatible API (llama.cpp server, Ollama or vLLM), and, once
 routing is on, a classifier. The classifier is either hosted Jev, or Laya on this machine (below).
 
+### Local stack on Windows
+
+`scripts/start-local.ps1` starts the local model, Laya, the router and (with `-Dashboard`) the dashboard, each in
+its own minimized window. Anything that already answers on its port is left alone.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File runtime\scripts\start-local.ps1 -Dashboard
+```
+
+It serves **Phi-4-mini** (3.8B, Q4_K_M, 2.5 GB) by default, on the GPU. That is a stand-in, not Model 1: Phi-4
+(14B, 8.9 GB) does not fit a 6 GB laptop GPU, so the small model runs the real model path end to end. Pass `-Model`
+and `-ModelName` for another GGUF, and `-GpuLayers 0` for CPU. One-time setup, from the repo root:
+
+```powershell
+# 1. llama.cpp: unzip a Windows release from github.com/ggml-org/llama.cpp (the vulkan-x64 build runs on any GPU)
+#    into ~\.autodocs\tools\llama.cpp\<build>\, or put llama-server on PATH.
+# 2. The model:
+mkdir $HOME\.autodocs\models -Force
+curl.exe -L -o $HOME\.autodocs\models\Phi-4-mini-instruct-Q4_K_M.gguf https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/main/Phi-4-mini-instruct-Q4_K_M.gguf
+# 3. Python for the router and the dashboard:
+python -m venv $HOME\.autodocs\tools\venv
+& $HOME\.autodocs\tools\venv\Scripts\pip install -r requirements-dev.txt
+# 4. Laya in its own venv (it pulls in torch, and downloads about 2 GB on first start):
+python -m venv $HOME\.autodocs\tools\laya-venv
+& $HOME\.autodocs\tools\laya-venv\Scripts\pip install -r runtime\requirements-laya.txt
+```
+
+Checked on 19 Nov 2026 on a laptop with an RTX 3060 (6 GB), llama.cpp b12400 (Vulkan build) and Laya 0.5.0:
+
+- `python -m evals.real_model --require-model` passed its four router stages: tagging (8 steps in 11.6 s, every
+  reply matching the annotation schema), interviewer, runbook and ask. Numbers are in
+  [`evals/results/real_model/`](../evals/results/real_model/).
+- `python -m evals.demo` passed all 13 steps, including the routing step that needs the classifier.
+- Model 0 was not run: it needs the 8.9 GB Phi-4 base.
+
 ### Routing demo
 
 A page where you type a request and see its sensitivity and complexity grades, where it would go and why, and

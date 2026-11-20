@@ -15,6 +15,7 @@ recording content cannot reach this folder by accident.
 | [`flywheel/sft_smoke_cpu.json`](flywheel/sft_smoke_cpu.json) | KAN-66 | CPU smoke run of the SFT pipeline on **synthetic** sessions, 135M model, 8 steps. `counts_as_result: false`; not a model result. Format: `evals/flywheel/results.py` |
 | `flywheel/{dpo,distil}_smoke_cpu.json` | KAN-67 | CPU smoke runs of the DPO and distillation paths, same data and model. `counts_as_result: false` |
 | `flywheel/{sft_v0,dpo_v0,rat_v0,distil_v0}.json` | KAN-67 | Matrix rows recorded as `blocked-no-gpu` / `blocked-no-teacher` with the decision they wait on; no score. Table: `docs/KAN-12-flywheel.md` §13 |
+| [`real_model/smoke_phi-4-mini_rtx3060-laptop_20261119.json`](real_model/smoke_phi-4-mini_rtx3060-laptop_20261119.json) | KAN-128 | `python -m evals.real_model` through the router to a served local model: four stages passed, with timings. The model is **Phi-4-mini, a stand-in for Model 1**, on the synthetic sample session. `counts_as_result: false`. Stage status, counts and seconds only; the replies are not kept. |
 
 Still expected (not committed):
 

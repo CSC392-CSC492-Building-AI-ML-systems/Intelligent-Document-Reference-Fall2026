@@ -12,17 +12,17 @@ All of them listen on 127.0.0.1 unless a flag says otherwise.
 
 | Port | Service | Start it with | Default set in | Callers find it through |
 |---|---|---|---|---|
-| 8000 | model router | `uvicorn --factory model_router.app:create_app --port 8000` (from `runtime/`) | `runtime/model_router/client.py`, `runtime/bench_latency.py`, `evals/real_model/smoke.py` | `ROUTER_URL` |
-| 8080 | local model server (llama.cpp serving Model 1) | `runtime/serve/model1.sh` (`llama-server ... --port 8080`) | `runtime/model_router/config.py`, `runtime/serve/model1.sh` | `LOCAL_BASE_URL` |
-| 8081 | Model 0 boundary service (KAN-50) | `python -m model0` (from `runtime/`) | `runtime/model0/service.py`, `runtime/model0/client.py`, `evals/real_model/smoke.py` | `MODEL0_URL` |
+| 8000 | model router | `uvicorn --factory model_router.app:create_app --port 8000` (from `runtime/`) | `runtime/model_router/client.py`, `runtime/bench_latency.py`, `evals/real_model/smoke.py`, `runtime/scripts/start-local.ps1` | `ROUTER_URL` |
+| 8080 | local model server (llama.cpp serving Model 1) | `runtime/serve/model1.sh` (`llama-server ... --port 8080`) | `runtime/model_router/config.py`, `runtime/serve/model1.sh`, `runtime/scripts/start-local.ps1` | `LOCAL_BASE_URL` |
+| 8081 | Model 0 boundary service (KAN-50) | `python -m model0` (from `runtime/`) | `runtime/model0/service.py`, `runtime/model0/client.py`, `evals/real_model/smoke.py`, `runtime/scripts/start-local.ps1` | `MODEL0_URL` |
 | 8082 | llama.cpp server holding Model 0 (Phi-4 base + LoRA), behind the 8081 service | `runtime/serve/model0.sh` | `runtime/model0/config.py`, `runtime/serve/model0.sh` | `MODEL0_LLAMA_URL` |
-| 8398 | dashboard | `python -m web.dashboard` | `web/dashboard/server.py` | browser |
+| 8398 | dashboard | `python -m web.dashboard` | `web/dashboard/server.py`, `runtime/scripts/start-local.ps1` | browser |
 | 8765 | knowledge MCP over HTTP: `agent.server`, or `idr.server` for the document tools alone. They're the same slot, so run one of them | `python -m agent.server FOLDER --http` (from `knowledge/`) | `knowledge/agent/server.py`, `knowledge/idr/server.py` | MCP client config |
 | 8766 | router demo page | `python -m model_router.demo_web` or `scripts/start-demo.ps1` (from `runtime/`) | `runtime/model_router/demo_web.py`, `runtime/scripts/start-demo.ps1` | browser |
 | 8767 | sessions MCP over HTTP | `python -m sessions.server --sessions runs/ --http` (from `knowledge/`) | `knowledge/sessions/server.py` | MCP client config |
 | 8768 | hint API | `python -m copilot --sessions runs/ serve` (from `knowledge/`) | `knowledge/copilot/api.py`, `knowledge/copilot/hooks/autodocs-hints.bash`, `knowledge/copilot/hooks/autodocs-hints.zsh` | `AUTODOCS_HINTS_URL` |
 | 11434 | Ollama, an alternative local model server (its own default) | `ollama serve` | Ollama | `LOCAL_BASE_URL=http://localhost:11434/v1` |
-| 11436 | Jev-compatible classifier (Laya) | `LAYA_PORT=11436 ... laya-serve` or `scripts/start-demo.ps1` | `runtime/model_router/config.py`, `runtime/scripts/start-demo.ps1` | `JEV_BASE_URL` |
+| 11436 | Jev-compatible classifier (Laya) | `LAYA_PORT=11436 ... laya-serve` or `scripts/start-demo.ps1` | `runtime/model_router/config.py`, `runtime/scripts/start-demo.ps1`, `runtime/scripts/start-local.ps1` | `JEV_BASE_URL` |
 | any free | capture daemon | `python -m capture.live start` | `capture/live/daemon.py` binds port 0 and writes the port and a token to its spool folder | the shell hooks read that file |
 
 Picking a port for a new service: take one that isn't in this table, add a row, and set the default in
