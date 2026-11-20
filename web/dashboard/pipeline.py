@@ -452,10 +452,10 @@ SERVICES = (
     ("Model router", "ROUTER_URL", router_policy.DEFAULT_URL,
      "Every model call goes through it. It decides whether a request stays on the local model.",
      "uvicorn --factory model_router.app:create_app --port 8000   (from runtime/)"),
-    ("Request classifier", "JEV_BASE_URL", "http://localhost:11436",
+    ("Request classifier", "JEV_BASE_URL", "http://localhost:11436",  # router-exempt: a port check for the status table, nothing is sent
      "Laya grades each request so the router can choose a model.",
      "laya-serve on port 11436   (runtime/README.md, Routing demo)"),
-    ("Local model server", "LOCAL_BASE_URL", "http://localhost:8080/v1",
+    ("Local model server", "LOCAL_BASE_URL", "http://localhost:8080/v1",  # router-exempt: a port check for the status table, nothing is sent
      "Serves the local model the router sends requests to.",
      "an OpenAI-compatible server on port 8080   (runtime/README.md)"),
     ("Model 0 service", "MODEL0_URL", "http://127.0.0.1:8081",
