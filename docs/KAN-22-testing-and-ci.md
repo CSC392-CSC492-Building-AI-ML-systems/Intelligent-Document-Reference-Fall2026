@@ -140,6 +140,39 @@ Epic KAN-22 stays **open** until the mentors weekly `full-benchmark` job has run
 
 Jira can treat the *workflow* half of KAN-107 as Done and leave only the admin runbook as a known leftover, or keep the ticket In Progress until protection is on — owner call (Jack / Nathan).
 
+## When GitHub Actions cannot run: the same checks on your machine
+
+Since 16 Nov 2026 every Actions job on this repository fails in about 2 seconds without starting, with the
+annotation "The job was not started because recent account payments have failed or your spending limit needs to
+be increased". The repository is private and owned by a user account, so Actions minutes are billed to that
+account; only its owner can fix it (Settings, Billing and plans). No workflow change fixes it.
+
+Until it is fixed, `evals/install/ci_local.sh` runs each CI job's commands locally:
+
+```sh
+bash evals/install/ci_local.sh            # from the repo root, in a venv with requirements-dev.txt
+bash evals/install/ci_local.sh --fast     # the gates only, without the full test suite
+```
+
+| Step | CI job it stands in for |
+|---|---|
+| all tests | `tests (<folder>)` and `all tests (Python 3.11)`: the whole suite from the repo root |
+| every published command answers `--help` | the last step of `all tests (Python 3.11)` |
+| router bypass check | `router bypass check` |
+| benchmark | `benchmark` (rule baseline passes, empty predictions fail, replay upper bound) |
+| retrieval eval gate | `retrieval eval gate` (unified hash, keyword, and a searcher that returns nothing must fail) |
+| real-model smoke | `real-model smoke (KAN-128)` |
+| gitleaks | `gitleaks`, when the `gitleaks` binary is installed; otherwise reported as SKIPPED |
+
+What it does not do: it runs one Python version (yours), not 3.11 and 3.12; it does not run `clean-install`
+(that job installs from a fresh clone in a container); and a pass is one person's machine, not a shared record.
+On Windows run it inside WSL on a checkout with LF line endings, because some tests compare file hashes. Tests
+that build Docker images need a working `docker`; where it is missing or cannot pull, they fail and say so.
+
+`evals/install/tests/test_ci_local.py` compares the script with `ci.yml`, so a command changed in one and not
+the other fails the suite. **When merging on a local run, say so in the pull request**: which commit was tested,
+on which system, and what was skipped.
+
 ## Admin runbook: making checks block merging
 
 This is the half of KAN-107's "done when" that no agent and no push-only collaborator can do. Verified
