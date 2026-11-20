@@ -88,10 +88,15 @@ run_step "router bypass check" router_bypass
 run_step "benchmark" benchmark_gate
 run_step "retrieval eval gate" retrieval_gate
 run_step "real-model smoke (KAN-128)" real_model_smoke
-if command -v gitleaks > /dev/null 2>&1 && git rev-parse --git-dir > /dev/null 2>&1; then
-  run_step "gitleaks" gitleaks git --config .gitleaks.toml --no-banner --redact .
-else
+# Like the CI job, scan the commits this branch adds to main, not the whole history: commits from before the
+# allowlist hold planted test values, and CI has never scanned those again.
+base="$(git merge-base HEAD origin/main 2> /dev/null || true)"
+if ! command -v gitleaks > /dev/null 2>&1 || ! git rev-parse --git-dir > /dev/null 2>&1; then
   skip_step "gitleaks" "needs the gitleaks binary and a git checkout"
+elif [ -z "$base" ] || [ "$base" = "$(git rev-parse HEAD)" ]; then
+  skip_step "gitleaks" "no commits here that are not on origin/main"
+else
+  run_step "gitleaks" gitleaks git --config .gitleaks.toml --no-banner --redact "--log-opts=$base..HEAD" .
 fi
 
 printf '\n%s\n' "Local CI for $(git rev-parse --short HEAD 2>/dev/null || echo 'this folder') with $("$PY" --version 2>&1):"

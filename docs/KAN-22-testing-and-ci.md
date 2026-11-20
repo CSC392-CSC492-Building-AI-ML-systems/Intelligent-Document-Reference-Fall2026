@@ -162,7 +162,7 @@ bash evals/install/ci_local.sh --fast     # the gates only, without the full tes
 | benchmark | `benchmark` (rule baseline passes, empty predictions fail, replay upper bound) |
 | retrieval eval gate | `retrieval eval gate` (unified hash, keyword, and a searcher that returns nothing must fail) |
 | real-model smoke | `real-model smoke (KAN-128)` |
-| gitleaks | `gitleaks`, when the `gitleaks` binary is installed; otherwise reported as SKIPPED |
+| gitleaks | `gitleaks`, over the commits the branch adds to `origin/main` (what the CI job scans), when the `gitleaks` binary is installed; otherwise reported as SKIPPED |
 
 What it does not do: it runs one Python version (yours), not 3.11 and 3.12; it does not run `clean-install`
 (that job installs from a fresh clone in a container); and a pass is one person's machine, not a shared record.
