@@ -252,9 +252,11 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
     n_ann = sum(1 for s in steps if s.ann is not None)
     n_rev = sum(1 for s in steps if (s.ann or {}).get("reviewed"))
     gen = f"/generate?session={quote(file)}"
+    graphs = f"/session/{quote(file)}/graphs"
     body = (f"<style>{REVIEW_CSS}</style><p><a href='/'>← Sessions</a></p><h1>{escape(str(h.get('id', file)))}</h1>"
             f"<p class=sub>{_date(h.get('started'))} · {len(steps)} steps · {n_ann} tagged · {n_rev} reviewed · "
             f"<span class=bad>{len(mistakes)} mistake(s)</span> · <span class=ok>{len(fixes)} fix(es)</span> · "
+            f"<a href=\"{escape(graphs, quote=True)}\">Graphs</a> · "
             f"<a href=\"{escape(gen, quote=True)}\">Generate an artifact</a></p>{notes}"
             f"<div class=review><section><h2>Goals</h2>{render_tree(file, steps, step, mistakes, fixes)}</section>"
             f"{detail}</div>{_incidents(file, reports)}")

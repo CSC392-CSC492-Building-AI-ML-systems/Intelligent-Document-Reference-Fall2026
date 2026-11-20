@@ -1,10 +1,10 @@
 """python -m web.dashboard [--sessions DIR] [--port 8398] [--host 127.0.0.1]
 
 Local web dashboard: Sessions home (KAN-111), Session review (KAN-112),
-Ask (KAN-114), Artifact generator (KAN-113/KAN-79), Privacy settings
-(KAN-115) and the Pipeline screen (KAN-23): every session by stage, add a
-recording, run the demo checks. Binds to 127.0.0.1 by default. Standard
-library, no build step.
+Session graphs (KAN-152), Ask (KAN-114), Artifact generator (KAN-113/KAN-79),
+Privacy settings (KAN-115) and the Pipeline screen (KAN-23): every session by
+stage, add a recording, run the demo checks. Binds to 127.0.0.1 by default.
+Standard library, no build step.
 
     python -m web.dashboard                                     # the session store; Pipeline can add recordings to it
     python -m web.dashboard --recordings ~/casts                # Pipeline also offers the .cast files in that folder
@@ -42,6 +42,7 @@ from understanding.review.core import load
 from . import router_policy
 from . import settings as settings_mod
 from .ask import EMBEDDERS, Asker, AskUnavailable
+from .graphs import render_graphs
 from .generator import KINDS, NotGenerated, generate, render_generator, session_files, session_name
 from .pages import cloud_from_form, page, render_ask, render_home, render_privacy, settings_from_form
 from . import explore, pipeline
@@ -151,10 +152,15 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                     return self._send(200, render_ask(problem=str(e), has_docs=bool(asker.docs)))
                 return self._send(200, render_ask(reply, has_docs=bool(asker.docs)))
             if u.path.startswith("/session/"):
+                one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
+                if u.path.endswith("/graphs"):  # no session file is named "graphs": they all end in .jsonl
+                    f = self._session_file(unquote(u.path[len("/session/") : -len("/graphs")]))
+                    if f is None:
+                        return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
+                    return self._send(200, render_graphs(f, one("show"), one("x"), one("tool"), name=self._name(f)))
                 f = self._session_file(unquote(u.path[len("/session/") :]))
                 if f is None:
                     return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
-                one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
                 # the handle is never taken from the address: a link or a framing page must not pick it
                 return self._send(200, render_review(f, one("step"), csrf=csrf, saved="saved" in q, name=self._name(f)))
             if u.path == "/explore":
