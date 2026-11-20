@@ -5,10 +5,10 @@ Owner: [KAN-118](https://alexsworkspace-43428909.atlassian.net/browse/KAN-118) �
 [`results/flywheel/candidate.json`](results/flywheel/candidate.json) from
 [KAN-68](https://alexsworkspace-43428909.atlassian.net/browse/KAN-68).
 
-> **Status: structure only, written by [KAN-65](https://alexsworkspace-43428909.atlassian.net/browse/KAN-65) on
-> 2026-11-05.** Nothing is frozen yet. Every `UNSET` below is filled by KAN-118's `evals/flywheel/freeze.py`, or by
-> hand where it says so. **Do not fill a value here by hand that `freeze.py` is supposed to compute** — the point of
-> the manifest is that the file and the tree can be checked against each other later.
+> **Status on 2026-11-19: the freeze tool exists; nothing is frozen.** `evals/flywheel/freeze.py` (KAN-118) writes
+> the manifest and section 2, and `--verify` checks them later. Run it with no arguments to see what still stands
+> between the repo and a freeze. **Do not fill a value in section 2 by hand** — the point of the manifest is that
+> the file and the tree can be checked against each other later. Sections 3 to 6 are filled by a person.
 
 ## 1. What a freeze is, and why
 
@@ -26,25 +26,33 @@ The freeze therefore covers three different kinds of thing, and they are frozen 
 
 ## 2. Frozen manifest
 
-Written by `evals/flywheel/freeze.py` to `evals/results/freeze/freeze-2026-11-24.json`, and summarised here.
+Written by `python -m evals.flywheel.freeze --write` to `evals/results/freeze/freeze-2026-11-24.json`, and
+summarised in the block below. The block is generated; do not edit it by hand. A test fails when it disagrees
+with the manifest, or when it holds a value while no manifest exists.
+
+<!-- freeze-manifest:begin (python -m evals.flywheel.freeze --write) -->
+Nothing is frozen yet: no manifest exists under `evals/results/freeze/`.
 
 | Item | Value | Source |
 |---|---|---|
 | Freeze commit | `UNSET` | git HEAD at freeze time; tree must be clean |
-| Git tag | `candidate-freeze-2026-11-24` (`UNSET` until created) | created by Jack after the PR merges |
+| Git tag | `candidate-freeze-2026-11-24` (created by Jack after the PR merges; this script does not create it) | by hand |
 | Freeze timestamp (UTC) | `UNSET` | `freeze.py` |
 | Candidate id | `UNSET` | `results/flywheel/candidate.json` |
 | Base model | `UNSET` | ditto |
-| Adapter location | `UNSET` | ditto (Hugging Face repo or "local only") |
+| Adapter location | `UNSET` | ditto (Hugging Face repo) |
 | Training config hash | `UNSET` | ditto |
 | Dataset hash | `UNSET` | ditto |
-| Selection rule version | `UNSET` | `docs/KAN-12-flywheel.md`, dated **before** the final runs |
-| Selection margin (D-MARGIN) | `UNSET` | `flywheel/DECISIONS.md` |
-| Runs compared | `UNSET` | ditto |
+| Selection rule version | `UNSET` | `docs/KAN-12-flywheel.md` section 14, dated **before** the final runs |
+| Selection margin (D-MARGIN) | `UNSET` | `rules.json` `tags.mean_macro_f1.margin` and `tags.field_macro_f1.margin` (design section 14.2) |
+| Rules file | `UNSET` | `rules.json` |
+| Runs compared | `UNSET` | `results/flywheel/candidate.json` |
 | Dev score of the candidate | `UNSET` | ditto |
-| Rule-baseline dev floor | `UNSET` | `results/flywheel/rules_floor_dev.json` |
+| Rule-baseline dev floor | `UNSET` | `rules.json` `floor.model1.rule_v1.source` (design section 14.2) |
 
 ### Hashed files (content hashes recorded, never edited after the freeze)
+
+Hash: sha256 of the file's bytes with CRLF normalised to LF.
 
 | Path | Hash | Why it is in the manifest |
 |---|---|---|
@@ -55,16 +63,27 @@ Written by `evals/flywheel/freeze.py` to `evals/results/freeze/freeze-2026-11-24
 | `evals/rules.json` | `UNSET` | benchmark pass rules (KAN-64) |
 | `runtime/eval/routing_test_set.jsonl` | `UNSET` | routing evaluation inputs |
 | `evals/flywheel/tests/test_flywheel_acceptance.py` | `UNSET` | the acceptance rules F1–F8 |
+| `understanding/tagging/model1_schema.py` | `UNSET` | the schema the model's output is constrained to |
+| `evals/bench/rules.py` | `UNSET` | the code that applies the pass rules |
+| `evals/flywheel/select_candidate.py` | `UNSET` | the selection rule as code |
+| the candidate's config and results file | `UNSET` | added when a candidate is chosen |
+| `evals/results/flywheel/candidate.json` | `UNSET` | the selection record (KAN-68), hashed without its `audit` block, which the final audit updates |
+<!-- freeze-manifest:end -->
 
-`freeze.py --verify` recomputes every hash and fails if one byte changed. That is the whole mechanism; if it passes,
-the numbers below were taken against the files listed above.
+`python -m evals.flywheel.freeze --verify` recomputes every hash, against the working tree and against the freeze
+commit, and fails if one byte changed (line endings aside). That is the whole mechanism; if it passes, the numbers
+below were taken against the files listed above.
+
+**No candidate is a valid freeze** (`rules.json` `process.if_no_candidate_passes`, design section 14 S4). It is
+recorded on purpose with `--write --record-no-candidate`; the manifest then says the final audit is not allowed, and
+sections 3 and 4 stay empty.
 
 ## 3. The final audit — runbook
 
 **The test split is scored exactly once, ever.** 10 labels (`1727009556` ×4, `renee_rec2` ×6). There is no second
 attempt: a second run after seeing the first turns the test split into a dev split.
 
-- [ ] 1. `freeze.py --verify` passes and the working tree is clean at the freeze commit.
+- [ ] 1. `python -m evals.flywheel.freeze --verify` passes and the working tree is clean at the freeze commit.
 - [ ] 2. `results/flywheel/candidate.json` exists and names exactly one candidate.
 - [ ] 3. No file in section 2's hash table has changed.
 - [ ] 4. Run the candidate over the **test** split once; write `results/freeze/final_audit.json`.
