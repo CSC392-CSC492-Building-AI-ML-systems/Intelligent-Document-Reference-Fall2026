@@ -46,6 +46,40 @@ curl -s localhost:8081/boundary -H 'content-type: application/json' -d '{"window
 
 The numbers measured so far, and what they do and don't show, are in
 `eval/results/model0_cpu_jack-dev-mac-m5pro_20261117.json` and [HANDOVER.md](HANDOVER.md) §2.
+
+#### Model 0 without the 14B model: `--backend light`
+
+```sh
+python -m model0 --backend light        # same service, same answers format; no llama.cpp, no GPU, no download
+```
+
+The fine-tuned Phi-4 needs an 8.9 GB model and took about 44 s per decision on a CPU. The question it
+answers, "does this timestamp start a new event?", is mostly about the window's shape, so `model0/light.py`
+answers it with a logistic regression over 30 facts about the same 15-chunk window: is the target typed or
+printed, did a prompt just appear, how long was the pause, is the user mid-word. It never reads what the text
+says. `model0/light_weights.json` holds the 30 feature names and their numbers, and nothing from a recording.
+
+| | Fine-tuned Phi-4 (`llama`) | `light` |
+|---|---|---|
+| Needs | 8.9 GB base + adapter, llama.cpp | the standard library |
+| One decision | 44.3 s (one timed decision, CPU, dev Mac) | 0.07 ms median, 0.12 ms p95 |
+| Held-out accuracy | never measured | 0.929 (new-event precision 0.92, recall 0.86, F1 0.89) |
+
+The `light` numbers are from `python -m model0.light eval train.jsonl` on the public training file
+(1,374 rows, 34 recordings), with **whole recordings held out** in 5 folds; always answering "old event"
+scores 0.667. They are saved in `eval/results/model0_light_heldout_20261119.json`.
+
+What this does not show:
+
+- That `light` matches the fine-tuned model. That model has no held-out score, so there is nothing to compare.
+- That it holds on other shells. All 34 recordings come from one bash setup, and the prompt features lean on
+  bash's bracketed-paste marker (`[?2004h`). The same limit applies to anything trained on this file.
+- That the remaining 7% are all the model's fault. Some labels contradict the dataset's own definition (a
+  keystroke in the middle of a word labelled "new event"), and no structural rule can learn those.
+
+Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
+file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under
+`data/private/`.
 Checking a quantization's speed and quality before serving it: `python eval/quant_eval.py` (KAN-52), see
 [HANDOVER.md](HANDOVER.md) §11.
 

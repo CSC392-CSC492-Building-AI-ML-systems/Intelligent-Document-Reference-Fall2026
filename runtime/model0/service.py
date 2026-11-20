@@ -2,6 +2,7 @@
 
     python -m model0                       # from runtime/, after runtime/serve/model0.sh is up
     python -m model0 --port 8081 --host 127.0.0.1
+    python -m model0 --backend light       # no llama.cpp and no GPU: model0/light.py answers in under a millisecond
 
 Request: ``{"window": [{"kind": "user_input"|"system_output", "timestamp": "12.40", "text": "..."}],
 "recording_id": "optional"}``, the last 1..15 chunks in time order; the last one is classified.
@@ -18,9 +19,10 @@ from __future__ import annotations
 import argparse
 import logging
 import math
+import os
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
 import httpx
@@ -31,6 +33,7 @@ from model0.config import Model0Settings
 from model0.prompt import KINDS, WINDOW, Chunk, build_prompt, parse_reply, reply_grammar
 
 DEFAULT_PORT = 8081
+BACKENDS = ("llama", "light")
 log = logging.getLogger("model0")
 
 
@@ -139,7 +142,9 @@ def create_app(classifier: Classifier, settings: Model0Settings) -> FastAPI:
         prompt = build_prompt(window)
         t0 = time.perf_counter()
         try:
-            decision = classifier.classify(prompt, target.timestamp)
+            # a backend that reads the window itself (model0.light) is given it; the others get the prompt
+            by_window = getattr(classifier, "classify_window", None)
+            decision = by_window(window) if by_window else classifier.classify(prompt, target.timestamp)
         except BackendError as exc:
             raise HTTPException(503, str(exc)) from exc
         except ValueError as exc:
@@ -160,6 +165,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m model0", description=__doc__.splitlines()[0])
     parser.add_argument("--host", default="127.0.0.1", help="loopback only (default 127.0.0.1)")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--backend", choices=BACKENDS, default=None,
+                        help="llama: the fine-tuned Phi-4 in a llama.cpp server (default). light: the built-in "
+                             "window-shape classifier, no model server and no GPU. Also $MODEL0_BACKEND")
     args = parser.parse_args(argv)
     if args.host not in ("127.0.0.1", "::1", "localhost"):
         print(f"--host {args.host}: the Model 0 service has no authentication and binds loopback only", file=sys.stderr)
@@ -167,7 +175,20 @@ def main(argv: list[str] | None = None) -> int:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-    settings = Model0Settings.from_env()
-    uvicorn.run(create_app(LlamaServerClassifier(settings.llama_url, settings.timeout_s), settings),
-                host=args.host, port=args.port, log_level="warning")
+    classifier, settings = build_backend(args.backend or os.environ.get("MODEL0_BACKEND", "llama"))
+    uvicorn.run(create_app(classifier, settings), host=args.host, port=args.port, log_level="warning")
     return 0
+
+
+def build_backend(name: str) -> tuple[Classifier, Model0Settings]:
+    """The classifier for ``--backend`` and the labels its answers carry, so a result always says
+    which model produced it: the light backend never reports itself as the fine-tuned Phi-4."""
+    settings = Model0Settings.from_env()
+    if name == "light":
+        from model0.light import LightClassifier
+
+        light = LightClassifier()
+        return light, replace(settings, model=light.model.version, quant="none")
+    if name != "llama":
+        raise ValueError(f"unknown Model 0 backend {name!r}: use one of {', '.join(BACKENDS)}")
+    return LlamaServerClassifier(settings.llama_url, settings.timeout_s), settings
