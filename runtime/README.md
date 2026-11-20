@@ -46,6 +46,40 @@ curl -s localhost:8081/boundary -H 'content-type: application/json' -d '{"window
 
 The numbers measured so far, and what they do and don't show, are in
 `eval/results/model0_cpu_jack-dev-mac-m5pro_20261117.json` and [HANDOVER.md](HANDOVER.md) §2.
+
+#### Model 0 without the 14B model: `--backend light`
+
+```sh
+python -m model0 --backend light        # same service, same answers format; no llama.cpp, no GPU, no download
+```
+
+The fine-tuned Phi-4 needs an 8.9 GB model and took about 44 s per decision on a CPU. The question it
+answers, "does this timestamp start a new event?", is mostly about the window's shape, so `model0/light.py`
+answers it with a logistic regression over 30 facts about the same 15-chunk window: is the target typed or
+printed, did a prompt just appear, how long was the pause, is the user mid-word. It never reads what the text
+says. `model0/light_weights.json` holds the 30 feature names and their numbers, and nothing from a recording.
+
+| | Fine-tuned Phi-4 (`llama`) | `light` |
+|---|---|---|
+| Needs | 8.9 GB base + adapter, llama.cpp | the standard library |
+| One decision | 44.3 s (one timed decision, CPU, dev Mac) | 0.07 ms median, 0.12 ms p95 |
+| Held-out accuracy | never measured | 0.929 (new-event precision 0.92, recall 0.86, F1 0.89) |
+
+The `light` numbers are from `python -m model0.light eval train.jsonl` on the public training file
+(1,374 rows, 34 recordings), with **whole recordings held out** in 5 folds; always answering "old event"
+scores 0.667. They are saved in `eval/results/model0_light_heldout_20261119.json`.
+
+What this does not show:
+
+- That `light` matches the fine-tuned model. That model has no held-out score, so there is nothing to compare.
+- That it holds on other shells. All 34 recordings come from one bash setup, and the prompt features lean on
+  bash's bracketed-paste marker (`[?2004h`). The same limit applies to anything trained on this file.
+- That the remaining 7% are all the model's fault. Some labels contradict the dataset's own definition (a
+  keystroke in the middle of a word labelled "new event"), and no structural rule can learn those.
+
+Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
+file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under
+`data/private/`.
 Checking a quantization's speed and quality before serving it: `python eval/quant_eval.py` (KAN-52), see
 [HANDOVER.md](HANDOVER.md) §11.
 
@@ -97,6 +131,41 @@ uvicorn --factory model_router.app:create_app --port 8000      # from runtime/, 
 
 The router needs a local model behind an OpenAI-compatible API (llama.cpp server, Ollama or vLLM), and, once
 routing is on, a classifier. The classifier is either hosted Jev, or Laya on this machine (below).
+
+### Local stack on Windows
+
+`scripts/start-local.ps1` starts the local model, Laya, the router and (with `-Dashboard`) the dashboard, each in
+its own minimized window. Anything that already answers on its port is left alone.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File runtime\scripts\start-local.ps1 -Dashboard
+```
+
+It serves **Phi-4-mini** (3.8B, Q4_K_M, 2.5 GB) by default, on the GPU. That is a stand-in, not Model 1: Phi-4
+(14B, 8.9 GB) does not fit a 6 GB laptop GPU, so the small model runs the real model path end to end. Pass `-Model`
+and `-ModelName` for another GGUF, and `-GpuLayers 0` for CPU. One-time setup, from the repo root:
+
+```powershell
+# 1. llama.cpp: unzip a Windows release from github.com/ggml-org/llama.cpp (the vulkan-x64 build runs on any GPU)
+#    into ~\.autodocs\tools\llama.cpp\<build>\, or put llama-server on PATH.
+# 2. The model:
+mkdir $HOME\.autodocs\models -Force
+curl.exe -L -o $HOME\.autodocs\models\Phi-4-mini-instruct-Q4_K_M.gguf https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/main/Phi-4-mini-instruct-Q4_K_M.gguf
+# 3. Python for the router and the dashboard:
+python -m venv $HOME\.autodocs\tools\venv
+& $HOME\.autodocs\tools\venv\Scripts\pip install -r requirements-dev.txt
+# 4. Laya in its own venv (it pulls in torch, and downloads about 2 GB on first start):
+python -m venv $HOME\.autodocs\tools\laya-venv
+& $HOME\.autodocs\tools\laya-venv\Scripts\pip install -r runtime\requirements-laya.txt
+```
+
+Checked on 19 Nov 2026 on a laptop with an RTX 3060 (6 GB), llama.cpp b12400 (Vulkan build) and Laya 0.5.0:
+
+- `python -m evals.real_model --require-model` passed its four router stages: tagging (8 steps in 11.6 s, every
+  reply matching the annotation schema), interviewer, runbook and ask. Numbers are in
+  [`evals/results/real_model/`](../evals/results/real_model/).
+- `python -m evals.demo` passed all 13 steps, including the routing step that needs the classifier.
+- Model 0 was not run: it needs the 8.9 GB Phi-4 base.
 
 ### Routing demo
 

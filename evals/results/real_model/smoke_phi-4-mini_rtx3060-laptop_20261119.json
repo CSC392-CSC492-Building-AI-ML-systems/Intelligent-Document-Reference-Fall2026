@@ -1,0 +1,52 @@
+{
+  "what": "python -m evals.real_model --require-model (KAN-128), numbers only: no prompts, replies or session text",
+  "date": "2026-11-19",
+  "counts_as_result": false,
+  "why_not": "the served model is a small stand-in for Model 1, and the session is the synthetic sample",
+  "served_model": {
+    "name": "phi-4-mini-q4_k_m",
+    "file": "unsloth/Phi-4-mini-instruct-GGUF: Phi-4-mini-instruct-Q4_K_M.gguf",
+    "size_bytes": 2491874272,
+    "server": "llama.cpp b12400, Windows Vulkan build, all layers on the GPU",
+    "context": 8192
+  },
+  "machine": {
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU, 6 GB",
+    "cpu": "AMD Ryzen 7 5800H",
+    "ram_gb": 15.4,
+    "os": "Windows 11"
+  },
+  "router": "runtime/model_router on 127.0.0.1:8000, routing off, every call local_only",
+  "stages": {
+    "model1_tagging": {
+      "status": "passed",
+      "calls": 8,
+      "annotations": 8,
+      "replies_not_matching_schema": 0,
+      "refused_prompts": 0,
+      "seconds": 11.57
+    },
+    "interviewer": {
+      "status": "passed",
+      "questions": 2,
+      "rephrased_by_model": 1,
+      "seconds": 3.1
+    },
+    "generate_runbook": {
+      "status": "passed",
+      "written_by": "model",
+      "seconds": 4.24
+    },
+    "ask": {
+      "status": "passed",
+      "answered_by": "model",
+      "citations": 2,
+      "seconds": 5.05
+    },
+    "model0": {
+      "status": "skipped",
+      "reason": "no Model 0 service at http://127.0.0.1:8081 (ConnectError)",
+      "seconds": 2.37
+    }
+  }
+}

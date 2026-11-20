@@ -31,7 +31,7 @@ Export and dataset packaging are `artifacts.trainrec` (KAN-82/83), which took th
 | [KAN-66](https://alexsworkspace-43428909.atlassian.net/browse/KAN-66) | `train_sft.py`, `predict.py`, `config.py`, `results.py`, `configs/`, `requirements-train.txt`; F1–F7 run (export/dataset are `artifacts.trainrec`) | built; CPU smoke run done, GPU run not done |
 | [KAN-67](https://alexsworkspace-43428909.atlassian.net/browse/KAN-67) | `train_dpo.py`, `rationales.py`, `distill.py`, `results_table.py`, the config matrix, R4 in `artifacts.trainrec` | built; DPO and distillation CPU smoke runs done; GPU rows blocked on D-GPU, teacher rows on D-TEACHER |
 | [KAN-68](https://alexsworkspace-43428909.atlassian.net/browse/KAN-68) | selection rule (design doc section 14), `select_candidate.py`, [`CANDIDATE.md`](CANDIDATE.md), `../results/flywheel/candidate.json`; F8 runs | built; **no candidate chosen**: only smoke runs and blocked rows exist, and `rules.json` is not frozen |
-| [KAN-118](https://alexsworkspace-43428909.atlassian.net/browse/KAN-118) | `freeze.py`, fills `../FREEZE.md` | not started |
+| [KAN-118](https://alexsworkspace-43428909.atlassian.net/browse/KAN-118) | `freeze.py` (`python -m evals.flywheel.freeze`), which writes the manifest and section 2 of `../FREEZE.md`, and `--verify` | tool built and tested; **nothing is frozen**: no candidate, and `rules.json` is not frozen |
 
 ## Setup and tests
 

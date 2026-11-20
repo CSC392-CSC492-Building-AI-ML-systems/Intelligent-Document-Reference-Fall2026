@@ -221,3 +221,15 @@ def test_answers_without_a_router_fall_back_to_the_results(monkeypatch):
     reply = Asker(SESSIONS, answers=True).ask("why did the nginx config test fail")
     assert reply.text == "" and reply.model_tried and reply.sources
     assert "did not answer" in render_ask(reply)
+
+
+def test_an_answer_citing_only_a_later_source_still_links_to_it():
+    """The model cited source 2 only, so the list starts at 2: [2] must link there, and [1] is left as text."""
+    from web.dashboard.ask import Reply, Source
+    from web.dashboard.pages import render_ask
+
+    reply = Reply("why did it fail", [Source(2, "terminal_event", "sudo nginx -t", "s1, 2026-10-20 15:00", "emerg")],
+                  text="It failed on the root line [2], not the port [1].", model_tried=True)
+    html = render_ask(reply)
+    assert '<a href="#s2">[2]</a>' in html and 'id="s2"' in html
+    assert '<a href="#s1">' not in html and "[1]" in html

@@ -19,7 +19,7 @@ CSS = """
 :root{--bg:#fafaf9;--fg:#1c1917;--muted:#78716c;--line:#e7e5e4;--card:#fff;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--accent:#1d4ed8}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1917;--fg:#f5f5f4;--muted:#a8a29e;--line:#44403c;--card:#292524;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--accent:#93c5fd}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
-header{display:flex;gap:24px;align-items:baseline;padding:16px 24px;border-bottom:1px solid var(--line)}
+header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;padding:16px 24px;border-bottom:1px solid var(--line)}
 header b{font-size:17px}header a{color:var(--muted);text-decoration:none}header a.on{color:var(--fg);font-weight:600}
 main{max-width:1100px;margin:0 auto;padding:24px 16px}h1{font-size:22px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 20px}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -29,7 +29,12 @@ td.num{font-variant-numeric:tabular-nums;text-align:right}tr:last-child td{borde
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.muted{color:var(--muted)}a{color:var(--accent)}
 code{font-size:13px}section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:16px}
 section h2{font-size:16px;margin:0 0 8px}label{display:block;margin:6px 0}textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px}
-button{font:inherit;padding:8px 16px;border-radius:6px;border:0;background:var(--accent);color:var(--bg);cursor:pointer}
+button{font:inherit;padding:8px 16px;border-radius:6px;border:0;background:var(--accent);color:var(--bg);cursor:pointer;transition:transform .12s ease-out}
+button:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){button:hover{filter:brightness(1.1)}}
+@media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1 code{font-size:.85em;overflow-wrap:anywhere}
 .note{padding:10px 14px;border-radius:6px;border:1px solid var(--ok);color:var(--ok);margin-bottom:16px}
 .wrap{overflow-x:auto}pre{white-space:pre-wrap;font-size:13px;margin:4px 0 0}
 form.ask{display:flex;gap:8px;margin:0 0 24px}
@@ -52,14 +57,18 @@ tr:target td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 KIND = {"terminal_event": "Command", "file_edit": "File edit", "document": "Document"}
 
 
-def page(title: str, active: str, body: str) -> str:
+def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
+    """One page of the dashboard. ``refresh`` reloads it after that many seconds (the Pipeline screen,
+    while its checks run): the CSP forbids scripts, and a meta refresh needs none."""
     nav = "".join(
         f'<a href="{href}" class="{"on" if key == active else ""}">{label}</a>'
-        for key, href, label in (("home", "/", "Sessions"), ("ask", "/ask", "Ask"),
+        for key, href, label in (("home", "/", "Sessions"), ("pipeline", "/pipeline", "Pipeline"), ("ask", "/ask", "Ask"),
+                                ("explore", "/explore", "Records"),
                                 ("generate", "/generate", "Generate"), ("privacy", "/privacy", "Privacy"))
     )
+    reload = f"<meta http-equiv=refresh content={int(refresh)}>" if refresh else ""
     return (f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-            f"<title>{escape(title)}</title><style>{CSS}</style></head><body><header><b>Session learning</b>{nav}</header>"
+            f"{reload}<title>{escape(title)}</title><style>{CSS}</style></head><body><header><b>Session learning</b>{nav}</header>"
             f"<main>{body}</main></body></html>")
 
 
@@ -136,7 +145,8 @@ def render_home(directory: Path, sort: str = "date") -> str:
     if not rows:
         body = (f"<h1>Sessions</h1><p class=sub>No sessions in <code>{escape(str(directory))}</code> yet.</p>"
                 "<section><h2>Record one</h2><pre>eval \"$(python -m capture.live start --source laptop "
-                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop</pre></section>")
+                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop</pre>"
+                "<p>Or add a recording you already have on the <a href='/pipeline#add'>Pipeline</a> page.</p></section>")
         return page("Sessions", "home", body)
     sort_links = " · ".join(f'<a href="/?sort={k}">{k}</a>' if k != sort else f"<b>{k}</b>" for k in ("date", "commands", "incidents"))
     trs = []
@@ -198,13 +208,14 @@ def render_session(path: Path) -> str:
 # -- Ask (KAN-114) ------------------------------------------------------------------
 
 
-def _cited(text: str, count: int) -> str:
-    """The answer, escaped, with each [n] that names a listed source linked to it."""
+def _cited(text: str, numbers) -> str:
+    """The answer, escaped, with each [n] that names a listed source linked to it. ``numbers`` are the
+    listed sources' own numbers: a model that cites only source 2 leaves a list that starts at 2."""
     import re
 
     def link(m):
         n = int(m.group(1))
-        return f'<a href="#s{n}">[{n}]</a>' if 1 <= n <= count else m.group(0)
+        return f'<a href="#s{n}">[{n}]</a>' if n in numbers else m.group(0)
 
     marker = re.compile(r"\[(\d+)\]")  # outside the f-string: Python 3.11 allows no backslash inside one
     return "".join(f"<p>{marker.sub(link, p)}</p>" for p in escape(text).split("\n") if p.strip())
@@ -222,7 +233,7 @@ def render_ask(reply=None, problem: str | None = None, has_docs: bool = False) -
         body += f'<p class=bad>{escape(problem)}</p>'
     elif reply and question:
         if reply.text:
-            body += f"<div class=answer>{_cited(reply.text, len(reply.sources))}</div>"
+            body += f"<div class=answer>{_cited(reply.text, {s.number for s in reply.sources})}</div>"
         elif reply.sources and reply.model_tried:
             body += "<p class=muted>The local model did not answer, so these are the closest matches.</p>"
         if not reply.sources:

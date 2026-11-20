@@ -20,6 +20,7 @@ from pathlib import Path
 KNOWLEDGE = next(p for p in Path(__file__).resolve().parents if (p / "knowledge" / "agent").is_dir()) / "knowledge"
 MAX_QUESTION = 500
 EMBEDDERS = ("none", "hash", "bge-small", "granite-small")
+KINDS = ("terminal_event", "file_edit", "document")
 
 
 class AskUnavailable(Exception):
@@ -45,6 +46,34 @@ class Reply:
     sources: list[Source] = field(default_factory=list)
     text: str = ""  # the model's answer; empty when the sources are plain search results
     model_tried: bool = False  # a model was asked, whether or not its answer was usable
+
+
+@dataclass
+class Row:
+    """One record of the index, as the Records screen lists it."""
+    record_id: str
+    kind: str  # document | terminal_event | file_edit
+    title: str
+    where: str
+    href: str | None = None  # the step in Session review; None for a document
+    exit_code: int | None = None
+    mistake: str = ""  # the kind of mistake the step was tagged with, "" when none
+    summary: str = ""
+
+
+@dataclass
+class Listing:
+    counts: dict[str, int] = field(default_factory=dict)  # records per kind, before any filter
+    sessions: list[str] = field(default_factory=list)
+    total: int = 0  # records matching the filter
+    rows: list[Row] = field(default_factory=list)
+
+
+@dataclass
+class Detail:
+    row: Row
+    text: str  # the indexed text, in full
+    metadata: dict
 
 
 def _when(timestamp: str | None) -> str:
@@ -133,6 +162,77 @@ class Asker:
         return Source(c.number, c.source, title or c.citation, f"{c.session_id}, {_when(c.timestamp)}", excerpt,
                       self._href(c.record_id), summary=(event.notes.get("summary", "") if event else ""),
                       exit_code=c.exit_code if c.source == "terminal_event" else None)
+
+    # -- Records screen (KAN-23): the same index, listed instead of searched ---------------------
+
+    def _shown_path(self, path: str) -> str:
+        """A document's path as the screens show it: inside its --docs folder, never the machine's full path."""
+        p = Path(path or "")
+        base = next((d.resolve() for d in self.docs if d.is_dir() and p.is_relative_to(d.resolve())), None)
+        return p.relative_to(base).as_posix() if base else p.name
+
+    def _row(self, record_id: str, kind: str, metadata: dict) -> Row:
+        if kind == "document":
+            shown = self._shown_path(metadata.get("path", ""))
+            return Row(record_id, kind, str(metadata.get("heading") or shown), shown)
+        notes = metadata.get("notes") if isinstance(metadata.get("notes"), dict) else {}
+        title = str(metadata.get("command") or "") if kind == "terminal_event" else f"Edit {metadata.get('path', '')}"
+        code = metadata.get("exit_code")
+        tags = metadata.get("tags") if isinstance(metadata.get("tags"), list) else []
+        return Row(record_id, kind, title or record_id, f"{metadata.get('session_id', '')}, {_when(metadata.get('ts'))}",
+                   self._href(record_id), code if isinstance(code, int) and kind == "terminal_event" else None,
+                   str(notes.get("mistake") or ("mistake" if "mistake" in tags else "")), str(notes.get("summary") or ""))
+
+    def _refresh(self):
+        self._load()
+        self._knowledge.sessions = self._live.refresh()
+        return self._knowledge.documents.index.db
+
+    def browse(self, kind: str = "", session: str = "", mistakes: bool = False, contains: str = "",
+               offset: int = 0, limit: int = 50) -> Listing:
+        """A page of the index's records, oldest session step first, then documents by path."""
+        import json
+
+        with self.lock:
+            db = self._refresh()
+            counts = dict(db.execute("SELECT source, count(*) FROM records GROUP BY source").fetchall())
+            sessions = [r[0] for r in db.execute(
+                "SELECT DISTINCT json_extract(metadata, '$.session_id') FROM records WHERE source != 'document' ORDER BY 1") if r[0]]
+            where, params = [], []
+            if kind in KINDS:
+                where.append("source = ?")
+                params.append(kind)
+            if session:
+                where.append("json_extract(metadata, '$.session_id') = ?")
+                params.append(session)
+            if mistakes:
+                where.append("EXISTS (SELECT 1 FROM json_each(records.metadata, '$.tags') WHERE value = 'mistake')")
+            if contains:
+                where.append("instr(lower(text), lower(?)) > 0")
+                params.append(contains[:MAX_QUESTION])
+            clause = (" WHERE " + " AND ".join(where)) if where else ""
+            total = db.execute("SELECT count(*) FROM records" + clause, params).fetchone()[0]
+            found = db.execute(
+                "SELECT id, source, metadata FROM records" + clause + " ORDER BY source = 'document', "
+                "json_extract(metadata, '$.session_id'), json_extract(metadata, '$.ts'), json_extract(metadata, '$.path'), "
+                "json_extract(metadata, '$.chunk'), rowid LIMIT ? OFFSET ?", [*params, max(1, limit), max(0, offset)]).fetchall()
+            rows = [self._row(rid, source, json.loads(meta)) for rid, source, meta in found]
+        return Listing(counts, sessions, total, rows)
+
+    def record(self, record_id: str) -> Detail | None:
+        """One record in full, or None when the index has no record with that id."""
+        import json
+
+        with self.lock:
+            db = self._refresh()
+            found = db.execute("SELECT source, text, metadata FROM records WHERE id = ?", (record_id,)).fetchone()
+            if found is None:
+                return None
+            metadata = json.loads(found[2])
+            row = self._row(record_id, found[0], metadata)
+        if found[0] == "document":  # never show where the folder is on this machine
+            metadata = {**metadata, "path": row.where}
+        return Detail(row, found[1], metadata)
 
     def ask(self, question: str) -> Reply:
         question = " ".join(question.split())[:MAX_QUESTION]
