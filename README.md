@@ -43,6 +43,7 @@ Each folder's README covers the rest: live capture, the model router, the MCP se
 1. Create a branch named after the Jira ticket, e.g. `KAN-86-idr-index`.
 2. Open a pull request into `main`.
 3. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs every folder's tests and a Gitleaks secret scan on the pull request; a red check must be fixed before merging.
+4. **While GitHub Actions cannot run here** (every job has failed without starting since 16 Nov 2026), run the same checks yourself with `bash evals/install/ci_local.sh` and paste the block it prints into the pull request. The pull request template has a place for it, and [AGENTS.md](AGENTS.md) tells coding agents to do the same. Whoever merges runs it again on the merge result. Details: [docs/KAN-22-testing-and-ci.md](docs/KAN-22-testing-and-ci.md).
 
 ## Running every test
 

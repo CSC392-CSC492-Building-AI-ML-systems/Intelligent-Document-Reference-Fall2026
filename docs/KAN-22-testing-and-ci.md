@@ -173,6 +173,56 @@ that build Docker images need a working `docker`; where it is missing or cannot 
 the other fails the suite. **When merging on a local run, say so in the pull request**: which commit was tested,
 on which system, and what was skipped.
 
+### The rule while Actions is blocked
+
+1. **Whoever opens a pull request runs the script and pastes its closing block** into the pull request, FAILED
+   and SKIPPED lines included. The pull request template (`.github/pull_request_template.md`) has the section.
+   `--fast` is enough only when nothing but `.md` files changed.
+2. **Coding agents do the same.** [`AGENTS.md`](../AGENTS.md) at the repo root says so (`CLAUDE.md` points Claude
+   Code at it; Cursor and others read `AGENTS.md` directly).
+3. **Whoever merges runs it again on the merge result.** A pasted block is a claim, not a record: it can be from
+   an older commit, another machine, or an agent's summary of a run. For several pull requests, merge them into
+   one scratch branch, run once, and merge each pinned to the commit that was tested
+   (`gh pr merge --merge --match-head-commit <sha>`).
+4. **Nothing merges with a FAILED line nobody has explained.**
+
+This is a stand-in, not a replacement. It ends when Actions runs again; the template and `AGENTS.md` section
+should then say "CI must be green" instead.
+
+### Why Actions stopped, and what brings it back
+
+GitHub gives a personal account on the Free plan US$12 of Actions compute a month, which is 2,000 minutes on a
+standard Linux runner at US$0.006 a minute; with no payment method on file, jobs are blocked once it is used
+([GitHub's billing page](https://docs.github.com/en/billing/concepts/product-billing/github-actions), read
+21 Nov 2026). One run of `ci.yml` is 13 jobs and about 17 minutes of runner time (run 43939598299, 16 Nov), and
+1 to 16 Nov had 175 CI runs, 131 runs of the old `pipeline-tests` workflow and 46 `clean-install` runs. That is
+several times the allowance. The allowance resets at the start of the account's billing cycle.
+
+| Way back | Cost | Catch |
+|---|---|---|
+| Add a payment method and a small budget on the owner account | about US$6 per 1,000 minutes | owner's money; the account owner must do it |
+| Wait for the reset, and make a run cheaper first | none | blocked again within days at November's rate unless the workflow is trimmed |
+| Make a run cheaper | none | the whole suite runs twice today (once per folder on 3.12, once whole on 3.11); dropping one halves the minutes, and skipping the test jobs when only `.md` files change saves more. Job names are the required-check names, so this needs the CI owners' agreement |
+| A self-hosted runner | none (GitHub does not bill self-hosted runners) | needs an always-on Linux or macOS machine that runs every collaborator's branch; the jobs use `sudo apt-get` |
+| Make the repository public | none (standard runners are free for public repositories) | a team, mentor and course decision, not a CI one |
+
+### Docker tests from WSL
+
+With Docker Desktop on Windows, `docker build` inside WSL can fail with `error getting credentials`, which fails
+seven tests that build images. Point Docker at a config folder with no credential helper that still finds buildx:
+
+```sh
+mkdir -p ~/dockercfg && echo '{}' > ~/dockercfg/config.json
+ln -sfn /usr/local/lib/docker/cli-plugins ~/dockercfg/cli-plugins   # or ~/.docker/cli-plugins, wherever docker-buildx is
+DOCKER_CONFIG=~/dockercfg bash evals/install/ci_local.sh
+```
+
+Checked 21 Nov 2026 on `main` at `af281e5`: 36 of those 37 tests then pass.
+`test_generated_script_runs_in_a_sandboxed_container` still fails there with "Permission denied": it mounts a
+host folder and writes to it as the container's `runner` user. The likely cause is a user id mismatch: it
+passed on GitHub's runner, where the host user's id is not 1000, and fails where the host user is 1000. Not
+confirmed inside the container.
+
 ## Admin runbook: making checks block merging
 
 This is the half of KAN-107's "done when" that no agent and no push-only collaborator can do. Verified
