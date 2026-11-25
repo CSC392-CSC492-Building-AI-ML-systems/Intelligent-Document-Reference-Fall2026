@@ -1,6 +1,9 @@
 {
   "description": "KAN-40 pass rule. Fixed before any test score on the expanded held-out set is seen; changing it after that is not allowed (System Card 3.5, 4.3; proposal section 7).",
-  "status": "proposed",
+  "status": "agreed",
+  "agreed_on": "2026-11-25",
+  "agreed_by": "Jack Le",
+  "agreement_note": "Signed by Jack Le as model quality owner; Richelle Hoang and Group 4 to confirm. The same margin is recorded in evals/rules.json parameters.tags.mean_macro_f1.margin.",
   "needs_sign_off_from": "Jack (model quality owner, proposal section 7) and Group 4 (KAN-62 benchmark)",
   "fixed_on": "2026-11-05",
   "metric": "mean macro-F1 over tool, result, mistake",

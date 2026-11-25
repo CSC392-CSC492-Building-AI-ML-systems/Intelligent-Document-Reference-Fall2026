@@ -62,22 +62,26 @@
   "parameters": {
     "_format": "Each entry is either unset (\"__unset__\": true) or set with value + agreed_on + agreed_by. The loader rejects a value without a recorded agreement, so a number cannot appear here without a sign-off trail.",
     "tags.mean_macro_f1.margin": {
-      "__unset__": true,
+      "value": 0.10,
+      "agreed_on": "2026-11-25",
+      "agreed_by": "Jack Le",
+      "agreement_note": "Signed by Jack Le as owner on 2026-11-25; Richelle Hoang to confirm (shared owner of the tag definition). Proposed 2026-11-05 in understanding/tagging/data/pass_rule_v1.json: the system card puts the detection limit on 12-20 sessions at 10-20 points, so 0.10 is the smallest gap that can be called an improvement.",
       "name": "tags.mean_macro_f1.margin",
       "units": "macro-F1 points above the no-model floor, same split",
       "supplied_by": "KAN-64 sign-off (Group 4 + Group 2 + Danny for the router thresholds that depend on this benchmark)",
       "owner": "Jack Le, with Richelle Hoang for the tag definition",
-      "description": "How far a candidate's mean macro-F1 over the scored tag fields (tool, result, mistake) must beat the floor on the same split. KAN-40's \"margin set at M1\" is THIS parameter, not a second number: the dev gate (rule tags.mean_macro_f1.dev) and the held-out confirmation (rule tags.mean_macro_f1.test.audit) both read it.",
-      "cannot_be_defaulted_because": "No value for it exists in Jira, in any PR body or in any doc. Picking one here would be inventing the thing this ticket exists to prevent. See BLOCKERS.md."
+      "description": "How far a candidate's mean macro-F1 over the scored tag fields (tool, result, mistake) must beat the floor on the same split. KAN-40's \"margin set at M1\" is THIS parameter, not a second number: the dev gate (rule tags.mean_macro_f1.dev) and the held-out confirmation (rule tags.mean_macro_f1.test.audit) both read it."
     },
     "tags.field_macro_f1.margin": {
-      "__unset__": true,
+      "value": 0,
+      "agreed_on": "2026-11-25",
+      "agreed_by": "Jack Le",
+      "agreement_note": "Signed by Jack Le as owner on 2026-11-25; Richelle Hoang to confirm. 0 means 'no field below the floor'.",
       "name": "tags.field_macro_f1.margin",
       "units": "macro-F1 points above the no-model floor, per scored field, same split",
       "supplied_by": "KAN-64 sign-off",
       "owner": "Jack Le, with Richelle Hoang",
-      "description": "Per-field floor margin for tool, result and mistake, so a candidate cannot pass on the mean while collapsing on one field. May legitimately be 0 (\"no field below the floor\"), but 0 must be an agreed decision, recorded here with agreed_by, not a default.",
-      "cannot_be_defaulted_because": "Same as tags.mean_macro_f1.margin."
+      "description": "Per-field floor margin for tool, result and mistake, so a candidate cannot pass on the mean while collapsing on one field. May legitimately be 0 (\"no field below the floor\"), but 0 must be an agreed decision, recorded here with agreed_by, not a default."
     },
     "model0.boundary_f1.margin": {
       "__unset__": true,
@@ -107,13 +111,15 @@
       "cannot_be_defaulted_because": "KAN-44 SS9 confirms the agreed margin appears in no Jira ticket, PR body or doc."
     },
     "same_task.precision.min": {
-      "__unset__": true,
+      "value": 0.90,
+      "agreed_on": "2026-11-25",
+      "agreed_by": "Jack Le",
+      "agreement_note": "Decision D3 of 2026-11-16 (docs/decisions-2026-11-16.md), recorded by Jack Le on 2026-11-25. The rule also needs at least 20 labelled same pairs; recall is reported next to precision.",
       "name": "same_task.precision.min",
       "units": "pairwise precision on the labelled same-task pairs (absolute, 0-1)",
       "supplied_by": "KAN-48",
       "owner": "Jack Le (KAN-48), labelled pairs from KAN-45 (Richelle Hoang)",
-      "description": "The \"agreed target\" in KAN-48's done-when. Absolute, not floor-relative, because the quantity is a precision on a labelled pair set rather than a score to beat a no-model baseline. Recall must be reported alongside it, since an empty positive set gives precision 1.0.",
-      "cannot_be_defaulted_because": "KAN-48 SS2 confirms no target is recorded; the reference's 0.4 is a similarity threshold to be tuned, not a precision target."
+      "description": "The \"agreed target\" in KAN-48's done-when. Absolute, not floor-relative, because the quantity is a precision on a labelled pair set rather than a score to beat a no-model baseline. Recall must be reported alongside it, since an empty positive set gives precision 1.0."
     }
   },
 
@@ -299,7 +305,10 @@
       "question": "Does tags.mistake_macro_f1 score Richelle's 8-value cause enum, or a collapsed none/not-none binary view?",
       "owner": "Richelle Hoang + Jack Le",
       "blocks": "the meaning of tags.mistake_macro_f1.dev; the reference scorer uses a boolean mistake, annotation_v1 uses an enum",
-      "status": "open"
+      "status": "resolved",
+      "resolution": "Score the 8-value cause enum: this is what understanding/tagging/score.py does and what every reported number used. Signed by Jack Le as owner; Richelle Hoang to confirm.",
+      "resolved_on": "2026-11-25",
+      "resolved_by": "Jack Le"
     },
     {
       "id": "windowdiff-unit-and-k",
@@ -313,14 +322,20 @@
       "question": "The dev split is 9 labelled events (understanding/tagging/data/split_v1.json). One event moves macro-F1 by roughly 0.1, so any small margin is inside the noise. Does the team widen dev (KAN-105 / KAN-101) before freezing, or freeze with the limitation stated and a bootstrap confidence interval reported?",
       "owner": "Group 2 + Group 4",
       "blocks": "whether the frozen margins mean anything statistically",
-      "status": "open"
+      "status": "resolved",
+      "resolution": "Freeze with the limit stated: the evals/FREEZE.md section 5 caveat (dev is 9 labelled events, one event moves macro-F1 by about 0.1) travels with every number, together with the bootstrap interval. Signed by Jack Le for Group 4; Group 2 to confirm.",
+      "resolved_on": "2026-11-25",
+      "resolved_by": "Jack Le"
     },
     {
       "id": "canonical-scorer",
       "question": "Which scorer is 'the benchmark' (handoffs README SS F.5)?",
       "owner": "Jack Le + Richelle Hoang + Phuc Truong",
       "proposed_answer": "Split by metric family: understanding/tagging/score.py is canonical for every tags.* metric (it is the only definition of the annotation_v1 tag vocabulary, which D1 preserves); the ported evals/bench/ is canonical for model0.*, tree.* and descriptions.* and owns the harness (runner, rules, compare). The reference bench/metrics.py tagging block is NOT used, because it assumes a boolean mistake and would silently drop Richelle's cause enum.",
-      "status": "proposed, needs confirmation"
+      "status": "resolved",
+      "resolution": "The proposed split, as written in proposed_answer. Signed by Jack Le as owner; Richelle Hoang and Phuc Truong to confirm.",
+      "resolved_on": "2026-11-25",
+      "resolved_by": "Jack Le"
     }
   ],
 

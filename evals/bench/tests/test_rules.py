@@ -114,7 +114,8 @@ def test_loading_the_committed_rules_strictly_fails_and_names_the_owing_tickets(
         R.load_rules(RULES_PATH)
     msg = str(exc.value)
     # The failure has to be usable: it must say what is missing and who owes it.
-    for ticket in ("KAN-64", "KAN-44", "KAN-48", "KAN-61"):
+    # KAN-48 no longer owes a number: same_task.precision.min was recorded on 2026-11-25.
+    for ticket in ("KAN-64", "KAN-44", "KAN-61"):
         assert ticket in msg, f"the error should name {ticket} as owing a number"
     assert "No default is applied" in msg
 
@@ -145,9 +146,27 @@ def test_gameable_metrics_are_reported_not_gated(raw_doc):
 def test_parameter_raises_with_a_usable_message(raw_doc):
     rs = R.parse_rules(raw_doc, require_complete=False)
     with pytest.raises(R.UnsetThresholdError) as exc:
-        rs.parameter("tags.mean_macro_f1.margin")
+        rs.parameter("model0.boundary_f1.margin")
     assert "KAN-64" in str(exc.value)
     assert "Do NOT pass a default" in str(exc.value)
+
+
+def test_the_values_signed_on_2026_11_25_are_recorded_with_their_signer(raw_doc):
+    rs = R.parse_rules(raw_doc, require_complete=False)
+    expected = {"tags.mean_macro_f1.margin": 0.10, "tags.field_macro_f1.margin": 0.0, "same_task.precision.min": 0.90}
+    for name, value in expected.items():
+        assert rs.parameter(name) == pytest.approx(value)
+        slot = raw_doc["parameters"][name]
+        assert slot["agreed_on"] == "2026-11-25" and slot["agreed_by"] == "Jack Le"
+    resolved = {d["id"]: d for d in raw_doc["decisions_required"] if d["status"] == "resolved"}
+    assert set(resolved) == {"mistake-enum-or-binary", "dev-set-size", "canonical-scorer"}
+    assert all(d["resolved_on"] == "2026-11-25" and d["resolved_by"] == "Jack Le" for d in resolved.values())
+    # what is still owed, on purpose: the Model 0 and streaming margins, the floor and the WindowDiff decision
+    still_unset = {slot.get("name", where) for where, slot in rs.unset_slots()}
+    assert still_unset == {"model0.boundary_f1.margin", "model0.windowdiff.margin", "streaming.mean_macro_f1.max_drop",
+                           "floor.model1.rule_v1.source", "floor.model0.lines_v1.source", "floor.measured_on"}
+    assert [d["id"] for d in rs.open_decisions()] == ["windowdiff-unit-and-k"]
+    assert not rs.frozen
 
 
 # --------------------------------------------------------------------------- #
@@ -157,7 +176,7 @@ def test_parameter_raises_with_a_usable_message(raw_doc):
 
 def test_a_threshold_cannot_appear_without_a_recorded_agreement(raw_doc):
     doc = copy.deepcopy(raw_doc)
-    slot = doc["parameters"]["tags.mean_macro_f1.margin"]
+    slot = doc["parameters"]["model0.boundary_f1.margin"]
     slot.pop(R.UNSET_KEY)
     slot["value"] = 0.10  # fixture value, slipped in with no sign-off trail
     with pytest.raises(R.RulesSchemaError, match="agreed_on"):

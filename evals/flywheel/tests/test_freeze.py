@@ -48,7 +48,9 @@ def rules_doc(*, frozen: bool) -> dict:
     if not frozen:
         return doc
     for name, slot in list(doc["parameters"].items()):
-        if isinstance(slot, dict) and slot.get(BR.UNSET_KEY):
+        # Every margin here is the test's own, including the ones recorded in the real file on 2026-11-25,
+        # so these tests do not depend on (or move with) the team's numbers.
+        if isinstance(slot, dict) and (slot.get(BR.UNSET_KEY) or "value" in slot):
             doc["parameters"][name] = {"name": name, "units": slot["units"], "value": 0.1,
                                        "agreed_on": "2026-01-01", "agreed_by": ["TEST - not a real agreement"]}
     for spec in doc["floor"]["candidates"]:
@@ -237,7 +239,8 @@ def test_no_candidate_with_unfrozen_rules_is_recorded_and_the_audit_is_not_allow
     assert run(repo, "--write", "--record-no-candidate") == 0
     m = F.load_manifest(F.manifest_path(repo, DATE))
     assert m["outcome"] == "no-eligible-candidate" and m["candidate"] is None
-    assert m["rules"]["frozen"] is False and m["rules"]["margins"]["tags.mean_macro_f1.margin"] is None
+    assert m["rules"]["frozen"] is False and m["rules"]["margins"]["tags.mean_macro_f1.margin"] == 0.10
+    assert m["rules"]["margins"]["tags.field_macro_f1.margin"] == 0  # signed 2026-11-25, rules still unfrozen
     assert m["audit"]["allowed"] is False and len(m["audit"]["not_allowed_because"]) == 2
     assert [r["path"] for r in m["hashed_files"]] == [rel for rel, _ in F.HASHED_FILES]
     text = (repo / F.DOC).read_text(encoding="utf-8")
