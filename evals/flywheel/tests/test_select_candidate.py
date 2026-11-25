@@ -39,7 +39,9 @@ def env(tmp_path):
 def frozen_rules(floor: Path, margin: float = MARGIN) -> dict:
     doc = json.loads((REPO / "evals" / "rules.json").read_text(encoding="utf-8"))
     for name, slot in list(doc["parameters"].items()):
-        if isinstance(slot, dict) and slot.get(BR.UNSET_KEY):
+        # Every margin here is the test's own, including the ones recorded in the real file on 2026-11-25,
+        # so these tests do not depend on (or move with) the team's numbers.
+        if isinstance(slot, dict) and (slot.get(BR.UNSET_KEY) or "value" in slot):
             doc["parameters"][name] = {"name": name, "units": slot["units"], "value": margin,
                                        "agreed_on": "2026-01-01", "agreed_by": ["TEST - not a real agreement"]}
     for spec in doc["floor"]["candidates"]:
@@ -193,7 +195,9 @@ def test_an_unfrozen_rules_file_names_no_candidate(env):
     sel = select(env)
     assert sel["outcome"] == "no-eligible-candidate" and row(sel, "good")["eligible"]
     assert any("is not frozen" in r for r in sel["reasons"])
-    assert any("tags.mean_macro_f1.margin is unset" in r for r in sel["reasons"])
+    assert any("floor.measured_on is unset" in r for r in sel["reasons"])
+    # the tag margins were signed on 2026-11-25, so they are no longer listed as missing
+    assert not any("tags.mean_macro_f1.margin is unset" in r for r in sel["reasons"])
 
 
 def test_a_margin_the_dev_split_cannot_resolve_is_flagged(env):

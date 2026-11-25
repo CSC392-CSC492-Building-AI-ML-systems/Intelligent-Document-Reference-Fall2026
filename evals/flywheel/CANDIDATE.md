@@ -26,10 +26,6 @@ Why:
 - evals/rules.json (rules-v1-draft) is not frozen (KAN-64)
 - rules.json floor.model1.rule_v1.source is unset (owed by KAN-61)
 - rules.json floor.measured_on is unset (owed by KAN-101 (data access) via KAN-61)
-- rules.json tags.mean_macro_f1.margin is unset (owed by KAN-64 sign-off (Group 4 + Group 2 + Danny for the router thresholds that depend on this benchmark))
-- rules.json tags.field_macro_f1.margin is unset (owed by KAN-64 sign-off)
-- rules.json decision mistake-enum-or-binary is open (owner Richelle Hoang + Jack Le)
-- rules.json decision dev-set-size is open (owner Group 2 + Group 4)
 
 | run | kind | type | status | counts | dev mean F1 | eligible | reasons |
 |---|---|---|---|---|---|---|---|
@@ -41,7 +37,7 @@ Why:
 | `sft_smoke_cpu` | sft | smoke | completed | no | 0.507 | no | cpu-smoke run: a plumbing check, never a candidate; scored on synthetic sessions, not on the real dev split; adapter.hub_repo not set: weights location pending, nothing to hand over |
 | `sft_v0` | sft | gpu | blocked-no-gpu | no | — | no | status blocked-no-gpu: D-GPU pending: no GPU booked, no base model chosen or pinned; real labelled sessions wait on KAN-101. The CPU smoke run of this pipeline is sft_smoke_cpu. |
 
-Gate: `evals/rules.json` version `rules-v1-draft`, frozen: no, content hash `bcf8699d3614`. Floor `model1.rule_v1` on dev: not recorded in rules.json yet.
+Gate: `evals/rules.json` version `rules-v1-draft`, frozen: no, content hash `656c1c35ce0b`. Floor `model1.rule_v1` on dev: not recorded in rules.json yet.
 
 Context only (committed dev numbers; the gate does not read them):
 

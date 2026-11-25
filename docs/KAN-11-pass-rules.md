@@ -201,7 +201,7 @@ rows has nothing to recommend and would exit 1 by design.
 | R6 | A recorded result proves which rules it used, and detects a later edit | done (tests) |
 | R7 | The held-out split cannot be scored without `--final-audit` on frozen rules | done (tests) |
 | R8 | Comparison on three hand-written candidates (floor, better, inside-the-margin) marks pass/fail correctly, shows `n/a` for a missing metric family, and flags duplicate prediction hashes | done (tests) |
-| R9 | The margins are agreed and recorded with sign-off | **not done** - nobody has supplied a number |
+| R9 | The margins are agreed and recorded with sign-off | **partly done** (2026-11-25): the tag margins and `same_task.precision.min` are recorded and signed by Jack Le; the Model 0 and streaming margins are still unset (§9) |
 | R10 | `rules.json` frozen with `frozen_at` on the sign-off commit | **not done** - blocked by R9 |
 | R11 | `dev_comparison.{md,json}` covers every available candidate on dev | **not done** - no candidate result exists (KAN-61 + KAN-101 + KAN-67/68/50) |
 | R12 | `bench-gate` blocking in CI with the frozen rules | **not done** - the job block is KAN-63; flipping it to blocking requires R10 |
@@ -217,6 +217,7 @@ rows has nothing to recommend and would exit 1 by design.
 | after KAN-61 + KAN-101 | Record the two floor runs; fill `floor.*.source` and `floor.measured_on`. |
 | before Nov 24 | Freeze `rules.json` (new `version` `rules-v1`), collect candidate metrics files on **dev only**, run `compare` in gate mode, commit `results/dev_comparison.{md,json}`, hand the chosen candidate id + prediction hash + rules version to KAN-118. |
 | at the final audit (KAN-118, M4) | One `--split test --final-audit` run. Once. |
+| 2026-11-25 | **Sign-off recorded (KAN-64), by Jack Le.** Set in `evals/rules.json`, each with `agreed_on: 2026-11-25`, `agreed_by: "Jack Le"`: `tags.mean_macro_f1.margin` = **0.10** (proposed 5 Nov in `pass_rule_v1.json`; the 10-20 point detection limit in the system card), `tags.field_macro_f1.margin` = **0** ("no field below the floor"), `same_task.precision.min` = **0.90** (D3, 16 Nov; the rule's >= 20 *same* pairs minimum still applies). Decisions resolved: `mistake-enum-or-binary` (score the 8-value enum), `dev-set-size` (freeze with the limit stated; the `evals/FREEZE.md` §5 caveat travels with every number), `canonical-scorer` (the proposed split, as written). `understanding/tagging/data/pass_rule_v1.json` is now `"status": "agreed"`. Signed by Jack as owner; Richelle Hoang (tag definitions, enum), Group 2 (dev-set size) and Phuc Truong (scorer split) to confirm. **Still unset, on purpose:** `model0.boundary_f1.margin`, `model0.windowdiff.margin`, `streaming.mean_macro_f1.max_drop`, the `windowdiff-unit-and-k` decision and every `floor.*` slot (the floor needs a run on real labelled data, KAN-101). So the file stays `rules-v1-draft` and is **not frozen**. |
 
 No rules version has been frozen yet, so there is nothing to record here as changed.
 
@@ -224,8 +225,8 @@ No rules version has been frozen yet, so there is nothing to record here as chan
 
 | Who | For | State |
 |---|---|---|
-| Jack Le (Group 4) | the rule mechanism and the margins | author |
-| Richelle Hoang (Group 2) | `tags.*` definitions, the `mistake` enum question, dev/test split | not asked yet |
+| Jack Le (Group 4) | the rule mechanism and the margins | author; signed the tag margins, the same-task target and three decisions on 2026-11-25 (§9) |
+| Richelle Hoang (Group 2) | `tags.*` definitions, the `mistake` enum question, dev/test split | to confirm Jack's 2026-11-25 values (§9) |
 | Phuc Truong | the ported benchmark and the floor argument | not asked yet |
 | Danny Helou (Group 3) | router thresholds that depend on these results | not asked yet |
 | Nathan Nguyen | labelled data and the weekly run | not asked yet |

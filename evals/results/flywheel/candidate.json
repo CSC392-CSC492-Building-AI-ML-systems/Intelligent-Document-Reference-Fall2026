@@ -33,14 +33,10 @@
     "none of the 7 results files is eligible (S1); reasons per run below",
     "evals/rules.json (rules-v1-draft) is not frozen (KAN-64)",
     "rules.json floor.model1.rule_v1.source is unset (owed by KAN-61)",
-    "rules.json floor.measured_on is unset (owed by KAN-101 (data access) via KAN-61)",
-    "rules.json tags.mean_macro_f1.margin is unset (owed by KAN-64 sign-off (Group 4 + Group 2 + Danny for the router thresholds that depend on this benchmark))",
-    "rules.json tags.field_macro_f1.margin is unset (owed by KAN-64 sign-off)",
-    "rules.json decision mistake-enum-or-binary is open (owner Richelle Hoang + Jack Le)",
-    "rules.json decision dev-set-size is open (owner Group 2 + Group 4)"
+    "rules.json floor.measured_on is unset (owed by KAN-101 (data access) via KAN-61)"
   ],
   "rules": {
-    "content_hash": "bcf8699d361491d57fa91892ef4c0a7881f12af491ec9ec8fb2865a1c76a6a6c",
+    "content_hash": "656c1c35ce0b70941810c24f1098a4da40f3ce69fc87159b041f3631dd76b77b",
     "frozen": false,
     "path": "evals/rules.json",
     "version": "rules-v1-draft"
