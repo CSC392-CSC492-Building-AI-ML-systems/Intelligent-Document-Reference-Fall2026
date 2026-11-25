@@ -1,0 +1,92 @@
+<recording id="SYNTHETIC_v2-nginx-port-conflict-03" synthetic="true">
+  <event>
+    <system_output timestamp="1.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="1.05">journalctl -u nginx -n 20</user_input>
+    <system_output timestamp="1.10">journalctl -u nginx -n 20</system_output>
+    <user_input timestamp="1.15">
+</user_input>
+    <system_output timestamp="1.20">
+nginx[812]: nginx: [emerg] bind() to 0.0.0.0:80 failed (98: Address already in use)
+</system_output>
+    <system_output timestamp="3.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="3.30">systemctl status nginx</user_input>
+    <system_output timestamp="3.35">systemctl status nginx</system_output>
+    <user_input timestamp="3.40">
+</user_input>
+    <system_output timestamp="3.45">
+nginx.service - A high performance web server
+   Active: failed (Result: exit-code)
+nginx: [emerg] bind() to 0.0.0.0:80 failed (98: Address already in use)
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="5.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="5.55">ps aux | grep -c nginx</user_input>
+    <system_output timestamp="5.60">ps aux | grep -c nginx</system_output>
+    <user_input timestamp="5.65">
+</user_input>
+    <system_output timestamp="5.70">
+1
+</system_output>
+    <system_output timestamp="7.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="7.80">ss -ltnp 'sport = :80'</user_input>
+    <system_output timestamp="7.85">ss -ltnp 'sport = :80'</system_output>
+    <user_input timestamp="7.90">
+</user_input>
+    <system_output timestamp="7.95">
+State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process
+LISTEN 0      511    0.0.0.0:80         0.0.0.0:*
+</system_output>
+    <system_output timestamp="10.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="10.05">sudo ss -ltnp 'sport = :80'</user_input>
+    <system_output timestamp="10.10">sudo ss -ltnp 'sport = :80'</system_output>
+    <user_input timestamp="10.15">
+</user_input>
+    <system_output timestamp="10.20">
+State  Recv-Q Send-Q Local Address:Port  Peer Address:Port Process
+LISTEN 0      511    0.0.0.0:80          0.0.0.0:*     users:(("apache2",pid=731,fd=4))
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="12.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="12.30">sudo systemctl disable --now apache2</user_input>
+    <system_output timestamp="12.35">sudo systemctl disable --now apache2</system_output>
+    <user_input timestamp="12.40">
+</user_input>
+    <system_output timestamp="12.45">
+Removed /etc/systemd/system/multi-user.target.wants/apache2.service.
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="14.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="14.55">sudo nginx -t</user_input>
+    <system_output timestamp="14.60">sudo nginx -t</system_output>
+    <user_input timestamp="14.65">
+</user_input>
+    <system_output timestamp="14.70">
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="16.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="16.80">sudo systemctl start nginx</user_input>
+    <system_output timestamp="16.85">sudo systemctl start nginx</system_output>
+    <user_input timestamp="16.90">
+</user_input>
+    <system_output timestamp="16.95">
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="19.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="19.05">curl -sI http://localhost</user_input>
+    <system_output timestamp="19.10">curl -sI http://localhost</system_output>
+    <user_input timestamp="19.15">
+</user_input>
+    <system_output timestamp="19.20">
+HTTP/1.1 200 OK
+Server: nginx/1.24.0
+Content-Type: text/html
+</system_output>
+  </event>
+</recording>

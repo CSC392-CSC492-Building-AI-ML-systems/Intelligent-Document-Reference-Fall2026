@@ -1,0 +1,40 @@
+<recording id="SYNTHETIC_v2-python-venv-pip-install-01" synthetic="true">
+  <event>
+    <system_output timestamp="1.00">alice@web-01:~/src/report-tool$ </system_output>
+    <user_input timestamp="1.05">python3 -m venv .venv</user_input>
+    <system_output timestamp="1.10">python3 -m venv .venv</system_output>
+    <user_input timestamp="1.15">
+</user_input>
+    <system_output timestamp="1.20">
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="3.25">alice@web-01:~/src/report-tool$ </system_output>
+    <user_input timestamp="3.30">source .venv/bin/activate</user_input>
+    <system_output timestamp="3.35">source .venv/bin/activate</system_output>
+    <user_input timestamp="3.40">
+</user_input>
+    <system_output timestamp="3.45">
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="5.50">alice@web-01:~/src/report-tool$ </system_output>
+    <user_input timestamp="5.55">pip install -r requirements.txt</user_input>
+    <system_output timestamp="5.60">pip install -r requirements.txt</system_output>
+    <user_input timestamp="5.65">
+</user_input>
+    <system_output timestamp="5.70">
+Successfully installed click-8.1.7 jinja2-3.1.4 markupsafe-2.1.5 pyyaml-6.0.2
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="7.75">alice@web-01:~/src/report-tool$ </system_output>
+    <user_input timestamp="7.80">python -m report_tool --help</user_input>
+    <system_output timestamp="7.85">python -m report_tool --help</system_output>
+    <user_input timestamp="7.90">
+</user_input>
+    <system_output timestamp="7.95">
+Usage: python -m report_tool [OPTIONS] COMMAND [ARGS]...
+</system_output>
+  </event>
+</recording>

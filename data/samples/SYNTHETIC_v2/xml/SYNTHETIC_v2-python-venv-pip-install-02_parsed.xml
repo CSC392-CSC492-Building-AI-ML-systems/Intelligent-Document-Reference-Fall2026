@@ -1,0 +1,272 @@
+<recording id="SYNTHETIC_v2-python-venv-pip-install-02" synthetic="true">
+  <event>
+    <system_output timestamp="1.00">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="1.05">python3 --version</user_input>
+    <system_output timestamp="1.10">python3 --version</system_output>
+    <user_input timestamp="1.15">
+</user_input>
+    <system_output timestamp="1.20">
+Python 3.12.3
+</system_output>
+    <system_output timestamp="3.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="3.30">date</user_input>
+    <system_output timestamp="3.35">date</system_output>
+    <user_input timestamp="3.40">
+</user_input>
+    <system_output timestamp="3.45">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="5.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="5.55">uptime</user_input>
+    <system_output timestamp="5.60">uptime</system_output>
+    <user_input timestamp="5.65">
+</user_input>
+    <system_output timestamp="5.70">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="7.75">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="7.80">python3 -m venv .venv</user_input>
+    <system_output timestamp="7.85">python3 -m venv .venv</system_output>
+    <user_input timestamp="7.90">
+</user_input>
+    <system_output timestamp="7.95">
+The virtual environment was not created successfully because ensurepip is not
+available. On Debian/Ubuntu systems, you need to install the python3-venv package
+</system_output>
+    <system_output timestamp="10.00">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="10.05">pyhton3 -m venv .venv</user_input>
+    <system_output timestamp="10.10">pyhton3 -m venv .venv</system_output>
+    <user_input timestamp="10.15">
+</user_input>
+    <system_output timestamp="10.20">
+bash: pyhton3: command not found
+</system_output>
+    <system_output timestamp="12.25">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="12.30">python3 -m venv .venv</user_input>
+    <system_output timestamp="12.35">python3 -m venv .venv</system_output>
+    <user_input timestamp="12.40">
+</user_input>
+    <system_output timestamp="12.45">
+</system_output>
+    <system_output timestamp="14.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="14.55">date</user_input>
+    <system_output timestamp="14.60">date</system_output>
+    <user_input timestamp="14.65">
+</user_input>
+    <system_output timestamp="14.70">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="16.75">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="16.80">python3 --version</user_input>
+    <system_output timestamp="16.85">python3 --version</system_output>
+    <user_input timestamp="16.90">
+</user_input>
+    <system_output timestamp="16.95">
+Python 3.12.3
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="19.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="19.05">uptime</user_input>
+    <system_output timestamp="19.10">uptime</system_output>
+    <user_input timestamp="19.15">
+</user_input>
+    <system_output timestamp="19.20">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="21.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="21.30">uptime</user_input>
+    <system_output timestamp="21.35">uptime</system_output>
+    <user_input timestamp="21.40">
+</user_input>
+    <system_output timestamp="21.45">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="23.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="23.55">ls</user_input>
+    <system_output timestamp="23.60">ls</system_output>
+    <user_input timestamp="23.65">
+</user_input>
+    <system_output timestamp="23.70">
+</system_output>
+    <system_output timestamp="25.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="25.80">pwd</user_input>
+    <system_output timestamp="25.85">pwd</system_output>
+    <user_input timestamp="25.90">
+</user_input>
+    <system_output timestamp="25.95">
+</system_output>
+    <system_output timestamp="28.00">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="28.05">apt install -y python3.12-venv</user_input>
+    <system_output timestamp="28.10">apt install -y python3.12-venv</system_output>
+    <user_input timestamp="28.15">
+</user_input>
+    <system_output timestamp="28.20">
+E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)
+</system_output>
+    <system_output timestamp="30.25">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="30.30">sudo apt install -y python3.12-venv</user_input>
+    <system_output timestamp="30.35">sudo apt install -y python3.12-venv</system_output>
+    <user_input timestamp="30.40">
+</user_input>
+    <system_output timestamp="30.45">
+Setting up python3.12-venv (3.12.3-1ubuntu0.2) ...
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="32.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="32.55">pwd</user_input>
+    <system_output timestamp="32.60">pwd</system_output>
+    <user_input timestamp="32.65">
+</user_input>
+    <system_output timestamp="32.70">
+</system_output>
+    <system_output timestamp="34.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="34.80">uptime</user_input>
+    <system_output timestamp="34.85">uptime</system_output>
+    <user_input timestamp="34.90">
+</user_input>
+    <system_output timestamp="34.95">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="37.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="37.05">date</user_input>
+    <system_output timestamp="37.10">date</system_output>
+    <user_input timestamp="37.15">
+</user_input>
+    <system_output timestamp="37.20">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="39.25">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="39.30">source venv/bin/activate</user_input>
+    <system_output timestamp="39.35">source venv/bin/activate</system_output>
+    <user_input timestamp="39.40">
+</user_input>
+    <system_output timestamp="39.45">
+bash: venv/bin/activate: No such file or directory
+</system_output>
+    <system_output timestamp="41.50">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="41.55">source .venv/bin/activate</user_input>
+    <system_output timestamp="41.60">source .venv/bin/activate</system_output>
+    <user_input timestamp="41.65">
+</user_input>
+    <system_output timestamp="41.70">
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="43.75">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="43.80">cat requirements.txt</user_input>
+    <system_output timestamp="43.85">cat requirements.txt</system_output>
+    <user_input timestamp="43.90">
+</user_input>
+    <system_output timestamp="43.95">
+click==8.1.7
+jinja2==3.1.4
+pyyaml==6.0.2
+</system_output>
+    <system_output timestamp="46.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="46.05">date</user_input>
+    <system_output timestamp="46.10">date</system_output>
+    <user_input timestamp="46.15">
+</user_input>
+    <system_output timestamp="46.20">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="48.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="48.30">pwd</user_input>
+    <system_output timestamp="48.35">pwd</system_output>
+    <user_input timestamp="48.40">
+</user_input>
+    <system_output timestamp="48.45">
+</system_output>
+    <system_output timestamp="50.50">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="50.55">pip install -r requirement.txt</user_input>
+    <system_output timestamp="50.60">pip install -r requirement.txt</system_output>
+    <user_input timestamp="50.65">
+</user_input>
+    <system_output timestamp="50.70">
+ERROR: Could not open requirements file: [Errno 2] No such file or directory: 'requirement.txt'
+</system_output>
+    <system_output timestamp="52.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="52.80">date</user_input>
+    <system_output timestamp="52.85">date</system_output>
+    <user_input timestamp="52.90">
+</user_input>
+    <system_output timestamp="52.95">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="55.00">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="55.05">pip install -r requirements.txt</user_input>
+    <system_output timestamp="55.10">pip install -r requirements.txt</system_output>
+    <user_input timestamp="55.15">
+</user_input>
+    <system_output timestamp="55.20">
+ERROR: Package 'report-tool' requires a different Python: 3.8.10 not in '&gt;=3.10'
+</system_output>
+    <system_output timestamp="57.25">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="57.30">pip install -r requirements.txt</user_input>
+    <system_output timestamp="57.35">pip install -r requirements.txt</system_output>
+    <user_input timestamp="57.40">
+</user_input>
+    <system_output timestamp="57.45">
+Successfully installed click-8.1.7 jinja2-3.1.4 markupsafe-2.1.5 pyyaml-6.0.2
+</system_output>
+    <system_output timestamp="59.50">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="59.55">cat requirements.txt</user_input>
+    <system_output timestamp="59.60">cat requirements.txt</system_output>
+    <user_input timestamp="59.65">
+</user_input>
+    <system_output timestamp="59.70">
+click==8.1.7
+jinja2==3.1.4
+pyyaml==6.0.2
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="61.75">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="61.80">pip list --format=freeze</user_input>
+    <system_output timestamp="61.85">pip list --format=freeze</system_output>
+    <user_input timestamp="61.90">
+</user_input>
+    <system_output timestamp="61.95">
+click==8.1.7
+Jinja2==3.1.4
+MarkupSafe==2.1.5
+PyYAML==6.0.2
+</system_output>
+    <system_output timestamp="64.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="64.05">pwd</user_input>
+    <system_output timestamp="64.10">pwd</system_output>
+    <user_input timestamp="64.15">
+</user_input>
+    <system_output timestamp="64.20">
+</system_output>
+    <system_output timestamp="66.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="66.30">date</user_input>
+    <system_output timestamp="66.35">date</system_output>
+    <user_input timestamp="66.40">
+</user_input>
+    <system_output timestamp="66.45">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="68.50">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="68.55">python -m report_tool --help</user_input>
+    <system_output timestamp="68.60">python -m report_tool --help</system_output>
+    <user_input timestamp="68.65">
+</user_input>
+    <system_output timestamp="68.70">
+Usage: python -m report_tool [OPTIONS] COMMAND [ARGS]...
+</system_output>
+    <system_output timestamp="70.75">carol@ops-03:~/src/report-tool$ </system_output>
+    <user_input timestamp="70.80">pip list --format=freeze</user_input>
+    <system_output timestamp="70.85">pip list --format=freeze</system_output>
+    <user_input timestamp="70.90">
+</user_input>
+    <system_output timestamp="70.95">
+click==8.1.7
+Jinja2==3.1.4
+MarkupSafe==2.1.5
+PyYAML==6.0.2
+</system_output>
+  </event>
+</recording>

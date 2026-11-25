@@ -5,8 +5,6 @@
   "sessions": {
     "1719264285": {"task": "remove-unused-packages", "project": null, "note": "apt remove / autoremove / deborphan on the server"},
     "1719524529": {"task": "drop-missing-debian-packages", "project": "fai-package-classes", "note": "commits package_config edits for packages that no longer exist in Debian"},
-    "1721655754": {"task": "reattach-screen", "project": null, "note": "lists and reattaches a screen session"},
-    "1722118534": {"task": "git-remote-and-commits", "project": null, "note": "root SSH key, adds a GitLab remote, then commits several config changes"},
     "1722165852": {"task": "drop-missing-debian-packages", "project": "fai-package-classes", "note": "same job as 1719524529 for Debian 12, more classes"},
     "1722271101": {"task": "patch-fai-cd", "project": null, "note": "debsums, backs up and patches the fai-cd script"},
     "1727009412": {"task": "install-asciinema", "project": null, "note": "ssh to the lab host, apt install asciinema"},
@@ -24,6 +22,8 @@
     "1729709833": {"task": "review-config-history", "project": "fai-efi-boot", "note": "git diff master~N over the EFI and disk config changes"}
   },
   "excluded": {
+    "1721655754": "No commands under the current importer (reattach-screen); fewer than two commands, so not a procedure. Moved here 2026-11-25 (KAN-48 README note).",
+    "1722118534": "No commands under the current importer (git-remote-and-commits); fewer than two commands, so not a procedure. Moved here 2026-11-25 (KAN-48 README note).",
     "1721231136": "One command (df); not a procedure.",
     "1721772359": "No commands recovered.",
     "1721946123": "Import is mostly repeated screen text; the few real commands can't be told apart.",

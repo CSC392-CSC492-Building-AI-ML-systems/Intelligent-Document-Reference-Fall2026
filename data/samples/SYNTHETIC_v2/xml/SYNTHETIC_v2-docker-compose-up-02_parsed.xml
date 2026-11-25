@@ -1,0 +1,273 @@
+<recording id="SYNTHETIC_v2-docker-compose-up-02" synthetic="true">
+  <event>
+    <system_output timestamp="1.00">deploy@app-04:~$ </system_output>
+    <user_input timestamp="1.05">date</user_input>
+    <system_output timestamp="1.10">date</system_output>
+    <user_input timestamp="1.15">
+</user_input>
+    <system_output timestamp="1.20">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="3.25">deploy@app-04:~$ </system_output>
+    <user_input timestamp="3.30">date</user_input>
+    <system_output timestamp="3.35">date</system_output>
+    <user_input timestamp="3.40">
+</user_input>
+    <system_output timestamp="3.45">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="5.50">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="5.55">cat compose.yaml</user_input>
+    <system_output timestamp="5.60">cat compose.yaml</system_output>
+    <user_input timestamp="5.65">
+</user_input>
+    <system_output timestamp="5.70">
+services:
+  web:
+    build: .
+    ports: ["8080:8080"]
+    env_file: .env
+  db:
+    image: postgres:16
+</system_output>
+    <system_output timestamp="7.75">deploy@app-04:~$ </system_output>
+    <user_input timestamp="7.80">pwd</user_input>
+    <system_output timestamp="7.85">pwd</system_output>
+    <user_input timestamp="7.90">
+</user_input>
+    <system_output timestamp="7.95">
+</system_output>
+    <system_output timestamp="10.00">deploy@app-04:~$ </system_output>
+    <user_input timestamp="10.05">uptime</user_input>
+    <system_output timestamp="10.10">uptime</system_output>
+    <user_input timestamp="10.15">
+</user_input>
+    <system_output timestamp="10.20">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="12.25">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="12.30">docker-compose up -d</user_input>
+    <system_output timestamp="12.35">docker-compose up -d</system_output>
+    <user_input timestamp="12.40">
+</user_input>
+    <system_output timestamp="12.45">
+bash: docker-compose: command not found
+</system_output>
+    <system_output timestamp="14.50">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="14.55">docker compose up -d</user_input>
+    <system_output timestamp="14.60">docker compose up -d</system_output>
+    <user_input timestamp="14.65">
+</user_input>
+    <system_output timestamp="14.70">
+env file /home/deploy/src/api/.env not found: stat .env: no such file or directory
+</system_output>
+    <system_output timestamp="16.75">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="16.80">docker compose up -d</user_input>
+    <system_output timestamp="16.85">docker compose up -d</system_output>
+    <user_input timestamp="16.90">
+</user_input>
+    <system_output timestamp="16.95">
+[+] Running 3/3
+ ✔ Network api_default  Created
+ ✔ Container api-db-1   Started
+ ✔ Container api-web-1  Started
+</system_output>
+    <system_output timestamp="19.00">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="19.05">cat compose.yaml</user_input>
+    <system_output timestamp="19.10">cat compose.yaml</system_output>
+    <user_input timestamp="19.15">
+</user_input>
+    <system_output timestamp="19.20">
+services:
+  web:
+    build: .
+    ports: ["8080:8080"]
+    env_file: .env
+  db:
+    image: postgres:16
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="21.25">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="21.30">ls -a</user_input>
+    <system_output timestamp="21.35">ls -a</system_output>
+    <user_input timestamp="21.40">
+</user_input>
+    <system_output timestamp="21.45">
+.  ..  .env.example  Dockerfile  app.py  compose.yaml  requirements.txt
+</system_output>
+    <system_output timestamp="23.50">deploy@app-04:~$ </system_output>
+    <user_input timestamp="23.55">pwd</user_input>
+    <system_output timestamp="23.60">pwd</system_output>
+    <user_input timestamp="23.65">
+</user_input>
+    <system_output timestamp="23.70">
+</system_output>
+    <system_output timestamp="25.75">deploy@app-04:~$ </system_output>
+    <user_input timestamp="25.80">whoami</user_input>
+    <system_output timestamp="25.85">whoami</system_output>
+    <user_input timestamp="25.90">
+</user_input>
+    <system_output timestamp="25.95">
+</system_output>
+    <system_output timestamp="28.00">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="28.05">cp .env.example .env</user_input>
+    <system_output timestamp="28.10">cp .env.example .env</system_output>
+    <user_input timestamp="28.15">
+</user_input>
+    <system_output timestamp="28.20">
+</system_output>
+    <system_output timestamp="30.25">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="30.30">ls -a</user_input>
+    <system_output timestamp="30.35">ls -a</system_output>
+    <user_input timestamp="30.40">
+</user_input>
+    <system_output timestamp="30.45">
+.  ..  .env.example  Dockerfile  app.py  compose.yaml  requirements.txt
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="32.50">deploy@app-04:~$ </system_output>
+    <user_input timestamp="32.55">ls</user_input>
+    <system_output timestamp="32.60">ls</system_output>
+    <user_input timestamp="32.65">
+</user_input>
+    <system_output timestamp="32.70">
+</system_output>
+    <system_output timestamp="34.75">deploy@app-04:~$ </system_output>
+    <user_input timestamp="34.80">whoami</user_input>
+    <system_output timestamp="34.85">whoami</system_output>
+    <user_input timestamp="34.90">
+</user_input>
+    <system_output timestamp="34.95">
+</system_output>
+    <system_output timestamp="37.00">deploy@app-04:~$ </system_output>
+    <user_input timestamp="37.05">uptime</user_input>
+    <system_output timestamp="37.10">uptime</system_output>
+    <user_input timestamp="37.15">
+</user_input>
+    <system_output timestamp="37.20">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="39.25">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="39.30">docker compose ps</user_input>
+    <system_output timestamp="39.35">docker compose ps</system_output>
+    <user_input timestamp="39.40">
+</user_input>
+    <system_output timestamp="39.45">
+NAME        IMAGE        SERVICE   STATUS         PORTS
+api-db-1    postgres:16  db        Up 8 seconds   5432/tcp
+api-web-1   api-web      web       Up 7 seconds   0.0.0.0:8080-&gt;8080/tcp
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="41.50">deploy@app-04:~$ </system_output>
+    <user_input timestamp="41.55">uptime</user_input>
+    <system_output timestamp="41.60">uptime</system_output>
+    <user_input timestamp="41.65">
+</user_input>
+    <system_output timestamp="41.70">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="43.75">deploy@app-04:~$ </system_output>
+    <user_input timestamp="43.80">date</user_input>
+    <system_output timestamp="43.85">date</system_output>
+    <user_input timestamp="43.90">
+</user_input>
+    <system_output timestamp="43.95">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="46.00">deploy@app-04:~$ </system_output>
+    <user_input timestamp="46.05">ls</user_input>
+    <system_output timestamp="46.10">ls</system_output>
+    <user_input timestamp="46.15">
+</user_input>
+    <system_output timestamp="46.20">
+</system_output>
+    <system_output timestamp="48.25">deploy@app-04:~$ </system_output>
+    <user_input timestamp="48.30">date</user_input>
+    <system_output timestamp="48.35">date</system_output>
+    <user_input timestamp="48.40">
+</user_input>
+    <system_output timestamp="48.45">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="50.50">deploy@app-04:~$ </system_output>
+    <user_input timestamp="50.55">whoami</user_input>
+    <system_output timestamp="50.60">whoami</system_output>
+    <user_input timestamp="50.65">
+</user_input>
+    <system_output timestamp="50.70">
+</system_output>
+    <system_output timestamp="52.75">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="52.80">docker compose logs --tail web</user_input>
+    <system_output timestamp="52.85">docker compose logs --tail web</system_output>
+    <user_input timestamp="52.90">
+</user_input>
+    <system_output timestamp="52.95">
+invalid argument "web" for "-n, --tail" flag
+</system_output>
+    <system_output timestamp="55.00">deploy@app-04:~$ </system_output>
+    <user_input timestamp="55.05">date</user_input>
+    <system_output timestamp="55.10">date</system_output>
+    <user_input timestamp="55.15">
+</user_input>
+    <system_output timestamp="55.20">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="57.25">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="57.30">docker compose logs web --tail 20</user_input>
+    <system_output timestamp="57.35">docker compose logs web --tail 20</system_output>
+    <user_input timestamp="57.40">
+</user_input>
+    <system_output timestamp="57.45">
+web-1  | [INFO] Listening at: http://0.0.0.0:8080
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="59.50">deploy@app-04:~$ </system_output>
+    <user_input timestamp="59.55">ls</user_input>
+    <system_output timestamp="59.60">ls</system_output>
+    <user_input timestamp="59.65">
+</user_input>
+    <system_output timestamp="59.70">
+</system_output>
+    <system_output timestamp="61.75">deploy@app-04:~$ </system_output>
+    <user_input timestamp="61.80">uptime</user_input>
+    <system_output timestamp="61.85">uptime</system_output>
+    <user_input timestamp="61.90">
+</user_input>
+    <system_output timestamp="61.95">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="64.00">deploy@app-04:~$ </system_output>
+    <user_input timestamp="64.05">ls</user_input>
+    <system_output timestamp="64.10">ls</system_output>
+    <user_input timestamp="64.15">
+</user_input>
+    <system_output timestamp="64.20">
+</system_output>
+    <system_output timestamp="66.25">deploy@app-04:~$ </system_output>
+    <user_input timestamp="66.30">ls</user_input>
+    <system_output timestamp="66.35">ls</system_output>
+    <user_input timestamp="66.40">
+</user_input>
+    <system_output timestamp="66.45">
+</system_output>
+    <system_output timestamp="68.50">deploy@app-04:~$ </system_output>
+    <user_input timestamp="68.55">whoami</user_input>
+    <system_output timestamp="68.60">whoami</system_output>
+    <user_input timestamp="68.65">
+</user_input>
+    <system_output timestamp="68.70">
+</system_output>
+    <system_output timestamp="70.75">deploy@app-04:~/src/api$ </system_output>
+    <user_input timestamp="70.80">curl -s http://localhost:8080/health</user_input>
+    <system_output timestamp="70.85">curl -s http://localhost:8080/health</system_output>
+    <user_input timestamp="70.90">
+</user_input>
+    <system_output timestamp="70.95">
+{"status": "ok"}
+</system_output>
+  </event>
+</recording>

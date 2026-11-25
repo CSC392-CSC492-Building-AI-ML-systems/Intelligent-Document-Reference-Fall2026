@@ -1,0 +1,108 @@
+<recording id="SYNTHETIC_v2-git-merge-conflict-03" synthetic="true">
+  <event>
+    <system_output timestamp="1.00">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="1.05">git status -sb</user_input>
+    <system_output timestamp="1.10">git status -sb</system_output>
+    <user_input timestamp="1.15">
+</user_input>
+    <system_output timestamp="1.20">
+## main...origin/main
+</system_output>
+    <system_output timestamp="3.25">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="3.30">git merge feature/footer</user_input>
+    <system_output timestamp="3.35">git merge feature/footer</system_output>
+    <user_input timestamp="3.40">
+</user_input>
+    <system_output timestamp="3.45">
+Auto-merging config.yaml
+CONFLICT (content): Merge conflict in config.yaml
+Automatic merge failed; fix conflicts and then commit the result.
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="5.50">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="5.55">git status</user_input>
+    <system_output timestamp="5.60">git status</system_output>
+    <user_input timestamp="5.65">
+</user_input>
+    <system_output timestamp="5.70">
+On branch main
+You have unmerged paths.
+	both modified:   config.yaml
+</system_output>
+    <system_output timestamp="7.75">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="7.80">git diff --name-only --diff-filter=U</user_input>
+    <system_output timestamp="7.85">git diff --name-only --diff-filter=U</system_output>
+    <user_input timestamp="7.90">
+</user_input>
+    <system_output timestamp="7.95">
+config.yaml
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="10.00">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="10.05">grep -n -A3 '&lt;&lt;&lt;&lt;&lt;&lt;&lt;' config.yaml</user_input>
+    <system_output timestamp="10.10">grep -n -A3 '&lt;&lt;&lt;&lt;&lt;&lt;&lt;' config.yaml</system_output>
+    <user_input timestamp="10.15">
+</user_input>
+    <system_output timestamp="10.20">
+4:&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+5:footer: "(c) 2026 Example"
+6:=======
+7:footer_links: true
+</system_output>
+    <system_output timestamp="12.25">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="12.30">sed -i '/^&lt;&lt;&lt;&lt;&lt;&lt;&lt; /d;/^=======$/d;/^&gt;&gt;&gt;&gt;&gt;&gt;&gt; /d' config.yaml</user_input>
+    <system_output timestamp="12.35">sed -i '/^&lt;&lt;&lt;&lt;&lt;&lt;&lt; /d;/^=======$/d;/^&gt;&gt;&gt;&gt;&gt;&gt;&gt; /d' config.yaml</system_output>
+    <user_input timestamp="12.40">
+</user_input>
+    <system_output timestamp="12.45">
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="14.50">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="14.55">git commit -m 'Merge feature/footer'</user_input>
+    <system_output timestamp="14.60">git commit -m 'Merge feature/footer'</system_output>
+    <user_input timestamp="14.65">
+</user_input>
+    <system_output timestamp="14.70">
+error: Committing is not possible because you have unmerged files.
+</system_output>
+    <system_output timestamp="16.75">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="16.80">git add config.yaml</user_input>
+    <system_output timestamp="16.85">git add config.yaml</system_output>
+    <user_input timestamp="16.90">
+</user_input>
+    <system_output timestamp="16.95">
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="19.00">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="19.05">git commit --no-edit</user_input>
+    <system_output timestamp="19.10">git commit --no-edit</system_output>
+    <user_input timestamp="19.15">
+</user_input>
+    <system_output timestamp="19.20">
+[main 3e4f5a6] Merge branch 'feature/footer'
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="21.25">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="21.30">git push</user_input>
+    <system_output timestamp="21.35">git push</system_output>
+    <user_input timestamp="21.40">
+</user_input>
+    <system_output timestamp="21.45">
+fatal: The current branch main has no upstream branch.
+</system_output>
+    <system_output timestamp="23.50">alice@web-01:~/src/site$ </system_output>
+    <user_input timestamp="23.55">git push origin main</user_input>
+    <system_output timestamp="23.60">git push origin main</system_output>
+    <user_input timestamp="23.65">
+</user_input>
+    <system_output timestamp="23.70">
+To git.example.com:team/site.git
+   9c1d2e4..3e4f5a6  main -&gt; main
+</system_output>
+  </event>
+</recording>

@@ -1,0 +1,43 @@
+{
+  "description": "SYNTHETIC mock split for the KAN-40 / KAN-52 mock runs (2026-11-25). Session-level, made by data/samples/SYNTHETIC_v2/make_corpus.py. Not the real split (that is split_v1.json).",
+  "synthetic": true,
+  "counts_as_result": false,
+  "dev": [
+    "SYNTHETIC_v2-docker-build-missing-dependency-04",
+    "SYNTHETIC_v2-docker-compose-up-03",
+    "SYNTHETIC_v2-git-merge-conflict-03",
+    "SYNTHETIC_v2-nginx-port-conflict-03"
+  ],
+  "test": [
+    "SYNTHETIC_v2-docker-build-missing-dependency-01",
+    "SYNTHETIC_v2-docker-build-missing-dependency-02",
+    "SYNTHETIC_v2-docker-compose-up-01",
+    "SYNTHETIC_v2-docker-compose-up-02",
+    "SYNTHETIC_v2-nginx-port-conflict-01",
+    "SYNTHETIC_v2-nginx-port-conflict-02",
+    "SYNTHETIC_v2-package-cleanup-01",
+    "SYNTHETIC_v2-package-cleanup-02",
+    "SYNTHETIC_v2-python-venv-pip-install-01",
+    "SYNTHETIC_v2-python-venv-pip-install-02",
+    "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+    "SYNTHETIC_v2-systemd-restart-after-config-error-02"
+  ],
+  "train": [
+    "SYNTHETIC_v2-disk-full-cleanup-01",
+    "SYNTHETIC_v2-disk-full-cleanup-02",
+    "SYNTHETIC_v2-disk-full-cleanup-03",
+    "SYNTHETIC_v2-docker-build-missing-dependency-03",
+    "SYNTHETIC_v2-git-merge-conflict-01",
+    "SYNTHETIC_v2-git-merge-conflict-02",
+    "SYNTHETIC_v2-git-merge-conflict-04",
+    "SYNTHETIC_v2-nginx-port-conflict-04",
+    "SYNTHETIC_v2-package-cleanup-03",
+    "SYNTHETIC_v2-python-venv-pip-install-03",
+    "SYNTHETIC_v2-python-venv-pip-install-04",
+    "SYNTHETIC_v2-ssh-key-setup-01",
+    "SYNTHETIC_v2-ssh-key-setup-02",
+    "SYNTHETIC_v2-ssh-key-setup-03",
+    "SYNTHETIC_v2-systemd-restart-after-config-error-03"
+  ],
+  "excluded": {}
+}

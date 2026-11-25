@@ -1,0 +1,270 @@
+<recording id="SYNTHETIC_v2-ssh-key-setup-02" synthetic="true">
+  <event>
+    <system_output timestamp="1.00">bob@build-02:~$ </system_output>
+    <user_input timestamp="1.05">ls -la ~/.ssh</user_input>
+    <system_output timestamp="1.10">ls -la ~/.ssh</system_output>
+    <user_input timestamp="1.15">
+</user_input>
+    <system_output timestamp="1.20">
+total 12
+drwx------ 2 bob bob 4096 Nov 24 09:00 .
+-rw-r--r-- 1 bob bob  444 Nov 24 09:00 known_hosts
+</system_output>
+    <system_output timestamp="3.25">bob@build-02:~$ </system_output>
+    <user_input timestamp="3.30">ls</user_input>
+    <system_output timestamp="3.35">ls</system_output>
+    <user_input timestamp="3.40">
+</user_input>
+    <system_output timestamp="3.45">
+</system_output>
+    <system_output timestamp="5.50">bob@build-02:~$ </system_output>
+    <user_input timestamp="5.55">uptime</user_input>
+    <system_output timestamp="5.60">uptime</system_output>
+    <user_input timestamp="5.65">
+</user_input>
+    <system_output timestamp="5.70">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="7.75">bob@build-02:~$ </system_output>
+    <user_input timestamp="7.80">date</user_input>
+    <system_output timestamp="7.85">date</system_output>
+    <user_input timestamp="7.90">
+</user_input>
+    <system_output timestamp="7.95">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="10.00">bob@build-02:~$ </system_output>
+    <user_input timestamp="10.05">ssh-keygen -t ed25519 -b 4096 -f ~/.ssh/id_build -N ''</user_input>
+    <system_output timestamp="10.10">ssh-keygen -t ed25519 -b 4096 -f ~/.ssh/id_build -N ''</system_output>
+    <user_input timestamp="10.15">
+</user_input>
+    <system_output timestamp="10.20">
+Invalid key length for ed25519
+</system_output>
+    <system_output timestamp="12.25">bob@build-02:~$ </system_output>
+    <user_input timestamp="12.30">ssh-keygen -t ed25519 -C 'build-access' -f ~/.ssh/id_build -N ''</user_input>
+    <system_output timestamp="12.35">ssh-keygen -t ed25519 -C 'build-access' -f ~/.ssh/id_build -N ''</system_output>
+    <user_input timestamp="12.40">
+</user_input>
+    <system_output timestamp="12.45">
+Generating public/private ed25519 key pair.
+Your identification has been saved in /home/bob/.ssh/id_build
+The key fingerprint is:
+SHA256:EXAMPLEFINGERPRINTONLYxxxxxxxxxxxxxxxxxxxxxx build-access
+</system_output>
+    <system_output timestamp="14.50">bob@build-02:~$ </system_output>
+    <user_input timestamp="14.55">ls -la ~/.ssh</user_input>
+    <system_output timestamp="14.60">ls -la ~/.ssh</system_output>
+    <user_input timestamp="14.65">
+</user_input>
+    <system_output timestamp="14.70">
+total 12
+drwx------ 2 bob bob 4096 Nov 24 09:00 .
+-rw-r--r-- 1 bob bob  444 Nov 24 09:00 known_hosts
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="16.75">bob@build-02:~$ </system_output>
+    <user_input timestamp="16.80">pwd</user_input>
+    <system_output timestamp="16.85">pwd</system_output>
+    <user_input timestamp="16.90">
+</user_input>
+    <system_output timestamp="16.95">
+</system_output>
+    <system_output timestamp="19.00">bob@build-02:~$ </system_output>
+    <user_input timestamp="19.05">whoami</user_input>
+    <system_output timestamp="19.10">whoami</system_output>
+    <user_input timestamp="19.15">
+</user_input>
+    <system_output timestamp="19.20">
+</system_output>
+    <system_output timestamp="21.25">bob@build-02:~$ </system_output>
+    <user_input timestamp="21.30">ls</user_input>
+    <system_output timestamp="21.35">ls</system_output>
+    <user_input timestamp="21.40">
+</user_input>
+    <system_output timestamp="21.45">
+</system_output>
+    <system_output timestamp="23.50">bob@build-02:~$ </system_output>
+    <user_input timestamp="23.55">ssh-copy-id -i ~/.ssh/id_biuld.pub deploy@10.0.0.21</user_input>
+    <system_output timestamp="23.60">ssh-copy-id -i ~/.ssh/id_biuld.pub deploy@10.0.0.21</system_output>
+    <user_input timestamp="23.65">
+</user_input>
+    <system_output timestamp="23.70">
+/usr/bin/ssh-copy-id: ERROR: failed to open ID file '/home/bob/.ssh/id_biuld.pub': No such file
+</system_output>
+    <system_output timestamp="25.75">bob@build-02:~$ </system_output>
+    <user_input timestamp="25.80">ssh-copy-id -i ~/.ssh/id_build.pub deploy@10.0.0.21</user_input>
+    <system_output timestamp="25.85">ssh-copy-id -i ~/.ssh/id_build.pub deploy@10.0.0.21</system_output>
+    <user_input timestamp="25.90">
+</user_input>
+    <system_output timestamp="25.95">
+Number of key(s) added: 1
+
+Now try logging into the machine, with:   "ssh 'deploy@10.0.0.21'"
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="28.00">bob@build-02:~$ </system_output>
+    <user_input timestamp="28.05">ls -l ~/.ssh/id_build</user_input>
+    <system_output timestamp="28.10">ls -l ~/.ssh/id_build</system_output>
+    <user_input timestamp="28.15">
+</user_input>
+    <system_output timestamp="28.20">
+-rw-rw-r-- 1 bob bob 411 Nov 24 09:01 /home/bob/.ssh/id_build
+</system_output>
+    <system_output timestamp="30.25">bob@build-02:~$ </system_output>
+    <user_input timestamp="30.30">ls</user_input>
+    <system_output timestamp="30.35">ls</system_output>
+    <user_input timestamp="30.40">
+</user_input>
+    <system_output timestamp="30.45">
+</system_output>
+    <system_output timestamp="32.50">bob@build-02:~$ </system_output>
+    <user_input timestamp="32.55">pwd</user_input>
+    <system_output timestamp="32.60">pwd</system_output>
+    <user_input timestamp="32.65">
+</user_input>
+    <system_output timestamp="32.70">
+</system_output>
+    <system_output timestamp="34.75">bob@build-02:~$ </system_output>
+    <user_input timestamp="34.80">chmod 600 ~/.ssh/id_build</user_input>
+    <system_output timestamp="34.85">chmod 600 ~/.ssh/id_build</system_output>
+    <user_input timestamp="34.90">
+</user_input>
+    <system_output timestamp="34.95">
+</system_output>
+    <system_output timestamp="37.00">bob@build-02:~$ </system_output>
+    <user_input timestamp="37.05">ls -l ~/.ssh/id_build</user_input>
+    <system_output timestamp="37.10">ls -l ~/.ssh/id_build</system_output>
+    <user_input timestamp="37.15">
+</user_input>
+    <system_output timestamp="37.20">
+-rw-rw-r-- 1 bob bob 411 Nov 24 09:01 /home/bob/.ssh/id_build
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="39.25">bob@build-02:~$ </system_output>
+    <user_input timestamp="39.30">date</user_input>
+    <system_output timestamp="39.35">date</system_output>
+    <user_input timestamp="39.40">
+</user_input>
+    <system_output timestamp="39.45">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="41.50">bob@build-02:~$ </system_output>
+    <user_input timestamp="41.55">whoami</user_input>
+    <system_output timestamp="41.60">whoami</system_output>
+    <user_input timestamp="41.65">
+</user_input>
+    <system_output timestamp="41.70">
+</system_output>
+    <system_output timestamp="43.75">bob@build-02:~$ </system_output>
+    <user_input timestamp="43.80">uptime</user_input>
+    <system_output timestamp="43.85">uptime</system_output>
+    <user_input timestamp="43.90">
+</user_input>
+    <system_output timestamp="43.95">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="46.00">bob@build-02:~$ </system_output>
+    <user_input timestamp="46.05">printf 'Host build\n  HostName 10.0.0.21\n  User deploy\n  IdentityFile ~/.ssh/id_build\n' | tee -a ~/.ssh/config</user_input>
+    <system_output timestamp="46.10">printf 'Host build\n  HostName 10.0.0.21\n  User deploy\n  IdentityFile ~/.ssh/id_build\n' | tee -a ~/.ssh/config</system_output>
+    <user_input timestamp="46.15">
+</user_input>
+    <system_output timestamp="46.20">
+Host build
+  HostName 10.0.0.21
+  User deploy
+  IdentityFile ~/.ssh/id_build
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="48.25">bob@build-02:~$ </system_output>
+    <user_input timestamp="48.30">pwd</user_input>
+    <system_output timestamp="48.35">pwd</system_output>
+    <user_input timestamp="48.40">
+</user_input>
+    <system_output timestamp="48.45">
+</system_output>
+    <system_output timestamp="50.50">bob@build-02:~$ </system_output>
+    <user_input timestamp="50.55">uptime</user_input>
+    <system_output timestamp="50.60">uptime</system_output>
+    <user_input timestamp="50.65">
+</user_input>
+    <system_output timestamp="50.70">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="52.75">bob@build-02:~$ </system_output>
+    <user_input timestamp="52.80">whoami</user_input>
+    <system_output timestamp="52.85">whoami</system_output>
+    <user_input timestamp="52.90">
+</user_input>
+    <system_output timestamp="52.95">
+</system_output>
+    <system_output timestamp="55.00">bob@build-02:~$ </system_output>
+    <user_input timestamp="55.05">ssh -i ~/.ssh/id_build deploy@10.0.0.21 hostname</user_input>
+    <system_output timestamp="55.10">ssh -i ~/.ssh/id_build deploy@10.0.0.21 hostname</system_output>
+    <user_input timestamp="55.15">
+</user_input>
+    <system_output timestamp="55.20">
+WARNING: UNPROTECTED PRIVATE KEY FILE!
+Permissions 0664 for '/home/bob/.ssh/id_build' are too open.
+deploy@10.0.0.21: Permission denied (publickey).
+</system_output>
+    <system_output timestamp="57.25">bob@build-02:~$ </system_output>
+    <user_input timestamp="57.30">whoami</user_input>
+    <system_output timestamp="57.35">whoami</system_output>
+    <user_input timestamp="57.40">
+</user_input>
+    <system_output timestamp="57.45">
+</system_output>
+    <system_output timestamp="59.50">bob@build-02:~$ </system_output>
+    <user_input timestamp="59.55">ssh -i ~/.ssh/id_build deploy@10.0.0.21 hostname</user_input>
+    <system_output timestamp="59.60">ssh -i ~/.ssh/id_build deploy@10.0.0.21 hostname</system_output>
+    <user_input timestamp="59.65">
+</user_input>
+    <system_output timestamp="59.70">
+build-02.example.com
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="61.75">bob@build-02:~$ </system_output>
+    <user_input timestamp="61.80">uptime</user_input>
+    <system_output timestamp="61.85">uptime</system_output>
+    <user_input timestamp="61.90">
+</user_input>
+    <system_output timestamp="61.95">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="64.00">bob@build-02:~$ </system_output>
+    <user_input timestamp="64.05">ls</user_input>
+    <system_output timestamp="64.10">ls</system_output>
+    <user_input timestamp="64.15">
+</user_input>
+    <system_output timestamp="64.20">
+</system_output>
+    <system_output timestamp="66.25">bob@build-02:~$ </system_output>
+    <user_input timestamp="66.30">whoami</user_input>
+    <system_output timestamp="66.35">whoami</system_output>
+    <user_input timestamp="66.40">
+</user_input>
+    <system_output timestamp="66.45">
+</system_output>
+    <system_output timestamp="68.50">bob@build-02:~$ </system_output>
+    <user_input timestamp="68.55">ls</user_input>
+    <system_output timestamp="68.60">ls</system_output>
+    <user_input timestamp="68.65">
+</user_input>
+    <system_output timestamp="68.70">
+</system_output>
+    <system_output timestamp="70.75">bob@build-02:~$ </system_output>
+    <user_input timestamp="70.80">ssh -o BatchMode=yes build 'uptime'</user_input>
+    <system_output timestamp="70.85">ssh -o BatchMode=yes build 'uptime'</system_output>
+    <user_input timestamp="70.90">
+</user_input>
+    <system_output timestamp="70.95">
+ 09:03:11 up 12 days,  3:14,  1 user,  load average: 0.08, 0.05, 0.01
+</system_output>
+  </event>
+</recording>

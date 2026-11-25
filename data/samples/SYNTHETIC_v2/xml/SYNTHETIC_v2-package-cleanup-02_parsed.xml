@@ -1,0 +1,273 @@
+<recording id="SYNTHETIC_v2-package-cleanup-02" synthetic="true">
+  <event>
+    <system_output timestamp="1.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="1.05">df -h /</user_input>
+    <system_output timestamp="1.10">df -h /</system_output>
+    <user_input timestamp="1.15">
+</user_input>
+    <system_output timestamp="1.20">
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        40G   31G  7.2G  82% /
+</system_output>
+    <system_output timestamp="3.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="3.30">ls</user_input>
+    <system_output timestamp="3.35">ls</system_output>
+    <user_input timestamp="3.40">
+</user_input>
+    <system_output timestamp="3.45">
+</system_output>
+    <system_output timestamp="5.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="5.55">date</user_input>
+    <system_output timestamp="5.60">date</system_output>
+    <user_input timestamp="5.65">
+</user_input>
+    <system_output timestamp="5.70">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="7.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="7.80">apt list --installed 2&gt;/dev/null | grep -c automatic</user_input>
+    <system_output timestamp="7.85">apt list --installed 2&gt;/dev/null | grep -c automatic</system_output>
+    <user_input timestamp="7.90">
+</user_input>
+    <system_output timestamp="7.95">
+214
+</system_output>
+    <system_output timestamp="10.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="10.05">df -h /</user_input>
+    <system_output timestamp="10.10">df -h /</system_output>
+    <user_input timestamp="10.15">
+</user_input>
+    <system_output timestamp="10.20">
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        40G   31G  7.2G  82% /
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="12.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="12.30">pwd</user_input>
+    <system_output timestamp="12.35">pwd</system_output>
+    <user_input timestamp="12.40">
+</user_input>
+    <system_output timestamp="12.45">
+</system_output>
+    <system_output timestamp="14.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="14.55">whoami</user_input>
+    <system_output timestamp="14.60">whoami</system_output>
+    <user_input timestamp="14.65">
+</user_input>
+    <system_output timestamp="14.70">
+</system_output>
+    <system_output timestamp="16.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="16.80">uptime</user_input>
+    <system_output timestamp="16.85">uptime</system_output>
+    <user_input timestamp="16.90">
+</user_input>
+    <system_output timestamp="16.95">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="19.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="19.05">apt autoremove -y</user_input>
+    <system_output timestamp="19.10">apt autoremove -y</system_output>
+    <user_input timestamp="19.15">
+</user_input>
+    <system_output timestamp="19.20">
+E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)
+</system_output>
+    <system_output timestamp="21.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="21.30">sudo apt autormeove -y</user_input>
+    <system_output timestamp="21.35">sudo apt autormeove -y</system_output>
+    <user_input timestamp="21.40">
+</user_input>
+    <system_output timestamp="21.45">
+E: Invalid operation autormeove
+</system_output>
+    <system_output timestamp="23.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="23.55">sudo apt autoremove -y</user_input>
+    <system_output timestamp="23.60">sudo apt autoremove -y</system_output>
+    <user_input timestamp="23.65">
+</user_input>
+    <system_output timestamp="23.70">
+The following packages will be REMOVED:
+  linux-headers-6.8.0-45 linux-image-6.8.0-45-generic
+0 upgraded, 0 newly installed, 2 to remove and 0 not upgraded.
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="25.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="25.80">uptime</user_input>
+    <system_output timestamp="25.85">uptime</system_output>
+    <user_input timestamp="25.90">
+</user_input>
+    <system_output timestamp="25.95">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="28.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="28.05">pip list --not-required</user_input>
+    <system_output timestamp="28.10">pip list --not-required</system_output>
+    <user_input timestamp="28.15">
+</user_input>
+    <system_output timestamp="28.20">
+Package Version
+------- -------
+pandas  2.2.2
+pip     24.0
+</system_output>
+    <system_output timestamp="30.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="30.30">ls</user_input>
+    <system_output timestamp="30.35">ls</system_output>
+    <user_input timestamp="30.40">
+</user_input>
+    <system_output timestamp="30.45">
+</system_output>
+    <system_output timestamp="32.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="32.55">whoami</user_input>
+    <system_output timestamp="32.60">whoami</system_output>
+    <user_input timestamp="32.65">
+</user_input>
+    <system_output timestamp="32.70">
+</system_output>
+    <system_output timestamp="34.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="34.80">pip remove pandas</user_input>
+    <system_output timestamp="34.85">pip remove pandas</system_output>
+    <user_input timestamp="34.90">
+</user_input>
+    <system_output timestamp="34.95">
+ERROR: unknown command "remove" - maybe you meant "uninstall"
+</system_output>
+    <system_output timestamp="37.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="37.05">pip uninstall -y pandas numpy</user_input>
+    <system_output timestamp="37.10">pip uninstall -y pandas numpy</system_output>
+    <user_input timestamp="37.15">
+</user_input>
+    <system_output timestamp="37.20">
+Successfully uninstalled pandas-2.2.2
+Successfully uninstalled numpy-1.26.4
+</system_output>
+    <system_output timestamp="39.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="39.30">pip list --not-required</user_input>
+    <system_output timestamp="39.35">pip list --not-required</system_output>
+    <user_input timestamp="39.40">
+</user_input>
+    <system_output timestamp="39.45">
+Package Version
+------- -------
+pandas  2.2.2
+pip     24.0
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="41.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="41.55">whoami</user_input>
+    <system_output timestamp="41.60">whoami</system_output>
+    <user_input timestamp="41.65">
+</user_input>
+    <system_output timestamp="41.70">
+</system_output>
+    <system_output timestamp="43.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="43.80">date</user_input>
+    <system_output timestamp="43.85">date</system_output>
+    <user_input timestamp="43.90">
+</user_input>
+    <system_output timestamp="43.95">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="46.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="46.05">uptime</user_input>
+    <system_output timestamp="46.10">uptime</system_output>
+    <user_input timestamp="46.15">
+</user_input>
+    <system_output timestamp="46.20">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="48.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="48.30">sudo apt purge -y ~c</user_input>
+    <system_output timestamp="48.35">sudo apt purge -y ~c</system_output>
+    <user_input timestamp="48.40">
+</user_input>
+    <system_output timestamp="48.45">
+E: Unable to locate package ~c
+</system_output>
+    <system_output timestamp="50.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="50.55">sudo apt purge -y '~c'</user_input>
+    <system_output timestamp="50.60">sudo apt purge -y '~c'</system_output>
+    <user_input timestamp="50.65">
+</user_input>
+    <system_output timestamp="50.70">
+The following packages will be REMOVED:
+  apache2*
+0 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="52.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="52.80">whoami</user_input>
+    <system_output timestamp="52.85">whoami</system_output>
+    <user_input timestamp="52.90">
+</user_input>
+    <system_output timestamp="52.95">
+</system_output>
+    <system_output timestamp="55.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="55.05">uptime</user_input>
+    <system_output timestamp="55.10">uptime</system_output>
+    <user_input timestamp="55.15">
+</user_input>
+    <system_output timestamp="55.20">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="57.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="57.30">pwd</user_input>
+    <system_output timestamp="57.35">pwd</system_output>
+    <user_input timestamp="57.40">
+</user_input>
+    <system_output timestamp="57.45">
+</system_output>
+    <system_output timestamp="59.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="59.55">ls</user_input>
+    <system_output timestamp="59.60">ls</system_output>
+    <user_input timestamp="59.65">
+</user_input>
+    <system_output timestamp="59.70">
+</system_output>
+    <system_output timestamp="61.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="61.80">sudo apt clean</user_input>
+    <system_output timestamp="61.85">sudo apt clean</system_output>
+    <user_input timestamp="61.90">
+</user_input>
+    <system_output timestamp="61.95">
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="64.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="64.05">pwd</user_input>
+    <system_output timestamp="64.10">pwd</system_output>
+    <user_input timestamp="64.15">
+</user_input>
+    <system_output timestamp="64.20">
+</system_output>
+    <system_output timestamp="66.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="66.30">uptime</user_input>
+    <system_output timestamp="66.35">uptime</system_output>
+    <user_input timestamp="66.40">
+</user_input>
+    <system_output timestamp="66.45">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="68.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="68.55">date</user_input>
+    <system_output timestamp="68.60">date</system_output>
+    <user_input timestamp="68.65">
+</user_input>
+    <system_output timestamp="68.70">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="70.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="70.80">df -h /</user_input>
+    <system_output timestamp="70.85">df -h /</system_output>
+    <user_input timestamp="70.90">
+</user_input>
+    <system_output timestamp="70.95">
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        40G   26G   12G  69% /
+</system_output>
+  </event>
+</recording>

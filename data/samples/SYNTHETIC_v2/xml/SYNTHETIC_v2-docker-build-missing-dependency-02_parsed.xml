@@ -1,0 +1,285 @@
+<recording id="SYNTHETIC_v2-docker-build-missing-dependency-02" synthetic="true">
+  <event>
+    <system_output timestamp="1.00">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="1.05">cat Dockerfile</user_input>
+    <system_output timestamp="1.10">cat Dockerfile</system_output>
+    <user_input timestamp="1.15">
+</user_input>
+    <system_output timestamp="1.20">
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY . .
+RUN python -c 'import app'
+CMD ["python", "app.py"]
+</system_output>
+    <system_output timestamp="3.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="3.30">pwd</user_input>
+    <system_output timestamp="3.35">pwd</system_output>
+    <user_input timestamp="3.40">
+</user_input>
+    <system_output timestamp="3.45">
+</system_output>
+    <system_output timestamp="5.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="5.55">ls</user_input>
+    <system_output timestamp="5.60">ls</system_output>
+    <user_input timestamp="5.65">
+</user_input>
+    <system_output timestamp="5.70">
+</system_output>
+    <system_output timestamp="7.75">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="7.80">docker build -t api:dev .</user_input>
+    <system_output timestamp="7.85">docker build -t api:dev .</system_output>
+    <user_input timestamp="7.90">
+</user_input>
+    <system_output timestamp="7.95">
+permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock
+</system_output>
+    <system_output timestamp="10.00">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="10.05">docker build -t api:dev .</user_input>
+    <system_output timestamp="10.10">docker build -t api:dev .</system_output>
+    <user_input timestamp="10.15">
+</user_input>
+    <system_output timestamp="10.20">
+Step 5/7 : RUN python -c 'import app'
+ModuleNotFoundError: No module named 'requests'
+The command '/bin/sh -c python -c 'import app'' returned a non-zero code: 1
+</system_output>
+    <system_output timestamp="12.25">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="12.30">cat Dockerfile</user_input>
+    <system_output timestamp="12.35">cat Dockerfile</system_output>
+    <user_input timestamp="12.40">
+</user_input>
+    <system_output timestamp="12.45">
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY . .
+RUN python -c 'import app'
+CMD ["python", "app.py"]
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="14.50">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="14.55">cat requirements.txt</user_input>
+    <system_output timestamp="14.60">cat requirements.txt</system_output>
+    <user_input timestamp="14.65">
+</user_input>
+    <system_output timestamp="14.70">
+flask==3.0.3
+gunicorn==22.0.0
+</system_output>
+    <system_output timestamp="16.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="16.80">pwd</user_input>
+    <system_output timestamp="16.85">pwd</system_output>
+    <user_input timestamp="16.90">
+</user_input>
+    <system_output timestamp="16.95">
+</system_output>
+    <system_output timestamp="19.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="19.05">date</user_input>
+    <system_output timestamp="19.10">date</system_output>
+    <user_input timestamp="19.15">
+</user_input>
+    <system_output timestamp="19.20">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="21.25">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="21.30">grep -n '^import\|^from' app.py</user_input>
+    <system_output timestamp="21.35">grep -n '^import\|^from' app.py</system_output>
+    <user_input timestamp="21.40">
+</user_input>
+    <system_output timestamp="21.45">
+1:import os
+2:import requests
+3:from flask import Flask
+</system_output>
+    <system_output timestamp="23.50">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="23.55">cat requirements.txt</user_input>
+    <system_output timestamp="23.60">cat requirements.txt</system_output>
+    <user_input timestamp="23.65">
+</user_input>
+    <system_output timestamp="23.70">
+flask==3.0.3
+gunicorn==22.0.0
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="25.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="25.80">date</user_input>
+    <system_output timestamp="25.85">date</system_output>
+    <user_input timestamp="25.90">
+</user_input>
+    <system_output timestamp="25.95">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="28.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="28.05">ls</user_input>
+    <system_output timestamp="28.10">ls</system_output>
+    <user_input timestamp="28.15">
+</user_input>
+    <system_output timestamp="28.20">
+</system_output>
+    <system_output timestamp="30.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="30.30">uptime</user_input>
+    <system_output timestamp="30.35">uptime</system_output>
+    <user_input timestamp="30.40">
+</user_input>
+    <system_output timestamp="30.45">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="32.50">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="32.55">echo 'requests==2.32.3' &gt; requirements.txt</user_input>
+    <system_output timestamp="32.60">echo 'requests==2.32.3' &gt; requirements.txt</system_output>
+    <user_input timestamp="32.65">
+</user_input>
+    <system_output timestamp="32.70">
+</system_output>
+    <system_output timestamp="34.75">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="34.80">echo 'requests==2.32.3' &gt;&gt; requirements.txt</user_input>
+    <system_output timestamp="34.85">echo 'requests==2.32.3' &gt;&gt; requirements.txt</system_output>
+    <user_input timestamp="34.90">
+</user_input>
+    <system_output timestamp="34.95">
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="37.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="37.05">uptime</user_input>
+    <system_output timestamp="37.10">uptime</system_output>
+    <user_input timestamp="37.15">
+</user_input>
+    <system_output timestamp="37.20">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="39.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="39.30">ls</user_input>
+    <system_output timestamp="39.35">ls</system_output>
+    <user_input timestamp="39.40">
+</user_input>
+    <system_output timestamp="39.45">
+</system_output>
+    <system_output timestamp="41.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="41.55">whoami</user_input>
+    <system_output timestamp="41.60">whoami</system_output>
+    <user_input timestamp="41.65">
+</user_input>
+    <system_output timestamp="41.70">
+</system_output>
+    <system_output timestamp="43.75">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="43.80">docker build -t api:dev</user_input>
+    <system_output timestamp="43.85">docker build -t api:dev</system_output>
+    <user_input timestamp="43.90">
+</user_input>
+    <system_output timestamp="43.95">
+ERROR: "docker buildx build" requires exactly 1 argument.
+</system_output>
+    <system_output timestamp="46.00">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="46.05">docker biuld -t api:dev .</user_input>
+    <system_output timestamp="46.10">docker biuld -t api:dev .</system_output>
+    <user_input timestamp="46.15">
+</user_input>
+    <system_output timestamp="46.20">
+docker: 'biuld' is not a docker command.
+See 'docker --help'
+</system_output>
+    <system_output timestamp="48.25">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="48.30">docker build --no-cache -t api:dev .</user_input>
+    <system_output timestamp="48.35">docker build --no-cache -t api:dev .</system_output>
+    <user_input timestamp="48.40">
+</user_input>
+    <system_output timestamp="48.45">
+Step 4/7 : RUN pip install -r requirements.txt
+Successfully installed flask-3.0.3 gunicorn-22.0.0 requests-2.32.3
+Successfully built 4f2a9c1e7b3d
+Successfully tagged api:dev
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="50.50">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="50.55">docker images api</user_input>
+    <system_output timestamp="50.60">docker images api</system_output>
+    <user_input timestamp="50.65">
+</user_input>
+    <system_output timestamp="50.70">
+REPOSITORY   TAG   IMAGE ID       CREATED          SIZE
+api          dev   4f2a9c1e7b3d   10 seconds ago   162MB
+</system_output>
+    <system_output timestamp="52.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="52.80">date</user_input>
+    <system_output timestamp="52.85">date</system_output>
+    <user_input timestamp="52.90">
+</user_input>
+    <system_output timestamp="52.95">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="55.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="55.05">ls</user_input>
+    <system_output timestamp="55.10">ls</system_output>
+    <user_input timestamp="55.15">
+</user_input>
+    <system_output timestamp="55.20">
+</system_output>
+    <system_output timestamp="57.25">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="57.30">docker run --rm -p 8080:8080 api:dev</user_input>
+    <system_output timestamp="57.35">docker run --rm -p 8080:8080 api:dev</system_output>
+    <user_input timestamp="57.40">
+</user_input>
+    <system_output timestamp="57.45">
+ * Serving Flask app 'app'
+ * Running on http://0.0.0.0:8080
+</system_output>
+    <system_output timestamp="59.50">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="59.55">docker images api</user_input>
+    <system_output timestamp="59.60">docker images api</system_output>
+    <user_input timestamp="59.65">
+</user_input>
+    <system_output timestamp="59.70">
+REPOSITORY   TAG   IMAGE ID       CREATED          SIZE
+api          dev   4f2a9c1e7b3d   10 seconds ago   162MB
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="61.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="61.80">date</user_input>
+    <system_output timestamp="61.85">date</system_output>
+    <user_input timestamp="61.90">
+</user_input>
+    <system_output timestamp="61.95">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="64.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="64.05">ls</user_input>
+    <system_output timestamp="64.10">ls</system_output>
+    <user_input timestamp="64.15">
+</user_input>
+    <system_output timestamp="64.20">
+</system_output>
+    <system_output timestamp="66.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="66.30">uptime</user_input>
+    <system_output timestamp="66.35">uptime</system_output>
+    <user_input timestamp="66.40">
+</user_input>
+    <system_output timestamp="66.45">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="68.50">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="68.55">curl -s localhost:8080/healthz</user_input>
+    <system_output timestamp="68.60">curl -s localhost:8080/healthz</system_output>
+    <user_input timestamp="68.65">
+</user_input>
+    <system_output timestamp="68.70">
+404 Not Found
+</system_output>
+    <system_output timestamp="70.75">carol@ops-03:~/src/api$ </system_output>
+    <user_input timestamp="70.80">curl -s http://localhost:8080/health</user_input>
+    <system_output timestamp="70.85">curl -s http://localhost:8080/health</system_output>
+    <user_input timestamp="70.90">
+</user_input>
+    <system_output timestamp="70.95">
+{"status": "ok"}
+</system_output>
+  </event>
+</recording>

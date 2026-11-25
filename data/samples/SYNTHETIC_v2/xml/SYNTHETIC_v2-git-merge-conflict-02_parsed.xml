@@ -1,0 +1,278 @@
+<recording id="SYNTHETIC_v2-git-merge-conflict-02" synthetic="true">
+  <event>
+    <system_output timestamp="1.00">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="1.05">git status -sb</user_input>
+    <system_output timestamp="1.10">git status -sb</system_output>
+    <user_input timestamp="1.15">
+</user_input>
+    <system_output timestamp="1.20">
+## main...origin/main
+</system_output>
+    <system_output timestamp="3.25">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="3.30">git log --oneline -3</user_input>
+    <system_output timestamp="3.35">git log --oneline -3</system_output>
+    <user_input timestamp="3.40">
+</user_input>
+    <system_output timestamp="3.45">
+9c1d2e4 Update header text
+7a8b9c0 Add contact page
+1f2e3d4 Initial site
+</system_output>
+    <system_output timestamp="5.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="5.55">uptime</user_input>
+    <system_output timestamp="5.60">uptime</system_output>
+    <user_input timestamp="5.65">
+</user_input>
+    <system_output timestamp="5.70">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="7.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="7.80">date</user_input>
+    <system_output timestamp="7.85">date</system_output>
+    <user_input timestamp="7.90">
+</user_input>
+    <system_output timestamp="7.95">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="10.00">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="10.05">git merge feature/footer</user_input>
+    <system_output timestamp="10.10">git merge feature/footer</system_output>
+    <user_input timestamp="10.15">
+</user_input>
+    <system_output timestamp="10.20">
+error: Your local changes to the following files would be overwritten by merge:
+	config.yaml
+Please commit your changes or stash them before you merge.
+Aborting
+</system_output>
+    <system_output timestamp="12.25">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="12.30">git merge featrue/footer</user_input>
+    <system_output timestamp="12.35">git merge featrue/footer</system_output>
+    <user_input timestamp="12.40">
+</user_input>
+    <system_output timestamp="12.45">
+merge: featrue/footer - not something we can merge
+</system_output>
+    <system_output timestamp="14.50">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="14.55">git merge feature/footer</user_input>
+    <system_output timestamp="14.60">git merge feature/footer</system_output>
+    <user_input timestamp="14.65">
+</user_input>
+    <system_output timestamp="14.70">
+Auto-merging config.yaml
+CONFLICT (content): Merge conflict in config.yaml
+Automatic merge failed; fix conflicts and then commit the result.
+</system_output>
+    <system_output timestamp="16.75">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="16.80">git status -sb</user_input>
+    <system_output timestamp="16.85">git status -sb</system_output>
+    <user_input timestamp="16.90">
+</user_input>
+    <system_output timestamp="16.95">
+## main...origin/main
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="19.00">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="19.05">git status</user_input>
+    <system_output timestamp="19.10">git status</system_output>
+    <user_input timestamp="19.15">
+</user_input>
+    <system_output timestamp="19.20">
+On branch main
+You have unmerged paths.
+	both modified:   config.yaml
+</system_output>
+    <system_output timestamp="21.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="21.30">pwd</user_input>
+    <system_output timestamp="21.35">pwd</system_output>
+    <user_input timestamp="21.40">
+</user_input>
+    <system_output timestamp="21.45">
+</system_output>
+    <system_output timestamp="23.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="23.55">ls</user_input>
+    <system_output timestamp="23.60">ls</system_output>
+    <user_input timestamp="23.65">
+</user_input>
+    <system_output timestamp="23.70">
+</system_output>
+    <system_output timestamp="25.75">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="25.80">git diff --name-only --diff-filter=U</user_input>
+    <system_output timestamp="25.85">git diff --name-only --diff-filter=U</system_output>
+    <user_input timestamp="25.90">
+</user_input>
+    <system_output timestamp="25.95">
+config.yaml
+</system_output>
+    <system_output timestamp="28.00">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="28.05">git status</user_input>
+    <system_output timestamp="28.10">git status</system_output>
+    <user_input timestamp="28.15">
+</user_input>
+    <system_output timestamp="28.20">
+On branch main
+You have unmerged paths.
+	both modified:   config.yaml
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="30.25">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="30.30">grep -n -A3 '&lt;&lt;&lt;&lt;&lt;&lt;&lt;' config.yaml</user_input>
+    <system_output timestamp="30.35">grep -n -A3 '&lt;&lt;&lt;&lt;&lt;&lt;&lt;' config.yaml</system_output>
+    <user_input timestamp="30.40">
+</user_input>
+    <system_output timestamp="30.45">
+4:&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+5:footer: "(c) 2026 Example"
+6:=======
+7:footer_links: true
+</system_output>
+    <system_output timestamp="32.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="32.55">whoami</user_input>
+    <system_output timestamp="32.60">whoami</system_output>
+    <user_input timestamp="32.65">
+</user_input>
+    <system_output timestamp="32.70">
+</system_output>
+    <system_output timestamp="34.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="34.80">uptime</user_input>
+    <system_output timestamp="34.85">uptime</system_output>
+    <user_input timestamp="34.90">
+</user_input>
+    <system_output timestamp="34.95">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="37.00">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="37.05">sed -i '/^&lt;&lt;&lt;&lt;&lt;&lt;&lt; /d;/^=======$/d;/^&gt;&gt;&gt;&gt;&gt;&gt;&gt; /d' config.yaml</user_input>
+    <system_output timestamp="37.10">sed -i '/^&lt;&lt;&lt;&lt;&lt;&lt;&lt; /d;/^=======$/d;/^&gt;&gt;&gt;&gt;&gt;&gt;&gt; /d' config.yaml</system_output>
+    <user_input timestamp="37.15">
+</user_input>
+    <system_output timestamp="37.20">
+</system_output>
+    <system_output timestamp="39.25">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="39.30">grep -n -A3 '&lt;&lt;&lt;&lt;&lt;&lt;&lt;' config.yaml</user_input>
+    <system_output timestamp="39.35">grep -n -A3 '&lt;&lt;&lt;&lt;&lt;&lt;&lt;' config.yaml</system_output>
+    <user_input timestamp="39.40">
+</user_input>
+    <system_output timestamp="39.45">
+4:&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+5:footer: "(c) 2026 Example"
+6:=======
+7:footer_links: true
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="41.50">carol@ops-03:~$ </system_output>
+    <user_input timestamp="41.55">ls</user_input>
+    <system_output timestamp="41.60">ls</system_output>
+    <user_input timestamp="41.65">
+</user_input>
+    <system_output timestamp="41.70">
+</system_output>
+    <system_output timestamp="43.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="43.80">date</user_input>
+    <system_output timestamp="43.85">date</system_output>
+    <user_input timestamp="43.90">
+</user_input>
+    <system_output timestamp="43.95">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="46.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="46.05">pwd</user_input>
+    <system_output timestamp="46.10">pwd</system_output>
+    <user_input timestamp="46.15">
+</user_input>
+    <system_output timestamp="46.20">
+</system_output>
+    <system_output timestamp="48.25">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="48.30">git commit -m 'Merge feature/footer'</user_input>
+    <system_output timestamp="48.35">git commit -m 'Merge feature/footer'</system_output>
+    <user_input timestamp="48.40">
+</user_input>
+    <system_output timestamp="48.45">
+error: Committing is not possible because you have unmerged files.
+</system_output>
+    <system_output timestamp="50.50">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="50.55">git add config.yaml</user_input>
+    <system_output timestamp="50.60">git add config.yaml</system_output>
+    <user_input timestamp="50.65">
+</user_input>
+    <system_output timestamp="50.70">
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="52.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="52.80">uptime</user_input>
+    <system_output timestamp="52.85">uptime</system_output>
+    <user_input timestamp="52.90">
+</user_input>
+    <system_output timestamp="52.95">
+ 09:00:00 up 12 days,  3:11,  1 user,  load average: 0.10, 0.06, 0.02
+</system_output>
+    <system_output timestamp="55.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="55.05">date</user_input>
+    <system_output timestamp="55.10">date</system_output>
+    <user_input timestamp="55.15">
+</user_input>
+    <system_output timestamp="55.20">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="57.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="57.30">whoami</user_input>
+    <system_output timestamp="57.35">whoami</system_output>
+    <user_input timestamp="57.40">
+</user_input>
+    <system_output timestamp="57.45">
+</system_output>
+    <system_output timestamp="59.50">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="59.55">git commit --no-edit</user_input>
+    <system_output timestamp="59.60">git commit --no-edit</system_output>
+    <user_input timestamp="59.65">
+</user_input>
+    <system_output timestamp="59.70">
+[main 3e4f5a6] Merge branch 'feature/footer'
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="61.75">carol@ops-03:~$ </system_output>
+    <user_input timestamp="61.80">pwd</user_input>
+    <system_output timestamp="61.85">pwd</system_output>
+    <user_input timestamp="61.90">
+</user_input>
+    <system_output timestamp="61.95">
+</system_output>
+    <system_output timestamp="64.00">carol@ops-03:~$ </system_output>
+    <user_input timestamp="64.05">date</user_input>
+    <system_output timestamp="64.10">date</system_output>
+    <user_input timestamp="64.15">
+</user_input>
+    <system_output timestamp="64.20">
+Tue Nov 24 09:00:00 UTC 2026
+</system_output>
+    <system_output timestamp="66.25">carol@ops-03:~$ </system_output>
+    <user_input timestamp="66.30">ls</user_input>
+    <system_output timestamp="66.35">ls</system_output>
+    <user_input timestamp="66.40">
+</user_input>
+    <system_output timestamp="66.45">
+</system_output>
+    <system_output timestamp="68.50">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="68.55">git push</user_input>
+    <system_output timestamp="68.60">git push</system_output>
+    <user_input timestamp="68.65">
+</user_input>
+    <system_output timestamp="68.70">
+fatal: The current branch main has no upstream branch.
+</system_output>
+    <system_output timestamp="70.75">carol@ops-03:~/src/site$ </system_output>
+    <user_input timestamp="70.80">git push origin main</user_input>
+    <system_output timestamp="70.85">git push origin main</system_output>
+    <user_input timestamp="70.90">
+</user_input>
+    <system_output timestamp="70.95">
+To git.example.com:team/site.git
+   9c1d2e4..3e4f5a6  main -&gt; main
+</system_output>
+  </event>
+</recording>

@@ -1,0 +1,2257 @@
+{
+  "version": "SYNTHETIC_v2",
+  "synthetic": true,
+  "counts_as_result": false,
+  "seed": 20261125,
+  "what": "SYNTHETIC mock corpus. Invented terminal sessions; never a project result. See README.md.",
+  "sessions": {
+    "SYNTHETIC_v2-nginx-port-conflict-01": {
+      "task": "nginx-port-conflict",
+      "project": "web-frontend",
+      "note": "nginx will not start because another process holds port 80",
+      "user": "alice",
+      "length": "short",
+      "commands": 4,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Check why nginx failed to start",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "systemctl status nginx"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Find the process holding port 80",
+          "tool": "ss",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo ss -ltnp 'sport = :80'"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Start nginx",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo systemctl start nginx"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Check that the site answers on port 80",
+          "tool": "curl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "curl -sI http://localhost"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-nginx-port-conflict-02": {
+      "task": "nginx-port-conflict",
+      "project": "web-frontend",
+      "note": "nginx will not start because another process holds port 80",
+      "user": "bob",
+      "length": "long",
+      "commands": 34,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Check why nginx failed to start",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "typo",
+          "commands": [
+            "journalctl -u nginx -n 20",
+            "uptime",
+            "date",
+            "systemctl stauts nginx",
+            "systemctl status nginx",
+            "journalctl -u nginx -n 20"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Find the process holding port 80",
+          "tool": "ss",
+          "result": "success",
+          "mistake": "missing_dependency",
+          "commands": [
+            "ps aux | grep -c nginx",
+            "date",
+            "ls",
+            "netstat -tlnp",
+            "ss -ltnp 'sport = :80'",
+            "sudo ss -ltnp 'sport = :80'",
+            "ps aux | grep -c nginx"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Stop and disable the old apache2 service",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "ls",
+            "uptime",
+            "whoami",
+            "systemctl stop apache2",
+            "sudo systemctl disable --now apache2"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Test the nginx configuration",
+          "tool": "nginx",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "cat /etc/nginx/sites-enabled/default",
+            "date",
+            "uptime",
+            "sudo nginx --test",
+            "sudo nginx -t",
+            "cat /etc/nginx/sites-enabled/default"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Start nginx",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo systemctl is-enabled nginx",
+            "uptime",
+            "whoami",
+            "sudo systemctl start nginx",
+            "sudo systemctl is-enabled nginx"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check that the site answers on port 80",
+          "tool": "curl",
+          "result": "success",
+          "mistake": "typo",
+          "commands": [
+            "pwd",
+            "date",
+            "uptime",
+            "crul -sI http://localhost",
+            "curl -sI http://localhost"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-nginx-port-conflict-03": {
+      "task": "nginx-port-conflict",
+      "project": "web-frontend",
+      "note": "nginx will not start because another process holds port 80",
+      "user": "carol",
+      "length": "medium",
+      "commands": 9,
+      "split": "dev",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Check why nginx failed to start",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "journalctl -u nginx -n 20",
+            "systemctl status nginx"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Find the process holding port 80",
+          "tool": "ss",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "ps aux | grep -c nginx",
+            "ss -ltnp 'sport = :80'",
+            "sudo ss -ltnp 'sport = :80'"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Stop and disable the old apache2 service",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo systemctl disable --now apache2"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Test the nginx configuration",
+          "tool": "nginx",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo nginx -t"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Start nginx",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo systemctl start nginx"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check that the site answers on port 80",
+          "tool": "curl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "curl -sI http://localhost"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-nginx-port-conflict-04": {
+      "task": "nginx-port-conflict",
+      "project": "web-frontend",
+      "note": "nginx will not start because another process holds port 80",
+      "user": "deploy",
+      "length": "medium",
+      "commands": 10,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Check why nginx failed to start",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "typo",
+          "commands": [
+            "systemctl stauts nginx",
+            "systemctl status nginx"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Find the process holding port 80",
+          "tool": "ss",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo ss -ltnp 'sport = :80'"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Stop and disable the old apache2 service",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "systemctl stop apache2",
+            "sudo systemctl disable --now apache2"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Test the nginx configuration",
+          "tool": "nginx",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "cat /etc/nginx/sites-enabled/default",
+            "sudo nginx -t"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Start nginx",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo systemctl is-enabled nginx",
+            "sudo systemctl start nginx"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check that the site answers on port 80",
+          "tool": "curl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "curl -sI http://localhost"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-systemd-restart-after-config-error-01": {
+      "task": "systemd-restart-after-config-error",
+      "project": "web-frontend",
+      "note": "nginx reload fails after an edit to the site config; fix the typo and restart",
+      "user": "alice",
+      "length": "short",
+      "commands": 4,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Reload nginx after the config change",
+          "tool": "systemctl",
+          "result": "failure",
+          "mistake": "environment",
+          "commands": [
+            "sudo systemctl reload nginx"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Add the missing semicolon to proxy_pass",
+          "tool": "sed",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo sed -i 's|proxy_pass http://10.0.0.12:8080$|proxy_pass http://10.0.0.12:8080;|' /etc/nginx/sites-enabled/app.conf"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Check the configuration again",
+          "tool": "nginx",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo nginx -t"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Restart nginx with the fixed config",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo systemctl restart nginx"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-systemd-restart-after-config-error-02": {
+      "task": "systemd-restart-after-config-error",
+      "project": "web-frontend",
+      "note": "nginx reload fails after an edit to the site config; fix the typo and restart",
+      "user": "carol",
+      "length": "long",
+      "commands": 32,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Reload nginx after the config change",
+          "tool": "systemctl",
+          "result": "failure",
+          "mistake": "permission",
+          "commands": [
+            "uptime",
+            "ls",
+            "date",
+            "systemctl reload nginx",
+            "sudo systemctl reload nginx"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Read why the reload failed",
+          "tool": "journalctl",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "systemctl status nginx --no-pager",
+            "uptime",
+            "date",
+            "journalctl -u nginx --lines",
+            "journalctl -xeu nginx.service --no-pager -n 15",
+            "systemctl status nginx --no-pager"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Find the broken line in the site config",
+          "tool": "nginx",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sed -n '8,16p' /etc/nginx/sites-enabled/app.conf",
+            "ls",
+            "date",
+            "sudo nginx -t",
+            "sed -n '8,16p' /etc/nginx/sites-enabled/app.conf"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Add the missing semicolon to proxy_pass",
+          "tool": "sed",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "whoami",
+            "date",
+            "whoami",
+            "ls",
+            "sed -i 's|8080$|8080;|' /etc/nginx/sites-enabled/app.conf",
+            "sudo sed -i 's|proxy_pass http://10.0.0.12:8080$|proxy_pass http://10.0.0.12:8080;|' /etc/nginx/sites-enabled/app.conf"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Check the configuration again",
+          "tool": "nginx",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "pwd",
+            "date",
+            "ls",
+            "sudo nginx -t"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Restart nginx with the fixed config",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "typo",
+          "commands": [
+            "systemctl is-active nginx",
+            "pwd",
+            "ls",
+            "sudo systemctl restart ngnix",
+            "sudo systemctl restart nginx",
+            "systemctl is-active nginx"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-systemd-restart-after-config-error-03": {
+      "task": "systemd-restart-after-config-error",
+      "project": "web-frontend",
+      "note": "nginx reload fails after an edit to the site config; fix the typo and restart",
+      "user": "bob",
+      "length": "medium",
+      "commands": 8,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Reload nginx after the config change",
+          "tool": "systemctl",
+          "result": "failure",
+          "mistake": "permission",
+          "commands": [
+            "systemctl reload nginx",
+            "sudo systemctl reload nginx"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Read why the reload failed",
+          "tool": "journalctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "journalctl -xeu nginx.service --no-pager -n 15"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Find the broken line in the site config",
+          "tool": "nginx",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sed -n '8,16p' /etc/nginx/sites-enabled/app.conf",
+            "sudo nginx -t"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Add the missing semicolon to proxy_pass",
+          "tool": "sed",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo sed -i 's|proxy_pass http://10.0.0.12:8080$|proxy_pass http://10.0.0.12:8080;|' /etc/nginx/sites-enabled/app.conf"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Check the configuration again",
+          "tool": "nginx",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo nginx -t"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Restart nginx with the fixed config",
+          "tool": "systemctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo systemctl restart nginx"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-docker-build-missing-dependency-01": {
+      "task": "docker-build-missing-dependency",
+      "project": "api-service",
+      "note": "the image build fails because a Python dependency is missing from requirements.txt",
+      "user": "bob",
+      "length": "short",
+      "commands": 4,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Build the API image",
+          "tool": "docker",
+          "result": "failure",
+          "mistake": "missing_dependency",
+          "commands": [
+            "docker build -t api:dev ."
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Add the missing requests dependency",
+          "tool": "echo",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "echo 'requests==2.32.3' >> requirements.txt"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Rebuild the image without the cache",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker build --no-cache -t api:dev ."
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Run the new image",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker run --rm -p 8080:8080 api:dev"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-docker-build-missing-dependency-02": {
+      "task": "docker-build-missing-dependency",
+      "project": "api-service",
+      "note": "the image build fails because a Python dependency is missing from requirements.txt",
+      "user": "carol",
+      "length": "long",
+      "commands": 32,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Build the API image",
+          "tool": "docker",
+          "result": "failure",
+          "mistake": "permission",
+          "commands": [
+            "cat Dockerfile",
+            "pwd",
+            "ls",
+            "docker build -t api:dev .",
+            "docker build -t api:dev .",
+            "cat Dockerfile"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Check which packages the app imports",
+          "tool": "grep",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "cat requirements.txt",
+            "pwd",
+            "date",
+            "grep -n '^import\\|^from' app.py",
+            "cat requirements.txt"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Add the missing requests dependency",
+          "tool": "echo",
+          "result": "success",
+          "mistake": "other",
+          "commands": [
+            "date",
+            "ls",
+            "uptime",
+            "echo 'requests==2.32.3' > requirements.txt",
+            "echo 'requests==2.32.3' >> requirements.txt"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Rebuild the image without the cache",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "uptime",
+            "ls",
+            "whoami",
+            "docker build -t api:dev",
+            "docker biuld -t api:dev .",
+            "docker build --no-cache -t api:dev ."
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Run the new image",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker images api",
+            "date",
+            "ls",
+            "docker run --rm -p 8080:8080 api:dev",
+            "docker images api"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check the health endpoint",
+          "tool": "curl",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "date",
+            "ls",
+            "uptime",
+            "curl -s localhost:8080/healthz",
+            "curl -s http://localhost:8080/health"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-docker-build-missing-dependency-03": {
+      "task": "docker-build-missing-dependency",
+      "project": "api-service",
+      "note": "the image build fails because a Python dependency is missing from requirements.txt",
+      "user": "deploy",
+      "length": "medium",
+      "commands": 11,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Build the API image",
+          "tool": "docker",
+          "result": "failure",
+          "mistake": "permission",
+          "commands": [
+            "docker build -t api:dev .",
+            "docker build -t api:dev ."
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Check which packages the app imports",
+          "tool": "grep",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "cat requirements.txt",
+            "grep -n '^import\\|^from' app.py"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Add the missing requests dependency",
+          "tool": "echo",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "echo 'requests==2.32.3' >> requirements.txt"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Rebuild the image without the cache",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "typo",
+          "commands": [
+            "docker biuld -t api:dev .",
+            "docker build --no-cache -t api:dev ."
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Run the new image",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker images api",
+            "docker run --rm -p 8080:8080 api:dev"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check the health endpoint",
+          "tool": "curl",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "curl -s localhost:8080/healthz",
+            "curl -s http://localhost:8080/health"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-docker-build-missing-dependency-04": {
+      "task": "docker-build-missing-dependency",
+      "project": "api-service",
+      "note": "the image build fails because a Python dependency is missing from requirements.txt",
+      "user": "alice",
+      "length": "medium",
+      "commands": 10,
+      "split": "dev",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Build the API image",
+          "tool": "docker",
+          "result": "failure",
+          "mistake": "missing_dependency",
+          "commands": [
+            "cat Dockerfile",
+            "docker build -t api:dev ."
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Check which packages the app imports",
+          "tool": "grep",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "cat requirements.txt",
+            "grep -n '^import\\|^from' app.py"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Add the missing requests dependency",
+          "tool": "echo",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "echo 'requests==2.32.3' >> requirements.txt"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Rebuild the image without the cache",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "docker build -t api:dev",
+            "docker build --no-cache -t api:dev ."
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Run the new image",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker run --rm -p 8080:8080 api:dev"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check the health endpoint",
+          "tool": "curl",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "curl -s localhost:8080/healthz",
+            "curl -s http://localhost:8080/health"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-docker-compose-up-01": {
+      "task": "docker-compose-up",
+      "project": "api-service",
+      "note": "bring up the API with its database using docker compose",
+      "user": "carol",
+      "length": "short",
+      "commands": 4,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Start the API stack in the background",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker compose up -d"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "List the running containers",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker compose ps"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Read the web container logs",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker compose logs web --tail 20"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Check the API answers",
+          "tool": "curl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "curl -s http://localhost:8080/health"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-docker-compose-up-02": {
+      "task": "docker-compose-up",
+      "project": "api-service",
+      "note": "bring up the API with its database using docker compose",
+      "user": "deploy",
+      "length": "long",
+      "commands": 32,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Start the API stack in the background",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "missing_dependency",
+          "commands": [
+            "date",
+            "date",
+            "cat compose.yaml",
+            "pwd",
+            "uptime",
+            "docker-compose up -d",
+            "docker compose up -d",
+            "docker compose up -d",
+            "cat compose.yaml"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Create the .env file from the example",
+          "tool": "cp",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ls -a",
+            "pwd",
+            "whoami",
+            "cp .env.example .env",
+            "ls -a"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "List the running containers",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ls",
+            "whoami",
+            "uptime",
+            "docker compose ps"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Read the web container logs",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "uptime",
+            "date",
+            "ls",
+            "date",
+            "whoami",
+            "docker compose logs --tail web",
+            "date",
+            "docker compose logs web --tail 20"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Check the API answers",
+          "tool": "curl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ls",
+            "uptime",
+            "ls",
+            "ls",
+            "whoami",
+            "curl -s http://localhost:8080/health"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-docker-compose-up-03": {
+      "task": "docker-compose-up",
+      "project": "api-service",
+      "note": "bring up the API with its database using docker compose",
+      "user": "bob",
+      "length": "medium",
+      "commands": 5,
+      "split": "dev",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Start the API stack in the background",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker compose up -d"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Create the .env file from the example",
+          "tool": "cp",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "cp .env.example .env"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "List the running containers",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker compose ps"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Read the web container logs",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker compose logs web --tail 20"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Check the API answers",
+          "tool": "curl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "curl -s http://localhost:8080/health"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-python-venv-pip-install-01": {
+      "task": "python-venv-pip-install",
+      "project": "py-tools",
+      "note": "create a virtualenv and install the project's requirements",
+      "user": "alice",
+      "length": "short",
+      "commands": 4,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Create a virtual environment",
+          "tool": "python",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "python3 -m venv .venv"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Activate the environment",
+          "tool": "source",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "source .venv/bin/activate"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Install the requirements",
+          "tool": "pip",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "pip install -r requirements.txt"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Check the tool runs",
+          "tool": "python",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "python -m report_tool --help"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-python-venv-pip-install-02": {
+      "task": "python-venv-pip-install",
+      "project": "py-tools",
+      "note": "create a virtualenv and install the project's requirements",
+      "user": "carol",
+      "length": "long",
+      "commands": 32,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Create a virtual environment",
+          "tool": "python",
+          "result": "success",
+          "mistake": "missing_dependency",
+          "commands": [
+            "python3 --version",
+            "date",
+            "uptime",
+            "python3 -m venv .venv",
+            "pyhton3 -m venv .venv",
+            "python3 -m venv .venv",
+            "date",
+            "python3 --version"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Install the venv package",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "uptime",
+            "uptime",
+            "ls",
+            "pwd",
+            "apt install -y python3.12-venv",
+            "sudo apt install -y python3.12-venv"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Activate the environment",
+          "tool": "source",
+          "result": "success",
+          "mistake": "other",
+          "commands": [
+            "pwd",
+            "uptime",
+            "date",
+            "source venv/bin/activate",
+            "source .venv/bin/activate"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Install the requirements",
+          "tool": "pip",
+          "result": "success",
+          "mistake": "typo",
+          "commands": [
+            "cat requirements.txt",
+            "date",
+            "pwd",
+            "pip install -r requirement.txt",
+            "date",
+            "pip install -r requirements.txt",
+            "pip install -r requirements.txt",
+            "cat requirements.txt"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Check the tool runs",
+          "tool": "python",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "pip list --format=freeze",
+            "pwd",
+            "date",
+            "python -m report_tool --help",
+            "pip list --format=freeze"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-python-venv-pip-install-03": {
+      "task": "python-venv-pip-install",
+      "project": "py-tools",
+      "note": "create a virtualenv and install the project's requirements",
+      "user": "bob",
+      "length": "medium",
+      "commands": 9,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Create a virtual environment",
+          "tool": "python",
+          "result": "success",
+          "mistake": "missing_dependency",
+          "commands": [
+            "python3 -m venv .venv",
+            "python3 -m venv .venv"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Install the venv package",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "apt install -y python3.12-venv",
+            "sudo apt install -y python3.12-venv"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Activate the environment",
+          "tool": "source",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "source .venv/bin/activate"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Install the requirements",
+          "tool": "pip",
+          "result": "success",
+          "mistake": "version_mismatch",
+          "commands": [
+            "pip install -r requirements.txt",
+            "pip install -r requirements.txt"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Check the tool runs",
+          "tool": "python",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "pip list --format=freeze",
+            "python -m report_tool --help"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-python-venv-pip-install-04": {
+      "task": "python-venv-pip-install",
+      "project": "py-tools",
+      "note": "create a virtualenv and install the project's requirements",
+      "user": "deploy",
+      "length": "medium",
+      "commands": 9,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Create a virtual environment",
+          "tool": "python",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "python3 -m venv .venv"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Install the venv package",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "apt install -y python3.12-venv",
+            "sudo apt install -y python3.12-venv"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Activate the environment",
+          "tool": "source",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "source .venv/bin/activate"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Install the requirements",
+          "tool": "pip",
+          "result": "success",
+          "mistake": "version_mismatch",
+          "commands": [
+            "cat requirements.txt",
+            "pip install -r requirements.txt",
+            "pip install -r requirements.txt"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Check the tool runs",
+          "tool": "python",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "pip list --format=freeze",
+            "python -m report_tool --help"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-package-cleanup-01": {
+      "task": "package-cleanup",
+      "project": null,
+      "note": "remove packages and Python libraries nothing uses any more",
+      "user": "alice",
+      "length": "short",
+      "commands": 4,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Remove packages installed as dependencies only",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo apt autoremove -y"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Uninstall unused Python libraries",
+          "tool": "pip",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "pip uninstall -y pandas numpy"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Clean the apt cache",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo apt clean"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Check the free space",
+          "tool": "df",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "df -h /"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-package-cleanup-02": {
+      "task": "package-cleanup",
+      "project": null,
+      "note": "remove packages and Python libraries nothing uses any more",
+      "user": "carol",
+      "length": "long",
+      "commands": 32,
+      "split": "test",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "List packages that are no longer needed",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "df -h /",
+            "ls",
+            "date",
+            "apt list --installed 2>/dev/null | grep -c automatic",
+            "df -h /"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Remove packages installed as dependencies only",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "pwd",
+            "whoami",
+            "uptime",
+            "apt autoremove -y",
+            "sudo apt autormeove -y",
+            "sudo apt autoremove -y"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Uninstall unused Python libraries",
+          "tool": "pip",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "uptime",
+            "pip list --not-required",
+            "ls",
+            "whoami",
+            "pip remove pandas",
+            "pip uninstall -y pandas numpy",
+            "pip list --not-required"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Purge leftover config files",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "whoami",
+            "date",
+            "uptime",
+            "sudo apt purge -y ~c",
+            "sudo apt purge -y '~c'"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Clean the apt cache",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "whoami",
+            "uptime",
+            "pwd",
+            "ls",
+            "sudo apt clean"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check the free space",
+          "tool": "df",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "pwd",
+            "uptime",
+            "date",
+            "df -h /"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-package-cleanup-03": {
+      "task": "package-cleanup",
+      "project": null,
+      "note": "remove packages and Python libraries nothing uses any more",
+      "user": "bob",
+      "length": "medium",
+      "commands": 8,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "List packages that are no longer needed",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "df -h /",
+            "apt list --installed 2>/dev/null | grep -c automatic"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Remove packages installed as dependencies only",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "apt autoremove -y",
+            "sudo apt autoremove -y"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Uninstall unused Python libraries",
+          "tool": "pip",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "pip uninstall -y pandas numpy"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Purge leftover config files",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo apt purge -y '~c'"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Clean the apt cache",
+          "tool": "apt",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo apt clean"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check the free space",
+          "tool": "df",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "df -h /"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-git-merge-conflict-01": {
+      "task": "git-merge-conflict",
+      "project": null,
+      "note": "merge a feature branch into main and resolve the conflict in config.yaml",
+      "user": "bob",
+      "length": "short",
+      "commands": 4,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Merge the feature branch into main",
+          "tool": "git",
+          "result": "failure",
+          "mistake": "other",
+          "commands": [
+            "git merge feature/footer"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Keep both footer settings in config.yaml",
+          "tool": "sed",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sed -i '/^<<<<<<< /d;/^=======$/d;/^>>>>>>> /d' config.yaml"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Stage the resolved file",
+          "tool": "git",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "git add config.yaml"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Commit the merge",
+          "tool": "git",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "git commit --no-edit"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-git-merge-conflict-02": {
+      "task": "git-merge-conflict",
+      "project": null,
+      "note": "merge a feature branch into main and resolve the conflict in config.yaml",
+      "user": "carol",
+      "length": "long",
+      "commands": 32,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Merge the feature branch into main",
+          "tool": "git",
+          "result": "failure",
+          "mistake": "other",
+          "commands": [
+            "git status -sb",
+            "git log --oneline -3",
+            "uptime",
+            "date",
+            "git merge feature/footer",
+            "git merge featrue/footer",
+            "git merge feature/footer",
+            "git status -sb"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "See which files conflict",
+          "tool": "git",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "git status",
+            "pwd",
+            "ls",
+            "git diff --name-only --diff-filter=U",
+            "git status"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Keep both footer settings in config.yaml",
+          "tool": "sed",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "grep -n -A3 '<<<<<<<' config.yaml",
+            "whoami",
+            "uptime",
+            "sed -i '/^<<<<<<< /d;/^=======$/d;/^>>>>>>> /d' config.yaml",
+            "grep -n -A3 '<<<<<<<' config.yaml"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Stage the resolved file",
+          "tool": "git",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "ls",
+            "date",
+            "pwd",
+            "git commit -m 'Merge feature/footer'",
+            "git add config.yaml"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Commit the merge",
+          "tool": "git",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "uptime",
+            "date",
+            "whoami",
+            "git commit --no-edit"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Push main",
+          "tool": "git",
+          "result": "success",
+          "mistake": "other",
+          "commands": [
+            "pwd",
+            "date",
+            "ls",
+            "git push",
+            "git push origin main"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-git-merge-conflict-03": {
+      "task": "git-merge-conflict",
+      "project": null,
+      "note": "merge a feature branch into main and resolve the conflict in config.yaml",
+      "user": "alice",
+      "length": "medium",
+      "commands": 11,
+      "split": "dev",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Merge the feature branch into main",
+          "tool": "git",
+          "result": "failure",
+          "mistake": "other",
+          "commands": [
+            "git status -sb",
+            "git merge feature/footer"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "See which files conflict",
+          "tool": "git",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "git status",
+            "git diff --name-only --diff-filter=U"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Keep both footer settings in config.yaml",
+          "tool": "sed",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "grep -n -A3 '<<<<<<<' config.yaml",
+            "sed -i '/^<<<<<<< /d;/^=======$/d;/^>>>>>>> /d' config.yaml"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Stage the resolved file",
+          "tool": "git",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "git commit -m 'Merge feature/footer'",
+            "git add config.yaml"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Commit the merge",
+          "tool": "git",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "git commit --no-edit"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Push main",
+          "tool": "git",
+          "result": "success",
+          "mistake": "other",
+          "commands": [
+            "git push",
+            "git push origin main"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-git-merge-conflict-04": {
+      "task": "git-merge-conflict",
+      "project": null,
+      "note": "merge a feature branch into main and resolve the conflict in config.yaml",
+      "user": "deploy",
+      "length": "medium",
+      "commands": 9,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Merge the feature branch into main",
+          "tool": "git",
+          "result": "failure",
+          "mistake": "typo",
+          "commands": [
+            "git merge featrue/footer",
+            "git merge feature/footer"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "See which files conflict",
+          "tool": "git",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "git diff --name-only --diff-filter=U"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Keep both footer settings in config.yaml",
+          "tool": "sed",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sed -i '/^<<<<<<< /d;/^=======$/d;/^>>>>>>> /d' config.yaml"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Stage the resolved file",
+          "tool": "git",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "git commit -m 'Merge feature/footer'",
+            "git add config.yaml"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Commit the merge",
+          "tool": "git",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "git commit --no-edit"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Push main",
+          "tool": "git",
+          "result": "success",
+          "mistake": "other",
+          "commands": [
+            "git push",
+            "git push origin main"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-ssh-key-setup-01": {
+      "task": "ssh-key-setup",
+      "project": null,
+      "note": "create an SSH key and log in to the build server without a password",
+      "user": "carol",
+      "length": "short",
+      "commands": 4,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Generate a new ed25519 key",
+          "tool": "ssh-keygen",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ssh-keygen -t ed25519 -C 'build-access' -f ~/.ssh/id_build -N ''"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Copy the public key to the build server",
+          "tool": "ssh-copy-id",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ssh-copy-id -i ~/.ssh/id_build.pub deploy@10.0.0.21"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Log in with the new key",
+          "tool": "ssh",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ssh -i ~/.ssh/id_build deploy@10.0.0.21 hostname"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Check the login works without a password",
+          "tool": "ssh",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ssh -o BatchMode=yes build 'uptime'"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-ssh-key-setup-02": {
+      "task": "ssh-key-setup",
+      "project": null,
+      "note": "create an SSH key and log in to the build server without a password",
+      "user": "bob",
+      "length": "long",
+      "commands": 32,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Generate a new ed25519 key",
+          "tool": "ssh-keygen",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "ls -la ~/.ssh",
+            "ls",
+            "uptime",
+            "date",
+            "ssh-keygen -t ed25519 -b 4096 -f ~/.ssh/id_build -N ''",
+            "ssh-keygen -t ed25519 -C 'build-access' -f ~/.ssh/id_build -N ''",
+            "ls -la ~/.ssh"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Copy the public key to the build server",
+          "tool": "ssh-copy-id",
+          "result": "success",
+          "mistake": "typo",
+          "commands": [
+            "pwd",
+            "whoami",
+            "ls",
+            "ssh-copy-id -i ~/.ssh/id_biuld.pub deploy@10.0.0.21",
+            "ssh-copy-id -i ~/.ssh/id_build.pub deploy@10.0.0.21"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Tighten the key file permissions",
+          "tool": "chmod",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ls -l ~/.ssh/id_build",
+            "ls",
+            "pwd",
+            "chmod 600 ~/.ssh/id_build",
+            "ls -l ~/.ssh/id_build"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Add a host entry to the SSH config",
+          "tool": "tee",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "date",
+            "whoami",
+            "uptime",
+            "printf 'Host build\\n  HostName 10.0.0.21\\n  User deploy\\n  IdentityFile ~/.ssh/id_build\\n' | tee -a ~/.ssh/config"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Log in with the new key",
+          "tool": "ssh",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "pwd",
+            "uptime",
+            "whoami",
+            "ssh -i ~/.ssh/id_build deploy@10.0.0.21 hostname",
+            "whoami",
+            "ssh -i ~/.ssh/id_build deploy@10.0.0.21 hostname"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check the login works without a password",
+          "tool": "ssh",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "uptime",
+            "ls",
+            "whoami",
+            "ls",
+            "ssh -o BatchMode=yes build 'uptime'"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-ssh-key-setup-03": {
+      "task": "ssh-key-setup",
+      "project": null,
+      "note": "create an SSH key and log in to the build server without a password",
+      "user": "deploy",
+      "length": "medium",
+      "commands": 8,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Generate a new ed25519 key",
+          "tool": "ssh-keygen",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ssh-keygen -t ed25519 -C 'build-access' -f ~/.ssh/id_build -N ''"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Copy the public key to the build server",
+          "tool": "ssh-copy-id",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ssh-copy-id -i ~/.ssh/id_build.pub deploy@10.0.0.21"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Tighten the key file permissions",
+          "tool": "chmod",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ls -l ~/.ssh/id_build",
+            "chmod 600 ~/.ssh/id_build"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Add a host entry to the SSH config",
+          "tool": "tee",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "printf 'Host build\\n  HostName 10.0.0.21\\n  User deploy\\n  IdentityFile ~/.ssh/id_build\\n' | tee -a ~/.ssh/config"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Log in with the new key",
+          "tool": "ssh",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "ssh -i ~/.ssh/id_build deploy@10.0.0.21 hostname",
+            "ssh -i ~/.ssh/id_build deploy@10.0.0.21 hostname"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check the login works without a password",
+          "tool": "ssh",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ssh -o BatchMode=yes build 'uptime'"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-disk-full-cleanup-01": {
+      "task": "disk-full-cleanup",
+      "project": null,
+      "note": "the root disk is full; find what uses the space and free it",
+      "user": "bob",
+      "length": "short",
+      "commands": 4,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Check how full the disks are",
+          "tool": "df",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "df -h"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Find the biggest folders under /var",
+          "tool": "du",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo du -xh /var --max-depth=2 | sort -rh | head -5"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Shrink the journal to 500M",
+          "tool": "journalctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo journalctl --vacuum-size=500M"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Check the free space again",
+          "tool": "df",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "df -h /"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-disk-full-cleanup-02": {
+      "task": "disk-full-cleanup",
+      "project": null,
+      "note": "the root disk is full; find what uses the space and free it",
+      "user": "deploy",
+      "length": "long",
+      "commands": 32,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Check how full the disks are",
+          "tool": "df",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "date",
+            "whoami",
+            "pwd",
+            "df -h -x",
+            "df -h"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Find the biggest folders under /var",
+          "tool": "du",
+          "result": "success",
+          "mistake": "wrong_usage",
+          "commands": [
+            "sudo du -sh /home/*",
+            "uptime",
+            "uptime",
+            "ls",
+            "sudo du -h --max-depth 2 /var | sort -h | tail -1",
+            "du -sh /var/log",
+            "sudo du -xh /var --max-depth=2 | sort -rh | head -5",
+            "sudo du -sh /home/*"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Check how much the journal uses",
+          "tool": "journalctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "ls",
+            "uptime",
+            "pwd",
+            "journalctl --disk-usage"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Shrink the journal to 500M",
+          "tool": "journalctl",
+          "result": "success",
+          "mistake": "permission",
+          "commands": [
+            "pwd",
+            "whoami",
+            "uptime",
+            "journalctl --vacuum-size=500M",
+            "sudo journalctl --vaccum-size=500M",
+            "sudo journalctl --vacuum-size=500M"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Remove unused Docker data",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "pwd",
+            "ls",
+            "date",
+            "uptime",
+            "docker system prune -af"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check the free space again",
+          "tool": "df",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "pwd",
+            "date",
+            "ls",
+            "df -h /"
+          ]
+        }
+      ]
+    },
+    "SYNTHETIC_v2-disk-full-cleanup-03": {
+      "task": "disk-full-cleanup",
+      "project": null,
+      "note": "the root disk is full; find what uses the space and free it",
+      "user": "carol",
+      "length": "medium",
+      "commands": 7,
+      "split": "train",
+      "events": [
+        {
+          "idx": 0,
+          "goal": "Check how full the disks are",
+          "tool": "df",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "df -h"
+          ]
+        },
+        {
+          "idx": 1,
+          "goal": "Find the biggest folders under /var",
+          "tool": "du",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo du -sh /home/*",
+            "sudo du -xh /var --max-depth=2 | sort -rh | head -5"
+          ]
+        },
+        {
+          "idx": 2,
+          "goal": "Check how much the journal uses",
+          "tool": "journalctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "journalctl --disk-usage"
+          ]
+        },
+        {
+          "idx": 3,
+          "goal": "Shrink the journal to 500M",
+          "tool": "journalctl",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "sudo journalctl --vacuum-size=500M"
+          ]
+        },
+        {
+          "idx": 4,
+          "goal": "Remove unused Docker data",
+          "tool": "docker",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "docker system prune -af"
+          ]
+        },
+        {
+          "idx": 5,
+          "goal": "Check the free space again",
+          "tool": "df",
+          "result": "success",
+          "mistake": "none",
+          "commands": [
+            "df -h /"
+          ]
+        }
+      ]
+    }
+  }
+}

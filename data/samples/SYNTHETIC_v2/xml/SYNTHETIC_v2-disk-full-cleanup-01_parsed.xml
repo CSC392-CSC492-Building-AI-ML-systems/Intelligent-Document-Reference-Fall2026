@@ -1,0 +1,49 @@
+<recording id="SYNTHETIC_v2-disk-full-cleanup-01" synthetic="true">
+  <event>
+    <system_output timestamp="1.00">bob@build-02:~$ </system_output>
+    <user_input timestamp="1.05">df -h</user_input>
+    <system_output timestamp="1.10">df -h</system_output>
+    <user_input timestamp="1.15">
+</user_input>
+    <system_output timestamp="1.20">
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        40G   40G     0 100% /
+tmpfs           2.0G     0  2.0G   0% /dev/shm
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="3.25">bob@build-02:~$ </system_output>
+    <user_input timestamp="3.30">sudo du -xh /var --max-depth=2 | sort -rh | head -5</user_input>
+    <system_output timestamp="3.35">sudo du -xh /var --max-depth=2 | sort -rh | head -5</system_output>
+    <user_input timestamp="3.40">
+</user_input>
+    <system_output timestamp="3.45">
+21G	/var
+14G	/var/log
+12G	/var/log/journal
+5.1G	/var/lib/docker
+1.2G	/var/cache/apt
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="5.50">bob@build-02:~$ </system_output>
+    <user_input timestamp="5.55">sudo journalctl --vacuum-size=500M</user_input>
+    <system_output timestamp="5.60">sudo journalctl --vacuum-size=500M</system_output>
+    <user_input timestamp="5.65">
+</user_input>
+    <system_output timestamp="5.70">
+Vacuuming done, freed 11.5G of archived journals from /var/log/journal/0a1b2c3d.
+</system_output>
+  </event>
+  <event>
+    <system_output timestamp="7.75">bob@build-02:~$ </system_output>
+    <user_input timestamp="7.80">df -h /</user_input>
+    <system_output timestamp="7.85">df -h /</system_output>
+    <user_input timestamp="7.90">
+</user_input>
+    <system_output timestamp="7.95">
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        40G   24G   15G  62% /
+</system_output>
+  </event>
+</recording>
