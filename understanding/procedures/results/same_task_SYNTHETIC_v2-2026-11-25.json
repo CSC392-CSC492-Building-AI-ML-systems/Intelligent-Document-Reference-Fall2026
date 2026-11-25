@@ -1,0 +1,2839 @@
+{
+  "at_threshold": {
+    "false_merges": {
+      "different": 0,
+      "related": 0
+    },
+    "missed": 24,
+    "precision": 1.0,
+    "recall": 0.3846,
+    "threshold": 0.4,
+    "true_merges": 15
+  },
+  "best_for_target": {
+    "false_merges": {
+      "different": 0,
+      "related": 1
+    },
+    "missed": 22,
+    "precision": 0.9444,
+    "recall": 0.4359,
+    "target": 0.9,
+    "threshold": 0.3603,
+    "true_merges": 17
+  },
+  "corpus": "data/samples/SYNTHETIC_v2",
+  "counts_as_result": false,
+  "labels": "same_task_SYNTHETIC_v2.json",
+  "labels_sha256": "99ae5b9578c0952de9f2379477481327839a88fa95ae788a69950108710d62a4",
+  "pairs": {
+    "different": 402,
+    "related": 24,
+    "same": 39
+  },
+  "rows": [
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "same",
+      "score": 0.8889
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-docker-compose-up-03",
+      "label": "same",
+      "score": 0.8
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "label": "same",
+      "score": 0.7988
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "same",
+      "score": 0.7273
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "same",
+      "score": 0.6113
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "label": "same",
+      "score": 0.5714
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "same",
+      "score": 0.5
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "same",
+      "score": 0.5
+    },
+    {
+      "a": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "same",
+      "score": 0.5
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "same",
+      "score": 0.4444
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "same",
+      "score": 0.4444
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "same",
+      "score": 0.4444
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "same",
+      "score": 0.4444
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "label": "same",
+      "score": 0.4
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "same",
+      "score": 0.4
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "label": "same",
+      "score": 0.3636
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "same",
+      "score": 0.3636
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-docker-compose-up-02",
+      "label": "related",
+      "score": 0.3603
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.3457
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.3443
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.3438
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-docker-compose-up-02",
+      "label": "different",
+      "score": 0.3332
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.3332
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "same",
+      "score": 0.3168
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "label": "same",
+      "score": 0.314
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "different",
+      "score": 0.3125
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.3051
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.2988
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.2958
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.2931
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "label": "same",
+      "score": 0.2828
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.2812
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.2763
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "related",
+      "score": 0.2719
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.2707
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.2676
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.2647
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "same",
+      "score": 0.2644
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "related",
+      "score": 0.2625
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "same",
+      "score": 0.2543
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "related",
+      "score": 0.2525
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "same",
+      "score": 0.2512
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "same",
+      "score": 0.2512
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.25
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "different",
+      "score": 0.25
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.25
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.25
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.2494
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.2488
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.2385
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.2353
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "same",
+      "score": 0.235
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "same",
+      "score": 0.231
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "same",
+      "score": 0.2297
+    },
+    {
+      "a": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "same",
+      "score": 0.2272
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "label": "different",
+      "score": 0.2188
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.2188
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.2188
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.2188
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.2188
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "related",
+      "score": 0.2167
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.2096
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "label": "same",
+      "score": 0.2079
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "related",
+      "score": 0.2073
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.2059
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.2025
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.1914
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.1914
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.1911
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "related",
+      "score": 0.1881
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "different",
+      "score": 0.1875
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.184
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.1651
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.1562
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.1541
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.1479
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.1375
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.1363
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-docker-compose-up-03",
+      "label": "same",
+      "score": 0.136
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "related",
+      "score": 0.1347
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.132
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.125
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.12
+    },
+    {
+      "a": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "same",
+      "score": 0.1185
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.1183
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "same",
+      "score": 0.1154
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.1148
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "same",
+      "score": 0.1144
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "label": "same",
+      "score": 0.1141
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-docker-compose-up-02",
+      "label": "same",
+      "score": 0.113
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "related",
+      "score": 0.1121
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "same",
+      "score": 0.1076
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "related",
+      "score": 0.1069
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "label": "same",
+      "score": 0.1052
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "same",
+      "score": 0.095
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "same",
+      "score": 0.0949
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0909
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "label": "different",
+      "score": 0.0904
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0894
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "related",
+      "score": 0.0872
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0866
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-docker-compose-up-01",
+      "label": "related",
+      "score": 0.0769
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-docker-compose-up-03",
+      "label": "related",
+      "score": 0.0769
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0745
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0737
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-docker-compose-up-01",
+      "label": "related",
+      "score": 0.0699
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-docker-compose-up-03",
+      "label": "related",
+      "score": 0.0699
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0688
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0657
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0657
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "related",
+      "score": 0.0603
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0591
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0591
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0579
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.055
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0522
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "label": "different",
+      "score": 0.0517
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.05
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0496
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0496
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0496
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0495
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0495
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0466
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0451
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0451
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0451
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.045
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.044
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0425
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0413
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0403
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.04
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "related",
+      "score": 0.0388
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0374
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "label": "different",
+      "score": 0.0362
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "label": "different",
+      "score": 0.0362
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-docker-compose-up-02",
+      "label": "related",
+      "score": 0.035
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.034
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "label": "different",
+      "score": 0.0329
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "label": "different",
+      "score": 0.0329
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0318
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0318
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0318
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0318
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0318
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0312
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0312
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0312
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0299
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0294
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0281
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0261
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0261
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0256
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0247
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-docker-compose-up-01",
+      "label": "related",
+      "score": 0.024
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-docker-compose-up-03",
+      "label": "related",
+      "score": 0.024
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-docker-compose-up-02",
+      "label": "related",
+      "score": 0.024
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0186
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0185
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0185
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0185
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.0174
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.0174
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0172
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0172
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0172
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0168
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0168
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0168
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0168
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0168
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0158
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0155
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0155
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0155
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.0147
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.0146
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.0146
+    },
+    {
+      "a": "SYNTHETIC_v2-ssh-key-setup-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0145
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0138
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0135
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0133
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0133
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0133
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0133
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0133
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0126
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0126
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0126
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0126
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0122
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "label": "different",
+      "score": 0.0113
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "label": "different",
+      "score": 0.0113
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-docker-compose-up-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-docker-compose-up-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-docker-compose-up-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-docker-compose-up-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-docker-compose-up-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-docker-compose-up-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-docker-compose-up-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-docker-compose-up-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-disk-full-cleanup-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-docker-compose-up-01",
+      "label": "related",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-docker-compose-up-02",
+      "label": "related",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-docker-compose-up-03",
+      "label": "related",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-git-merge-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-git-merge-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-docker-compose-up-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-git-merge-conflict-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-package-cleanup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-package-cleanup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-package-cleanup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-nginx-port-conflict-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-03",
+      "b": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-package-cleanup-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-03",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "b": "SYNTHETIC_v2-ssh-key-setup-03",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "label": "different",
+      "score": 0.0
+    },
+    {
+      "a": "SYNTHETIC_v2-python-venv-pip-install-04",
+      "b": "SYNTHETIC_v2-systemd-restart-after-config-error-03",
+      "label": "different",
+      "score": 0.0
+    }
+  ],
+  "sessions": 31,
+  "synthetic": true,
+  "target_check": {
+    "enough_same_pairs": true,
+    "met": true,
+    "min_same_pairs": 20,
+    "precision": 1.0,
+    "precision_min": 0.9,
+    "precision_reached": true,
+    "recall": 0.3846,
+    "same_pairs": 39,
+    "threshold": 0.4
+  }
+}
