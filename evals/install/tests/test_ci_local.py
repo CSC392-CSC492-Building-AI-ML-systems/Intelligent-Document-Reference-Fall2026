@@ -64,3 +64,15 @@ def test_the_script_is_valid_bash_and_refuses_to_run_outside_the_repo(tmp_path):
     assert subprocess.run([BASH, "-n", str(SCRIPT)], capture_output=True).returncode == 0
     elsewhere = subprocess.run([BASH, str(SCRIPT), "--fast"], cwd=tmp_path, capture_output=True, text=True)
     assert elsewhere.returncode == 2 and "repo root" in elsewhere.stdout
+
+
+def test_the_rule_is_written_where_people_and_agents_will_see_it():
+    """While Actions is blocked the local run is the check, so the template, the agent file and the README name it."""
+    template = (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "evals/install/ci_local.sh" in template and "## Local CI" in template
+    assert "bash evals/install/ci_local.sh" in agents and "FAILED and SKIPPED" in agents
+    assert (ROOT / "CLAUDE.md").read_text(encoding="utf-8").strip() == "@AGENTS.md"  # Claude Code reads CLAUDE.md
+    assert "evals/install/ci_local.sh" in (ROOT / "README.md").read_text(encoding="utf-8")
+    for link in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", agents):  # every file AGENTS.md points at exists
+        assert link.startswith("http") or (ROOT / link).exists(), link

@@ -99,7 +99,7 @@ else
   run_step "gitleaks" gitleaks git --config .gitleaks.toml --no-banner --redact "--log-opts=$base..HEAD" .
 fi
 
-printf '\n%s\n' "Local CI for $(git rev-parse --short HEAD 2>/dev/null || echo 'this folder') with $("$PY" --version 2>&1):"
+printf '\n%s\n' "Local CI for $(git rev-parse --short HEAD 2>/dev/null || echo 'this folder') with $("$PY" --version 2>&1) on $(uname -sr):"
 printf '  %s\n' "${results[@]}"
 [ "$failed" = 0 ] && echo "All steps that ran passed." || echo "At least one step failed."
 exit "$failed"
