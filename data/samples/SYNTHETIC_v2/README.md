@@ -40,7 +40,7 @@ uses the 8-value cause enum of AnnotationStandard v1.0.
 | Path | Format | Read by |
 |---|---|---|
 | `sessions/<id>.events.jsonl` | events-v1 session files, one gold annotation per event | `understanding.procedures.evaluate`, `artifacts.trainrec dataset` |
-| `xml/<id>_parsed.xml` | Parser 0 event XML (prompt and echo in `<system_output>`, keys in `<user_input>`) | `understanding/tagging/events.py`, `tagging.model1`, `tagging.baseline` |
+| `<DIR>/<id>_parsed.xml`, **not committed** | Parser 0 event XML (prompt and echo in `<system_output>`, keys in `<user_input>`), written by `--xml-out DIR`; the repo keeps event XML out of `data/` (`artifacts/acceptance/test_model2.py`), so set `AUTODOCS_EVENT_XML_DIR=DIR` | `understanding/tagging/events.py`, `tagging.model1`, `tagging.baseline` |
 | `corpus_SYNTHETIC_v2.json` | manifest: task, project, user, length, split and gold tags per session | the derived files below |
 | `../../../understanding/procedures/data/same_task_SYNTHETIC_v2.json` | same-task pair labels, same shape as `same_task_v1.json` | KAN-48 mock run |
 | `../../../understanding/tagging/data/split_SYNTHETIC_v2.json` | tag split, same shape as `split_v1.json` plus `train` | KAN-40 / KAN-52 mock runs (`AUTODOCS_TAG_SPLIT`) |
@@ -51,6 +51,7 @@ uses the 8-value cause enum of AnnotationStandard v1.0.
 ```sh
 python data/samples/SYNTHETIC_v2/make_corpus.py           # rewrite every file above
 python data/samples/SYNTHETIC_v2/make_corpus.py --check   # exit 1 if a committed file is stale
+python data/samples/SYNTHETIC_v2/make_corpus.py --xml-out ~/autodocs-SYNTHETIC_v2-xml   # event XML, outside the repo
 python data/samples/SYNTHETIC_v2/make_corpus.py --mark-result <results.json>   # label a tool's output as mock
 ```
 

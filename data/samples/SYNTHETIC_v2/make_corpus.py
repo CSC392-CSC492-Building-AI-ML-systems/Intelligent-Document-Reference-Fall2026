@@ -2,6 +2,7 @@
 
     python data/samples/SYNTHETIC_v2/make_corpus.py            # rewrite the corpus in place
     python data/samples/SYNTHETIC_v2/make_corpus.py --check    # exit 1 if the committed files differ
+    python data/samples/SYNTHETIC_v2/make_corpus.py --xml-out DIR   # also write the event XML (outside the repo)
 
 SYNTHETIC. Nothing here was recorded: every command, output, user and host is invented by this script
 from a fixed seed, so a rerun gives the same bytes. Users are alice / bob / carol / deploy, hosts are
@@ -13,8 +14,10 @@ Outputs, all under this folder:
 * ``sessions/<id>.events.jsonl``: events-v1 session files (``contracts.loads_session``), the format
   ``understanding.procedures.evaluate`` and ``artifacts.trainrec dataset`` read. One annotation per
   event, on the event's main command, carries the gold tags.
-* ``xml/<id>_parsed.xml``: the same sessions as Parser 0 event XML (``understanding/tagging/events.py``,
-  ``tagging.model1``): keystrokes in ``<user_input>``, echo and output in ``<system_output>``.
+* ``<xml-out>/<id>_parsed.xml``: the same sessions as Parser 0 event XML (``understanding/tagging/events.py``,
+  ``tagging.model1``): keystrokes in ``<user_input>``, echo and output in ``<system_output>``. Written only with
+  ``--xml-out DIR`` and never committed: the repo keeps event XML out of ``data/`` (artifacts/acceptance/
+  test_model2.py checks it), so point ``AUTODOCS_EVENT_XML_DIR`` at DIR instead.
 * ``corpus_SYNTHETIC_v2.json``: the manifest. Per session: task, project, user, length class, split
   and per-event gold tags. The pair labels, the tag split and the gold label file used by the tickets
   are derived from it by the same script (``--derive``), into the paths named in README.md.
@@ -37,6 +40,7 @@ REPO = HERE.parents[2]
 SEED = 20261125
 VERSION = "SYNTHETIC_v2"
 PREFIX = "SYNTHETIC_v2-"
+XML = "<xml>"  # key prefix for the event XML, which is written to --xml-out, not committed
 MISTAKES = ("none", "typo", "wrong_usage", "permission", "missing_dependency", "version_mismatch",
             "environment", "other")
 USERS = ("alice", "bob", "carol", "deploy")
@@ -210,7 +214,7 @@ def task_docker_compose(h: str) -> Task:
         Block("List the running containers", "docker",
               Cmd("docker compose ps", "NAME        IMAGE        SERVICE   STATUS         PORTS\napi-db-1    postgres:16  db        Up 8 seconds   5432/tcp\napi-web-1   api-web      web       Up 7 seconds   0.0.0.0:8080->8080/tcp", 0, d)),
         Block("Read the web container logs", "docker",
-              Cmd("docker compose logs web --tail 20", "web-1  | [INFO] Listening at: http://0.0.0.0:8080", 0, d),
+              Cmd("docker compose logs web --tail 20", "web-1  | [INFO] Listening at: http://0.0.0.0:8080", 0, d),  # router-exempt: mock terminal output text, no model call
               mistakes=[Mistake("wrong_usage", "docker compose logs --tail web", "invalid argument \"web\" for \"-n, --tail\" flag", 1)]),
         Block("Check the API answers", "curl",
               Cmd("curl -s http://localhost:8080/health", "{\"status\": \"ok\"}", 0, d)),
@@ -521,7 +525,7 @@ def build() -> dict[str, str | bytes]:
             for c in ev.commands:
                 c.cwd = c.cwd.replace("{home}", f"/home/{user}")
         files[f"sessions/{sid}.events.jsonl"] = "\n".join(session_lines(sid, user, 10 + by_task[task.task_id], events)) + "\n"
-        files[f"xml/{sid}_parsed.xml"] = event_xml(sid, user, events)
+        files[f"{XML}/{sid}_parsed.xml"] = event_xml(sid, user, events)
         n_cmds = sum(len(e.commands) for e in events)
         manifest["sessions"][sid] = {
             "task": task.task_id, "project": task.project, "note": task.note, "user": user,
@@ -570,8 +574,15 @@ def derive(manifest: dict) -> dict[str, str]:
     }
 
 
+def xml_files(corpus: dict[str, str] | None = None) -> dict[str, str]:
+    """``<id>_parsed.xml`` -> text, for --xml-out."""
+    corpus = corpus or build()
+    return {k[len(XML) + 1:]: v for k, v in corpus.items() if k.startswith(XML + "/")}
+
+
 def all_files() -> dict[Path, str]:
-    corpus = build()
+    """Every committed file (the event XML is not one of them)."""
+    corpus = {k: v for k, v in build().items() if not k.startswith(XML + "/")}
     out = {HERE / k: v for k, v in corpus.items()}
     out.update({REPO / k: v for k, v in derive(json.loads(corpus["corpus_SYNTHETIC_v2.json"])).items()})
     return out
@@ -587,6 +598,8 @@ def mark_result(path: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="exit 1 if any committed file differs from a fresh build")
+    ap.add_argument("--xml-out", type=Path, metavar="DIR",
+                    help="also write the event XML here (keep it outside data/; set AUTODOCS_EVENT_XML_DIR to it)")
     ap.add_argument("--mark-result", type=Path, metavar="JSON",
                     help="label a results file written by a real tool on this corpus as mock: adds synthetic=true, "
                          "counts_as_result=false and the corpus name, then exits")
@@ -601,13 +614,17 @@ def main(argv: list[str] | None = None) -> int:
         for p in stale:
             print(f"stale: {p}")
         return 1 if stale else 0
-    for d in ("sessions", "xml"):
-        for old in (HERE / d).glob("*") if (HERE / d).is_dir() else ():
-            old.unlink()
+    for old in (HERE / "sessions").glob("*") if (HERE / "sessions").is_dir() else ():
+        old.unlink()
     for p, text in files.items():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding="utf-8")
     print(f"wrote {len(files)} files ({sum(1 for p in files if p.parent.name == 'sessions')} sessions)")
+    if a.xml_out:
+        a.xml_out.mkdir(parents=True, exist_ok=True)
+        for name, text in xml_files().items():
+            (a.xml_out / name).write_text(text, encoding="utf-8")
+        print(f"wrote {len(xml_files())} event XML files to {a.xml_out}")
     return 0
 
 

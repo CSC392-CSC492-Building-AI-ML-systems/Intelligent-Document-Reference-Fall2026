@@ -43,8 +43,9 @@ def test_everything_is_labelled_as_mock():
     for rel in GEN.DERIVED.values():
         assert "SYNTHETIC" in rel
     assert all(sid.startswith("SYNTHETIC_v2-") for sid in SESSIONS)
-    for path in sorted((CORPUS / "sessions").iterdir()) + sorted((CORPUS / "xml").iterdir()):
-        assert "SYNTHETIC" in path.name
+    for name in [p.name for p in (CORPUS / "sessions").iterdir()] + list(GEN.xml_files()):
+        assert "SYNTHETIC" in name
+    assert not (CORPUS / "xml").exists(), "event XML stays out of data/ (artifacts/acceptance/test_model2.py)"
 
 
 def test_session_files_pass_the_events_v1_validator():
@@ -54,9 +55,11 @@ def test_session_files_pass_the_events_v1_validator():
         assert header["origin"] == "mock" and header["provenance"]["consent"] == "synthetic"
 
 
-def test_event_xml_rebuilds_exactly_the_generated_commands():
+def test_event_xml_rebuilds_exactly_the_generated_commands(tmp_path):
+    assert GEN.main(["--xml-out", str(tmp_path / "xml")]) == 0
+    assert GEN.main(["--check"]) == 0, "--xml-out must not touch the committed files"
     for sid, s in SESSIONS.items():
-        events = load_events(CORPUS / "xml" / f"{sid}_parsed.xml")
+        events = load_events(tmp_path / "xml" / f"{sid}_parsed.xml")
         assert [[c.text for c in e.commands] for e in events] == [e["commands"] for e in s["events"]], sid
 
 
@@ -108,6 +111,7 @@ _HOME = re.compile(r"/home/([a-z0-9_-]+)")
 def test_no_secret_looking_strings_real_hosts_or_real_users():
     texts = [p.read_text(encoding="utf-8") for p in sorted(CORPUS.rglob("*")) if p.is_file() and p.suffix in (".jsonl", ".xml", ".json")]
     texts += [(ROOT / rel).read_text(encoding="utf-8") for rel in GEN.DERIVED.values()]
+    texts += list(GEN.xml_files().values())
     for text in texts:
         assert not _SECRETS.search(text), _SECRETS.search(text).group(0)
         for ip in _IP.findall(text):
