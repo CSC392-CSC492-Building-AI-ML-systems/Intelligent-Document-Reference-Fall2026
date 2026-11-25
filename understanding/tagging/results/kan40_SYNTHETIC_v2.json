@@ -1,0 +1,1229 @@
+{
+  "baseline": {
+    "fields": {
+      "mistake": {
+        "accuracy": 0.7241,
+        "gold_counts": {
+          "environment": 1,
+          "missing_dependency": 4,
+          "none": 34,
+          "other": 2,
+          "permission": 6,
+          "typo": 4,
+          "wrong_usage": 7
+        },
+        "macro_f1": 0.4161
+      },
+      "result": {
+        "accuracy": 0.931,
+        "gold_counts": {
+          "failure": 4,
+          "success": 54
+        },
+        "macro_f1": 0.5145
+      },
+      "tool": {
+        "accuracy": 0.7931,
+        "gold_counts": {
+          "apt": 7,
+          "cp": 1,
+          "curl": 5,
+          "df": 2,
+          "docker": 12,
+          "echo": 2,
+          "grep": 1,
+          "journalctl": 1,
+          "nginx": 4,
+          "pip": 4,
+          "python": 4,
+          "sed": 2,
+          "source": 2,
+          "ss": 2,
+          "systemctl": 9
+        },
+        "macro_f1": 0.6071
+      }
+    },
+    "mean_macro_f1": 0.5126,
+    "n_events": 58
+  },
+  "baseline_name": "rule",
+  "corpus": "data/samples/SYNTHETIC_v2",
+  "counts_as_result": false,
+  "gap": {
+    "interval": [
+      -0.5031,
+      -0.2277
+    ],
+    "mean_macro_f1": -0.315,
+    "per_field": {
+      "mistake": -0.3125,
+      "result": -0.037,
+      "tool": -0.5954
+    }
+  },
+  "labels": "tagging/data/labels_SYNTHETIC_v2.jsonl",
+  "margin": 0.1,
+  "model": {
+    "fields": {
+      "mistake": {
+        "accuracy": 0.569,
+        "gold_counts": {
+          "environment": 1,
+          "missing_dependency": 4,
+          "none": 34,
+          "other": 2,
+          "permission": 6,
+          "typo": 4,
+          "wrong_usage": 7
+        },
+        "macro_f1": 0.1036
+      },
+      "result": {
+        "accuracy": 0.9138,
+        "gold_counts": {
+          "failure": 4,
+          "success": 54
+        },
+        "macro_f1": 0.4775
+      },
+      "tool": {
+        "accuracy": 0.1034,
+        "gold_counts": {
+          "apt": 7,
+          "cp": 1,
+          "curl": 5,
+          "df": 2,
+          "docker": 12,
+          "echo": 2,
+          "grep": 1,
+          "journalctl": 1,
+          "nginx": 4,
+          "pip": 4,
+          "python": 4,
+          "sed": 2,
+          "source": 2,
+          "ss": 2,
+          "systemctl": 9
+        },
+        "macro_f1": 0.0117
+      }
+    },
+    "mean_macro_f1": 0.1976,
+    "n_events": 58
+  },
+  "model_preds": "qwen2.5-0.5b-q4_k_m_STANDIN_preds_test.jsonl",
+  "n_events": 58,
+  "n_sessions": 12,
+  "pass_rule": "tagging/data/pass_rule_v1.json",
+  "per_event": [
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "missing_dependency",
+        "gold": "missing_dependency",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "result": {
+        "baseline": "failure",
+        "gold": "failure",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "docker",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "echo",
+        "gold": "echo",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "docker",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "docker",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "permission",
+        "gold": "permission",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "result": {
+        "baseline": "success",
+        "gold": "failure",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "cat",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "cat",
+        "gold": "grep",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "none",
+        "gold": "other",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "uptime",
+        "gold": "echo",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "other",
+        "gold": "wrong_usage",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "docker",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 4,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "docker",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 5,
+      "mistake": {
+        "baseline": "other",
+        "gold": "wrong_usage",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "curl",
+        "gold": "curl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-compose-up-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "docker",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-compose-up-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "docker",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-compose-up-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "docker",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-compose-up-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "curl",
+        "gold": "curl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "missing_dependency",
+        "gold": "missing_dependency",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-compose-up-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "cat",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-compose-up-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "cp",
+        "gold": "cp",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-compose-up-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "docker",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "other",
+        "gold": "wrong_usage",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-compose-up-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "docker",
+        "gold": "docker",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 4,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-docker-compose-up-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "curl",
+        "gold": "curl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "other",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "result": {
+        "baseline": "failure",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "systemctl",
+        "gold": "systemctl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "ss",
+        "gold": "ss",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "systemctl",
+        "gold": "systemctl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-nginx-port-conflict-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "curl",
+        "gold": "curl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "other",
+        "gold": "typo",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "result": {
+        "baseline": "partial",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "journalctl",
+        "gold": "systemctl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "missing_dependency",
+        "gold": "missing_dependency",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "ps",
+        "gold": "ss",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "other",
+        "gold": "permission",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "systemctl",
+        "gold": "systemctl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "wrong_usage",
+        "gold": "wrong_usage",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "cat",
+        "gold": "nginx",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 4,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "systemctl",
+        "gold": "systemctl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 5,
+      "mistake": {
+        "baseline": "missing_dependency",
+        "gold": "typo",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-nginx-port-conflict-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "curl",
+        "gold": "curl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-package-cleanup-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "apt",
+        "gold": "apt",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-package-cleanup-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "pip",
+        "gold": "pip",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "permission"
+      },
+      "recording_id": "SYNTHETIC_v2-package-cleanup-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "failure"
+      },
+      "tool": {
+        "baseline": "apt",
+        "gold": "apt",
+        "model": "rm"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-package-cleanup-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "df",
+        "gold": "df",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-package-cleanup-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "df",
+        "gold": "apt",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "permission",
+        "gold": "permission",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-package-cleanup-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "apt",
+        "gold": "apt",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "other",
+        "gold": "wrong_usage",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-package-cleanup-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "pip",
+        "gold": "pip",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "none",
+        "gold": "wrong_usage",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-package-cleanup-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "apt",
+        "gold": "apt",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 4,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-package-cleanup-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "apt",
+        "gold": "apt",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 5,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-package-cleanup-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "df",
+        "gold": "df",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "python",
+        "gold": "python",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "source",
+        "gold": "source",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "pip",
+        "gold": "pip",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-python-venv-pip-install-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "python",
+        "gold": "python",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "missing_dependency",
+        "gold": "missing_dependency",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "python",
+        "gold": "python",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "permission",
+        "gold": "permission",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "apt",
+        "gold": "apt",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "missing_dependency",
+        "gold": "other",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "source",
+        "gold": "source",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "missing_dependency",
+        "gold": "typo",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "cat",
+        "gold": "pip",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 4,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-python-venv-pip-install-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "pip",
+        "gold": "python",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "other",
+        "gold": "environment",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "result": {
+        "baseline": "failure",
+        "gold": "failure",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "systemctl",
+        "gold": "systemctl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "sed",
+        "gold": "sed",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "nginx",
+        "gold": "nginx",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-systemd-restart-after-config-error-01",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "systemctl",
+        "gold": "systemctl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 0,
+      "mistake": {
+        "baseline": "other",
+        "gold": "permission",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "result": {
+        "baseline": "partial",
+        "gold": "failure",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "systemctl",
+        "gold": "systemctl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 1,
+      "mistake": {
+        "baseline": "wrong_usage",
+        "gold": "wrong_usage",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "systemctl",
+        "gold": "journalctl",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 2,
+      "mistake": {
+        "baseline": "other",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "sed",
+        "gold": "nginx",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 3,
+      "mistake": {
+        "baseline": "permission",
+        "gold": "permission",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "sed",
+        "gold": "sed",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 4,
+      "mistake": {
+        "baseline": "none",
+        "gold": "none",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "nginx",
+        "gold": "nginx",
+        "model": "apt"
+      }
+    },
+    {
+      "idx": 5,
+      "mistake": {
+        "baseline": "other",
+        "gold": "typo",
+        "model": "none"
+      },
+      "recording_id": "SYNTHETIC_v2-systemd-restart-after-config-error-02",
+      "result": {
+        "baseline": "success",
+        "gold": "success",
+        "model": "success"
+      },
+      "tool": {
+        "baseline": "systemctl",
+        "gold": "systemctl",
+        "model": "apt"
+      }
+    }
+  ],
+  "rule_status": "agreed",
+  "split": "test",
+  "split_file": "tagging/data/split_SYNTHETIC_v2.json",
+  "stand_in": "qwen2.5-0.5b-instruct Q4_K_M is a STAND-IN for Model 1, not the model that ships. Phi-4 Q4_K_M could not run on the dev Mac on 2026-11-25 (the machine was swapping, ~51-55 GB of swap in use; the first call processed 0 of 1497 prompt tokens in over 5 minutes), so the handoff's fallback was used. Served with llama.cpp on CPU (serve/model1.sh flags) behind the router with routing off; 58 test events took 1364 s.",
+  "synthetic": true,
+  "verdict": "fail"
+}

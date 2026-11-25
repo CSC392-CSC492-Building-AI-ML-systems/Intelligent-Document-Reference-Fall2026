@@ -108,6 +108,47 @@ until steps in §5 finish or the team explicitly accepts the D11 wording as the 
 
 KAN-105 (two human labellers) is still required for agreement; it does not unlock KAN-40's session count by itself.
 
+## 5b. KAN-40 on synthetic mock data (25 Nov, decision D13)
+
+**Mock data, not a result.** Decision D13 (25 Nov, Jack Le) closes KAN-40 on synthetic mock data; the held-out
+run on real labelled sessions is still not done. Step 1 of §5 is partly done: Jack signed the 0.10 margin and
+`pass_rule_v1.json` is `"status": "agreed"` (KAN-64, PR #125); **Richelle to confirm**.
+
+The run: the 12 mock test sessions (58 events) of `data/samples/SYNTHETIC_v2`
+(split `data/split_SYNTHETIC_v2.json`, gold `data/labels_SYNTHETIC_v2.jsonl`, both generated, gold by
+construction). Predictions are a real model's output on the mock event XML, not mock predictions: **Qwen2.5-0.5B
+Instruct Q4_K_M, a stand-in for Model 1**, served with llama.cpp on CPU with the `serve/model1.sh` flags behind the
+router (routing off), through `tagging.model1 generate`. Phi-4 Q4_K_M, the shipped Model 1 family, was tried first
+and could not run on the dev Mac that day (the machine was swapping: the first call processed 0 of 1,497 prompt
+tokens in over 5 minutes), so the handoff's stand-in fallback was used.
+
+```sh
+# from understanding/, with the mock event XML written outside the repo
+python ../data/samples/SYNTHETIC_v2/make_corpus.py --xml-out ~/SYNTHETIC_v2_xml
+export AUTODOCS_TAG_SPLIT=tagging/data/split_SYNTHETIC_v2.json AUTODOCS_EVENT_XML_DIR=~/SYNTHETIC_v2_xml
+PYTHONPATH=../runtime:.. python -m tagging.model1 generate --split test \
+    --out ../data/private/tagging/SYNTHETIC_v2/qwen2.5-0.5b-q4_k_m_STANDIN_preds_test.jsonl
+PYTHONPATH=.. python -m tagging.compare --pred ../data/private/tagging/SYNTHETIC_v2/qwen2.5-0.5b-q4_k_m_STANDIN_preds_test.jsonl \
+    --gold tagging/data/labels_SYNTHETIC_v2.jsonl --split test --out tagging/results/kan40_SYNTHETIC_v2.json
+```
+
+| On synthetic mock data, stand-in model | tool | result | mistake | mean macro-F1 |
+|---|---|---|---|---|
+| Qwen2.5-0.5B Q4_K_M (stand-in) | 0.012 | 0.477 | 0.104 | **0.198** |
+| rule baseline | 0.607 | 0.514 | 0.416 | **0.513** |
+
+Gap **-0.315**, 95% session-bootstrap interval **[-0.503, -0.228]**, margin 0.10 (agreed): **verdict fail on mock
+data**. The 0.5B stand-in answers `apt` / `success` / `none` for 57 of 58 events (it copies the prompt's first
+example), so this says the pipeline runs end to end, not how Model 1 tags. Full report:
+[`results/kan40_SYNTHETIC_v2.json`](results/kan40_SYNTHETIC_v2.json) (`"synthetic": true`, `"counts_as_result": false`).
+
+**Split guard check.** `check_examples` (the test-leak guard for few-shot examples) reads the active split. With
+the mock split active it accepts the run and refuses a shot from a mock test session; with the default
+`split_v1.json` it still refuses shots from the real test sessions `1727009556` and `renee_rec2`. Two things to
+know: with the mock split active the guard does not know the real test ids (no leak today, since the shipped
+shots use `recording_id: "example"`), and `tagging.compare` itself has no guard, so it would score the real test
+split if asked. The real test split was not scored here.
+
 ## 6. For Group 4 (KAN-62)
 
 `compare()` is the entry point. It takes plain lists of records and doesn't need a GPU:
