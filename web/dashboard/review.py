@@ -112,7 +112,8 @@ def _tags(ann: dict) -> str:
             continue
         shown = ", ".join(map(str, v)) if isinstance(v, list) else str(v)
         cls = " class=bad" if (f == "mistake" and v not in ("none", False)) or (f == "result" and v == "failure") else ""
-        mark = ' <span class="tag person">corrected</span>' if f in changed else ""
+        # "warn" reads in the person's amber, like "person"; the end-to-end test names this class
+        mark = ' <span class="tag warn">corrected</span>' if f in changed else ""
         text = inline_code(shown) if f in ("summary", "mistake_note") else escape(shown)
         rows.append(f"<dt>{escape(_label(f))}</dt><dd{cls}>{text}{mark}</dd>")
     who = escape(str(ann.get("model") or "unknown model"))

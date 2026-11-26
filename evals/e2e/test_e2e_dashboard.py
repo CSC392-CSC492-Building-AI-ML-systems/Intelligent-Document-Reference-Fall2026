@@ -175,7 +175,8 @@ def test_review_correct_generate_ask_over_http(e2e, planted):
         # -- 1. Sessions home lists the session, and its link opens Session review ------------------------
         home = web.get("/")
         assert cap.header["id"] in home, home
-        review_links = [h for h in parse(home).links if h.startswith("/session/")]
+        # a row links to its session from its name and from its next step (KAN-154): one session, one address
+        review_links = list(dict.fromkeys(h for h in parse(home).links if h.startswith("/session/")))
         name = cap.session.resolve().relative_to(e2e.store.resolve()).as_posix()
         assert review_links == [f"/session/{quote(name)}"], review_links
         review_path = review_links[0]
