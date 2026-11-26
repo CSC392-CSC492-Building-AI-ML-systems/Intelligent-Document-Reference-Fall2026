@@ -105,7 +105,7 @@ def test_the_page_offers_the_next_step_and_nothing_further(sessions):
     nginx = html[html.index('id="s-mock-nginx-port-events-jsonl"'):].split("</tr>")[0]
     docker = html[html.index('id="s-mock-docker-build-events-jsonl"'):].split("</tr>")[0]
     assert "kind=postmortem" in nginx and "kind=script" in nginx  # reviewed, with an incident
-    assert "Review the tags" in docker and "after review" in docker and "kind=script" not in docker
+    assert "Review the tags" in docker and "kind=script" not in docker  # documents come after a review
 
 
 def test_an_unscrubbed_session_is_blocked_and_a_broken_file_is_named(tmp_path):
@@ -113,7 +113,7 @@ def test_an_unscrubbed_session_is_blocked_and_a_broken_file_is_named(tmp_path):
         '{"type":"session","schema":"events-v1","id":"<b>raw</b>","origin":"live","provenance":{},"redaction":{}}\n')
     (tmp_path / "junk.events.jsonl").write_text("not json\n")
     html = pipeline.render_sessions(tmp_path, [], [], csrf="t")
-    assert "not scrubbed" in html and "needs scrubbing first" in html and "Tag with rules" not in html
+    assert "Not scrubbed" in html and "Nothing else runs on it" in html and "Tag with rules" not in html
     assert "unreadable" in html
     assert "<b>raw</b>" not in html and "&lt;b&gt;raw&lt;/b&gt;" in html
 
@@ -412,13 +412,14 @@ def test_the_server_adds_a_sample_recording_and_shows_what_happened(server):
     assert status == 200 and "Add a recording" in html and 'href="/" class="on"' in html
     key = re.search(r'<option value="([^"]+)"[^>]*>nginx-fix\.cast', html).group(1)
     status, _, headers = _post(base, "/sessions/import", {"csrf": _csrf(html), "recording": key})
-    assert status == 303 and headers["Location"].startswith("/?imported=imp-")
+    # straight to the session: its page says what was done to the recording, with the trail's own figures
+    assert status == 303 and headers["Location"].startswith("/session/imp-") and headers["Location"].endswith("?added=stored")
     status, html, _ = _req(base + headers["Location"])
-    assert status == 200 and "Stored as" in html and "3 values replaced" in html and "1 mistake found" in html
+    assert status == 200 and "Stored." in html and "3 <small>values replaced</small>" in html and "1 mistake" in html
     assert HOST not in "".join(p.read_text(encoding="utf-8") for p in sessions.iterdir())
     status, _, headers = _post(base, "/sessions/import", {"csrf": _csrf(html), "recording": key})
-    assert status == 303 and headers["Location"].endswith("&existed=1")
-    assert "imported before" in _req(base + headers["Location"])[1]
+    assert status == 303 and headers["Location"].endswith("?added=existed")
+    assert "added before" in _req(base + headers["Location"])[1]
 
 
 def test_the_server_takes_an_upload(server):
@@ -427,7 +428,7 @@ def test_the_server_takes_an_upload(server):
     body, ctype = _multipart({"csrf": token, "recording": "", **PROVENANCE}, {"cast": CAST.read_bytes()})
     status, _, headers = _req(base + "/sessions/import", body, {"Content-Type": ctype})
     assert status == 303
-    name = headers["Location"].split("imported=")[1]
+    name = headers["Location"].split("/session/")[1].split("?")[0]
     assert read_session(sessions / name)[0]["provenance"] == PROVENANCE
 
 

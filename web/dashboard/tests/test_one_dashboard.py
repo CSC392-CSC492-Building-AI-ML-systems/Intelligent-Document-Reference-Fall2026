@@ -140,25 +140,27 @@ def test_recording_is_started_and_stopped_from_the_page(sessions, tmp_path, monk
     monkeypatch.setattr(live, "_close", lambda proc: proc.closed.set())
     srv, base = _server(sessions, tmp_path, monkeypatch, live.Recorder(capture.run, lambda folder, shell: (window, True)))
     try:
-        html = _req(base + "/")[1]
-        assert "Start recording" in html and "Recording now" not in html
+        html = _req(base + "/capture")[1]
+        assert "Start recording" in html and "so far" not in html and "http-equiv=refresh" not in html
         status, _, headers = _post(base, "/sessions/record", {"csrf": _csrf(html), **PROVENANCE})
-        assert status == 303 and headers["Location"] == "/?recording=20261126T171100-abc123"
+        assert status == 303 and headers["Location"] == "/capture"
         started = capture.calls[0]
         assert started[0] == "start" and started[started.index("--store") + 1] == str(sessions)
         assert [started[started.index(f) + 1] for f in ("--source", "--consent", "--license", "--annotate")] == [
             "test", "synthetic", "CC0-1.0", "rules"]
         html = _req(base + headers["Location"])[1]
-        assert "Work in the terminal window that opened" in html and "Recording now" in html
-        assert "2 commands so far" in html and "Stop and save" in html
-        assert "Start recording" not in html and "already running" in html  # one recording at a time
-        assert _post(base, "/sessions/record", {"csrf": _csrf(html), **PROVENANCE})[0] == 400
+        assert "Work in the terminal window that opened" in html and "Recording since" in html
+        assert "2 <small>commands so far</small>" in html and "Stop and save" in html
+        assert "Start recording" not in html and "<meta http-equiv=refresh content=5>" in html  # the count stays current
+        assert "Recording now, 2 commands so far" in _req(base + "/")[1]  # the Sessions page says so too
+        assert _post(base, "/sessions/record", {"csrf": _csrf(html), **PROVENANCE})[0] == 400  # one recording at a time
         assert _post(base, "/sessions/stop", {"csrf": _csrf(html), "capture": "../../elsewhere"})[0] == 400
         status, _, headers = _post(base, "/sessions/stop", {"csrf": _csrf(html), "capture": "20261126T171100-abc123"})
-        assert status == 303 and headers["Location"] == "/?recorded=live-1.events.jsonl"
+        assert status == 303 and headers["Location"] == "/session/live-1.events.jsonl?added=recorded"
         assert window.closed.is_set()  # the recorded terminal is closed once the session is saved
         html = _req(base + headers["Location"])[1]
-        assert "Saved as" in html and "Recording now" not in html and "Start recording" in html
+        assert "Saved." in html and "<ol class=trail" in html  # the session itself, with what was done to it
+        assert "Start recording" in _req(base + "/capture")[1] and "Recording now" not in _req(base + "/")[1]
         assert capture.calls[-1][0] == "stop" and len([c for c in capture.calls if c[0] == "stop"]) == 1
     finally:
         srv.shutdown()
@@ -181,11 +183,12 @@ def test_with_no_terminal_window_the_page_gives_the_lines_to_paste(sessions, tmp
     capture = FakeCapture(sessions)
     srv, base = _server(sessions, tmp_path, monkeypatch, live.Recorder(capture.run, lambda folder, shell: (None, False)))
     try:
-        html = _req(base + "/")[1]
+        html = _req(base + "/capture")[1]
         status, _, headers = _post(base, "/sessions/record", {"csrf": _csrf(html), **PROVENANCE})
-        assert status == 303 and headers["Location"].endswith("&noterm=1")
+        assert status == 303 and headers["Location"] == "/capture?noterm=1"
         html = _req(base + headers["Location"])[1]
-        assert "no terminal window could be opened" in html and "<details open>" in html
+        # the lines are on the page, and it does not reload under the reader while they copy them
+        assert "No terminal window could be opened" in html and "http-equiv=refresh" not in html
         assert "export CAPTURE_DIR=" in html and ("capture.bash" in html or "capture.zsh" in html)
     finally:
         srv.shutdown()
@@ -236,8 +239,9 @@ def test_the_real_capture_starts_and_stops(tmp_path):
     header, events = read_session(store / name)
     assert header["provenance"] == PROVENANCE and header["redaction"]["version"] and not validate_session(header, events)
     assert not live.discover(store)
-    html = pipeline.render_sessions(store, [], [], csrf="t", recorded=name)
-    assert "with no commands in it" in html and "Stop and save" not in html
+    html = render_review(store / name, name=name, added="recorded")
+    assert "it holds no commands" in html
+    assert "Start recording" in pipeline.render_capture(store, [], csrf="t")  # nothing is recording any more
 
 
 # -- 2. a session is tagged again, keeping the earlier tags and the corrections -------------------
@@ -301,18 +305,18 @@ def test_session_review_offers_the_other_tagger_and_shows_the_earlier_tags(sessi
     srv, base = _server(sessions, tmp_path, monkeypatch, live.Recorder(lambda a, t: pytest.fail("no capture here")))
     try:
         html = _req(base + f"/session/{DOCKER}")[1]
-        assert "Tagged by <code>mock-model-1</code>" in html and "Tag again with rules" in html
+        assert "Tagged by <span class='m tool'>mock-model-1</span>" in html and "Tag again with rules" in html
         assert "Tag again with the local model" not in html  # the router is not answering
         status, _, headers = _post(base, "/sessions/tag", {"csrf": _csrf(html), "session": DOCKER, "tagger": "rules", "back": "review"})
         assert status == 303 and headers["Location"] == f"/session/{quote(DOCKER)}?tagged=1"
         html = _req(base + headers["Location"])[1]
-        assert "Tagged again" in html and "Tagged by <code>rules-v1</code>" in html
+        assert "Tagged. Each step shows its new tags" in html and "Tagged by <span class='m tool'>rules-v1</span>" in html
         assert "Earlier tags by mock-model-1" in html and "Tag again with rules" not in html
         status, html, _ = _post(base, "/sessions/tag", {"csrf": _csrf(html), "session": DOCKER, "tagger": "rules", "back": "review"})
         assert status == 400 and "Not tagged" in html and "already tagged by rules-v1" in html
         home = _req(base + "/")[1]
         row = home[home.index('id="s-mock-docker-build-events-jsonl"'):].split("</tr>")[0]
-        assert "by rules-v1, after mock-model-1" in row
+        assert "by <span class='m tool'>rules-v1</span>, after mock-model-1" in row
     finally:
         srv.shutdown()
 
@@ -336,7 +340,7 @@ def test_an_imported_step_does_not_show_exit_none(tmp_path):
     html = render_review(tmp_path / done.name, name=done.name)
     assert "exit None" not in html and "exit status not recorded" in html
     live_html = render_review(FIX / NGINX, "c12")
-    assert "exit status not recorded" not in live_html and re.search(r"exit <span class=\w+>\d+</span>", live_html)
+    assert "exit status not recorded" not in live_html and re.search(r"exit <span class='m \w+'>\d+</span>", live_html)
 
 
 # -- 4. a document result opens the document ------------------------------------------------------

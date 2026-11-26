@@ -81,7 +81,7 @@ def test_a_record_opens_with_its_fields_and_full_text(asker):
     detail = asker.record(row.record_id)
     assert detail.metadata["exit_code"] == 1 and "nginx" in detail.text
     html = render_record(detail)
-    assert "Stored fields" in html and "session_id" in html and "Open this step in Session review" in html
+    assert "Stored fields" in html and "session_id" in html and "Open this step in its session" in html
     assert asker.record("no-such-id") is None and "No such record" in render_record(None)
 
 
@@ -110,5 +110,7 @@ def test_the_server_lists_filters_and_opens_a_record(server):
     status, html = _get(server + "/explore?id=" + quote("mock-nginx-port#c4"))
     assert status == 200 and "Stored fields" in html
     assert _get(server + "/explore?id=nope")[0] == 404
-    for path in ("/", "/system", "/ask", "/generate", "/privacy"):
-        assert 'href="/explore"' in _get(server + path)[1]
+    # Records sits under Search: every screen's bar reaches Search, and Search's tabs reach Records
+    for path in ("/", "/system", "/capture", "/generate", "/privacy"):
+        assert 'href="/ask"' in _get(server + path)[1]
+    assert 'href="/explore"' in _get(server + "/ask")[1]

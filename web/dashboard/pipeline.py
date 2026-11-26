@@ -1,16 +1,17 @@
-"""The Sessions page (KAN-111, KAN-23, KAN-154): every session by the stage it has reached, the next
-step as a button, and the ways to add a session. The System page: the demo checks and the services.
+"""The Sessions, Capture and System pages (KAN-111, KAN-23, KAN-154).
 
-    Recorded -> Scrubbed -> Tagged -> Reviewed -> Generate
+A session comes in one of two ways, and both end on the session's own page:
 
-What used to be typed as commands is done from the Sessions page:
+* **Add a recording** (Sessions): upload a ``.cast``, or pick one from a recordings folder. It is
+  scrubbed in memory (``capture.live.importer.import_cast``, the code behind
+  ``python -m capture.live import``), tagged, checked against the schema and written to the session
+  folder. The raw recording is never written anywhere by this page.
+* **Capture** (live.py): starts a capture and opens a terminal window that is recorded. Stop and save
+  writes the scrubbed session to the folder.
 
-* **Record a terminal** (live.py): starts a capture and opens a terminal window that is recorded.
-  Stop and save writes the scrubbed session to the folder.
-* **Add a recording**: upload a ``.cast``, or pick one from a recordings folder. It is scrubbed in
-  memory (``capture.live.importer.import_cast``, the code behind ``python -m capture.live import``),
-  tagged, checked against the schema and written to the session folder. The raw recording is never
-  written anywhere by this page.
+The Sessions list shows how far each session has come (scrubbed, tagged, reviewed) and the next thing
+to do with it. The same five stations are drawn in full on the session's page (``pages.session_trail``).
+
 * **Tag steps**: from the rule tagger (``understanding.modelio.rules``, the stand-in that needs no
   model) or the local model behind the router. A session that has tags can be tagged again by the
   other tagger: the new tags are appended, the earlier tags and every correction stay in the file, and
@@ -24,8 +25,8 @@ On the System page:
   hints service answer on this machine. Loopback addresses only; nothing is sent to them but a
   connection attempt (the router is asked for its policy, as the Privacy page does).
 
-No JavaScript (the dashboard's CSP forbids it): every action is a form post, and the System page
-reloads itself every two seconds only while the checks are running.
+No JavaScript (the dashboard's CSP forbids it): every action is a form post. The System page reloads
+itself every two seconds only while the checks are running, and Capture every five while it records.
 """
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ from contracts import store as session_store
 
 from . import router_policy
 from .generator import is_inside, session_files, session_name
-from .pages import _date, _dur, current_annotations, page, session_summary
+from .pages import DOCUMENTS, _date, _dur, current_annotations, page, session_summary, short_path
 from .pages import plural as _plural
 
 REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
@@ -69,24 +70,6 @@ TAGGER_NAME = {"rules": RULE_TAGGER, "model1": MODEL_TAGGER}
 CHECKS_TIMEOUT_S = 900
 PROBE_TIMEOUT_S = 0.4
 PROBE_CACHE_S = 5.0
-
-PIPE_CSS = """
-@media (min-width:721px){table.stages td{min-width:124px}table.stages td:first-child{min-width:150px}}
-table.stages tr.live td{background:color-mix(in srgb,var(--accent) 7%,transparent)}
-table.stages tr.live td:first-child{padding-left:12px}
-table.checks td:first-child{color:var(--muted);width:1%}table.checks td:last-child{width:1%}
-.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 48px;max-width:860px;margin-top:12px}
-@media (max-width:720px){.ways{grid-template-columns:minmax(0,1fr)}}
-.way h3{font-size:15px;margin:0 0 2px}.way p{margin:0 0 12px;color:var(--muted)}
-.way .pick{display:grid;gap:8px;margin:0 0 12px}.way .pick input,.way .pick select{width:100%}
-.prov{max-width:860px;margin:24px 0 0;padding:14px 0 0;border-top:1px solid var(--line)}
-.prov p{margin:0 0 8px;color:var(--muted);font-size:13px}
-.prov .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px 16px}
-.prov label{margin:0;font-size:13px;color:var(--muted)}
-.prov input,.prov select{display:block;width:100%;margin-top:2px}
-.vh{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-"""
-
 
 class PipelineError(ValueError):
     """Why an import, a tagging run or a capture did not happen, in words for the screen."""
@@ -548,27 +531,30 @@ def local_model(found: list[dict]) -> str:
     return next((s.get("model", "") for s in found if s.get("env") == "ROUTER_URL" and s.get("state") == "up"), "")
 
 
-def _short(path: Path) -> str:
-    """A folder as the page shows it: ``~/...`` when it is under the home folder."""
-    try:
-        return "~/" + Path(path).resolve().relative_to(Path.home().resolve()).as_posix()
-    except (ValueError, OSError, RuntimeError):
-        return str(path)
+_short = short_path  # a folder as the page shows it: ``~/...`` when it is under the home folder
 
 
-def _cell(label: str, inner: str) -> str:
+def _cell(label: str, inner: str, cls: str = "") -> str:
     # the label is what a phone-width layout prints beside the value, where the header row is gone
-    return f'<td data-label="{label}"><div>{inner}</div></td>'
+    return f'<td{f" class={cls}" if cls else ""} data-label="{label}"><div>{inner}</div></td>' if inner else "<td></td>"
 
 
 def tag_form(name: str, csrf: str, tagger: str, label: str, cls: str, back: str = "") -> str:
-    """A button that tags one session. ``back`` is ``review`` when the answer should return to Session review."""
+    """A button that tags one session. ``back`` is ``review`` when the answer should return to the session."""
     return ('<form class=inline method=post action="/sessions/tag">'
             f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
             f'<input type=hidden name=session value="{escape(name, quote=True)}">'
             f"<input type=hidden name=tagger value={tagger}>"
             + (f"<input type=hidden name=back value={back}>" if back else "")
             + f'<button class="{cls}">{label}</button></form>')
+
+
+def tag_buttons(name: str, csrf: str, model: str = "", back: str = "") -> str:
+    """The buttons that tag a session nobody has tagged: the rule tagger, and the local model when it answers."""
+    out = tag_form(name, csrf, "rules", "Tag with rules", "small secondary", back)
+    if model:
+        out += " " + tag_form(name, csrf, "model1", "Tag with the local model", "small secondary", back)
+    return out
 
 
 def retag_choices(taggers: list[str], model: str) -> list[tuple[str, str]]:
@@ -581,156 +567,107 @@ def retag_choices(taggers: list[str], model: str) -> list[tuple[str, str]]:
     return out
 
 
-def _stage_cells(r: Row, csrf: str, model: str = "") -> str:
+def _stage(r: Row, csrf: str, model: str = "") -> tuple[str, str]:
+    """(how far this session has come, the next thing to do with it) for its row in the list."""
     link = escape(f"/session/{quote(r.name)}", quote=True)
-    recorded = f'<span class=done>{_plural(r.commands, "command")}</span>' + (
-        f'<div class=sub>{_plural(r.edits, "file edit")}</div>' if r.edits else "")
     if r.scrubbed is None:
-        blocked = "<span class=later>needs scrubbing first</span>"
-        return (_cell("Recorded", recorded)
-                + _cell("Scrubbed", "<span class=bad>not scrubbed</span><div class=sub>nothing else runs on it</div>")
-                + _cell("Tagged", blocked) + _cell("Reviewed", blocked) + _cell("Generate", blocked))
-    scrubbed = (f'<span class=done>{_plural(r.replaced, "value")} replaced</span>' if r.replaced
-                else "<span class=done>nothing to replace</span>") + f"<div class=sub>{escape(r.scrubbed)}</div>"
-    if r.tagged:
-        by = "by " + escape(", ".join(r.taggers) or "an unnamed tagger")
-        if r.earlier:
-            by += ", after " + escape(", ".join(r.earlier))
-        tagged = (f'<span class=done>{_plural(r.annotations, "step")}, {_plural(r.mistakes, "mistake")}</span>'
-                  f"<div class=sub>{by}</div>")
-        reviewed = (f'<span class=done><a href="{link}">{_plural(r.corrections, "correction")}</a></span>'
-                    if r.reviewed else f'<a href="{link}">Review the tags</a>')
-    else:
-        tagged = tag_form(r.name, csrf, "rules", "Tag with rules", "small")
-        if model:
-            tagged += " " + tag_form(r.name, csrf, "model1", "Tag with the local model", "small secondary")
-        reviewed = "<span class=later>after tagging</span>"
-    if r.reviewed:
-        kinds = (["postmortem"] if r.incidents else []) + ["script", "dockerfile"]
-        label = {"postmortem": "Post-mortem", "script": "Script", "dockerfile": "Dockerfile"}
-        documents = " · ".join(f'<a href="/generate?session={quote(r.name)}&amp;kind={k}">{label[k]}</a>' for k in kinds)
-    else:
-        documents = "<span class=later>after review</span>"
-    if r.incidents:
-        state = f", {r.unresolved} not fixed" if r.unresolved else ""
-        documents += f'<div class=sub>{_plural(r.incidents, "incident")}{state}</div>'
-    return (_cell("Recorded", recorded) + _cell("Scrubbed", scrubbed) + _cell("Tagged", tagged)
-            + _cell("Reviewed", reviewed) + _cell("Generate", documents))
+        return '<span class="chip bad">Not scrubbed</span>', "<span class=later>Nothing else runs on it</span>"
+    if not r.tagged:
+        return "<span class=chip>Scrubbed</span>", tag_buttons(r.name, csrf, model)
+    by = "by " + (", ".join(f"<span class='m tool'>{escape(t)}</span>" for t in r.taggers) or "an unnamed tagger")
+    if r.earlier:
+        by += ", after " + escape(", ".join(r.earlier))
+    if not r.reviewed:
+        return (f'<span class="chip tool">Tagged</span><div class=sub>{by}</div>',
+                f'<a class=next href="{link}">Review the tags</a>')
+    kinds = (["postmortem"] if r.incidents else []) + ["script", "dockerfile"]
+    documents = ", ".join(f'<a href="/generate?session={quote(r.name)}&amp;kind={k}">{DOCUMENTS[k]}</a>' for k in kinds)
+    return (f'<span class="chip person">Reviewed</span><div class="sub person">{_plural(r.corrections, "correction")}</div>',
+            documents)
 
 
-def _capture_row(c, csrf: str, opened: bool) -> str:
-    """A capture that is running: a session at its first stage, with the button that finishes it."""
-    since = f"started {_clock(c.started)}" if c.started else "started earlier"
-    if c.commands is None:
-        recorded = "<span>commands are counted when it stops</span>"
-    else:
-        recorded = (f'<span>{_plural(c.commands, "command")} so far</span>'
-                    f'<div class=sub>at {_clock(time.time(), seconds=True)} · <a href="/">Refresh</a></div>')
-    stop = ('<form class=inline method=post action="/sessions/stop">'
-            f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
-            f'<input type=hidden name=capture value="{escape(c.key, quote=True)}">'
-            "<button class=small>Stop and save</button></form>"
-            "<details" + (" open" if opened else "") + "><summary>Record a terminal you already have open</summary>"
-            f"<pre>{escape(c.attach)}</pre></details>")
-    return (f'<tr class=live id="{escape(_row_id(c.key), quote=True)}"><td><b>Recording now</b><div class=sub>{since}</div></td>'
-            + _cell("Recorded", recorded) + _cell("Scrubbed", "<span class=later>as each command ends</span>")
-            + f'<td colspan=3 data-label="Next"><div>{stop}</div></td></tr>')
-
-
-def _sessions_part(sessions_dir: Path, all_rows: list[Row], csrf: str, model: str = "", captures=(), opened: str = "") -> str:
-    if not all_rows and not captures:
-        return (f"<p class=muted>No sessions in <code>{escape(_short(sessions_dir))}</code> yet. "
-                "Record a terminal or add a recording to make the first one.</p>")
-    trs = [_capture_row(c, csrf, c.key == opened) for c in captures]
+def _sessions_part(sessions_dir: Path, all_rows: list[Row], csrf: str, model: str = "") -> str:
+    if not all_rows:
+        return ""
+    trs = []
     for r in all_rows:
         if r.broken:
-            trs.append(f'<tr><td>{escape(r.name)}</td><td colspan=5 data-label="Problem"><div><span class=bad>unreadable: '
+            trs.append(f'<tr><td class=name>{escape(r.name)}</td><td colspan=4 data-label="Problem"><div><span class=bad>unreadable: '
                        f"{escape(r.broken)}</span></div></td></tr>")
             continue
-        damaged = " · <span class=bad>format problems</span>" if r.damaged else ""
-        trs.append(f'<tr id="{escape(_row_id(r.name), quote=True)}"><td><a href="/session/{quote(r.name)}">{escape(r.sid)}</a>'
-                   f"<div class=sub>{_date(r.started)} · {_dur(r.duration)}{damaged}</div></td>{_stage_cells(r, csrf, model)}</tr>")
-    return ("<div class=wrap><table class='stages stack'><tr class=head><th>Session</th><th>Recorded</th><th>Scrubbed</th>"
-            "<th>Tagged</th><th>Reviewed</th><th>Generate</th></tr>" + "".join(trs) + "</table></div>")
+        damaged = ", <span class=bad>format problems</span>" if r.damaged else ""
+        stage, then = _stage(r, csrf, model)
+        mistakes = (f'<span class="{"bad" if r.mistakes else "muted"}">{r.mistakes}</span>' if r.tagged else "")
+        trs.append(f'<tr id="{escape(_row_id(r.name), quote=True)}"><td class=name><a href="/session/{quote(r.name)}">{escape(r.sid)}</a>'
+                   f"<div class=sub>{_date(r.started)}, {_dur(r.duration)}{damaged}</div></td>"
+                   + _cell("Commands", str(r.commands), "num") + _cell("Mistakes", mistakes, "num")
+                   + _cell("Stage", stage) + _cell("Next", then) + "</tr>")
+    return ("<div class=wrap><table class='sessions stack'><tr class=head><th>Session</th><th class=num>Commands</th>"
+            "<th class=num>Mistakes</th><th>Stage</th><th>Next</th></tr>" + "".join(trs) + "</table></div>")
 
 
 def _row_id(name: str) -> str:
     return "s-" + "".join(c if c.isalnum() else "-" for c in name)
 
 
+def _provenance_fields(form: dict, model: str = "", samples: bool = True) -> str:
+    """Where a recording came from: stored with the session, and the same for an upload and a capture."""
+    value = lambda k, default: escape(form.get(k, default), quote=True)  # noqa: E731
+    tagger = (("<label>Tagged by<select name=tagger><option value=rules>Rules, no model</option>"
+               f'<option value=model1{" selected" if form.get("tagger") == "model1" else ""}>'
+               f"Local model {escape(model)}, a few seconds per step</option></select></label>") if model else "")
+    return (f"<details{' open' if form else ''}><summary>Where it came from: source, consent and license</summary>"
+            "<p class=lead>Stored with the session, so anyone who reads it later knows where it came from."
+            + (" A bundled sample is always stored as <code>synthetic</code>, <code>CC0-1.0</code>." if samples else "")
+            + "</p><div class=fields>"
+            f'<label>Source<input type=text name=source maxlength=80 value="{value("source", "laptop")}" autocomplete=off></label>'
+            f'<label>Consent<input type=text name=consent maxlength=80 value="{value("consent", "recorded-by-owner")}" autocomplete=off></label>'
+            f'<label>License<input type=text name=license maxlength=80 value="{value("license", "CC-BY-SA-4.0")}" autocomplete=off></label>'
+            + tagger + "</div></details>")
+
+
 def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | None = None, model: str = "",
-              recording: bool = False) -> str:
-    """New session: record a terminal, or add a recording. One form, because both need to know where the
-    recording came from; each way in has its own button."""
+              captures=()) -> str:
+    """The two ways a session comes in, side by side: add a recording here, or go and capture one live."""
     problem = unwritable(sessions_dir)
-    head = "<h2 class=part id=add>New session</h2>"
     if problem:
-        return head + f"<p class=lead>Not available here: {escape(problem)}.</p>"
+        return (f"<div class='panels adds' id=add><div><h2>Add a recording</h2><p>Not available here: {escape(problem)}.</p>"
+                "</div></div>")
     form = form or {}
     listed = recordings(folders)
     options = "".join(
         f'<option value="{escape(key, quote=True)}"{" selected" if key == form.get("recording") else ""}>'
         f'{escape(p.name)}{" (sample, synthetic)" if is_sample(p) else ""}</option>' for key, p in listed)
-    value = lambda k, default: escape(form.get(k, default), quote=True)  # noqa: E731
-    record = ("<p>A recording is already running. Stop it in the list above before you start another.</p>" if recording
-              else "<p>Opens a terminal window. Each command you run in it is scrubbed when it ends, and the session is "
-                   "stored when you stop.</p>"
-                   '<button formaction="/sessions/record">Start recording</button>')
-    samples = (f'<select name=recording aria-label="A recording from the list"><option value="">or choose one from the list</option>'
-               f"{options}</select>" if listed else "")
-    tagger = (("<label>Tagged by<select name=tagger><option value=rules>Rules, no model</option>"
-               f'<option value=model1{" selected" if form.get("tagger") == "model1" else ""}>'
-               f"Local model {escape(model)}, a few seconds per step</option></select></label>") if model else "")
-    return (head + f"<p class=lead>Both ways store a scrubbed session in <code>{escape(_short(sessions_dir))}</code>. "
-            'The names listed on the <a href="/privacy">Privacy</a> page are scrubbed too.</p>'
-            '<form method=post action="/sessions/import" enctype="multipart/form-data">'
+    only_samples = all(is_sample(p) for _, p in listed)
+    samples = (f'<label>{"Or a bundled sample" if only_samples else "Or one from the list"}'
+               f'<div><select name=recording><option value="">No recording chosen</option>'
+               f"{options}</select></div></label>" if listed else "")
+    if captures:
+        c = captures[0]
+        count = "" if c.commands is None else f", {_plural(c.commands, 'command')} so far"
+        live_side = (f"<p>Recording now{count}.</p>"
+                     '<p><a class="button secondary" href="/capture">Open Capture to stop and save</a></p>')
+    else:
+        live_side = ("<p>Record a terminal as you work. Each command is scrubbed when it ends.</p>"
+                     '<p><a class="button secondary" href="/capture">Open Capture</a></p>')
+    return ("<div class='panels adds' id=add>"
+            '<form class=stackgap method=post action="/sessions/import" enctype="multipart/form-data">'
             f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
-            # Enter in a text field presses a form's first button: this one, so it never starts a recording
-            "<button class=vh tabindex=-1 aria-hidden=true>Add recording</button>"
-            "<div class=ways>"
-            f"<div class=way><h3>Record a terminal</h3>{record}</div>"
-            "<div class=way><h3>Add a recording</h3>"
-            f"<p>A <code>.cast</code> file, up to {MAX_RECORDING // (1024 * 1024)} MB. It is scrubbed in memory and only "
-            "the scrubbed session is written.</p>"
-            f'<div class=pick><input type=file name=cast accept=".cast" aria-label="A recording to upload">{samples}</div>'
-            "<button class=secondary>Add recording</button></div>"
-            "</div>"
-            "<div class=prov><p>Stored with the session, so anyone who reads it later knows where it came from. "
-            "A bundled sample is always stored as <code>synthetic</code>, <code>CC0-1.0</code>.</p><div class=fields>"
-            f'<label>Source<input type=text name=source maxlength=80 value="{value("source", "laptop")}" autocomplete=off></label>'
-            f'<label>Consent<input type=text name=consent maxlength=80 value="{value("consent", "recorded-by-owner")}" autocomplete=off></label>'
-            f'<label>License<input type=text name=license maxlength=80 value="{value("license", "CC-BY-SA-4.0")}" autocomplete=off></label>'
-            + tagger + "</div></div></form>")
+            "<div><h2>Add a recording</h2>"
+            f"<p>A <code>.cast</code> file, up to {MAX_RECORDING // (1024 * 1024)}&nbsp;MB. It is scrubbed in memory, then "
+            "tagged; only the scrubbed session is written.</p></div>"
+            '<input type=file name=cast accept=".cast" aria-label="A recording to upload, or drop one here">'
+            # the button comes last: after the file, the list and where it came from, whichever were used
+            + samples + _provenance_fields(form, model) + "<p><button>Add recording</button></p></form>"
+            f"<div class=stackgap><h2>Capture live</h2>{live_side}</div></div>")
 
 
 def _clock(stamp: float | None, seconds: bool = False) -> str:
     return dt.datetime.fromtimestamp(stamp).strftime("%H:%M:%S" if seconds else "%H:%M") if stamp else ""
 
 
-def _note(all_rows: list[Row], captures, imported: str | None, existed: bool, tagged: str | None,
-          recorded: str | None, recording: str | None, opened: bool) -> str:
+def _note(all_rows: list[Row], tagged: str | None) -> str:
     by_name = {r.name: r for r in all_rows if not r.broken}
-    if recording and any(c.key == recording for c in captures):
-        if opened:
-            return ("<div class=note>Recording. Work in the terminal window that opened, then press Stop and save in the "
-                    "list below.</div>")
-        return ("<div class=note>Recording, but no terminal window could be opened on this machine. To record a terminal "
-                "you already have open, paste the lines shown in the list below into it.</div>")
-    for name, verb in ((recorded, "Saved"), (imported, "Stored")):
-        if name not in by_name:
-            continue
-        r = by_name[name]
-        link = f'<a href="/session/{quote(r.name)}">{escape(r.sid)}</a>'
-        if existed and verb == "Stored":
-            return (f"<div class=note>This recording was imported before, as {link}. Nothing was written: the file "
-                    "there may hold tags and corrections added since.</div>")
-        if not r.commands:
-            return (f"<div class=note>{verb} as {link}, with no commands in it: nothing was run in the recorded "
-                    "terminal.</div>")
-        after = "Next: review the tags." if r.tagged else "Next: tag its steps."
-        return (f"<div class=note>{verb} as {link}: {_plural(r.commands, 'command')}, {_plural(r.replaced, 'value')} replaced "
-                f"by the scrubber, {_plural(r.annotations, 'step')} tagged, {_plural(r.mistakes, 'mistake')} found. "
-                f"{after}</div>")
     if tagged in by_name:
         r = by_name[tagged]
         kept = f" The earlier tags by {escape(', '.join(r.earlier))} are still in the file." if r.earlier else ""
@@ -741,35 +678,102 @@ def _note(all_rows: list[Row], captures, imported: str | None, existed: bool, ta
 
 
 def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found: list[dict] | tuple = (), *,
-                    csrf: str = "", captures=(), imported: str | None = None, existed: bool = False,
-                    tagged: str | None = None, recorded: str | None = None, recording: str | None = None,
-                    opened: bool = True, problem: str | None = None, form: dict | None = None,
-                    new_session: bool = True) -> str:
-    """The Sessions page. ``captures`` are the captures running now (``live.discover``); ``recording`` is the
-    one that was just started, and ``opened`` says whether a terminal window opened for it. ``new_session``
-    False leaves out the New session form: the list alone, as ``pages.render_home`` gives it."""
+                    csrf: str = "", captures=(), tagged: str | None = None, problem: str | None = None,
+                    form: dict | None = None, new_session: bool = True) -> str:
+    """The Sessions page: the two ways a session comes in, then every session with how far it has come
+    and the next thing to do with it. ``captures`` are the captures running now (``live.discover``).
+    ``new_session`` False leaves out the Add a recording form: the list alone, as ``pages.render_home`` gives it."""
     all_rows = rows(sessions_dir)
     model = local_model(list(found))
     good = [r for r in all_rows if not r.broken]
-    counts = (f"{_plural(len(good), 'session')} in <code>{escape(_short(sessions_dir))}</code>: "
-              f"{sum(r.scrubbed is not None for r in good)} scrubbed, {sum(r.tagged for r in good)} tagged, "
-              f"{sum(r.reviewed for r in good)} reviewed. " if good else "")
-    show_lines = recording if recording and not opened else ""
-    body = (f"<style>{PIPE_CSS}</style>"
-            + (f"<div class=err>{escape(problem)}</div>" if problem
-               else _note(all_rows, captures, imported, existed, tagged, recorded, recording, opened))
-            + "<div class=headrow><h1>Sessions</h1>"
-            + ('<a class="button small" href="#add">New session</a>' if new_session else "") + "</div>"
-            + f"<p class=sub>{counts}Each session moves through five stages; the next step for it is the "
-            'link or button in its row. Every scrubbed session can be searched on the Ask screen.</p>'
-            + _sessions_part(sessions_dir, all_rows, csrf, model, captures, show_lines)
-            + (_add_part(sessions_dir, list(folders), csrf, form, model, recording=bool(captures)) if new_session else ""))
+    where = f"<code>{escape(_short(sessions_dir))}</code>"
+    if good:
+        sub = f"{_plural(len(good), 'session')} in {where}."
+    elif new_session:
+        sub = f"No sessions in {where} yet. Add a recording or capture a terminal to make the first one."
+    else:
+        sub = f"No sessions in {where} yet."
+    body = ((f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, tagged))
+            + f"<h1>Sessions</h1><p class=sub>{sub}</p>"
+            + (_add_part(sessions_dir, list(folders), csrf, form, model, captures) if new_session else "")
+            + _sessions_part(sessions_dir, all_rows, csrf, model))
     return page("Sessions", "home", body)
+
+
+# -- the Capture page (KAN-154) --------------------------------------------------------------------
+
+CAPTURE_RELOAD_S = 5
+
+
+def render_capture(sessions_dir: Path, found: list[dict] | tuple = (), *, csrf: str = "", captures=(),
+                   opened: bool = True, attach: bool = False, problem: str | None = None,
+                   form: dict | None = None) -> str:
+    """The Capture page: start a recording, watch it, stop and save it.
+
+    While a capture runs the page reloads itself every few seconds so the command count stays current.
+    ``opened`` False says no terminal window could be opened for the capture that was just started;
+    ``attach`` shows the lines that record a terminal that is already open (and stops the reloading, so
+    they can be copied)."""
+    head = "<h1>Capture</h1>"
+    note = f"<div class=err>{escape(problem)}</div>" if problem else ""
+    blocked = unwritable(sessions_dir)
+    if blocked:
+        return page("Capture", "capture", f"{note}{head}<p class=sub>Not available here: {escape(blocked)}.</p>")
+    if captures:
+        c = captures[0]
+        show_lines = attach or not opened
+        since = f"since {_clock(c.started)}" if c.started else "since earlier"
+        if not opened:
+            sub = ("No terminal window could be opened on this machine. Paste the lines below into a terminal you "
+                   "have open to record it.")
+        else:
+            sub = "Work in the terminal window that opened. Each command is scrubbed when it ends."
+        if c.commands is None:
+            reading = "<p>Commands are counted when the recording stops.</p>"
+        else:
+            words = _plural(c.commands, "command").split(" ", 1)[1]
+            again = ("this page reloads by itself" if not show_lines
+                     else '<a href="/capture?attach=1">Read it again</a>')
+            reading = (f"<p class=reading>{c.commands} <small>{words} so far</small></p>"
+                       f"<p class=sub>Read at <span class=m>{_clock(time.time(), seconds=True)}</span>; {again}.</p>")
+        stop = ('<form method=post action="/sessions/stop">'
+                f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
+                f'<input type=hidden name=capture value="{escape(c.key, quote=True)}">'
+                "<button>Stop and save</button></form>")
+        if show_lines:
+            other = ("<div class=stackgap><h2>A terminal you already have open</h2><p>Paste these lines into it. "
+                     f"Its commands join this recording.</p><pre class=term>{escape(c.attach)}</pre>"
+                     + ('<p><a href="/capture">Hide these lines</a></p>' if opened else "") + "</div>")
+        else:
+            other = ("<div class=stackgap><h2>A terminal you already have open</h2><p>It can join this recording too.</p>"
+                     '<p><a class="button secondary" href="/capture?attach=1">Show the lines to paste</a></p></div>')
+        body = (f"{note}{head}<p class=sub>Recording {since}. {sub}</p>"
+                f"<div class='panels adds'><div class=stackgap>{reading}{stop}"
+                "<p class=sub>Closing the terminal window saves the session too.</p></div>"
+                f"{other}</div>")
+        return page("Capture", "capture", body, refresh=None if show_lines else CAPTURE_RELOAD_S)
+    model = local_model(list(found))
+    body = (f"{note}{head}<p class=sub>Record a terminal as you work. The session is stored in "
+            f"<code>{escape(_short(sessions_dir))}</code> when you stop.</p>"
+            "<div class='panels adds'>"
+            '<form class=stackgap method=post action="/sessions/record">'
+            f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
+            "<div><h2>Record this machine's terminal</h2><p>Nothing is recorded until you start, and only the "
+            "terminal window that opens is recorded.</p></div>"
+            # Enter in a text field presses a form's first button: Start recording, which is what this form does
+            "<p><button>Start recording</button></p>"
+            + _provenance_fields(form or {}, model, samples=False) + "</form>"
+            "<div class=stackgap><h2>What gets recorded</h2><ol class=plain>"
+            "<li>A terminal window opens. Work in it as you usually do.</li>"
+            "<li>Each command and its output is scrubbed when the command ends. Nothing unscrubbed is written.</li>"
+            "<li>Stop and save here, or close the window. The session is tagged and opens so you can read it.</li>"
+            "</ol></div></div>")
+    return page("Capture", "capture", body)
 
 
 # -- the System page -------------------------------------------------------------------------------
 
-CHIP = {"passed": "ok", "failed": "bad", "skipped": "warn", "running": "", "waiting": "muted", "not run": "muted"}
+CHIP = {"passed": "ok", "failed": "bad", "skipped": "warn", "running": "tool", "waiting": "muted", "not run": "muted"}
 
 
 def _checks_part(snap: dict, csrf: str) -> str:
@@ -777,7 +781,7 @@ def _checks_part(snap: dict, csrf: str) -> str:
     steps = snap.get("steps") or []
     button = ('<form class=inline method=post action="/system/checks">'
               f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
-              f'<button class="small{" secondary" if snap["state"] == "finished" else ""}">'
+              "<button>"
               f'{"Run them again" if snap["state"] == "finished" else "Run the checks"}</button></form>')
     if not steps and snap["state"] == "never":
         return head + "<p class=lead>The demo checks (<code>evals/demo</code>) are not part of this install.</p>"
@@ -792,22 +796,21 @@ def _checks_part(snap: dict, csrf: str) -> str:
         took = int((snap.get("finished") or 0) - (snap.get("started") or 0))
         lead = (f"Last run finished at {_clock(snap.get('finished'))} and took {took} s: <b>{count['passed']} passed</b>, "
                 f"{count['skipped']} skipped, {count['failed']} failed.")
-    out = head + f"<p class=lead>{lead}</p>" + ("" if snap["state"] == "running" else f"<p>{button}</p>")
+    out = head + f"<p class=lead>{lead}</p>" + ("" if snap["state"] == "running" else f"<p class=lead>{button}</p>")
     if snap.get("problem"):
         out += f"<div class=err>{escape(snap['problem'])}</div>"
     trs = []
     for s in steps:
         status = "waiting" if snap["state"] == "never" else s["status"]
-        detail = escape(s.get("detail") or "")
+        detail = f'<div class=sub>{escape(s["detail"])}</div>' if s.get("detail") else ""
         seconds = f'<div class=sub>{s["seconds"]} s</div>' if isinstance(s.get("seconds"), (int, float)) else ""
         commands = ("<details><summary>" + _plural(len(s["commands"]), "command") + "</summary><pre>"
                     + escape("\n".join(s["commands"])) + "</pre></details>") if s.get("commands") else ""
-        cls = CHIP.get(status, "muted")
-        chip = f'<span class="chip {cls}">{escape(status)}</span>' if status != "running" else "<span class=chip>running</span>"
+        chip = f'<span class="chip {CHIP.get(status, "muted")}">{escape(status)}</span>'
         if snap["state"] == "never":
-            chip = ""  # nothing has run: thirteen identical chips would say nothing
+            chip = "<span class=muted>not run</span>"  # plain words: thirteen identical chips would shout
         trs.append(f"<tr><td>{escape(s['step'])}</td><td>{escape(s['title'])}"
-                   f"<div class=sub>{detail}</div>{commands}</td><td>{chip}{seconds}</td></tr>")
+                   f"{detail}{commands}</td><td class=nw>{chip}{seconds}</td></tr>")
     return out + ("<div class=wrap><table class=checks><tr><th>Step</th><th>What it shows</th><th>Result</th></tr>"
                   + "".join(trs) + "</table></div>")
 
@@ -835,6 +838,6 @@ def _services_part(found: list[dict]) -> str:
 
 def render_system(checks: dict, found: list[dict], *, csrf: str = "") -> str:
     """The System page: is this install working (the demo checks), and which optional services answer."""
-    body = (f"<style>{PIPE_CSS}</style><h1>System</h1><p class=sub>Whether this install works, and which of the optional "
+    body = ("<h1>System</h1><p class=sub>Whether this install works, and which of the optional "
             "services are answering on this machine.</p>" + _checks_part(checks, csrf) + _services_part(found))
     return page("System", "system", body, refresh=2 if checks.get("state") == "running" else None)

@@ -22,7 +22,7 @@ from contracts import parse_evidence_id, validate_session
 from contracts.annotation_v1 import goal_tree
 from contracts.events import finite
 
-from .pages import _date, _dur, crumbs, page, plural, session_tabs
+from .pages import _dur, crumbs, page, plural, session_head
 from .review import _steps, highlights, incidents, is_scrubbed
 
 SHOWS = {"all": "All steps", "mistakes": "Mistakes", "fixes": "Fixes", "edits": "File edits"}
@@ -30,31 +30,32 @@ AXES = {"time": "Clock time", "order": "Step order"}
 UNTAGGED = "-"  # the tool filter's key for steps with no tool tag; a real tool name never starts with "-"
 
 GRAPH_CSS = """
-.filters{display:flex;gap:6px 20px;flex-wrap:wrap;align-items:baseline;margin:0 0 16px}
-.filters span.group{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:baseline}
-.filters a{text-decoration:none;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--fg);font-size:13px;white-space:nowrap}
-.filters a.on{border-color:var(--accent);color:var(--accent);font-weight:600}
-.filters a:hover{border-color:var(--muted)}
-svg.graph{display:block;max-width:100%;height:auto;font:12px system-ui,sans-serif}
-svg.graph text{fill:var(--fg)}svg.graph text.q{fill:var(--muted)}svg.graph .grid{stroke:var(--line);stroke-width:1}
-svg.graph .m{fill:var(--accent);stroke:var(--card);stroke-width:2}
-svg.graph .m.bad,svg.graph .seg.bad{fill:var(--bad)}svg.graph .m.fix{fill:var(--ok)}
-svg.graph .m.edit{stroke:var(--fg);stroke-width:1.5;stroke-dasharray:3 2}
+.filters{display:flex;gap:var(--space-xs) var(--space-lg);flex-wrap:wrap;align-items:baseline;margin-bottom:var(--space-md)}
+.filters span.group{display:inline-flex;gap:var(--space-xs);flex-wrap:wrap;align-items:baseline}
+.filters a{padding:var(--space-3xs) var(--space-sm);border:1px solid var(--color-rule-2);border-radius:var(--radius-pill);color:var(--color-ink-2);font-size:var(--text-sm);text-decoration:none;white-space:nowrap}
+.filters a.on{border-color:var(--color-accent-line);color:var(--color-ink)}
+.filters a:hover{border-color:var(--color-edge);color:var(--color-ink)}
+svg.graph{display:block;max-width:100%;height:auto;font-family:var(--font-body);font-size:var(--text-xs)}
+svg.graph text{fill:var(--color-ink)}svg.graph text.q{fill:var(--color-muted)}svg.graph .grid{stroke:var(--color-rule);stroke-width:1}
+svg.graph .m{fill:var(--color-cool);stroke:var(--color-paper-2);stroke-width:2}
+svg.graph .m.bad,svg.graph .seg.bad{fill:var(--color-bad)}svg.graph .m.fix{fill:var(--color-ok)}
+svg.graph .m.edit{stroke:var(--color-ink);stroke-width:1.5;stroke-dasharray:3 2}
 svg.graph .dim{opacity:.18}
-svg.graph a:hover .m,svg.graph a:focus-visible .m{stroke:var(--fg);stroke-width:2;stroke-dasharray:none;opacity:1}
+svg.graph a:hover .m,svg.graph a:focus-visible .m{stroke:var(--color-ink);stroke-width:2;stroke-dasharray:none;opacity:1}
 svg.graph a:focus-visible{outline:none}
-svg.graph .seg{fill:var(--accent)}svg.graph a:hover .seg,svg.graph a:focus-visible .seg{opacity:.75}
-svg.graph .inc{stroke-width:4;stroke-linecap:round;stroke:var(--ok)}svg.graph .inc.open{stroke:var(--bad);stroke-dasharray:1 7}
+svg.graph .seg{fill:var(--color-cool)}svg.graph a:hover .seg,svg.graph a:focus-visible .seg{opacity:.75}
+svg.graph .inc{stroke-width:4;stroke-linecap:round;stroke:var(--color-ok)}svg.graph .inc.open{stroke:var(--color-bad);stroke-dasharray:1 7}
 svg.graph a:hover .inc,svg.graph a:focus-visible .inc{stroke-width:7}
-svg.graph .node{fill:var(--card);stroke:var(--line);stroke-width:1}
-svg.graph a:hover .node,svg.graph a:focus-visible .node{stroke:var(--accent);stroke-width:2}
-svg.graph .edge{fill:none;stroke:var(--muted);stroke-width:1.5}svg.graph .flag{fill:var(--bad)}
-svg.graph .glyph{font-size:11px;font-weight:700;text-anchor:middle}svg.graph .glyph.bad{fill:var(--bad)}svg.graph .glyph.fix{fill:var(--ok)}
-.legend{display:flex;gap:4px 16px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin:8px 0 0}
-.legend svg{display:inline-block;vertical-align:-2px;margin-right:4px}
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.pair section{margin:0}
-@media (max-width:820px){.pair{grid-template-columns:minmax(0,1fr)}}
-details.data{margin-top:16px}details.data summary{cursor:pointer;color:var(--accent)}details.data table{margin-top:8px}
+svg.graph .node{fill:var(--color-paper-3);stroke:var(--color-rule-2);stroke-width:1}
+svg.graph a:hover .node,svg.graph a:focus-visible .node{stroke:var(--color-accent-line);stroke-width:2}
+svg.graph .edge{fill:none;stroke:var(--color-edge);stroke-width:1.5}svg.graph .flag{fill:var(--color-bad)}
+svg.graph .glyph{font-size:var(--text-xs);font-weight:600;text-anchor:middle}svg.graph .glyph.bad{fill:var(--color-bad)}svg.graph .glyph.fix{fill:var(--color-ok)}
+.legend{display:flex;gap:var(--space-2xs) var(--space-md);flex-wrap:wrap;margin-top:var(--space-xs);color:var(--color-muted);font-size:var(--text-sm)}
+.legend svg{display:inline-block;vertical-align:-2px;margin-right:var(--space-2xs)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-md)}.pair section{margin:0}
+@media (max-width:900px){.pair{grid-template-columns:minmax(0,1fr)}}
+details.data{margin-top:var(--space-md)}details.data table{margin-top:var(--space-xs)}
+@media (max-width:720px){.wrap>svg.graph{min-width:560px;max-width:none}}
 """
 
 
@@ -190,9 +191,9 @@ def render_timeline(file: str, steps, reports: list[dict], mistakes: set[str], f
             code = s.ev.get("exit_code")
             tip = "\n".join(p for p in (
                 _clip(_what(s), 200),
-                f"step {index[eid] + 1} of {len(steps)} · at {_clock(t - t0)} · took {d:.1f}s"
-                + (f" · exit {code}" if s.kind == "command" and code is not None else ""),
-                f"tool: {_tool_name(_tool(s))} · result: {(s.ann or {}).get('result') or 'not tagged'}",
+                f"step {index[eid] + 1} of {len(steps)}, at {_clock(t - t0)}, took {d:.1f}s"
+                + (f", exit {code}" if s.kind == "command" and code is not None else ""),
+                f"tool: {_tool_name(_tool(s))}, result: {(s.ann or {}).get('result') or 'not tagged'}",
                 {"mistake": f"mistake: {(s.ann or {}).get('mistake_note') or (s.ann or {}).get('mistake') or 'failed'}",
                  "fix": "fixed an earlier mistake"}.get(status)) if p)
             glyph = {"mistake": ("!", "bad"), "fix": ("✓", "fix")}.get(status)
@@ -202,12 +203,12 @@ def render_timeline(file: str, steps, reports: list[dict], mistakes: set[str], f
             out.append(_a(_step_href(file, eid), mark, f"{status if status != 'ok' else 'step'}: {_clip(_what(s), 80)}"))
     out.append("</svg>")
     legend = ('<div class=legend>'
-              '<span><svg class=graph width=18 height=12><rect class=m x=1 y=1 width=16 height=10 rx=3 /></svg>step</span>'
-              '<span><svg class=graph width=18 height=12><rect class="m bad" x=1 y=1 width=16 height=10 rx=3 /></svg>! mistake</span>'
-              '<span><svg class=graph width=18 height=12><rect class="m fix" x=1 y=1 width=16 height=10 rx=3 /></svg>✓ fix</span>'
-              '<span><svg class=graph width=18 height=12><rect class="m edit" x=1 y=1 width=16 height=10 rx=3 /></svg>file edit (dashed)</span>'
-              + ('<span><svg class=graph width=22 height=12><line class=inc x1=3 y1=6 x2=19 y2=6 /></svg>incident, resolved</span>'
-                 '<span><svg class=graph width=22 height=12><line class="inc open" x1=3 y1=6 x2=19 y2=6 /></svg>incident, open</span>'
+              '<span><svg class=graph width=18 height=12 aria-hidden=true><rect class=m x=1 y=1 width=16 height=10 rx=3 /></svg>step</span>'
+              '<span><svg class=graph width=18 height=12 aria-hidden=true><rect class="m bad" x=1 y=1 width=16 height=10 rx=3 /></svg>! mistake</span>'
+              '<span><svg class=graph width=18 height=12 aria-hidden=true><rect class="m fix" x=1 y=1 width=16 height=10 rx=3 /></svg>✓ fix</span>'
+              '<span><svg class=graph width=18 height=12 aria-hidden=true><rect class="m edit" x=1 y=1 width=16 height=10 rx=3 /></svg>file edit (dashed)</span>'
+              + ('<span><svg class=graph width=22 height=12 aria-hidden=true><line class=inc x1=3 y1=6 x2=19 y2=6 /></svg>incident, resolved</span>'
+                 '<span><svg class=graph width=22 height=12 aria-hidden=true><line class="inc open" x1=3 y1=6 x2=19 y2=6 /></svg>incident, open</span>'
                  if reports else "")
               + "</div>")
     return f"<div class=wrap>{''.join(out)}</div>{legend}"
@@ -262,8 +263,8 @@ def render_goal_map(file: str, steps, mistakes: set[str]) -> str:
         bad = sum(s.ev["id"] in mistakes for s in own)
         took = sum(_span(s)[1] for s in own)
         goal = str(n["goal"] or "(no goal)")
-        facts = (f"{len(own)} step{'' if len(own) == 1 else 's'} · {_dur(took)}"
-                 + (f" · {bad} mistake{'' if bad == 1 else 's'}" if bad else ""))
+        facts = (f"{len(own)} step{'' if len(own) == 1 else 's'}, {_dur(took)}"
+                 + (f", {bad} mistake{'' if bad == 1 else 's'}" if bad else ""))
         tip = "\n".join([goal, facts] + [f"  {_clip(_what(s), 90)}" for s in own[:8]]
                         + ([f"  … and {len(own) - 8} more"] if len(own) > 8 else []))
         box = (f'<rect class=node x="{x:.1f}" y="{y:.1f}" width="{BOX_W}" height="{BOX_H}" rx="6"><title>{escape(tip)}</title></rect>'
@@ -385,16 +386,14 @@ def render_graphs(path: Path, show: str | None = None, axis: str | None = None, 
     spans = [_span(s) for s in steps]
     length = max((t + d for t, d in spans), default=0.0) - min((t for t, _ in spans), default=0.0)
     n_open = sum(r.get("status") == "unresolved" for r in reports)
-    sub = (f"{_date(h.get('started'))} · {len(steps)} steps over {_dur(length)} · "
-           f"<span class=bad>{plural(len(mistakes), 'mistake')}</span> · "
-           f"<span class=ok>{plural(len(fixes), 'fix', 'fixes')}</span> · "
+    sub = (f"{plural(len(steps), 'step')} over {_dur(length)}, "
+           f"<span class=bad>{plural(len(mistakes), 'mistake')}</span>, "
+           f"<span class=ok>{plural(len(fixes), 'fix', 'fixes')}</span>, "
            f"{plural(len(reports), 'incident')}{f', {n_open} not fixed' if n_open else ''}")
-    sid = str(h.get("id", file))
-    body = (f"<style>{GRAPH_CSS}</style>{crumbs(('Sessions', '/'), (sid, f'/session/{quote(file)}'), ('Graphs', None))}"
-            f"<h1>{escape(sid)}</h1><p class=sub>{sub}</p>{session_tabs(file, 'graphs')}{notes}"
+    body = (f"<style>{GRAPH_CSS}</style>{session_head(path, file, 'graphs')}{notes}<p class=lead>{sub}</p>"
             f"{_filters(file, show, axis, tool)}"
             "<section><h2>Timeline</h2><p class=muted>One row per goal. Hover a mark to see the step; click it to open "
-            "the step in Session review.</p>"
+            "the step.</p>"
             f"{render_timeline(file, steps, reports, mistakes, fixes, show, axis, tool)}"
             f"{_table(file, steps, mistakes, fixes) if steps else ''}</section>"
             "<section><h2>Goal map</h2><p class=muted>Each box is a goal; a subgoal sits to the right of the goal it "

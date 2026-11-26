@@ -1,10 +1,12 @@
 """python -m web.dashboard [--sessions DIR] [--port 8398] [--host 127.0.0.1]
 
-Local web dashboard. Sessions (KAN-111, KAN-23, KAN-154) is the home: every
-session by stage, record a terminal, add a recording. From a session: Session
-review (KAN-112), Session graphs (KAN-152) and the Artifact generator
-(KAN-113/KAN-79). Across sessions: Ask (KAN-114), Records and the document page,
-Privacy settings (KAN-115), and System (the demo checks and the services).
+Local web dashboard. Sessions (KAN-111, KAN-23, KAN-154) is the home: add a
+recording, and every session with how far it has come. Capture records a
+terminal live. Both land on the session's own page: its steps and tag review
+(KAN-112), its graphs (KAN-152) and its documents (KAN-113/KAN-79). Search
+(KAN-114) asks across sessions and documents, with Records and the document
+page under it. Privacy settings (KAN-115) and System (the demo checks and the
+services) are the two settings screens.
 Binds to 127.0.0.1 by default. Standard library, no build step.
 
     python -m web.dashboard                                     # the session store; Sessions can record and add to it
@@ -145,10 +147,9 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             u = urlparse(self.path)
             q = parse_qs(u.query)
             if u.path == "/":
-                first = lambda k: (q.get(k) or [None])[0]  # noqa: E731
-                return self._send(200, self._sessions(imported=first("imported"), existed="existed" in q,
-                                                      tagged=first("tagged"), recorded=first("recorded"),
-                                                      recording=first("recording"), opened="noterm" not in q))
+                return self._send(200, self._sessions(tagged=(q.get("tagged") or [None])[0]))
+            if u.path == "/capture":
+                return self._send(200, self._capture(opened="noterm" not in q, attach="attach" in q))
             if u.path == "/pipeline":  # the Pipeline screen is now the Sessions page (KAN-154): old links still land
                 return self._send(303, "", {"Location": "/"})
             if u.path == "/system":
@@ -175,7 +176,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                     return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
                 # the handle is never taken from the address: a link or a framing page must not pick it
                 return self._send(200, render_review(f, one("step"), csrf=csrf, saved="saved" in q, name=self._name(f),
-                                                     tagged="tagged" in q, model=pipeline.local_model(pipeline.services())))
+                                                     tagged="tagged" in q, added=one("added"),
+                                                     model=pipeline.local_model(pipeline.services())))
             if u.path == "/explore":
                 return self._send(*self._explore(q))
             if u.path == "/generate":
@@ -236,6 +238,10 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             return pipeline.render_sessions(sessions_dir, folders, pipeline.services(), csrf=csrf,
                                             captures=live.discover(sessions_dir), **kw)
 
+        def _capture(self, **kw) -> str:
+            return pipeline.render_capture(sessions_dir, pipeline.services(), csrf=csrf,
+                                           captures=live.discover(sessions_dir), **kw)
+
         def _sessions_post(self, path: str) -> None:
             """Record, stop, add a recording, tag a session, or start the checks. Host and origin were checked by do_POST."""
             importing = path == "/sessions/import"
@@ -277,23 +283,22 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                                              license=one("license"), tagger=tagger,
                                              extra_terms=settings_mod.load(settings_path)["extra_terms"])
                 except pipeline.PipelineError as e:
-                    return self._send(400, self._sessions(problem=f"Not recording: {e}.", form=kept))
-                where = f"/?recording={quote(started.key)}" + ("" if started.opened else "&noterm=1")
-                return self._send(303, "", {"Location": where})
+                    return self._send(400, self._capture(problem=f"Not recording: {e}.", form=kept))
+                return self._send(303, "", {"Location": "/capture" + ("" if started.opened else "?noterm=1")})
             if path == "/sessions/stop":
                 try:
                     name = recorder.stop(sessions_dir, one("capture"))
                 except pipeline.PipelineError as e:
-                    return self._send(400, self._sessions(problem=f"Not saved: {e}."))
-                return self._send(303, "", {"Location": f"/?recorded={quote(name)}"})
+                    return self._send(400, self._capture(problem=f"Not saved: {e}."))
+                return self._send(303, "", {"Location": f"/session/{quote(name)}?added=recorded"})
             try:
                 with write_lock:
                     done = pipeline.import_from_form(form, files, sessions_dir, folders,
                                                      settings_mod.load(settings_path)["extra_terms"])
             except pipeline.PipelineError as e:
                 return self._send(400, self._sessions(problem=f"Not stored: {e}.", form=kept))
-            where = f"/?imported={quote(done.name)}" + ("&existed=1" if done.existed else "")
-            self._send(303, "", {"Location": where})
+            # straight to the session: what was done to the recording is on its page, with its steps under it
+            self._send(303, "", {"Location": f"/session/{quote(done.name)}?added={'existed' if done.existed else 'stored'}"})
 
         def _read_form(self) -> dict | None:
             try:

@@ -23,32 +23,12 @@ from html import escape
 from urllib.parse import quote, urlencode
 
 from .ask import KINDS, Detail, Document, Listing
-from .pages import crumbs, page, plural
+from .pages import crumbs, inline_code, page, plural, search_tabs
 
 PAGE = 50
 LABEL = {"terminal_event": "Command", "file_edit": "File edit", "document": "Document"}
 PLURAL = {"terminal_event": "Commands", "file_edit": "File edits", "document": "Document sections"}
 
-EXPLORE_CSS = """
-form.filter{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 16px}
-form.filter input[type=text]{flex:1 1 220px}
-form.filter label{margin:0;white-space:nowrap}
-table.records td:first-child{color:var(--muted);white-space:nowrap}
-@media (min-width:721px){table.records td:nth-child(2){overflow-wrap:anywhere;min-width:280px}
-table.records td:nth-child(3),table.records td:nth-child(4){white-space:nowrap}}
-p.pager{display:flex;gap:16px;align-items:baseline;margin:12px 0 0;color:var(--muted)}
-dl.fields{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0 0 20px}
-dl.fields dt{color:var(--muted);font:13px ui-monospace,monospace;padding-top:2px}
-dl.fields dd{margin:0;overflow-wrap:anywhere}
-pre.text{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;max-height:560px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-.doc{max-width:76ch}
-.doc .part{padding:2px 0 2px 14px;margin:0 0 18px -16px;border-left:2px solid transparent;scroll-margin-top:16px}
-.doc .part:target{border-left-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
-.doc h2{font-size:17px;margin:0 0 6px}.doc h3{font-size:15px;margin:12px 0 4px}
-.doc p{margin:0 0 10px}.doc ul{margin:0 0 10px;padding-left:22px}
-.doc pre{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:0 0 10px;overflow:auto;white-space:pre}
-.doc pre.plain{white-space:pre-wrap;overflow-wrap:anywhere}
-"""
 
 
 def _query(kind: str, session: str, mistakes: bool, contains: str, **extra) -> str:
@@ -64,7 +44,7 @@ def _outcome(row) -> str:
         bits.append(f'<span class=bad>exit {row.exit_code}</span>')
     if row.mistake:
         bits.append(f'<span class=bad>{escape(row.mistake.replace("_", " "))}</span>')
-    return " · ".join(bits)
+    return ", ".join(bits)
 
 
 def render_records(listing: Listing, kind: str = "", session: str = "", mistakes: bool = False, contains: str = "",
@@ -77,16 +57,16 @@ def render_records(listing: Listing, kind: str = "", session: str = "", mistakes
     options = "".join(f'<option value="{escape(s, quote=True)}"{" selected" if s == session else ""}>{escape(s)}</option>'
                       for s in listing.sessions)
     what = "every command, file edit and document section" if has_docs else "every command and file edit"
-    body = (f"<style>{EXPLORE_CSS}</style><h1>Records</h1>"
+    body = ("<h1>Records</h1>"
             f"<p class=sub>What search has to work with: {what}, one record each. "
             "A step marked as showing a secret is never stored.</p>"
-            f"<nav class=tabs aria-label=Kind>{tabs}</nav>"
+            f"{search_tabs('explore')}<nav class=filters aria-label=Kind>{tabs}</nav>"
             '<form class=filter method=get action="/explore">'
             + (f'<input type=hidden name=kind value="{escape(kind, quote=True)}">' if kind else "")
             + f'<select name=session aria-label=Session><option value="">Any session</option>{options}</select>'
             f'<input type=text name=q value="{escape(contains, quote=True)}" maxlength=200 placeholder="Contains this text" aria-label="Contains this text">'
             f'<label><input type=checkbox name=mistakes value=1{" checked" if mistakes else ""}> Mistakes only</label>'
-            "<button>Filter</button></form>")
+            "<button class=secondary>Filter</button></form>")
     if not total_all:
         return page("Records", "explore", body + "<p class=muted>Nothing is indexed yet. Record a terminal or add a "
                     'recording on the <a href="/#add">Sessions</a> page.</p>')
@@ -97,7 +77,9 @@ def render_records(listing: Listing, kind: str = "", session: str = "", mistakes
     for r in listing.rows:
         open_it = f"/explore?id={quote(r.record_id)}"
         title = escape(r.title) if r.kind == "document" else f"<code>{escape(r.title)}</code>"
-        summary = f"<div class=sub>{escape(r.summary)}</div>" if r.summary else ""
+        # a rule tagger's summary can be nothing but the command again: the title already says it
+        repeats = r.summary and r.summary.strip() in (f"Ran `{r.title}`.", f"`{r.title}`")
+        summary = f"<div class=sub>{inline_code(r.summary)}</div>" if r.summary and not repeats else ""
         place, _, when = r.where.partition(", ")
         where = f'<a href="{escape(r.href, quote=True)}">{escape(place)}</a>' if r.href else escape(place)
         where += f"<div class=sub>{escape(when)}</div>" if when else ""
@@ -123,7 +105,7 @@ def _value(value) -> str:
 
 
 def render_record(detail: Detail | None) -> str:
-    back = crumbs(("Records", "/explore"), ("One record", None))
+    back = crumbs(("Search", "/ask"), ("Records", "/explore"), ("One record", None))
     if detail is None:
         return page("Not found", "explore", back + "<h1>No such record</h1><p class=muted>It may have been removed "
                     "since the list was loaded: sessions are re-read when their files change.</p>")
@@ -132,9 +114,9 @@ def render_record(detail: Detail | None) -> str:
     fields += [(key, _value(value)) for key, value in detail.metadata.items() if value not in ("", None, [], {})]
     rows = "".join(f"<dt>{escape(str(k))}</dt><dd>{escape(v)}</dd>" for k, v in fields)
     title = escape(row.title) if row.kind == "document" else f"<code>{escape(row.title)}</code>"
-    opens = "Open the whole document" if row.kind == "document" else "Open this step in Session review"
+    opens = "Open the whole document" if row.kind == "document" else "Open this step in its session"
     step = f'<p><a href="{escape(row.href, quote=True)}">{opens}</a></p>' if row.href else ""
-    body = (f"<style>{EXPLORE_CSS}</style>{back}<h1>{title}</h1><p class=sub>{LABEL.get(row.kind, 'Record')} from "
+    body = (f"{back}<h1>{title}</h1><p class=sub>{LABEL.get(row.kind, 'Record')} from "
             f"{escape(row.where)}.{' ' + _outcome(row) if _outcome(row) else ''}</p>{step}"
             f"<h2 class=part>Stored fields</h2><dl class=fields>{rows}</dl>"
             "<h2 class=part>Indexed text</h2><p class=sub>What keyword search matches against, in full.</p>"
@@ -214,7 +196,7 @@ def prose(text: str) -> str:
 
 def render_document(doc: Document | None) -> str:
     """Every indexed section of one document. A link from a result ends in ``#c<n>``, which marks that section."""
-    back = crumbs(("Records", "/explore?kind=document"), ("Document", None))
+    back = crumbs(("Search", "/ask"), ("Records", "/explore?kind=document"), ("Document", None))
     if doc is None:
         return page("Not found", "explore", back + "<h1>No such document</h1><p class=muted>It may have been removed "
                     "from the documents folder since the list was loaded.</p>")
@@ -229,7 +211,7 @@ def render_document(doc: Document | None) -> str:
         else:
             inner = f"<pre class=plain>{escape(text)}</pre>"
         parts.append(f'<div class=part id="c{int(number)}">{inner}</div>')
-    body = (f"<style>{EXPLORE_CSS}</style>{back}<h1>{escape(doc.path)}</h1>"
+    body = (f"{back}<h1>{escape(doc.path)}</h1>"
             f"<p class=sub>The document as search read it: {plural(len(doc.sections), 'section')}, in the file's order. "
             "The section a result came from is marked.</p>"
             f"<div class=doc>{''.join(parts)}</div>")

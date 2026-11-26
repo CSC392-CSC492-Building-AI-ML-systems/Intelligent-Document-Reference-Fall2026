@@ -166,7 +166,7 @@ def test_goal_map_draws_one_box_per_goal_and_one_line_per_subgoal(sessions):
     html = render_graphs(sessions / NGINX)
     assert html.count("<rect class=node") == 4 and html.count("<path class=edge") == 3
     assert html.count("<rect class=flag") == 1  # only the goal holding the two mistakes
-    assert "3 steps · 0m 22s · 2 mistakes" in html
+    assert "3 steps, 0m 22s, 2 mistakes" in html
     # a box opens the goal's first mistake when it has one, else its first step
     assert re.search(r'<a href="/session/[^"]+\?step=f5#detail" aria-label="Change the listen port: 3 steps', html)
 
