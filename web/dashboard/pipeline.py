@@ -67,6 +67,9 @@ RULE_TAGGER = "rules-v1"
 MODEL_TAGGER = "model1"  # understanding.modelio.router.MODEL1_NAME, repeated so this page needs no router client
 TAGGERS = ("rules", "model1")
 TAGGER_NAME = {"rules": RULE_TAGGER, "model1": MODEL_TAGGER}
+# The grouper's level of detail for the goal tree: 0 marks as many starts as the average labeller did, lower
+# makes fewer and larger goals. -1 gave 2 goals on the 6-command sample and 6 on a 15-command git session.
+GROUP_DETAIL = -1.0
 CHECKS_TIMEOUT_S = 900
 PROBE_TIMEOUT_S = 0.4
 PROBE_CACHE_S = 5.0
@@ -185,6 +188,37 @@ def _provenance(value: str, what: str) -> str:
     return value
 
 
+def group_goals(events: list[dict], annotations: list[dict], detail: float = GROUP_DETAIL) -> list[dict]:
+    """Set each tag's place in the goal tree from the grouper (``model0.groups``, KAN-153). Changes the tags in place.
+
+    The tagger names each step's goal. Which steps belong to one goal is the grouper's answer: a command that
+    starts a new group begins a new top-level goal, so the last tagged step before it closes the goal (``depth``
+    1) and every other step continues it (``depth`` 0). The goal's name is the one the tagger gave the group's
+    first step. The tagger's own ``depth`` is kept under ``meta``, with the grouper's version and the detail
+    used, so a reader can tell who placed the step. If the grouper cannot be loaded, the tags are returned as
+    the tagger made them."""
+    try:
+        runtime = str(REPO / "runtime")
+        if runtime not in sys.path:
+            sys.path.append(runtime)
+        from model0 import groups
+
+        model = groups.load()
+    except (ImportError, OSError, ValueError, KeyError):
+        return annotations
+    commands = [e for e in events if e.get("type") == "command"]
+    group, n = {}, 0
+    for e, start in zip(commands, model.starts(groups.from_events(commands), detail)):
+        n += start
+        group[e.get("id")] = n
+    tagged = [a for a in annotations if a.get("target") in group]
+    for k, a in enumerate(tagged):
+        closes = k + 1 < len(tagged) and group[tagged[k + 1]["target"]] != group[a["target"]]
+        a["meta"] = {**(a.get("meta") or {}), "depth_from": groups.VERSION, "group_detail": detail, "tagger_depth": a.get("depth", 0)}
+        a["depth"] = int(closes)
+    return annotations
+
+
 def tag(header: dict, events: list[dict], tagger: str = "rules") -> list[dict]:
     """Annotations from the rule tagger or from Model 1, the calls ``capture.live start --annotate`` makes.
 
@@ -197,7 +231,7 @@ def tag(header: dict, events: list[dict], tagger: str = "rules") -> list[dict]:
         from understanding.modelio.rules import RuleAnnotator
 
         annotations, _ = annotate_session(Guarded(RuleAnnotator()), header, events, model_name=RULE_TAGGER)
-        return annotations
+        return group_goals(events, annotations)
     from understanding.modelio.router import MODEL1_NAME, model1
 
     try:
@@ -208,7 +242,7 @@ def tag(header: dict, events: list[dict], tagger: str = "rules") -> list[dict]:
     if not annotations:
         raise PipelineError("the local model tagged no step; check under Services that the model router and its "
                             "model are running, or use the rule tagger")
-    return annotations
+    return group_goals(events, annotations)
 
 
 @dataclass
