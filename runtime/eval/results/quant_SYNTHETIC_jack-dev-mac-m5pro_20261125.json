@@ -1,0 +1,701 @@
+{
+  "schema": "autodocs_quant_eval_v1",
+  "ticket": "KAN-52",
+  "label": "jack-dev-mac-m5pro",
+  "measured_at": "2026-11-25T20:08:20+00:00",
+  "git": {
+    "commit": "8e6c9478f6789edcf585a6bbe3940a72cda9aecb",
+    "branch": "KAN-52-synthetic-quant"
+  },
+  "run_context": "SYNTHETIC_v2 mock dev prompts; dev Mac shared with other running apps (load ~11, ~43 GB swap in use at start)",
+  "hardware": {
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "cpu": "Apple M5 Pro",
+    "logical_cpus": 15,
+    "memory_bytes": 25769803776,
+    "python": "3.12.13",
+    "accelerator": null,
+    "is_agreed_lab_hardware": false,
+    "agreed_lab_hardware": null,
+    "note": "Epic KAN-8 and KAN-49 both say latency is measured 'on the agreed lab hardware', but no machine is named in Jira or in this repository. This record names the machine that was actually measured; is_agreed_lab_hardware stays false until someone names the lab machine. Access to it is KAN-101 (access to the agreed lab hardware, which is unnamed)."
+  },
+  "models": [
+    {
+      "family": "qwen2.5-0.5b",
+      "quant": "F16",
+      "file": "qwen2.5-0.5b-instruct-fp16.gguf",
+      "unquantized": true,
+      "exists": true,
+      "bytes": 1266425696,
+      "sha256": "8e0ae26000627ed62de0e78e41860af70094558b9d2913385c842a6aa06cf3fc",
+      "stand_in_for_model1": true
+    },
+    {
+      "family": "qwen2.5-0.5b",
+      "quant": "Q4_K_M",
+      "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "unquantized": false,
+      "exists": true,
+      "bytes": 491400032,
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "stand_in_for_model1": true
+    }
+  ],
+  "stack": {
+    "path": "RouterClient -> router (FastAPI/uvicorn, loopback, ROUTING_ENABLED=false, CLOUD_ALLOWED=false) -> llama-server on CPU (--device none -ngl 0 -np 1)",
+    "threads": 5,
+    "ctx": 8192,
+    "prompt_cache": "off (--cache-ram 0)",
+    "response_format": "tagging.model1_schema.generation_schema (annotation_v1), sent as OpenAI response_format",
+    "generation_params": "model_router.integrations.model1.tagging_params (temperature 0, max_tokens 700, seed 42)",
+    "prompts": {
+      "source": "eval/bench_prompts_SYNTHETIC_v2_dev.jsonl",
+      "used": 10,
+      "cycled": false,
+      "synthetic": true,
+      "warmup_calls_discarded": 1
+    },
+    "one_model_in_memory_at_a_time": true
+  },
+  "kan49_baseline": {
+    "file": "eval/results/latency_floor_jack-dev-mac-m5pro_20261105.json",
+    "label": "jack-dev-mac-m5pro",
+    "measured_at": "2026-11-05T21:57:18+00:00",
+    "router_p50_ms": 1.545,
+    "router_p95_ms": 2.359,
+    "router_dispatch_p50_ms": 1.132,
+    "note": "KAN-49 baseline: the stack's own cost with a stub model, no inference."
+  },
+  "target": {
+    "schema": "autodocs_latency_target_v1",
+    "ticket": "KAN-49",
+    "status": "set",
+    "parameter": "p95_per_event_ms",
+    "p95_per_event_ms": 30000,
+    "model0_p95_per_decision_ms": null,
+    "agreed_at": "2026-11-25",
+    "agreed_by": "Jack Le",
+    "hardware": "jack-dev-mac-m5pro (dev Mac; provisional until the lab machine is named, KAN-101 H1)",
+    "owner": "Jack Le",
+    "needed_before": "KAN-52 (speed test on quantized models, due 2026-11-19)",
+    "why_null": "Superseded 2026-11-25: p95_per_event_ms was set by Jack Le (see reason). Before that no number was written down anywhere (docs/jira-handoffs/BLOCKERS.md, 'KAN-49 - M1 per-event latency target is not written down').",
+    "definitions": {
+      "p95_per_event_ms": "95th percentile wall time, in milliseconds, of ONE Model 1 annotation of ONE captured terminal event, measured end to end through RouterClient.chat -> router -> local OpenAI-compatible server -> model, with temperature 0, max_tokens 700, seed 42 and the annotation_v1 generation schema sent as response_format. Percentile is nearest-rank over successful calls.",
+      "model0_p95_per_decision_ms": "95th percentile wall time, in milliseconds, of ONE Model 0 boundary decision for one timestamp, given the previous 15 timestamps as context (AutoDocs-Winter2026 model0/Readme.md).",
+      "hardware": "The machine the target applies to. A latency target without a machine is meaningless; epic KAN-8 says 'the agreed lab hardware' and names no machine."
+    },
+    "how_to_set_this": [
+      "1. Find the number in the project proposal's M1 section, or agree one with the epic owner (Danny) and the mentors.",
+      "2. Name the machine it applies to in \"hardware\".",
+      "3. Fill \"agreed_at\" (date), \"agreed_by\" (who), and set the numeric fields.",
+      "4. Set \"status\" to \"set\" and resolve the blocker entry.",
+      "Nothing else in the repo hard-codes a latency threshold: bench_latency.py and KAN-52's check read this file."
+    ],
+    "read_by": [
+      "runtime/bench_latency.py (load_target / evaluate_target; reports meets_target=null while unset)",
+      "KAN-52's speed check (should run with --require-target, which fails while this is null)"
+    ],
+    "reason": "A terminal session's commands are usually seconds to minutes apart, so 30 s p95 per event keeps live annotation within one or two commands of the user. Signed by Jack Le as owner (KAN-49/KAN-52); Danny (epic KAN-8) and the mentors to confirm.",
+    "model0_p95_per_decision_ms_note": "Left null on purpose: --require-target reads only p95_per_event_ms, so no Model 0 number was needed (handoff J8)."
+  },
+  "runs": {
+    "qwen2.5-0.5b-f16": {
+      "family": "qwen2.5-0.5b",
+      "quant": "F16",
+      "status": "ok",
+      "summary": {
+        "calls": 10,
+        "ok": 10,
+        "failed": 0,
+        "p50_ms": 9584.008,
+        "p95_ms": 14313.443,
+        "p99_ms": 14313.443,
+        "mean_ms": 9929.36,
+        "stdev_ms": 2137.052,
+        "min_ms": 6068.759,
+        "max_ms": 14313.443,
+        "percentile_method": "nearest-rank over successful calls only",
+        "prompt_chars_p50": 4878.0,
+        "prompt_chars_max": 5684,
+        "completion_tokens_total": 1050,
+        "tokens_per_second": 10.57,
+        "tokens_note": null,
+        "errors": []
+      },
+      "samples": [
+        {
+          "i": 0,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 0,
+          "prompt_chars": 5684,
+          "prompt_sha256": "d66c14ff90f9bdc6c8be6604887a7fe1a26a10a96dbfb525d9493432dfa29481",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 6068.759,
+          "completion_chars": 293,
+          "completion_tokens": 107,
+          "prompt_tokens": 1539,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-f16",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 1,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 1,
+          "prompt_chars": 5256,
+          "prompt_sha256": "75203672ad8007c3389093caf1e23600ad52e62b030bbefdb6d33625009003dc",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 10666.548,
+          "completion_chars": 291,
+          "completion_tokens": 103,
+          "prompt_tokens": 1437,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-f16",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 2,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 2,
+          "prompt_chars": 4786,
+          "prompt_sha256": "74c15613c9ddaa492b96558db033e956553acb904fabea0d950b297a0d2872a5",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 9584.008,
+          "completion_chars": 293,
+          "completion_tokens": 107,
+          "prompt_tokens": 1284,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-f16",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 3,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 3,
+          "prompt_chars": 5582,
+          "prompt_sha256": "59f8be870d0b8dd48c8c23a1a58642c03f2cf203d4e88d15658d610f2406758f",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 11288.742,
+          "completion_chars": 291,
+          "completion_tokens": 103,
+          "prompt_tokens": 1540,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-f16",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 4,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 4,
+          "prompt_chars": 4856,
+          "prompt_sha256": "0f1a25e024b552398d7ccafd5a260929e20f5ee64bcbe376664e26ea457f6ca5",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 9068.212,
+          "completion_chars": 293,
+          "completion_tokens": 107,
+          "prompt_tokens": 1334,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-f16",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 5,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 5,
+          "prompt_chars": 5199,
+          "prompt_sha256": "ece389326c97c422c7528e544fcc96a34dda2f9d3f4a3f5633adb36f9623b41f",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 9723.726,
+          "completion_chars": 293,
+          "completion_tokens": 107,
+          "prompt_tokens": 1431,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-f16",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 6,
+          "recording_id": "SYNTHETIC_v2-docker-compose-up-03",
+          "idx": 0,
+          "prompt_chars": 4878,
+          "prompt_sha256": "c85faadef4ee5b0dd2ad81a807694f9e04963ca2b5fc7fd433ae8b501ca0fc39",
+          "schema_chars": 1056,
+          "ok": true,
+          "ms": 8929.494,
+          "completion_chars": 280,
+          "completion_tokens": 104,
+          "prompt_tokens": 1297,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-f16",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 7,
+          "recording_id": "SYNTHETIC_v2-docker-compose-up-03",
+          "idx": 1,
+          "prompt_chars": 4666,
+          "prompt_sha256": "d482d1eb92afb2d90816e113c7af73167add6ce9ce4fe5b27204cd9e77d63ad3",
+          "schema_chars": 1056,
+          "ok": true,
+          "ms": 14313.443,
+          "completion_chars": 279,
+          "completion_tokens": 104,
+          "prompt_tokens": 1237,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-f16",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 8,
+          "recording_id": "SYNTHETIC_v2-docker-compose-up-03",
+          "idx": 2,
+          "prompt_chars": 5027,
+          "prompt_sha256": "1b6f38875b72b3daef076c15c83ccc65ea8e7558cf0128b9061114cc338409e8",
+          "schema_chars": 1056,
+          "ok": true,
+          "ms": 10979.165,
+          "completion_chars": 279,
+          "completion_tokens": 104,
+          "prompt_tokens": 1369,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-f16",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 9,
+          "recording_id": "SYNTHETIC_v2-docker-compose-up-03",
+          "idx": 3,
+          "prompt_chars": 4793,
+          "prompt_sha256": "dd21dd9beeab5f25ad73e4039f3d4738588e49432a45af4c7e92ae4971d5f1bb",
+          "schema_chars": 1056,
+          "ok": true,
+          "ms": 8671.505,
+          "completion_chars": 279,
+          "completion_tokens": 104,
+          "prompt_tokens": 1295,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-f16",
+          "fallback": false,
+          "error": null
+        }
+      ],
+      "replies": {
+        "distinct_prompts": 10,
+        "parsed_as_annotation": 10
+      }
+    },
+    "qwen2.5-0.5b-q4_k_m": {
+      "family": "qwen2.5-0.5b",
+      "quant": "Q4_K_M",
+      "status": "ok",
+      "summary": {
+        "calls": 10,
+        "ok": 10,
+        "failed": 0,
+        "p50_ms": 6448.614,
+        "p95_ms": 10792.058,
+        "p99_ms": 10792.058,
+        "mean_ms": 6669.598,
+        "stdev_ms": 2224.482,
+        "min_ms": 1701.627,
+        "max_ms": 10792.058,
+        "percentile_method": "nearest-rank over successful calls only",
+        "prompt_chars_p50": 4878.0,
+        "prompt_chars_max": 5684,
+        "completion_tokens_total": 1058,
+        "tokens_per_second": 15.86,
+        "tokens_note": null,
+        "errors": []
+      },
+      "samples": [
+        {
+          "i": 0,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 0,
+          "prompt_chars": 5684,
+          "prompt_sha256": "d66c14ff90f9bdc6c8be6604887a7fe1a26a10a96dbfb525d9493432dfa29481",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 1701.627,
+          "completion_chars": 293,
+          "completion_tokens": 107,
+          "prompt_tokens": 1539,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-q4_k_m",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 1,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 1,
+          "prompt_chars": 5256,
+          "prompt_sha256": "75203672ad8007c3389093caf1e23600ad52e62b030bbefdb6d33625009003dc",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 6828.718,
+          "completion_chars": 290,
+          "completion_tokens": 103,
+          "prompt_tokens": 1437,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-q4_k_m",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 2,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 2,
+          "prompt_chars": 4786,
+          "prompt_sha256": "74c15613c9ddaa492b96558db033e956553acb904fabea0d950b297a0d2872a5",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 6208.234,
+          "completion_chars": 293,
+          "completion_tokens": 107,
+          "prompt_tokens": 1284,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-q4_k_m",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 3,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 3,
+          "prompt_chars": 5582,
+          "prompt_sha256": "59f8be870d0b8dd48c8c23a1a58642c03f2cf203d4e88d15658d610f2406758f",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 10792.058,
+          "completion_chars": 323,
+          "completion_tokens": 111,
+          "prompt_tokens": 1540,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-q4_k_m",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 4,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 4,
+          "prompt_chars": 4856,
+          "prompt_sha256": "0f1a25e024b552398d7ccafd5a260929e20f5ee64bcbe376664e26ea457f6ca5",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 7918.28,
+          "completion_chars": 293,
+          "completion_tokens": 107,
+          "prompt_tokens": 1334,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-q4_k_m",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 5,
+          "recording_id": "SYNTHETIC_v2-docker-build-missing-dependency-04",
+          "idx": 5,
+          "prompt_chars": 5199,
+          "prompt_sha256": "ece389326c97c422c7528e544fcc96a34dda2f9d3f4a3f5633adb36f9623b41f",
+          "schema_chars": 1070,
+          "ok": true,
+          "ms": 6939.933,
+          "completion_chars": 293,
+          "completion_tokens": 107,
+          "prompt_tokens": 1431,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-q4_k_m",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 6,
+          "recording_id": "SYNTHETIC_v2-docker-compose-up-03",
+          "idx": 0,
+          "prompt_chars": 4878,
+          "prompt_sha256": "c85faadef4ee5b0dd2ad81a807694f9e04963ca2b5fc7fd433ae8b501ca0fc39",
+          "schema_chars": 1056,
+          "ok": true,
+          "ms": 6338.775,
+          "completion_chars": 279,
+          "completion_tokens": 104,
+          "prompt_tokens": 1297,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-q4_k_m",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 7,
+          "recording_id": "SYNTHETIC_v2-docker-compose-up-03",
+          "idx": 1,
+          "prompt_chars": 4666,
+          "prompt_sha256": "d482d1eb92afb2d90816e113c7af73167add6ce9ce4fe5b27204cd9e77d63ad3",
+          "schema_chars": 1056,
+          "ok": true,
+          "ms": 6121.731,
+          "completion_chars": 279,
+          "completion_tokens": 104,
+          "prompt_tokens": 1237,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-q4_k_m",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 8,
+          "recording_id": "SYNTHETIC_v2-docker-compose-up-03",
+          "idx": 2,
+          "prompt_chars": 5027,
+          "prompt_sha256": "1b6f38875b72b3daef076c15c83ccc65ea8e7558cf0128b9061114cc338409e8",
+          "schema_chars": 1056,
+          "ok": true,
+          "ms": 6448.614,
+          "completion_chars": 279,
+          "completion_tokens": 104,
+          "prompt_tokens": 1369,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-q4_k_m",
+          "fallback": false,
+          "error": null
+        },
+        {
+          "i": 9,
+          "recording_id": "SYNTHETIC_v2-docker-compose-up-03",
+          "idx": 3,
+          "prompt_chars": 4793,
+          "prompt_sha256": "dd21dd9beeab5f25ad73e4039f3d4738588e49432a45af4c7e92ae4971d5f1bb",
+          "schema_chars": 1056,
+          "ok": true,
+          "ms": 7398.007,
+          "completion_chars": 279,
+          "completion_tokens": 104,
+          "prompt_tokens": 1295,
+          "route_target": "local",
+          "route_rule": "routing_disabled",
+          "route_model": "qwen2.5-0.5b-q4_k_m",
+          "fallback": false,
+          "error": null
+        }
+      ],
+      "replies": {
+        "distinct_prompts": 10,
+        "parsed_as_annotation": 10
+      }
+    }
+  },
+  "speed_vs_unquantized": [
+    {
+      "family": "qwen2.5-0.5b",
+      "quant": "Q4_K_M",
+      "reference": "F16",
+      "p50_speedup": 1.486,
+      "p95_speedup": 1.326,
+      "tokens_per_second_ratio": 1.5,
+      "status": "pass",
+      "why": "p50 and p95 both lower than the unquantized file",
+      "share_of_p50_not_stack": 0.99976
+    }
+  ],
+  "fidelity_vs_unquantized": {
+    "what": "agreement of tool/result/mistake between a quantized file's reply and the unquantized file's reply to the same prompt. Says whether quantization changed the answer on these prompts; it is not the quality test (no gold labels).",
+    "rows": [
+      {
+        "family": "qwen2.5-0.5b",
+        "quant": "Q4_K_M",
+        "reference": "F16",
+        "prompts": 10,
+        "both_parsed": 10,
+        "raw_agreement": {
+          "tool": 1.0,
+          "result": 1.0,
+          "mistake": 1.0
+        }
+      }
+    ]
+  },
+  "quality": {
+    "split": "dev",
+    "rules": {
+      "path": "evals/rules.json",
+      "version": "rules-v1-draft",
+      "frozen": false,
+      "frozen_at": null,
+      "frozen_on": null,
+      "content_hash": "656c1c35ce0b70941810c24f1098a4da40f3ce69fc87159b041f3631dd76b77b",
+      "recorded_content_hash": null
+    },
+    "freeze_readiness": [
+      "unset slot floor.model1.rule_v1.source (needs KAN-61)",
+      "unset slot floor.model0.lines_v1.source (needs KAN-61)",
+      "unset slot floor.measured_on (needs KAN-101 (data access) via KAN-61)",
+      "unset slot model0.boundary_f1.margin (needs KAN-64 sign-off)",
+      "unset slot model0.windowdiff.margin (needs KAN-64 sign-off)",
+      "unset slot streaming.mean_macro_f1.max_drop (needs KAN-44)",
+      "open decision windowdiff-unit-and-k (owner Jack Le (KAN-61))"
+    ],
+    "status": "measured",
+    "mode": "report",
+    "unparsed_events": {
+      "qwen2.5-0.5b-f16": 0,
+      "qwen2.5-0.5b-q4_k_m": 0
+    },
+    "floor": {
+      "candidate_ids": [
+        "model1.rule_v1",
+        "model0.lines_v1"
+      ],
+      "missing": [
+        "model0.lines_v1"
+      ],
+      "resolved": false,
+      "values": {
+        "tags.mean_macro_f1": 0.6042,
+        "tags.tool_macro_f1": 1.0,
+        "tags.result_macro_f1": 0.3252,
+        "tags.mistake_macro_f1": 0.4875,
+        "model0.boundary_f1": null,
+        "model0.windowdiff": null
+      }
+    },
+    "candidates": [
+      {
+        "candidate_id": "model1.rule_v1",
+        "kind": "rule-floor",
+        "n_events": 23,
+        "values": {
+          "tags.mean_macro_f1": 0.6042,
+          "tags.tool_macro_f1": 1.0,
+          "tags.result_macro_f1": 0.3252,
+          "tags.mistake_macro_f1": 0.4875,
+          "model0.boundary_f1": null,
+          "model0.windowdiff": null
+        },
+        "floor_delta": {
+          "tags.mean_macro_f1": 0.0,
+          "tags.tool_macro_f1": 0.0,
+          "tags.result_macro_f1": 0.0,
+          "tags.mistake_macro_f1": 0.0,
+          "model0.boundary_f1": null,
+          "model0.windowdiff": null
+        },
+        "verdict": "ungated",
+        "checks": [],
+        "predictions_sha256": "242ea889fee83601d7f25cf83099bf87c1c1cf92d9fade6d2c63d0a18156b73e"
+      },
+      {
+        "candidate_id": "model1.qwen2.5-0.5b-f16",
+        "kind": "quantized",
+        "n_events": 23,
+        "values": {
+          "tags.mean_macro_f1": 0.2138,
+          "tags.tool_macro_f1": 0.0,
+          "tags.result_macro_f1": 0.4773,
+          "tags.mistake_macro_f1": 0.1641,
+          "model0.boundary_f1": null,
+          "model0.windowdiff": null
+        },
+        "floor_delta": {
+          "tags.mean_macro_f1": -0.3904,
+          "tags.tool_macro_f1": -1.0,
+          "tags.result_macro_f1": 0.1521,
+          "tags.mistake_macro_f1": -0.3234,
+          "model0.boundary_f1": null,
+          "model0.windowdiff": null
+        },
+        "verdict": "ungated",
+        "checks": [],
+        "predictions_sha256": "265bc0a28dbf8961dfe563d0d94e1dd8cb7b39db942da19a99f31ccdb18975fa"
+      },
+      {
+        "candidate_id": "model1.qwen2.5-0.5b-q4_k_m",
+        "kind": "quantized",
+        "n_events": 23,
+        "values": {
+          "tags.mean_macro_f1": 0.2138,
+          "tags.tool_macro_f1": 0.0,
+          "tags.result_macro_f1": 0.4773,
+          "tags.mistake_macro_f1": 0.1641,
+          "model0.boundary_f1": null,
+          "model0.windowdiff": null
+        },
+        "floor_delta": {
+          "tags.mean_macro_f1": -0.3904,
+          "tags.tool_macro_f1": -1.0,
+          "tags.result_macro_f1": 0.1521,
+          "tags.mistake_macro_f1": -0.3234,
+          "model0.boundary_f1": null,
+          "model0.windowdiff": null
+        },
+        "verdict": "ungated",
+        "checks": [],
+        "predictions_sha256": "3b48b6bc74ab54a03fead9b7c6374185eca8522c33405443d116d9b6c2cc77e5"
+      }
+    ],
+    "warnings": [
+      "floor run(s) ['model0.lines_v1'] are not among the candidates; their floor deltas and floor-relative rules cannot be resolved"
+    ]
+  },
+  "verdict": {
+    "overall": "undecided",
+    "checks": [
+      {
+        "check": "faster_than_unquantized.qwen2.5-0.5b.Q4_K_M",
+        "status": "pass",
+        "why": "p50 and p95 both lower than the unquantized file"
+      },
+      {
+        "check": "p95_target.qwen2.5-0.5b-q4_k_m",
+        "status": "pass",
+        "why": "p95 10792.058 ms vs 30000.0 ms"
+      },
+      {
+        "check": "quality.dev",
+        "status": "undecided",
+        "why": "evals/rules.json is not frozen, so the comparison ran in report mode (no pass marks)"
+      }
+    ]
+  },
+  "synthetic": true,
+  "counts_as_result": false,
+  "corpus": "data/samples/SYNTHETIC_v2",
+  "gold": "understanding/tagging/data/labels_SYNTHETIC_v2.jsonl",
+  "split_file": "understanding/tagging/data/split_SYNTHETIC_v2.json"
+}
