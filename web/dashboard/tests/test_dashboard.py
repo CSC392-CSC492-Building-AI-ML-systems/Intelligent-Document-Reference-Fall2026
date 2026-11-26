@@ -35,7 +35,10 @@ def test_home_lists_fixtures_with_status():
     html = render_home(FIX)
     for sid in ("mock-nginx-port", "mock-docker-build", "mock-resize-htop"):
         assert sid in html
-    assert "1 incident" in html and "1 reviewed" in html and "scrubbed synthetic" in html
+    # one row per session, each stage saying what it did: the reviewed one has its correction and its incident
+    assert "1 incident" in html and "1 correction" in html and "by mock-model-1" in html
+    assert html.count('<tr id="s-') == 6 and "Review the tags" in html
+    assert "New session" not in html and "<input type=text" not in html  # the list alone: no form on this one
 
 
 def test_home_flags_unscrubbed_and_broken(tmp_path):

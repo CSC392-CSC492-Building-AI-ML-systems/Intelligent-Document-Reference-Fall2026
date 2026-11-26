@@ -66,7 +66,7 @@ def test_documents_are_searched_and_shown_by_section(asker):
     reply = asker.ask("how do I rotate the TLS certificate")
     documents = [s for s in reply.sources if s.kind == "document"]
     assert documents and documents[0].where == "tls-certificate-rotation.md"
-    assert documents[0].href is None  # the dashboard serves no page for a document
+    assert documents[0].href.startswith("/document?id=")  # its document page, with this section marked (KAN-154)
     assert not documents[0].excerpt.startswith("#")
     html = render_ask(reply, has_docs=True)
     assert "Document - tls-certificate-rotation.md" in html and "sessions and documents" in html

@@ -1,4 +1,5 @@
-"""HTML for the Sessions home (KAN-111), Ask (KAN-114) and Privacy settings (KAN-115) screens.
+"""The dashboard's shared page (one stylesheet, one navigation bar) and the HTML for Ask (KAN-114) and
+Privacy settings (KAN-115). The Sessions page itself is in pipeline.py (KAN-111, KAN-23, KAN-154).
 
 Pure functions: data in, HTML out (everything escaped), so they're easy to test.
 """
@@ -11,36 +12,74 @@ from pathlib import Path
 from urllib.parse import quote
 
 from contracts import read_session, validate_session
-from contracts import store as session_store
-from contracts.events import finite
+from contracts.events import apply_corrections, finite
 
 
+# One stylesheet for every screen (KAN-154). A screen adds only what is its own (the review panes, the
+# graphs). One accent colour; green, amber and red are kept for a state that really is one.
 CSS = """
-:root{--bg:#fafaf9;--fg:#1c1917;--muted:#78716c;--line:#e7e5e4;--card:#fff;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--accent:#1d4ed8}
+:root{--bg:#fafaf9;--fg:#1c1917;--muted:#736b65;--line:#e7e5e4;--card:#fff;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--accent:#1d4ed8;--ease:cubic-bezier(.23,1,.32,1)}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1917;--fg:#f5f5f4;--muted:#a8a29e;--line:#44403c;--card:#292524;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--accent:#93c5fd}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
-header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;padding:16px 24px;border-bottom:1px solid var(--line)}
-header b{font-size:17px}header a{color:var(--muted);text-decoration:none}header a.on{color:var(--fg);font-weight:600}
-main{max-width:1100px;margin:0 auto;padding:24px 16px}h1{font-size:22px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 20px}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--muted);font-weight:600}
-td.num{font-variant-numeric:tabular-nums;text-align:right}tr:last-child td{border-bottom:0}
-.chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid currentColor;margin:0 4px 2px 0;white-space:nowrap}
-.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.muted{color:var(--muted)}a{color:var(--accent)}
-code{font-size:13px}section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:16px}
-section h2{font-size:16px;margin:0 0 8px}label{display:block;margin:6px 0}textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px}
-button{font:inherit;padding:8px 16px;border-radius:6px;border:0;background:var(--accent);color:var(--bg);cursor:pointer;transition:transform .12s ease-out}
-button:active{transform:scale(.97)}
-@media (hover:hover) and (pointer:fine){button:hover{filter:brightness(1.1)}}
-@media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{display:flex;flex-wrap:wrap;gap:0 24px;align-items:baseline;padding:14px 24px 0;border-bottom:1px solid var(--line)}
+header .brand{font-size:16px;font-weight:650;color:var(--fg);text-decoration:none;padding-bottom:12px}
+header nav{display:flex;flex-wrap:wrap;gap:0 22px}
+header nav a{color:var(--muted);text-decoration:none;padding-bottom:10px;margin-bottom:-1px;border-bottom:2px solid transparent}
+header nav a.on{color:var(--fg);font-weight:600;border-bottom-color:var(--fg)}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 64px}
+@media (max-width:560px){header{padding:12px 16px 0}header .brand{flex-basis:100%;padding-bottom:6px}header nav{gap:0 13px;font-size:14px}main{padding:20px 16px 48px}}
+h1{font-size:22px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}h1 code{font-size:.85em}
+p.sub{color:var(--muted);margin:0 0 20px;max-width:75ch}p code{overflow-wrap:anywhere}
+.headrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:0 0 4px}.headrow h1{margin:0}
+div.sub,span.sub{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+h2.part{font-size:17px;margin:36px 0 4px}p.lead{color:var(--muted);margin:0 0 12px;max-width:75ch}p.lead code{overflow-wrap:anywhere}
+.crumbs{font-size:14px;color:var(--muted);margin:0 0 10px;overflow-wrap:anywhere}.crumbs a{color:var(--muted)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 20px;border-bottom:1px solid var(--line)}
+.tabs a{text-decoration:none;color:var(--muted);padding-bottom:8px;margin-bottom:-1px;border-bottom:2px solid transparent}
+.tabs a.on{color:var(--fg);font-weight:600;border-bottom-color:var(--fg)}
+.tabs a span{font-variant-numeric:tabular-nums;margin-left:4px;font-weight:400;color:var(--muted)}
+@media (hover:hover) and (pointer:fine){header nav a:hover,.tabs a:hover,.crumbs a:hover{color:var(--fg)}}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 16px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:500;white-space:nowrap}th:last-child,td:last-child{padding-right:0}
+td.num,th.num{font-variant-numeric:tabular-nums;text-align:right}
+section table tr:last-child td{border-bottom:0}
+tr:target td{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.wrap{overflow-x:auto}
+@media (max-width:720px){
+table.stack,table.stack tbody,table.stack tr,table.stack td{display:block}
+table.stack tr.head{display:none}
+table.stack tr{padding:12px 0;border-bottom:1px solid var(--line)}
+table.stack td{border:0;padding:3px 0}
+table.stack td[data-label]{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px}
+table.stack td[data-label]::before{content:attr(data-label);color:var(--muted);font-size:13px;padding-top:2px}
+table.stack td:first-child{padding-bottom:6px}
+}
+.chip{display:inline-block;font-size:12px;padding:0 7px;border-radius:4px;border:1px solid color-mix(in srgb,currentColor 40%,transparent);margin:0 4px 2px 0;white-space:nowrap}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.muted,.later{color:var(--muted)}a{color:var(--accent)}
+.done::before{content:"\\2713\\00a0";color:var(--ok)}
+code{font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:4px 0 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:16px}
+section h2{font-size:16px;margin:0 0 8px}label{display:block;margin:6px 0}
+input[type=text],input:not([type]),select,textarea,input[type=file]{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);min-width:0;max-width:100%}
+section input[type=text],section input:not([type]),section select,section textarea{background:var(--bg)}
+textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace}
+button,a.button{display:inline-block;font:inherit;font-weight:500;padding:8px 16px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer;text-decoration:none;white-space:nowrap;transition:transform .12s var(--ease),background-color .15s ease}
+button:active,a.button:active{transform:scale(.97)}
+button.secondary{background:transparent;color:var(--accent)}
+button.small,a.button.small{padding:4px 12px;font-size:14px}
+button.quiet{background:none;border:0;padding:0;font-weight:400;color:var(--accent);text-decoration:underline}button.quiet:active{transform:none}
+form.inline{display:inline;margin:0}
+@media (hover:hover) and (pointer:fine){button:hover,a.button:hover{filter:brightness(1.1)}button.secondary:hover{filter:none;background:color-mix(in srgb,var(--accent) 10%,transparent)}}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-h1 code{font-size:.85em;overflow-wrap:anywhere}
-.note{padding:10px 14px;border-radius:6px;border:1px solid var(--ok);color:var(--ok);margin-bottom:16px}
-.wrap{overflow-x:auto}pre{white-space:pre-wrap;font-size:13px;margin:4px 0 0}
+.note,.err{padding:10px 14px;border-radius:6px;border:1px solid;margin:0 0 16px;max-width:75ch;overflow-wrap:anywhere;transition:opacity .2s var(--ease),transform .2s var(--ease)}
+@starting-style{.note,.err{opacity:0;transform:translateY(-4px)}}
+.note{border-color:color-mix(in srgb,var(--ok) 50%,transparent);background:color-mix(in srgb,var(--ok) 8%,transparent)}
+.err{border-color:color-mix(in srgb,var(--bad) 50%,transparent);background:color-mix(in srgb,var(--bad) 8%,transparent)}
+@media (prefers-reduced-motion:reduce){button,a.button,.note,.err{transition:none}button:active,a.button:active{transform:none}}
+details summary{cursor:pointer;color:var(--muted);font-size:13px}details pre{color:var(--muted)}
 form.ask{display:flex;gap:8px;margin:0 0 24px}
-form.ask input{flex:1;min-width:0;font:inherit;padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
-form.ask input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-form.ask button{white-space:nowrap}
+form.ask input{flex:1;min-width:0}
 .answer{font-size:16px;margin:0 0 24px;max-width:72ch}.answer p{margin:0 0 8px}
 ol.sources{list-style:none;margin:0;padding:0}
 ol.sources li{display:grid;grid-template-columns:28px minmax(0,1fr);padding:14px 0;border-top:1px solid var(--line)}
@@ -50,29 +89,67 @@ ol.sources .where{color:var(--muted);font-size:13px;margin-top:2px;overflow-wrap
 ol.sources .exit{font-size:13px;margin-left:8px;white-space:nowrap}
 ol.sources pre,ol.sources .excerpt{color:var(--muted);overflow-wrap:anywhere}
 ol.sources .excerpt{margin:4px 0 0;max-width:80ch}
-tr:target td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 """
 
 # What a result is, in the reader's words. One muted label, not a colour per kind.
 KIND = {"terminal_event": "Command", "file_edit": "File edit", "document": "Document"}
 
+BRAND = "AutoDocs"
+# (key, address, label). Sessions is the home: every session by stage, and the ways to add one.
+NAV = (("home", "/", "Sessions"), ("ask", "/ask", "Ask"), ("explore", "/explore", "Records"),
+       ("generate", "/generate", "Generate"), ("privacy", "/privacy", "Privacy"), ("system", "/system", "System"))
+
 
 def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
-    """One page of the dashboard. ``refresh`` reloads it after that many seconds (the Pipeline screen,
+    """One page of the dashboard. ``refresh`` reloads it after that many seconds (the System screen,
     while its checks run): the CSP forbids scripts, and a meta refresh needs none."""
     nav = "".join(
-        f'<a href="{href}" class="{"on" if key == active else ""}">{label}</a>'
-        for key, href, label in (("home", "/", "Sessions"), ("pipeline", "/pipeline", "Pipeline"), ("ask", "/ask", "Ask"),
-                                ("explore", "/explore", "Records"),
-                                ("generate", "/generate", "Generate"), ("privacy", "/privacy", "Privacy"))
-    )
+        f'<a href="{href}" class="{"on" if key == active else ""}"{" aria-current=page" if key == active else ""}>{label}</a>'
+        for key, href, label in NAV)
     reload = f"<meta http-equiv=refresh content={int(refresh)}>" if refresh else ""
     return (f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-            f"{reload}<title>{escape(title)}</title><style>{CSS}</style></head><body><header><b>Session learning</b>{nav}</header>"
+            f"{reload}<title>{escape(title)} - {BRAND}</title><style>{CSS}</style></head><body>"
+            f'<header><a class=brand href="/">{BRAND}</a><nav aria-label=Screens>{nav}</nav></header>'
             f"<main>{body}</main></body></html>")
 
 
-# -- Sessions home (KAN-111) ------------------------------------------------------
+def crumbs(*parts: tuple[str, str | None]) -> str:
+    """Where this page sits: (label, address) pairs, the last one the page itself (no address)."""
+    bits = [f'<a href="{escape(href, quote=True)}">{escape(label)}</a>' if href else f"<span>{escape(label)}</span>"
+            for label, href in parts]
+    return f'<nav class=crumbs aria-label="You are here">{" / ".join(bits)}</nav>'
+
+
+def session_tabs(file: str, active: str) -> str:
+    """The screens that belong to one session, so Review, Graphs and Generate are one step apart."""
+    name = quote(file)
+    tabs = (("review", f"/session/{name}", "Review"), ("graphs", f"/session/{name}/graphs", "Graphs"),
+            ("generate", f"/generate?session={name}", "Generate"))
+    return "<nav class=tabs aria-label=Session>" + "".join(
+        f'<a href="{escape(href, quote=True)}" class="{"on" if key == active else ""}">{label}</a>'
+        for key, href, label in tabs) + "</nav>"
+
+
+def plural(n: int, word: str, many: str | None = None) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {many or word + 's'}"
+
+
+# -- what one session file holds (KAN-111) ----------------------------------------
+
+
+def current_annotations(events: list[dict]) -> list[dict]:
+    """The tags in force: one per step, the latest written, with corrections applied. A session tagged
+    twice (KAN-154) keeps both sets in its file; every reader takes the later one, as
+    ``artifacts.postmortem.core.build_steps`` does."""
+    try:
+        events = apply_corrections(events)
+    except Exception:  # a damaged correction must not take a page down
+        pass
+    latest: dict[str, dict] = {}
+    for e in events:
+        if e.get("type") == "annotation" and isinstance(e.get("target"), str):
+            latest[e["target"]] = e
+    return list(latest.values())
 
 
 def session_summary(path: Path) -> dict:
@@ -89,22 +166,30 @@ def session_summary(path: Path) -> dict:
         incidents = postmortems(h, evs)
     except Exception:  # a malformed session shouldn't take the whole page down
         incidents = []
+    redaction = h.get("redaction") if isinstance(h.get("redaction"), dict) else {}
+    counts = redaction.get("replaced") if isinstance(redaction.get("replaced"), dict) else {}
+    provenance = h.get("provenance") if isinstance(h.get("provenance"), dict) else {}
+    version = redaction.get("version")
+    current = current_annotations(evs)
     return {
         "file": path.name, "id": h.get("id", path.stem), "started": h.get("started"), "origin": h.get("origin"),
         "commands": len(cmds), "edits": sum(e.get("type") == "file_edit" for e in evs),
-        "annotations": sum(e.get("type") == "annotation" for e in evs),
+        "annotations": len(current), "mistakes": sum(a.get("mistake") not in (None, "none") for a in current),
+        "taggers": sorted({a["model"] for a in current if isinstance(a.get("model"), str)}),
+        "all_taggers": sorted({e["model"] for e in evs if e.get("type") == "annotation" and isinstance(e.get("model"), str)}),
         "corrections": sum(e.get("type") == "correction" for e in evs),
-        "duration": end, "redaction": (h.get("redaction") or {}).get("version"),
-        "consent": (h.get("provenance") or {}).get("consent"), "license": (h.get("provenance") or {}).get("license"),
+        "duration": end, "redaction": version if isinstance(version, str) and version else None,
+        "replaced": sum(v for v in counts.values() if isinstance(v, int) and not isinstance(v, bool)),
+        "consent": provenance.get("consent"), "license": provenance.get("license"),
         "incidents": len(incidents), "unresolved": sum(r["status"] == "unresolved" for r in incidents),
         "valid": not validate_session(h, evs), "skipped": h.get("_skipped_lines", 0),
     }
 
 
 def _date(iso) -> str:
-    """A session date for HTML: formatted, or a dash. Never the raw header text (it could be markup)."""
+    """A session date for HTML: formatted, or "no date". Never the raw header text (it could be markup)."""
     if not isinstance(iso, str) or not iso:
-        return "—"
+        return "no date"
     try:
         return escape(dt.datetime.fromisoformat(iso.replace("Z", "+00:00")).strftime("%Y-%m-%d %H:%M"))
     except ValueError:
@@ -116,55 +201,13 @@ def _dur(sec: float) -> str:
     return f"{sec // 3600}h {sec % 3600 // 60}m" if sec >= 3600 else f"{sec // 60}m {sec % 60}s"
 
 
-def status_chips(s: dict) -> str:
-    chips = []
-    chips.append(f'<span class="chip ok">scrubbed {escape(s["redaction"])}</span>' if s["redaction"]
-                 else '<span class="chip bad">not scrubbed</span>')
-    if s["annotations"]:
-        chips.append(f'<span class="chip ok">annotated</span>')
-    else:
-        chips.append('<span class="chip muted">not annotated</span>')
-    if s["corrections"]:
-        chips.append(f'<span class="chip ok">{s["corrections"]} reviewed</span>')
-    if s["incidents"]:
-        cls = "bad" if s["unresolved"] else "warn"
-        label = f'{s["incidents"]} incident{"s" if s["incidents"] > 1 else ""}' + (f', {s["unresolved"]} open' if s["unresolved"] else "")
-        chips.append(f'<span class="chip {cls}">{label}</span>')
-    if not s["valid"] or s["skipped"]:
-        chips.append('<span class="chip bad">format problems</span>')
-    return "".join(chips)
-
-
 def render_home(directory: Path, sort: str = "date") -> str:
-    files = session_store.finished_files(directory)
-    # the link is the path inside the folder: per-capture folders all hold a session.events.jsonl
-    rows = [{**session_summary(p), "file": p.relative_to(directory).as_posix()} for p in files]
-    good = [r for r in rows if "broken" not in r]
-    key = {"date": lambda r: r["started"] or "", "commands": lambda r: r["commands"], "incidents": lambda r: r["incidents"]}
-    good.sort(key=key.get(sort, key["date"]), reverse=True)
-    if not rows:
-        body = (f"<h1>Sessions</h1><p class=sub>No sessions in <code>{escape(str(directory))}</code> yet.</p>"
-                "<section><h2>Record one</h2><pre>eval \"$(python -m capture.live start --source laptop "
-                "--consent recorded-by-owner --license CC-BY-SA-4.0)\"\n# ... work ...\npython -m capture.live stop</pre>"
-                "<p>Or add a recording you already have on the <a href='/pipeline#add'>Pipeline</a> page.</p></section>")
-        return page("Sessions", "home", body)
-    sort_links = " · ".join(f'<a href="/?sort={k}">{k}</a>' if k != sort else f"<b>{k}</b>" for k in ("date", "commands", "incidents"))
-    trs = []
-    for r in good:
-        sid = escape(r["id"])
-        trs.append(
-            f'<tr><td><a href="/session/{quote(r["file"])}">{sid}</a><div class=muted>{escape(r["origin"] or "")}'
-            f' · {escape(r["consent"] or "no consent recorded")} · {escape(r["license"] or "no license")}</div></td>'
-            f"<td>{_date(r['started'])}</td><td class=num>{_dur(r['duration'])}</td><td class=num>{r['commands']}</td>"
-            f"<td class=num>{r['edits']}</td><td>{status_chips(r)}</td></tr>")
-    for r in rows:
-        if "broken" in r:
-            trs.append(f'<tr><td>{escape(r["file"])}</td><td colspan=5><span class="chip bad">unreadable: {escape(r["broken"])}</span></td></tr>')
-    body = (f"<h1>Sessions</h1><p class=sub>{len(rows)} recorded session(s) in <code>{escape(str(directory))}</code>. Sort by {sort_links}.</p>"
-            "<div class=wrap><table><tr><th>Session</th><th>Date</th><th style='text-align:right'>Length</th>"
-            "<th style='text-align:right'>Commands</th><th style='text-align:right'>Edits</th><th>Status</th></tr>"
-            + "".join(trs) + "</table></div>")
-    return page("Sessions", "home", body)
+    """The list on the Sessions page for a folder, without the New session form: what other folders' tests
+    read to see how the dashboard lists a session. The server renders the whole page through
+    ``pipeline.render_sessions``."""
+    from .pipeline import render_sessions
+
+    return render_sessions(Path(directory), new_session=False)
 
 
 def _text(value) -> str:
@@ -181,7 +224,7 @@ def render_session(path: Path) -> str:
     try:
         h, evs = read_session(path)
     except (OSError, ValueError) as e:
-        return page("Unreadable session", "home", f"<p><a href='/'>← Sessions</a></p><h1>{escape(path.name)}</h1>"
+        return page("Unreadable session", "home", f"{crumbs(('Sessions', '/'), (path.name, None))}<h1>{escape(path.name)}</h1>"
                     f"<p class=bad>This file can't be read as a session: {escape(str(e))}</p>")
     from artifacts.postmortem import postmortems, render_markdown
 
@@ -198,7 +241,7 @@ def render_session(path: Path) -> str:
             rows.append(f"<tr id=\"{escape(str(e.get('id', '')), quote=True)}\"><td class=num>{_secs(e.get('t'))}</td><td>{_text(e.get('change'))} <code>{_text(e.get('path'))}</code>"
                         f"<pre>{escape(str(e.get('diff') or '(binary or too large)')[:1500])}</pre></td><td></td></tr>")
     pms = "".join(f"<section><pre>{escape(render_markdown(r))}</pre></section>" for r in postmortems(h, evs))
-    body = (f"<p><a href='/'>← Sessions</a></p><h1>{_text(h.get('id', path.name))}</h1>"
+    body = (f"{crumbs(('Sessions', '/'), (str(h.get('id', path.name)), None))}<h1>{_text(h.get('id', path.name))}</h1>"
             f"<p class=sub>{_date(h.get('started'))} · read-only view. Tag review and correction belong to the Session review screen.</p>"
             + (f"<h2>Incidents</h2>{pms}" if pms else "")
             + "<div class=wrap><table><tr><th>Time</th><th>Event</th><th>Exit</th></tr>" + "".join(rows) + "</table></div>")

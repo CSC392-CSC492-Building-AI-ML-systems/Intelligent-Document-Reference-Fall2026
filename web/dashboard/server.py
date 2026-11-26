@@ -1,13 +1,14 @@
 """python -m web.dashboard [--sessions DIR] [--port 8398] [--host 127.0.0.1]
 
-Local web dashboard: Sessions home (KAN-111), Session review (KAN-112),
-Session graphs (KAN-152), Ask (KAN-114), Artifact generator (KAN-113/KAN-79),
-Privacy settings (KAN-115) and the Pipeline screen (KAN-23): every session by
-stage, add a recording, run the demo checks. Binds to 127.0.0.1 by default.
-Standard library, no build step.
+Local web dashboard. Sessions (KAN-111, KAN-23, KAN-154) is the home: every
+session by stage, record a terminal, add a recording. From a session: Session
+review (KAN-112), Session graphs (KAN-152) and the Artifact generator
+(KAN-113/KAN-79). Across sessions: Ask (KAN-114), Records and the document page,
+Privacy settings (KAN-115), and System (the demo checks and the services).
+Binds to 127.0.0.1 by default. Standard library, no build step.
 
-    python -m web.dashboard                                     # the session store; Pipeline can add recordings to it
-    python -m web.dashboard --recordings ~/casts                # Pipeline also offers the .cast files in that folder
+    python -m web.dashboard                                     # the session store; Sessions can record and add to it
+    python -m web.dashboard --recordings ~/casts                # Sessions also offers the .cast files in that folder
 
     python -m web.dashboard --sessions runs/ --docs ~/notes     # Ask also searches the notes folder
     python -m web.dashboard --sessions runs/ --answers          # Ask answers through the model router
@@ -44,8 +45,8 @@ from . import settings as settings_mod
 from .ask import EMBEDDERS, Asker, AskUnavailable
 from .graphs import render_graphs
 from .generator import KINDS, NotGenerated, generate, render_generator, session_files, session_name
-from .pages import cloud_from_form, page, render_ask, render_home, render_privacy, settings_from_form
-from . import explore, pipeline
+from .pages import cloud_from_form, page, render_ask, render_privacy, settings_from_form
+from . import explore, live, pipeline
 from .review import changes_from_form, render_review
 
 MAX_FORM = 64 * 1024
@@ -76,9 +77,11 @@ def bind_host_ok(host: str) -> bool:
 
 
 def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = None,
-                 recordings: list[Path] | None = None, checks: pipeline.Checks | None = None):
-    folders = pipeline.recording_folders(recordings or [])  # where the Pipeline screen's picker looks for .cast files
+                 recordings: list[Path] | None = None, checks: pipeline.Checks | None = None,
+                 recorder: live.Recorder | None = None):
+    folders = pipeline.recording_folders(recordings or [])  # where the Sessions page's picker looks for .cast files
     checks = checks or pipeline.Checks()
+    recorder = recorder or live.Recorder()
     csrf = secrets.token_urlsafe(24)  # per server instance; a page from this server is the only way to get it
     write_lock = threading.Lock()  # corrections pick the next free id, then append: one writer at a time
     asker = asker or Asker(sessions_dir)
@@ -142,7 +145,16 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             u = urlparse(self.path)
             q = parse_qs(u.query)
             if u.path == "/":
-                return self._send(200, render_home(sessions_dir, (q.get("sort") or ["date"])[0]))
+                first = lambda k: (q.get(k) or [None])[0]  # noqa: E731
+                return self._send(200, self._sessions(imported=first("imported"), existed="existed" in q,
+                                                      tagged=first("tagged"), recorded=first("recorded"),
+                                                      recording=first("recording"), opened="noterm" not in q))
+            if u.path == "/pipeline":  # the Pipeline screen is now the Sessions page (KAN-154): old links still land
+                return self._send(303, "", {"Location": "/"})
+            if u.path == "/system":
+                return self._send(200, pipeline.render_system(checks.snapshot(), pipeline.services(), csrf=csrf))
+            if u.path == "/document":
+                return self._send(*self._document((q.get("id") or [""])[0]))
             if u.path == "/privacy":
                 return self._send(200, self._privacy("saved" in q, (q.get("router") or [None])[0]))
             if u.path == "/ask":  # read-only, so a plain GET: the question stays in the address bar, never in a log
@@ -162,12 +174,10 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 if f is None:
                     return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
                 # the handle is never taken from the address: a link or a framing page must not pick it
-                return self._send(200, render_review(f, one("step"), csrf=csrf, saved="saved" in q, name=self._name(f)))
+                return self._send(200, render_review(f, one("step"), csrf=csrf, saved="saved" in q, name=self._name(f),
+                                                     tagged="tagged" in q, model=pipeline.local_model(pipeline.services())))
             if u.path == "/explore":
                 return self._send(*self._explore(q))
-            if u.path == "/pipeline":
-                return self._send(200, self._pipeline(imported=(q.get("imported") or [None])[0], existed="existed" in q,
-                                                      tagged=(q.get("tagged") or [None])[0]))
             if u.path == "/generate":
                 return self._send(200, render_generator(sessions_dir, (q.get("session") or [None])[0],
                                                         (q.get("kind") or [None])[0]))
@@ -214,44 +224,75 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             except AskUnavailable as e:
                 return 200, page("Records", "explore", f"<h1>Records</h1><p class=bad>{escape(str(e))}</p>")
 
-        def _pipeline(self, **kw) -> str:
-            return pipeline.render_pipeline(sessions_dir, folders, checks.snapshot(), pipeline.services(), csrf=csrf, **kw)
+        def _document(self, record_id: str) -> tuple[int, str]:
+            """The document page (KAN-154): the whole document a result's section belongs to."""
+            try:
+                doc = asker.document(record_id) if record_id else None
+            except AskUnavailable as e:
+                return 200, page("Document", "explore", f"<h1>Document</h1><p class=bad>{escape(str(e))}</p>")
+            return (200 if doc else 404), explore.render_document(doc)
 
-        def _pipeline_post(self, path: str) -> None:
-            """Add a recording, tag a session, or start the checks (KAN-23). Host and origin were checked by do_POST."""
-            importing = path == "/pipeline/import"
+        def _sessions(self, **kw) -> str:
+            return pipeline.render_sessions(sessions_dir, folders, pipeline.services(), csrf=csrf,
+                                            captures=live.discover(sessions_dir), **kw)
+
+        def _sessions_post(self, path: str) -> None:
+            """Record, stop, add a recording, tag a session, or start the checks. Host and origin were checked by do_POST."""
+            importing = path == "/sessions/import"
             try:
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 n = -1
             if n < 0 or n > (pipeline.MAX_RECORDING + MAX_FORM if importing else MAX_FORM):
-                return self._send(413, page("Too large", "pipeline", "<h1>Too large</h1><p>A recording can be at most "
+                return self._send(413, page("Too large", "home", "<h1>Too large</h1><p>A recording can be at most "
                                             f"{pipeline.MAX_RECORDING // (1024 * 1024)} MB.</p>"))
             form, files = pipeline.parse_form(self.headers.get("Content-Type", ""), self.rfile.read(n))
             one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
             if not secrets.compare_digest(one("csrf"), csrf):
-                return self._send(403, page("Forbidden", "pipeline", "<h1>Forbidden</h1><p>Reload the page and try again.</p>"))
-            if path == "/pipeline/checks":
+                return self._send(403, page("Forbidden", "home", "<h1>Forbidden</h1><p>Reload the page and try again.</p>"))
+            if path == "/system/checks":
                 checks.start()  # a run already going is left alone
-                return self._send(303, "", {"Location": "/pipeline#checks"})
-            if path == "/pipeline/tag":
+                return self._send(303, "", {"Location": "/system#checks"})
+            tagger = one("tagger") if one("tagger") in pipeline.TAGGERS else "rules"
+            if path == "/sessions/tag":
                 f = self._session_file(one("session"))
                 if f is None:
-                    return self._send(404, page("Not found", "pipeline", "<h1>Not found</h1>"))
+                    return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
                 try:
                     with write_lock:  # the same lock as corrections: one writer per session file at a time
-                        pipeline.tag_session(f, one("tagger") if one("tagger") in pipeline.TAGGERS else "rules")
+                        pipeline.tag_session(f, tagger)
                 except pipeline.PipelineError as e:
-                    return self._send(400, self._pipeline(problem=f"Not tagged: {e}."))
-                return self._send(303, "", {"Location": f"/pipeline?tagged={quote(self._name(f))}"})
+                    if one("back") == "review":
+                        return self._send(400, render_review(f, None, csrf=csrf, problem=f"Not tagged: {e}.",
+                                                             name=self._name(f),
+                                                             model=pipeline.local_model(pipeline.services())))
+                    return self._send(400, self._sessions(problem=f"Not tagged: {e}."))
+                if one("back") == "review":
+                    return self._send(303, "", {"Location": f"/session/{quote(self._name(f))}?tagged=1"})
+                return self._send(303, "", {"Location": f"/?tagged={quote(self._name(f))}"})
+            kept = {k: one(k) for k in ("recording", "source", "consent", "license", "tagger")}
+            if path == "/sessions/record":
+                try:
+                    started = recorder.start(sessions_dir, source=one("source"), consent=one("consent"),
+                                             license=one("license"), tagger=tagger,
+                                             extra_terms=settings_mod.load(settings_path)["extra_terms"])
+                except pipeline.PipelineError as e:
+                    return self._send(400, self._sessions(problem=f"Not recording: {e}.", form=kept))
+                where = f"/?recording={quote(started.key)}" + ("" if started.opened else "&noterm=1")
+                return self._send(303, "", {"Location": where})
+            if path == "/sessions/stop":
+                try:
+                    name = recorder.stop(sessions_dir, one("capture"))
+                except pipeline.PipelineError as e:
+                    return self._send(400, self._sessions(problem=f"Not saved: {e}."))
+                return self._send(303, "", {"Location": f"/?recorded={quote(name)}"})
             try:
                 with write_lock:
                     done = pipeline.import_from_form(form, files, sessions_dir, folders,
                                                      settings_mod.load(settings_path)["extra_terms"])
             except pipeline.PipelineError as e:
-                kept = {k: one(k) for k in ("recording", "source", "consent", "license", "tagger")}
-                return self._send(400, self._pipeline(problem=f"Not stored: {e}.", form=kept))
-            where = f"/pipeline?imported={quote(done.name)}" + ("&existed=1" if done.existed else "")
+                return self._send(400, self._sessions(problem=f"Not stored: {e}.", form=kept))
+            where = f"/?imported={quote(done.name)}" + ("&existed=1" if done.existed else "")
             self._send(303, "", {"Location": where})
 
         def _read_form(self) -> dict | None:
@@ -296,13 +337,13 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
         def do_POST(self) -> None:  # noqa: N802
             path = urlparse(self.path).path
             correcting = path.startswith("/session/") and path.endswith("/correct")
-            piping = path in ("/pipeline/import", "/pipeline/tag", "/pipeline/checks")
+            piping = path in ("/sessions/import", "/sessions/tag", "/sessions/record", "/sessions/stop", "/system/checks")
             if path != "/privacy" and not correcting and not piping:
                 return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
             if not self._host_ok() or not self._same_origin():  # another site posting to localhost
                 return self._send(403, page("Forbidden", "privacy", "<h1>Forbidden</h1>"))
             if piping:
-                return self._pipeline_post(path)
+                return self._sessions_post(path)
             if correcting:
                 f = self._session_file(unquote(path[len("/session/") : -len("/correct")]))
                 if f is None:
@@ -345,7 +386,7 @@ def build(argv: list[str] | None = None) -> ThreadingHTTPServer:
                    help="none (default) is keyword search; bge-small adds search by meaning and downloads a model once")
     p.add_argument("--answers", action="store_true", help="Ask answers through the model router at ROUTER_URL, with sources")
     p.add_argument("--recordings", type=Path, action="append", default=[],
-                   help="a folder of .cast recordings the Pipeline screen offers to add (repeatable); keep it outside git")
+                   help="a folder of .cast recordings the Sessions page offers to add (repeatable); keep it outside git")
     a = p.parse_args(argv)
     if not bind_host_ok(a.host):
         print(f"refusing --host {a.host}: outside a container only a loopback address may be bound", file=sys.stderr)

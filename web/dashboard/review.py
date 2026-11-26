@@ -19,7 +19,7 @@ from contracts import parse_evidence_id, read_session, validate_session
 from contracts.annotation_v1 import goal_tree
 from contracts.events import MISTAKES, RESULTS
 
-from .pages import _date, page
+from .pages import _date, crumbs, page, plural, session_tabs
 
 REVIEW_CSS = """
 .review{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
@@ -34,10 +34,10 @@ ul.tree{list-style:none;margin:0;padding:0}ul.tree ul{list-style:none;margin:4px
 dl.tags{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:8px 0}dl.tags dt{color:var(--muted)}dl.tags dd{margin:0;overflow-wrap:anywhere}
 pre.term{background:#0c0a09;color:#e7e5e4;padding:10px 12px;border-radius:6px;max-height:420px;overflow:auto;white-space:pre-wrap}
 form.fix-tags{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;align-items:center}
-form.fix-tags input,form.fix-tags select{font:inherit;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+form.fix-tags input,form.fix-tags select{padding:4px 8px}
+details.earlier{margin:0 0 12px}details.earlier dl.tags{margin-left:12px}
+.retag{margin:0 0 16px;max-width:75ch}.retag button.quiet{font-size:inherit}
 form.fix-tags .row{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
-.err{padding:10px 14px;border-radius:6px;border:1px solid var(--bad);color:var(--bad);margin-bottom:16px}
 """
 
 TEXT_FIELDS = ("goal", "tool", "subtools", "summary", "mistake_note", "secrets", "depth")
@@ -130,10 +130,28 @@ def _tags(ann: dict) -> str:
         shown = ", ".join(map(str, v)) if isinstance(v, list) else str(v)
         cls = " class=bad" if (f == "mistake" and v not in ("none", False)) or (f == "result" and v == "failure") else ""
         mark = ' <span class="tag warn">corrected</span>' if f in changed else ""
-        rows.append(f"<dt>{escape(f)}</dt><dd{cls}>{escape(shown)}{mark}</dd>")
+        rows.append(f"<dt>{escape(_label(f))}</dt><dd{cls}>{escape(shown)}{mark}</dd>")
     who = escape(str(ann.get("model") or "unknown model"))
     state = '<span class="chip ok">reviewed</span>' if ann.get("reviewed") else '<span class="chip muted">not reviewed</span>'
     return f"<p class=muted>Tagged by <code>{who}</code> {state}</p><dl class=tags>{''.join(rows)}</dl>"
+
+
+def _label(field: str) -> str:
+    """A tag's name as the screen shows it: the stored name with its underscore read as a space."""
+    return field.replace("_", " ")
+
+
+def _earlier(events: list[dict], ann: dict) -> str:
+    """The tags other runs wrote for this step (KAN-154): a session tagged again keeps every earlier set."""
+    older = [e for e in events if e.get("type") == "annotation" and e.get("target") == ann.get("target")
+             and e.get("id") != ann.get("id")]
+    out = []
+    for e in older:
+        rows = "".join(f"<dt>{escape(_label(f))}</dt><dd>{escape(str(e[f]))}</dd>"
+                       for f in ("goal", "tool", "result", "mistake", "summary") if e.get(f) not in (None, "", []))
+        who = escape(str(e.get("model") or "unknown model"))
+        out.append(f"<details class=earlier><summary>Earlier tags by {who}</summary><dl class=tags>{rows}</dl></details>")
+    return "".join(out)
 
 
 def _form_value(ann: dict, f: str) -> str:
@@ -149,7 +167,7 @@ def _correction_form(file: str, ann: dict, csrf: str, author: str) -> str:
 
     inputs = []
     for f in ("goal", "tool", "subtools", "summary", "mistake_note", "depth"):
-        inputs.append(f'<label for="f-{f}">{escape(f)}</label><input id="f-{f}" name="{f}" '
+        inputs.append(f'<label for="f-{f}">{escape(_label(f))}</label><input id="f-{f}" name="{f}" '
                       f'value="{escape(_form_value(ann, f), quote=True)}" autocomplete=off spellcheck=false>')
     action = escape(f"/session/{quote(file)}/correct", quote=True)
     return (f'<form class=fix-tags method=post action="{action}">'
@@ -185,8 +203,11 @@ def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: s
             else '<span class="chip ok">fix</span>' if ev["id"] in fixes else "")
     if s.kind == "command":
         code = ev.get("exit_code")
+        # an imported recording has no exit status: a .cast file holds what was printed, not how a command ended
+        ended = ("exit status not recorded" if code is None
+                 else f"exit <span class={'bad' if code not in (0, 130) else 'ok'}>{escape(str(code))}</span>")
         meta = (f"<p class=muted>at {float(ev.get('t') or 0):.1f}s · in <code>{escape(str(ev.get('cwd') or '?'))}</code>"
-                f" · exit <span class={'bad' if code not in (0, None, 130) else 'ok'}>{escape(str(code))}</span></p>")
+                f" · {ended}</p>")
         out = ev.get("output") or ""
         trunc = "<p class=muted>Output was truncated at capture time.</p>" if ev.get("output_truncated") else ""
         body = (f"<pre class=term>$ {escape(str(ev.get('command', '')))}\n{escape(out)}</pre>{trunc}" if out
@@ -202,23 +223,46 @@ def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: s
     if s.ann is None:
         tags = "<p class=muted>No tags on this step yet: the annotation model has not labelled it.</p>"
     elif not scrubbed:  # corrections can't be stored in an unscrubbed session (understanding.review refuses)
-        tags = _tags(s.ann) + _history(events, s.ann["id"])
+        tags = _tags(s.ann) + _earlier(events, s.ann) + _history(events, s.ann["id"])
     else:
-        tags = _tags(s.ann) + _correction_form(file, s.ann, csrf, author) + _history(events, s.ann["id"])
+        tags = (_tags(s.ann) + _earlier(events, s.ann) + _correction_form(file, s.ann, csrf, author)
+                + _history(events, s.ann["id"]))
     return f"<section id=detail><h2>Step {escape(ev['id'])} {head}</h2>{meta}{body}<h2 style='margin-top:16px'>Tags</h2>{tags}</section>"
 
 
+def _retag(file: str, events: list[dict], csrf: str, model: str) -> str:
+    """Who tagged this session, and a button for each tagger that could tag it again (KAN-154)."""
+    from .pages import current_annotations
+    from .pipeline import retag_choices, tag_form
+
+    current = current_annotations(events)
+    if not current:
+        return ""
+    taggers = sorted({a["model"] for a in current if isinstance(a.get("model"), str)})
+    # a reviewed step keeps its tags whatever is pressed, so the choice depends on who tagged the others
+    open_steps = sorted({a["model"] for a in current if isinstance(a.get("model"), str) and not a.get("reviewed")})
+    choices = retag_choices(open_steps, model) if open_steps else []
+    buttons = " ".join(tag_form(file, csrf, tagger, label, "quiet", back="review") for tagger, label in choices)
+    who = ", ".join(f"<code>{escape(t)}</code>" for t in taggers) or "an unnamed tagger"
+    kept = (" A step a person has reviewed keeps its tags, and the earlier tags stay in the file." if buttons else "")
+    # a div, not a p: a form inside a paragraph ends the paragraph
+    return f"<div class='muted retag'>Tagged by {who}. {buttons}{kept}</div>"
+
+
 def render_review(path: Path, step: str | None = None, *, csrf: str = "", author: str = "",
-                  saved: bool = False, problem: str | None = None, name: str | None = None) -> str:
+                  saved: bool = False, problem: str | None = None, name: str | None = None,
+                  tagged: bool = False, model: str = "") -> str:
     """The whole screen. ``step`` is an event id; an unknown one shows the first step and says so.
 
     ``name`` is the session's name in the URL (its path inside the sessions folder); default: the file name.
+    ``tagged`` says the session was just tagged again from this screen; ``model`` is the local model's name
+    when the router answers, which adds it as a tagger to choose.
     """
     file = name or path.name
     try:
         h, evs, steps = _steps(path)
     except (OSError, ValueError) as e:
-        body = (f"<p><a href='/'>← Sessions</a></p><h1>{escape(file)}</h1>"
+        body = (f"{crumbs(('Sessions', '/'), (file, None))}<h1>{escape(file)}</h1>"
                 f"<div class=err>This session file can't be read ({escape(type(e).__name__)}). Nothing was changed.</div>")
         return page("Unreadable session", "home", body)
     reports = incidents(h, evs)
@@ -226,6 +270,9 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
     notes = ""
     if saved:
         notes += "<div class=note>Saved.</div>"
+    if tagged:
+        notes += ("<div class=note>Tagged again. Each step shows its new tags; the tags it had before are under "
+                  "“Earlier tags” on the step.</div>")
     if problem:
         notes += f"<div class=err>{escape(problem)}</div>"
     scrubbed = is_scrubbed(h)
@@ -251,13 +298,12 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
               else "<section><p class=muted>Nothing to review yet.</p></section>")
     n_ann = sum(1 for s in steps if s.ann is not None)
     n_rev = sum(1 for s in steps if (s.ann or {}).get("reviewed"))
-    gen = f"/generate?session={quote(file)}"
-    graphs = f"/session/{quote(file)}/graphs"
-    body = (f"<style>{REVIEW_CSS}</style><p><a href='/'>← Sessions</a></p><h1>{escape(str(h.get('id', file)))}</h1>"
-            f"<p class=sub>{_date(h.get('started'))} · {len(steps)} steps · {n_ann} tagged · {n_rev} reviewed · "
-            f"<span class=bad>{len(mistakes)} mistake(s)</span> · <span class=ok>{len(fixes)} fix(es)</span> · "
-            f"<a href=\"{escape(graphs, quote=True)}\">Graphs</a> · "
-            f"<a href=\"{escape(gen, quote=True)}\">Generate an artifact</a></p>{notes}"
+    sid = str(h.get("id", file))
+    body = (f"<style>{REVIEW_CSS}</style>{crumbs(('Sessions', '/'), (sid, None))}<h1>{escape(sid)}</h1>"
+            f"<p class=sub>{_date(h.get('started'))} · {plural(len(steps), 'step')} · {n_ann} tagged · {n_rev} reviewed · "
+            f"<span class=bad>{plural(len(mistakes), 'mistake')}</span> · "
+            f"<span class=ok>{plural(len(fixes), 'fix', 'fixes')}</span></p>{session_tabs(file, 'review')}{notes}"
+            f"{_retag(file, evs, csrf, model) if scrubbed else ''}"
             f"<div class=review><section><h2>Goals</h2>{render_tree(file, steps, step, mistakes, fixes)}</section>"
             f"{detail}</div>{_incidents(file, reports)}")
     return page(str(h.get("id", "Session")), "home", body)

@@ -18,7 +18,7 @@ from urllib.parse import quote
 from contracts import read_session
 from contracts import store as session_store
 
-from .pages import page
+from .pages import page, session_tabs
 
 KINDS = {
     "script": ("Bash script", "text/x-shellscript; charset=utf-8", ".sh"),
@@ -28,11 +28,8 @@ KINDS = {
 
 GEN_CSS = """
 form.pick{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
-form.pick select{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);min-width:0;max-width:100%}
 pre.preview{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px;max-height:600px;overflow:auto;white-space:pre}
 pre.preview.prose{white-space:pre-wrap;overflow-wrap:anywhere}
-a.button{display:inline-block;padding:8px 16px;border-radius:6px;background:var(--accent);color:var(--bg);text-decoration:none}
-.err{padding:10px 14px;border-radius:6px;border:1px solid var(--bad);color:var(--bad);margin-bottom:16px}
 """
 
 
@@ -158,6 +155,7 @@ def render_generator(sessions_dir: Path, session: str | None, kind: str | None) 
     if session not in reviewed:
         return page("Generate", "generate", body + "<div class=err>That session is not in this folder.</div>")
     review = f"/session/{quote(session)}"
+    body += session_tabs(session, "generate")  # this session's other screens, one step away
     try:
         art = generate(Path(sessions_dir) / session, kind, session)
     except NotGenerated as e:
@@ -168,7 +166,6 @@ def render_generator(sessions_dir: Path, session: str | None, kind: str | None) 
     body += (f"<section><h2>{escape(KINDS[kind][0])} · <code>{escape(art.filename)}</code></h2>"
              "<p class=muted>Review it before you run it. Scrubbed values such as <code>&lt;HOST_1&gt;</code> became "
              "required variables; every line cites the recorded step it came from.</p>"
-             f'<p><a class=button href="{escape(dl, quote=True)}">Download</a> '
-             f'<a href="{escape(review, quote=True)}" style="margin-left:12px">Back to review</a></p>'
+             f'<p><a class=button href="{escape(dl, quote=True)}">Download</a></p>'
              f"<pre class='preview{' prose' if kind == 'postmortem' else ''}'>{escape(art.text)}</pre></section>")
     return page("Generate", "generate", body)

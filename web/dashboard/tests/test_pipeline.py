@@ -1,4 +1,6 @@
-"""Pipeline screen (KAN-23): stages per session, add a recording, tag, checks, services."""
+"""The Sessions page (KAN-23, KAN-154): stages per session, add a recording, tag. The System page: checks, services.
+
+Recording from the page, tagging a session again and the document page are in test_one_dashboard.py."""
 
 from __future__ import annotations
 
@@ -99,7 +101,7 @@ def test_a_row_says_how_far_each_session_got(sessions):
 
 
 def test_the_page_offers_the_next_step_and_nothing_further(sessions):
-    html = pipeline.render_pipeline(sessions, [], _idle(), [], csrf="t")
+    html = pipeline.render_sessions(sessions, [], [], csrf="t")
     nginx = html[html.index('id="s-mock-nginx-port-events-jsonl"'):].split("</tr>")[0]
     docker = html[html.index('id="s-mock-docker-build-events-jsonl"'):].split("</tr>")[0]
     assert "kind=postmortem" in nginx and "kind=script" in nginx  # reviewed, with an incident
@@ -110,14 +112,14 @@ def test_an_unscrubbed_session_is_blocked_and_a_broken_file_is_named(tmp_path):
     (tmp_path / "raw.events.jsonl").write_text(
         '{"type":"session","schema":"events-v1","id":"<b>raw</b>","origin":"live","provenance":{},"redaction":{}}\n')
     (tmp_path / "junk.events.jsonl").write_text("not json\n")
-    html = pipeline.render_pipeline(tmp_path, [], _idle(), [], csrf="t")
+    html = pipeline.render_sessions(tmp_path, [], [], csrf="t")
     assert "not scrubbed" in html and "needs scrubbing first" in html and "Tag with rules" not in html
     assert "unreadable" in html
     assert "<b>raw</b>" not in html and "&lt;b&gt;raw&lt;/b&gt;" in html
 
 
 def test_an_empty_folder_says_how_to_start(tmp_path):
-    html = pipeline.render_pipeline(tmp_path, pipeline.recording_folders(), _idle(), [], csrf="t")
+    html = pipeline.render_sessions(tmp_path, pipeline.recording_folders(), [], csrf="t")
     assert "No sessions" in html and "nginx-fix.cast" in html
 
 
@@ -238,7 +240,7 @@ def test_tagging_appends_and_changes_nothing_already_there(tmp_path):
     assert after.startswith(before) and b"\r" not in after[len(before):]
     header, events = read_session(stored)
     assert not validate_session(header, events) and sum(e["type"] == "annotation" for e in events) == 5
-    with pytest.raises(PipelineError, match="already has tags"):
+    with pytest.raises(PipelineError, match="already tagged by rules-v1"):  # the same tagger again would add nothing
         pipeline.tag_session(stored)
     assert stored.read_bytes() == after
 
@@ -303,9 +305,9 @@ def test_the_model_choice_appears_only_when_the_router_answers(tmp_path):
     assert done.name
     down = [{"name": "Model router", "env": "ROUTER_URL", "url": "http://127.0.0.1:9", "does": "", "start": "", "state": "down"}]
     up = [{**down[0], "state": "up", "model": "phi-4-mini-q4_k_m", "detail": "local model phi-4-mini-q4_k_m"}]
-    without = pipeline.render_pipeline(tmp_path, pipeline.recording_folders(), _idle(), down, csrf="t")
-    assert "Tag with rules" in without and "local model" not in without.split("id=services")[0].lower()
-    with_model = pipeline.render_pipeline(tmp_path, pipeline.recording_folders(), _idle(), up, csrf="t")
+    without = pipeline.render_sessions(tmp_path, pipeline.recording_folders(), down, csrf="t")
+    assert "Tag with rules" in without and "local model" not in without.lower()
+    with_model = pipeline.render_sessions(tmp_path, pipeline.recording_folders(), up, csrf="t")
     assert "Tag with the local model" in with_model and "Local model phi-4-mini-q4_k_m" in with_model
     assert pipeline.local_model(up) == "phi-4-mini-q4_k_m" and pipeline.local_model(down) == ""
 
@@ -336,7 +338,7 @@ def test_checks_show_each_step_as_it_finishes():
     running = checks.snapshot()
     assert running["state"] == "running"
     assert [s["status"] for s in running["steps"]] == ["passed", "running", "not run"]
-    html = pipeline.render_pipeline(Path("nowhere"), [], running, [], csrf="t")
+    html = pipeline.render_system(running, [], csrf="t")
     assert "http-equiv=refresh" in html and "1 passed so far" in html and "Run the checks" not in html
     release.set()
     for _ in range(200):
@@ -345,7 +347,7 @@ def test_checks_show_each_step_as_it_finishes():
         threading.Event().wait(0.05)
     done = checks.snapshot()
     assert [s["status"] for s in done["steps"]] == ["passed", "skipped", "failed"] and done["problem"] is None
-    html = pipeline.render_pipeline(Path("nowhere"), [], done, [], csrf="t")
+    html = pipeline.render_system(done, [], csrf="t")
     assert "http-equiv=refresh" not in html and "<b>1 passed</b>, 1 skipped, 1 failed" in html
     assert "python -m sessions.mock" in html and "needs &lt;x&gt;" in html and "Run them again" in html
 
@@ -397,7 +399,7 @@ def test_services_read_their_addresses_from_the_environment(monkeypatch):
     monkeypatch.setenv("AUTODOCS_HINTS_URL", "http://127.0.0.1:9")
     found = {s["env"]: s for s in pipeline.services(now=100.0)}
     assert found["JEV_BASE_URL"]["state"] == "remote" and found["ROUTER_URL"]["state"] == "down"
-    html = pipeline.render_pipeline(Path("nowhere"), [], _idle(), list(found.values()), csrf="t")
+    html = pipeline.render_system(_idle(), list(found.values()), csrf="t")
     assert "not checked" in html and "uvicorn --factory model_router.app:create_app" in html
 
 
@@ -406,24 +408,24 @@ def test_services_read_their_addresses_from_the_environment(monkeypatch):
 
 def test_the_server_adds_a_sample_recording_and_shows_what_happened(server):
     base, sessions = server
-    status, html, _ = _req(base + "/pipeline")
-    assert status == 200 and "Add a recording" in html and 'href="/pipeline" class="on"' in html
+    status, html, _ = _req(base + "/")
+    assert status == 200 and "Add a recording" in html and 'href="/" class="on"' in html
     key = re.search(r'<option value="([^"]+)"[^>]*>nginx-fix\.cast', html).group(1)
-    status, _, headers = _post(base, "/pipeline/import", {"csrf": _csrf(html), "recording": key})
-    assert status == 303 and headers["Location"].startswith("/pipeline?imported=imp-")
+    status, _, headers = _post(base, "/sessions/import", {"csrf": _csrf(html), "recording": key})
+    assert status == 303 and headers["Location"].startswith("/?imported=imp-")
     status, html, _ = _req(base + headers["Location"])
     assert status == 200 and "Stored as" in html and "3 values replaced" in html and "1 mistake found" in html
     assert HOST not in "".join(p.read_text(encoding="utf-8") for p in sessions.iterdir())
-    status, _, headers = _post(base, "/pipeline/import", {"csrf": _csrf(html), "recording": key})
+    status, _, headers = _post(base, "/sessions/import", {"csrf": _csrf(html), "recording": key})
     assert status == 303 and headers["Location"].endswith("&existed=1")
     assert "imported before" in _req(base + headers["Location"])[1]
 
 
 def test_the_server_takes_an_upload(server):
     base, sessions = server
-    token = _csrf(_req(base + "/pipeline")[1])
+    token = _csrf(_req(base + "/")[1])
     body, ctype = _multipart({"csrf": token, "recording": "", **PROVENANCE}, {"cast": CAST.read_bytes()})
-    status, _, headers = _req(base + "/pipeline/import", body, {"Content-Type": ctype})
+    status, _, headers = _req(base + "/sessions/import", body, {"Content-Type": ctype})
     assert status == 303
     name = headers["Location"].split("imported=")[1]
     assert read_session(sessions / name)[0]["provenance"] == PROVENANCE
@@ -432,43 +434,55 @@ def test_the_server_takes_an_upload(server):
 def test_the_server_tags_an_untagged_session(server):
     base, sessions = server
     done = pipeline.import_recording(CAST.read_text(encoding="utf-8"), sessions, tag_it=False, **PROVENANCE)
-    html = _req(base + "/pipeline")[1]
+    html = _req(base + "/")[1]
     assert "Tag with rules" in html
-    status, _, headers = _post(base, "/pipeline/tag", {"csrf": _csrf(html), "session": done.name})
-    assert status == 303 and headers["Location"] == f"/pipeline?tagged={quote(done.name)}"
+    status, _, headers = _post(base, "/sessions/tag", {"csrf": _csrf(html), "session": done.name})
+    assert status == 303 and headers["Location"] == f"/?tagged={quote(done.name)}"
     html = _req(base + headers["Location"])[1]
     assert "Tagged" in html and "5 steps, 1 mistake found" in html and "Tag with rules" not in html
-    assert _post(base, "/pipeline/tag", {"csrf": _csrf(html), "session": done.name})[0] == 400  # already tagged
+    assert _post(base, "/sessions/tag", {"csrf": _csrf(html), "session": done.name})[0] == 400  # already tagged by rules
 
 
 def test_the_server_refuses_what_it_should(server):
     base, sessions = server
-    html = _req(base + "/pipeline")[1]
+    html = _req(base + "/")[1]
     token = _csrf(html)
     before = sorted(p.name for p in sessions.iterdir())
-    assert _post(base, "/pipeline/import", {"csrf": "wrong", "recording": "0:nginx-fix.cast"})[0] == 403
-    assert _post(base, "/pipeline/checks", {"csrf": "wrong"})[0] == 403
-    assert _post(base, "/pipeline/tag", {"csrf": token, "session": "../../x.events.jsonl"})[0] == 404
-    status, page, _ = _post(base, "/pipeline/import", {"csrf": token, "source": "s"})
+    assert _post(base, "/sessions/import", {"csrf": "wrong", "recording": "0:nginx-fix.cast"})[0] == 403
+    assert _post(base, "/system/checks", {"csrf": "wrong"})[0] == 403
+    assert _post(base, "/sessions/record", {"csrf": "wrong"})[0] == 403
+    assert _post(base, "/sessions/stop", {"csrf": "wrong"})[0] == 403
+    assert _post(base, "/sessions/tag", {"csrf": token, "session": "../../x.events.jsonl"})[0] == 404
+    status, page, _ = _post(base, "/sessions/import", {"csrf": token, "source": "s"})
     assert status == 400 and "Not stored" in page and "choose a recording" in page
-    cross = _req(base + "/pipeline/import", urlencode({"csrf": token, "recording": "0:nginx-fix.cast"}).encode(),
+    cross = _req(base + "/sessions/import", urlencode({"csrf": token, "recording": "0:nginx-fix.cast"}).encode(),
                  {"Content-Type": "application/x-www-form-urlencoded", "Origin": "http://evil.example"})
     assert cross[0] == 403
-    assert _post(base, "/pipeline/nothing", {"csrf": token})[0] == 404
+    assert _post(base, "/sessions/nothing", {"csrf": token})[0] == 404
+    assert _post(base, "/pipeline/import", {"csrf": token, "recording": "0:nginx-fix.cast"})[0] == 404  # the old address
     assert sorted(p.name for p in sessions.iterdir()) == before
 
 
 def test_starting_the_checks_goes_back_to_the_page(server):
     base, _ = server
-    token = _csrf(_req(base + "/pipeline")[1])
-    status, _, headers = _post(base, "/pipeline/checks", {"csrf": token})
-    assert status == 303 and headers["Location"] == "/pipeline#checks"
+    token = _csrf(_req(base + "/")[1])
+    status, _, headers = _post(base, "/system/checks", {"csrf": token})
+    assert status == 303 and headers["Location"] == "/system#checks"
+    status, html, _ = _req(base + "/system")
+    assert status == 200 and "Checks" in html and "Services" in html and 'href="/system" class="on"' in html
 
 
-def test_every_page_links_to_the_pipeline(server):
+def test_every_page_links_to_sessions_and_system(server):
     base, _ = server
-    for path in ("/", "/ask", "/generate", "/privacy"):
-        assert 'href="/pipeline"' in _req(base + path)[1]
+    for path in ("/", "/ask", "/generate", "/privacy", "/system", "/explore"):
+        html = _req(base + path)[1]
+        assert 'href="/"' in html and 'href="/system"' in html
+
+
+def test_the_old_pipeline_address_lands_on_sessions(server):
+    base, _ = server
+    status, _, headers = _req(base + "/pipeline")
+    assert status == 303 and headers["Location"] == "/"
 
 
 def test_recordings_flag_is_in_the_help():

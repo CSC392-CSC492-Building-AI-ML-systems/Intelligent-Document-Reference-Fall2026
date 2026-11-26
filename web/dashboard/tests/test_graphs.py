@@ -89,7 +89,7 @@ def test_mistakes_and_fixes_are_the_ones_session_review_shows(sessions):
     html = render_graphs(sessions / NGINX)
     assert {eid for eid, cls in _marks(html).items() if "bad" in cls} == mistakes
     assert {eid for eid, cls in _marks(html).items() if "fix" in cls} == fixes
-    count = f"{len(mistakes)} mistake(s)"
+    count = f"{len(mistakes)} mistakes"
     assert count in render_review(sessions / NGINX) and count in html
 
 

@@ -22,7 +22,7 @@ from contracts import parse_evidence_id, validate_session
 from contracts.annotation_v1 import goal_tree
 from contracts.events import finite
 
-from .pages import _date, _dur, page
+from .pages import _date, _dur, crumbs, page, plural, session_tabs
 from .review import _steps, highlights, incidents, is_scrubbed
 
 SHOWS = {"all": "All steps", "mistakes": "Mistakes", "fixes": "Fixes", "edits": "File edits"}
@@ -55,7 +55,6 @@ svg.graph .glyph{font-size:11px;font-weight:700;text-anchor:middle}svg.graph .gl
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.pair section{margin:0}
 @media (max-width:820px){.pair{grid-template-columns:minmax(0,1fr)}}
 details.data{margin-top:16px}details.data summary{cursor:pointer;color:var(--accent)}details.data table{margin-top:8px}
-.err{padding:10px 14px;border-radius:6px;border:1px solid var(--bad);color:var(--bad);margin-bottom:16px}
 """
 
 
@@ -365,13 +364,12 @@ def render_graphs(path: Path, show: str | None = None, axis: str | None = None, 
     ``name`` is the session's name in the URL (its path inside the sessions folder); default: the file name.
     """
     file = name or path.name
-    back = f"<p><a href=\"{escape(f'/session/{quote(file)}', quote=True)}\">← Session review</a></p>"
     try:
         h, evs, steps = _steps(path)
         reports = incidents(h, evs)
         mistakes, fixes = highlights(h, evs, steps, reports)
     except (OSError, ValueError, KeyError, TypeError) as e:
-        body = (f"<style>{GRAPH_CSS}</style><p><a href='/'>← Sessions</a></p><h1>{escape(file)}</h1>"
+        body = (f"<style>{GRAPH_CSS}</style>{crumbs(('Sessions', '/'), (file, None))}<h1>{escape(file)}</h1>"
                 f"<div class=err>This session file can't be drawn ({escape(type(e).__name__)}).</div>")
         return page("Unreadable session", "home", body)
     show = show if show in SHOWS else "all"
@@ -388,9 +386,12 @@ def render_graphs(path: Path, show: str | None = None, axis: str | None = None, 
     length = max((t + d for t, d in spans), default=0.0) - min((t for t, _ in spans), default=0.0)
     n_open = sum(r.get("status") == "unresolved" for r in reports)
     sub = (f"{_date(h.get('started'))} · {len(steps)} steps over {_dur(length)} · "
-           f"<span class=bad>{len(mistakes)} mistake(s)</span> · <span class=ok>{len(fixes)} fix(es)</span> · "
-           f"{len(reports)} incident(s){f', {n_open} open' if n_open else ''}")
-    body = (f"<style>{GRAPH_CSS}</style>{back}<h1>{escape(str(h.get('id', file)))}: graphs</h1><p class=sub>{sub}</p>{notes}"
+           f"<span class=bad>{plural(len(mistakes), 'mistake')}</span> · "
+           f"<span class=ok>{plural(len(fixes), 'fix', 'fixes')}</span> · "
+           f"{plural(len(reports), 'incident')}{f', {n_open} not fixed' if n_open else ''}")
+    sid = str(h.get("id", file))
+    body = (f"<style>{GRAPH_CSS}</style>{crumbs(('Sessions', '/'), (sid, f'/session/{quote(file)}'), ('Graphs', None))}"
+            f"<h1>{escape(sid)}</h1><p class=sub>{sub}</p>{session_tabs(file, 'graphs')}{notes}"
             f"{_filters(file, show, axis, tool)}"
             "<section><h2>Timeline</h2><p class=muted>One row per goal. Hover a mark to see the step; click it to open "
             "the step in Session review.</p>"

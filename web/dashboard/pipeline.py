@@ -1,23 +1,31 @@
-"""Pipeline screen (KAN-23): every session by the stage it has reached, and the next step as a button.
+"""The Sessions page (KAN-111, KAN-23, KAN-154): every session by the stage it has reached, the next
+step as a button, and the ways to add a session. The System page: the demo checks and the services.
 
-    Recorded -> Scrubbed -> Tagged -> Reviewed -> Documents
+    Recorded -> Scrubbed -> Tagged -> Reviewed -> Generate
 
-What used to be typed as commands is done from this page:
+What used to be typed as commands is done from the Sessions page:
 
-* **Add a recording**: pick a ``.cast`` from a recordings folder, or upload one. It is scrubbed in
+* **Record a terminal** (live.py): starts a capture and opens a terminal window that is recorded.
+  Stop and save writes the scrubbed session to the folder.
+* **Add a recording**: upload a ``.cast``, or pick one from a recordings folder. It is scrubbed in
   memory (``capture.live.importer.import_cast``, the code behind ``python -m capture.live import``),
-  tagged by the rule tagger, checked against the schema and written to the session folder. The raw
-  recording is never written anywhere by this page.
-* **Tag steps**: a session with no tags gets them from the rule tagger (``understanding.modelio.rules``,
-  the stand-in that needs no model). Annotations are appended; nothing already in the file changes.
+  tagged, checked against the schema and written to the session folder. The raw recording is never
+  written anywhere by this page.
+* **Tag steps**: from the rule tagger (``understanding.modelio.rules``, the stand-in that needs no
+  model) or the local model behind the router. A session that has tags can be tagged again by the
+  other tagger: the new tags are appended, the earlier tags and every correction stay in the file, and
+  a step whose tags a person reviewed keeps them.
+
+On the System page:
+
 * **Checks**: runs ``python -m evals.demo`` (KAN-132) in its own process and shows each step as it
   finishes, with the commands it ran.
 * **Services**: whether the model router, the request classifier, the local model server and the
   hints service answer on this machine. Loopback addresses only; nothing is sent to them but a
   connection attempt (the router is asked for its policy, as the Privacy page does).
 
-No JavaScript (the dashboard's CSP forbids it): every action is a form post, and the page reloads
-itself every two seconds only while the checks are running.
+No JavaScript (the dashboard's CSP forbids it): every action is a form post, and the System page
+reloads itself every two seconds only while the checks are running.
 """
 
 from __future__ import annotations
@@ -42,11 +50,11 @@ from urllib.parse import quote, urlparse
 
 from contracts import dumps_session, every_object, read_session, validate_session
 from contracts import store as session_store
-from contracts.events import apply_corrections
 
 from . import router_policy
 from .generator import is_inside, session_files, session_name
-from .pages import _date, page
+from .pages import _date, _dur, current_annotations, page, session_summary
+from .pages import plural as _plural
 
 REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
 SAMPLE_RECORDINGS = REPO / "data" / "samples" / "golden"
@@ -55,35 +63,33 @@ SAMPLE_PROVENANCE = {"source": "samples", "consent": "synthetic", "license": "CC
 MAX_RECORDING = 32 * 1024 * 1024  # bytes: an uploaded or picked .cast larger than this is refused
 MAX_LISTED = 200
 RULE_TAGGER = "rules-v1"
+MODEL_TAGGER = "model1"  # understanding.modelio.router.MODEL1_NAME, repeated so this page needs no router client
 TAGGERS = ("rules", "model1")
+TAGGER_NAME = {"rules": RULE_TAGGER, "model1": MODEL_TAGGER}
 CHECKS_TIMEOUT_S = 900
 PROBE_TIMEOUT_S = 0.4
 PROBE_CACHE_S = 5.0
 
 PIPE_CSS = """
-table.stages td{min-width:136px}table.stages td:first-child{min-width:150px}
-main .sub{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+@media (min-width:721px){table.stages td{min-width:124px}table.stages td:first-child{min-width:150px}}
+table.stages tr.live td{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+table.stages tr.live td:first-child{padding-left:12px}
 table.checks td:first-child{color:var(--muted);width:1%}table.checks td:last-child{width:1%}
-.done::before{content:"\\2713\\00a0";color:var(--ok)}
-.later{color:var(--muted)}
-form.inline{display:inline;margin:0}
-button.small{padding:4px 12px}
-button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
-form.add{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 12px;align-items:center;max-width:640px}
-@media (max-width:560px){form.add{grid-template-columns:minmax(0,1fr)}}
-form.add label{margin:0}
-form.add input[type=text],form.add select,form.add input[type=file]{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0;max-width:100%;width:100%}
-form.add .row{grid-column:1/-1}
-.err{padding:10px 14px;border-radius:6px;border:1px solid var(--bad);color:var(--bad);margin-bottom:16px}
-h2.part{font-size:17px;margin:32px 0 4px}
-p.lead{color:var(--muted);margin:0 0 12px;max-width:75ch}p.lead code{overflow-wrap:anywhere}
-details{margin-top:4px}details summary{cursor:pointer;color:var(--muted);font-size:13px}
-details pre{color:var(--muted)}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 48px;max-width:860px;margin-top:12px}
+@media (max-width:720px){.ways{grid-template-columns:minmax(0,1fr)}}
+.way h3{font-size:15px;margin:0 0 2px}.way p{margin:0 0 12px;color:var(--muted)}
+.way .pick{display:grid;gap:8px;margin:0 0 12px}.way .pick input,.way .pick select{width:100%}
+.prov{max-width:860px;margin:24px 0 0;padding:14px 0 0;border-top:1px solid var(--line)}
+.prov p{margin:0 0 8px;color:var(--muted);font-size:13px}
+.prov .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px 16px}
+.prov label{margin:0;font-size:13px;color:var(--muted)}
+.prov input,.prov select{display:block;width:100%;margin-top:2px}
+.vh{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 """
 
 
 class PipelineError(ValueError):
-    """Why an import or a tagging run did not happen, in words for the screen."""
+    """Why an import, a tagging run or a capture did not happen, in words for the screen."""
 
 
 # -- what each session has been through ------------------------------------------------------------
@@ -94,15 +100,19 @@ class Row:
     name: str  # the session's path inside the folder, as a URL uses it
     sid: str = ""
     started: str | None = None
+    duration: float = 0.0
     commands: int = 0
     edits: int = 0
     scrubbed: str | None = None  # the redaction version, None when the session was never scrubbed
     replaced: int = 0
-    annotations: int = 0
+    annotations: int = 0  # steps with tags in force: one per step however often the session was tagged
     mistakes: int = 0
-    taggers: list[str] = field(default_factory=list)
+    taggers: list[str] = field(default_factory=list)  # who wrote the tags in force
+    earlier: list[str] = field(default_factory=list)  # taggers whose tags are in the file but no longer in force
     corrections: int = 0
     incidents: int = 0
+    unresolved: int = 0
+    damaged: bool = False  # the file doesn't match the schema, or lines in it were skipped
     broken: str | None = None
 
     @property
@@ -115,31 +125,15 @@ class Row:
 
 
 def session_row(path: Path, name: str) -> Row:
-    try:
-        h, evs = read_session(path)
-    except (OSError, ValueError) as e:
-        return Row(name, broken=type(e).__name__)
-    redaction = h.get("redaction") if isinstance(h.get("redaction"), dict) else {}
-    counts = redaction.get("replaced") if isinstance(redaction.get("replaced"), dict) else {}
-    try:
-        current = [a for a in apply_corrections(evs) if a.get("type") == "annotation"]
-    except Exception:  # a damaged correction must not take the page down
-        current = [e for e in evs if e.get("type") == "annotation"]
-    from artifacts.postmortem import postmortems
-
-    try:
-        incidents = len(postmortems(h, evs))
-    except Exception:
-        incidents = 0
-    version = redaction.get("version")
+    s = session_summary(path)
+    if "broken" in s:
+        return Row(name, broken=s["broken"])
     return Row(
-        name, sid=str(h.get("id", path.stem)), started=h.get("started"),
-        commands=sum(e.get("type") == "command" for e in evs), edits=sum(e.get("type") == "file_edit" for e in evs),
-        scrubbed=version if isinstance(version, str) and version else None,
-        replaced=sum(v for v in counts.values() if isinstance(v, int) and not isinstance(v, bool)),
-        annotations=len(current), mistakes=sum(a.get("mistake") not in (None, "none") for a in current),
-        taggers=sorted({a["model"] for a in current if isinstance(a.get("model"), str)}),
-        corrections=sum(e.get("type") == "correction" for e in evs), incidents=incidents)
+        name, sid=str(s["id"]), started=s["started"], duration=s["duration"], commands=s["commands"], edits=s["edits"],
+        scrubbed=s["redaction"], replaced=s["replaced"], annotations=s["annotations"], mistakes=s["mistakes"],
+        taggers=s["taggers"], earlier=[t for t in s["all_taggers"] if t not in s["taggers"]],
+        corrections=s["corrections"], incidents=s["incidents"], unresolved=s["unresolved"],
+        damaged=bool(not s["valid"] or s["skipped"]))
 
 
 def rows(sessions_dir: Path) -> list[Row]:
@@ -325,24 +319,45 @@ def import_from_form(form: dict[str, list[str]], files: dict[str, bytes], sessio
     return import_recording(text, sessions_dir, extra_terms=extra_terms, tagger=tagger, **provenance)
 
 
+def _free_id(wanted: str, used: set) -> str:
+    """``wanted``, or ``wanted-2``, ``wanted-3``... when a tag from an earlier run already has that id."""
+    if wanted not in used:
+        return wanted
+    n = 2
+    while f"{wanted}-{n}" in used:
+        n += 1
+    return f"{wanted}-{n}"
+
+
 def tag_session(path: Path, tagger: str = "rules") -> int:
-    """Append annotations to a session that has none, from the rule tagger or the local model.
-    Returns how many were written."""
+    """Append tags for a session's steps, from the rule tagger or the local model. Returns how many were written.
+
+    A session that already has tags can be tagged again by a different tagger (KAN-154). Nothing in the
+    file changes: the new tags are appended, and readers take the latest tag of each step
+    (``pages.current_annotations``). A step whose tags a person corrected or accepted keeps them: no new
+    tag is written for it, so a review is never undone by a later run. The earlier tags and every
+    correction stay in the file."""
     try:
         header, events = read_session(path)
     except (OSError, ValueError) as e:
         raise PipelineError(f"the session file can't be read ({type(e).__name__})") from None
     if "version" not in (header.get("redaction") or {}):
         raise PipelineError("this session was not scrubbed, so it is not tagged")
-    if any(e.get("type") == "annotation" for e in events):
-        raise PipelineError("this session already has tags; correct them in Session review")
-    annotations = tag(header, events, tagger)
+    in_force = {a["target"]: a for a in current_annotations(events)}
+    name = TAGGER_NAME.get(tagger, RULE_TAGGER)
+    open_steps = [a for a in in_force.values() if not a.get("reviewed")]
+    if in_force and not open_steps:
+        raise PipelineError("a person has reviewed every step's tags in this session, so they are kept")
+    if in_force and all(a.get("model") == name for a in open_steps):
+        raise PipelineError(f"these steps are already tagged by {name}; choose the other tagger to tag them again")
+    annotations = [a for a in tag(header, events, tagger) if not in_force.get(a["target"], {}).get("reviewed")]
     if not annotations:
         raise PipelineError("the tagger found no steps to tag in this session")
     # ids come from every object in the file, not only the events a reader keeps
     used = {o.get("id") for o in every_object(path) if isinstance(o, dict)}
-    if any(a["id"] in used for a in annotations):
-        raise PipelineError("this session already uses the tagger's ids, so nothing was added")
+    for a in annotations:
+        a["id"] = _free_id(a["id"], used)
+        used.add(a["id"])
     errors = validate_session(header, events + annotations)
     if errors:
         raise PipelineError(f"the tags do not match the event schema ({len(errors)} problem(s)), so nothing was added")
@@ -525,11 +540,7 @@ def services(now: float | None = None) -> list[dict]:
     return found
 
 
-# -- the page --------------------------------------------------------------------------------------
-
-
-def _plural(n: int, word: str) -> str:
-    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+# -- the Sessions page -----------------------------------------------------------------------------
 
 
 def local_model(found: list[dict]) -> str:
@@ -537,30 +548,62 @@ def local_model(found: list[dict]) -> str:
     return next((s.get("model", "") for s in found if s.get("env") == "ROUTER_URL" and s.get("state") == "up"), "")
 
 
+def _short(path: Path) -> str:
+    """A folder as the page shows it: ``~/...`` when it is under the home folder."""
+    try:
+        return "~/" + Path(path).resolve().relative_to(Path.home().resolve()).as_posix()
+    except (ValueError, OSError, RuntimeError):
+        return str(path)
+
+
+def _cell(label: str, inner: str) -> str:
+    # the label is what a phone-width layout prints beside the value, where the header row is gone
+    return f'<td data-label="{label}"><div>{inner}</div></td>'
+
+
+def tag_form(name: str, csrf: str, tagger: str, label: str, cls: str, back: str = "") -> str:
+    """A button that tags one session. ``back`` is ``review`` when the answer should return to Session review."""
+    return ('<form class=inline method=post action="/sessions/tag">'
+            f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
+            f'<input type=hidden name=session value="{escape(name, quote=True)}">'
+            f"<input type=hidden name=tagger value={tagger}>"
+            + (f"<input type=hidden name=back value={back}>" if back else "")
+            + f'<button class="{cls}">{label}</button></form>')
+
+
+def retag_choices(taggers: list[str], model: str) -> list[tuple[str, str]]:
+    """(tagger, button label) for each tagger that could tag this session again: any but the one whose tags are in force."""
+    out = []
+    if taggers != [RULE_TAGGER]:
+        out.append(("rules", "Tag again with rules"))
+    if model and taggers != [MODEL_TAGGER]:
+        out.append(("model1", "Tag again with the local model"))
+    return out
+
+
 def _stage_cells(r: Row, csrf: str, model: str = "") -> str:
-    link = f"/session/{quote(r.name)}"
+    link = escape(f"/session/{quote(r.name)}", quote=True)
     recorded = f'<span class=done>{_plural(r.commands, "command")}</span>' + (
         f'<div class=sub>{_plural(r.edits, "file edit")}</div>' if r.edits else "")
     if r.scrubbed is None:
-        blocked = "<td class=later>needs scrubbing first</td>"
-        return (f"<td>{recorded}</td><td><span class=bad>not scrubbed</span>"
-                "<div class=sub>nothing else runs on it</div></td>" + blocked * 3)
+        blocked = "<span class=later>needs scrubbing first</span>"
+        return (_cell("Recorded", recorded)
+                + _cell("Scrubbed", "<span class=bad>not scrubbed</span><div class=sub>nothing else runs on it</div>")
+                + _cell("Tagged", blocked) + _cell("Reviewed", blocked) + _cell("Generate", blocked))
     scrubbed = (f'<span class=done>{_plural(r.replaced, "value")} replaced</span>' if r.replaced
                 else "<span class=done>nothing to replace</span>") + f"<div class=sub>{escape(r.scrubbed)}</div>"
     if r.tagged:
-        by = f'<div class=sub>by {escape(", ".join(r.taggers))}</div>' if r.taggers else ""
-        tagged = f'<span class=done>{_plural(r.annotations, "step")}, {_plural(r.mistakes, "mistake")}</span>{by}'
-        reviewed = (f'<span class=done><a href="{escape(link, quote=True)}">{_plural(r.corrections, "correction")}</a></span>'
-                    if r.reviewed else f'<a href="{escape(link, quote=True)}">Review the tags</a>')
+        by = "by " + escape(", ".join(r.taggers) or "an unnamed tagger")
+        if r.earlier:
+            by += ", after " + escape(", ".join(r.earlier))
+        tagged = (f'<span class=done>{_plural(r.annotations, "step")}, {_plural(r.mistakes, "mistake")}</span>'
+                  f"<div class=sub>{by}</div>")
+        reviewed = (f'<span class=done><a href="{link}">{_plural(r.corrections, "correction")}</a></span>'
+                    if r.reviewed else f'<a href="{link}">Review the tags</a>')
     else:
-        hidden = (f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
-                  f'<input type=hidden name=session value="{escape(r.name, quote=True)}">')
-        tagged = ('<form class=inline method=post action="/pipeline/tag">' + hidden
-                  + "<button class=small>Tag with rules</button></form>")
+        tagged = tag_form(r.name, csrf, "rules", "Tag with rules", "small")
         if model:
-            tagged += (' <form class=inline method=post action="/pipeline/tag">' + hidden
-                       + "<input type=hidden name=tagger value=model1>"
-                       '<button class="small secondary">Tag with the local model</button></form>')
+            tagged += " " + tag_form(r.name, csrf, "model1", "Tag with the local model", "small secondary")
         reviewed = "<span class=later>after tagging</span>"
     if r.reviewed:
         kinds = (["postmortem"] if r.incidents else []) + ["script", "dockerfile"]
@@ -568,69 +611,171 @@ def _stage_cells(r: Row, csrf: str, model: str = "") -> str:
         documents = " · ".join(f'<a href="/generate?session={quote(r.name)}&amp;kind={k}">{label[k]}</a>' for k in kinds)
     else:
         documents = "<span class=later>after review</span>"
-    return f"<td>{recorded}</td><td>{scrubbed}</td><td>{tagged}</td><td>{reviewed}</td><td>{documents}</td>"
+    if r.incidents:
+        state = f", {r.unresolved} not fixed" if r.unresolved else ""
+        documents += f'<div class=sub>{_plural(r.incidents, "incident")}{state}</div>'
+    return (_cell("Recorded", recorded) + _cell("Scrubbed", scrubbed) + _cell("Tagged", tagged)
+            + _cell("Reviewed", reviewed) + _cell("Generate", documents))
 
 
-def _sessions_part(sessions_dir: Path, all_rows: list[Row], csrf: str, model: str = "") -> str:
-    if not all_rows:
-        return (f"<p class=muted>No sessions in <code>{escape(str(sessions_dir))}</code> yet. "
-                "Add a recording below, or record one with <code>python -m capture.live start</code>.</p>")
-    trs = []
+def _capture_row(c, csrf: str, opened: bool) -> str:
+    """A capture that is running: a session at its first stage, with the button that finishes it."""
+    since = f"started {_clock(c.started)}" if c.started else "started earlier"
+    if c.commands is None:
+        recorded = "<span>commands are counted when it stops</span>"
+    else:
+        recorded = (f'<span>{_plural(c.commands, "command")} so far</span>'
+                    f'<div class=sub>at {_clock(time.time(), seconds=True)} · <a href="/">Refresh</a></div>')
+    stop = ('<form class=inline method=post action="/sessions/stop">'
+            f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
+            f'<input type=hidden name=capture value="{escape(c.key, quote=True)}">'
+            "<button class=small>Stop and save</button></form>"
+            "<details" + (" open" if opened else "") + "><summary>Record a terminal you already have open</summary>"
+            f"<pre>{escape(c.attach)}</pre></details>")
+    return (f'<tr class=live id="{escape(_row_id(c.key), quote=True)}"><td><b>Recording now</b><div class=sub>{since}</div></td>'
+            + _cell("Recorded", recorded) + _cell("Scrubbed", "<span class=later>as each command ends</span>")
+            + f'<td colspan=3 data-label="Next"><div>{stop}</div></td></tr>')
+
+
+def _sessions_part(sessions_dir: Path, all_rows: list[Row], csrf: str, model: str = "", captures=(), opened: str = "") -> str:
+    if not all_rows and not captures:
+        return (f"<p class=muted>No sessions in <code>{escape(_short(sessions_dir))}</code> yet. "
+                "Record a terminal or add a recording to make the first one.</p>")
+    trs = [_capture_row(c, csrf, c.key == opened) for c in captures]
     for r in all_rows:
         if r.broken:
-            trs.append(f'<tr><td>{escape(r.name)}</td><td colspan=5><span class=bad>unreadable: {escape(r.broken)}</span></td></tr>')
+            trs.append(f'<tr><td>{escape(r.name)}</td><td colspan=5 data-label="Problem"><div><span class=bad>unreadable: '
+                       f"{escape(r.broken)}</span></div></td></tr>")
             continue
+        damaged = " · <span class=bad>format problems</span>" if r.damaged else ""
         trs.append(f'<tr id="{escape(_row_id(r.name), quote=True)}"><td><a href="/session/{quote(r.name)}">{escape(r.sid)}</a>'
-                   f"<div class=sub>{_date(r.started)}</div></td>{_stage_cells(r, csrf, model)}</tr>")
-    return ("<div class=wrap><table class=stages><tr><th>Session</th><th>Recorded</th><th>Scrubbed</th><th>Tagged</th>"
-            "<th>Reviewed</th><th>Documents</th></tr>" + "".join(trs) + "</table></div>")
+                   f"<div class=sub>{_date(r.started)} · {_dur(r.duration)}{damaged}</div></td>{_stage_cells(r, csrf, model)}</tr>")
+    return ("<div class=wrap><table class='stages stack'><tr class=head><th>Session</th><th>Recorded</th><th>Scrubbed</th>"
+            "<th>Tagged</th><th>Reviewed</th><th>Generate</th></tr>" + "".join(trs) + "</table></div>")
 
 
 def _row_id(name: str) -> str:
     return "s-" + "".join(c if c.isalnum() else "-" for c in name)
 
 
-def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | None = None, model: str = "") -> str:
+def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | None = None, model: str = "",
+              recording: bool = False) -> str:
+    """New session: record a terminal, or add a recording. One form, because both need to know where the
+    recording came from; each way in has its own button."""
     problem = unwritable(sessions_dir)
-    head = "<h2 class=part id=add>Add a recording</h2>"
+    head = "<h2 class=part id=add>New session</h2>"
     if problem:
         return head + f"<p class=lead>Not available here: {escape(problem)}.</p>"
     form = form or {}
+    listed = recordings(folders)
     options = "".join(
         f'<option value="{escape(key, quote=True)}"{" selected" if key == form.get("recording") else ""}>'
-        f'{escape(p.name)}{" (sample, synthetic)" if is_sample(p) else ""}</option>' for key, p in recordings(folders))
+        f'{escape(p.name)}{" (sample, synthetic)" if is_sample(p) else ""}</option>' for key, p in listed)
     value = lambda k, default: escape(form.get(k, default), quote=True)  # noqa: E731
-    return (head + "<p class=lead>A terminal recording (<code>.cast</code>) is scrubbed in memory, tagged and stored as a "
-            f"session in <code>{escape(str(sessions_dir))}</code>. Only the scrubbed session is written. Names listed on the "
-            "Privacy page are scrubbed too.</p>"
-            '<form class=add method=post action="/pipeline/import" enctype="multipart/form-data">'
+    record = ("<p>A recording is already running. Stop it in the list above before you start another.</p>" if recording
+              else "<p>Opens a terminal window. Each command you run in it is scrubbed when it ends, and the session is "
+                   "stored when you stop.</p>"
+                   '<button formaction="/sessions/record">Start recording</button>')
+    samples = (f'<select name=recording aria-label="A recording from the list"><option value="">or choose one from the list</option>'
+               f"{options}</select>" if listed else "")
+    tagger = (("<label>Tagged by<select name=tagger><option value=rules>Rules, no model</option>"
+               f'<option value=model1{" selected" if form.get("tagger") == "model1" else ""}>'
+               f"Local model {escape(model)}, a few seconds per step</option></select></label>") if model else "")
+    return (head + f"<p class=lead>Both ways store a scrubbed session in <code>{escape(_short(sessions_dir))}</code>. "
+            'The names listed on the <a href="/privacy">Privacy</a> page are scrubbed too.</p>'
+            '<form method=post action="/sessions/import" enctype="multipart/form-data">'
             f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
-            '<label for=recording>Recording</label><select id=recording name=recording><option value="">Choose one</option>'
-            f"{options}</select>"
-            '<label for=cast>or upload one</label><input type=file id=cast name=cast accept=".cast">'
-            f'<label for=source>Source</label><input type=text id=source name=source maxlength=80 value="{value("source", "laptop")}" autocomplete=off>'
-            f'<label for=consent>Consent</label><input type=text id=consent name=consent maxlength=80 value="{value("consent", "recorded-by-owner")}" autocomplete=off>'
-            f'<label for=license>License</label><input type=text id=license name=license maxlength=80 value="{value("license", "CC-BY-SA-4.0")}" autocomplete=off>'
-            + (("<label for=tagger>Tagged by</label><select id=tagger name=tagger>"
-                "<option value=rules>Rules, no model</option>"
-                f'<option value=model1{" selected" if form.get("tagger") == "model1" else ""}>'
-                f"Local model {escape(model)}, a few seconds per step</option></select>") if model else "")
-            + "<p class='row muted' style='margin:0'>The bundled samples are synthetic and are always stored as "
-            "<code>synthetic</code>, <code>CC0-1.0</code>.</p>"
-            "<div class=row><button>Scrub, tag and store</button></div></form>")
+            # Enter in a text field presses a form's first button: this one, so it never starts a recording
+            "<button class=vh tabindex=-1 aria-hidden=true>Add recording</button>"
+            "<div class=ways>"
+            f"<div class=way><h3>Record a terminal</h3>{record}</div>"
+            "<div class=way><h3>Add a recording</h3>"
+            f"<p>A <code>.cast</code> file, up to {MAX_RECORDING // (1024 * 1024)} MB. It is scrubbed in memory and only "
+            "the scrubbed session is written.</p>"
+            f'<div class=pick><input type=file name=cast accept=".cast" aria-label="A recording to upload">{samples}</div>'
+            "<button class=secondary>Add recording</button></div>"
+            "</div>"
+            "<div class=prov><p>Stored with the session, so anyone who reads it later knows where it came from. "
+            "A bundled sample is always stored as <code>synthetic</code>, <code>CC0-1.0</code>.</p><div class=fields>"
+            f'<label>Source<input type=text name=source maxlength=80 value="{value("source", "laptop")}" autocomplete=off></label>'
+            f'<label>Consent<input type=text name=consent maxlength=80 value="{value("consent", "recorded-by-owner")}" autocomplete=off></label>'
+            f'<label>License<input type=text name=license maxlength=80 value="{value("license", "CC-BY-SA-4.0")}" autocomplete=off></label>'
+            + tagger + "</div></div></form>")
 
+
+def _clock(stamp: float | None, seconds: bool = False) -> str:
+    return dt.datetime.fromtimestamp(stamp).strftime("%H:%M:%S" if seconds else "%H:%M") if stamp else ""
+
+
+def _note(all_rows: list[Row], captures, imported: str | None, existed: bool, tagged: str | None,
+          recorded: str | None, recording: str | None, opened: bool) -> str:
+    by_name = {r.name: r for r in all_rows if not r.broken}
+    if recording and any(c.key == recording for c in captures):
+        if opened:
+            return ("<div class=note>Recording. Work in the terminal window that opened, then press Stop and save in the "
+                    "list below.</div>")
+        return ("<div class=note>Recording, but no terminal window could be opened on this machine. To record a terminal "
+                "you already have open, paste the lines shown in the list below into it.</div>")
+    for name, verb in ((recorded, "Saved"), (imported, "Stored")):
+        if name not in by_name:
+            continue
+        r = by_name[name]
+        link = f'<a href="/session/{quote(r.name)}">{escape(r.sid)}</a>'
+        if existed and verb == "Stored":
+            return (f"<div class=note>This recording was imported before, as {link}. Nothing was written: the file "
+                    "there may hold tags and corrections added since.</div>")
+        if not r.commands:
+            return (f"<div class=note>{verb} as {link}, with no commands in it: nothing was run in the recorded "
+                    "terminal.</div>")
+        after = "Next: review the tags." if r.tagged else "Next: tag its steps."
+        return (f"<div class=note>{verb} as {link}: {_plural(r.commands, 'command')}, {_plural(r.replaced, 'value')} replaced "
+                f"by the scrubber, {_plural(r.annotations, 'step')} tagged, {_plural(r.mistakes, 'mistake')} found. "
+                f"{after}</div>")
+    if tagged in by_name:
+        r = by_name[tagged]
+        kept = f" The earlier tags by {escape(', '.join(r.earlier))} are still in the file." if r.earlier else ""
+        return (f'<div class=note>Tagged <a href="/session/{quote(r.name)}">{escape(r.sid)}</a> with '
+                f"{escape(', '.join(r.taggers))}: {_plural(r.annotations, 'step')}, {_plural(r.mistakes, 'mistake')} found."
+                f"{kept} Next: review the tags.</div>")
+    return ""
+
+
+def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found: list[dict] | tuple = (), *,
+                    csrf: str = "", captures=(), imported: str | None = None, existed: bool = False,
+                    tagged: str | None = None, recorded: str | None = None, recording: str | None = None,
+                    opened: bool = True, problem: str | None = None, form: dict | None = None,
+                    new_session: bool = True) -> str:
+    """The Sessions page. ``captures`` are the captures running now (``live.discover``); ``recording`` is the
+    one that was just started, and ``opened`` says whether a terminal window opened for it. ``new_session``
+    False leaves out the New session form: the list alone, as ``pages.render_home`` gives it."""
+    all_rows = rows(sessions_dir)
+    model = local_model(list(found))
+    good = [r for r in all_rows if not r.broken]
+    counts = (f"{_plural(len(good), 'session')} in <code>{escape(_short(sessions_dir))}</code>: "
+              f"{sum(r.scrubbed is not None for r in good)} scrubbed, {sum(r.tagged for r in good)} tagged, "
+              f"{sum(r.reviewed for r in good)} reviewed. " if good else "")
+    show_lines = recording if recording and not opened else ""
+    body = (f"<style>{PIPE_CSS}</style>"
+            + (f"<div class=err>{escape(problem)}</div>" if problem
+               else _note(all_rows, captures, imported, existed, tagged, recorded, recording, opened))
+            + "<div class=headrow><h1>Sessions</h1>"
+            + ('<a class="button small" href="#add">New session</a>' if new_session else "") + "</div>"
+            + f"<p class=sub>{counts}Each session moves through five stages; the next step for it is the "
+            'link or button in its row. Every scrubbed session can be searched on the Ask screen.</p>'
+            + _sessions_part(sessions_dir, all_rows, csrf, model, captures, show_lines)
+            + (_add_part(sessions_dir, list(folders), csrf, form, model, recording=bool(captures)) if new_session else ""))
+    return page("Sessions", "home", body)
+
+
+# -- the System page -------------------------------------------------------------------------------
 
 CHIP = {"passed": "ok", "failed": "bad", "skipped": "warn", "running": "", "waiting": "muted", "not run": "muted"}
-
-
-def _clock(stamp: float | None) -> str:
-    return dt.datetime.fromtimestamp(stamp).strftime("%H:%M") if stamp else ""
 
 
 def _checks_part(snap: dict, csrf: str) -> str:
     head = "<h2 class=part id=checks>Checks</h2>"
     steps = snap.get("steps") or []
-    button = ('<form class=inline method=post action="/pipeline/checks">'
+    button = ('<form class=inline method=post action="/system/checks">'
               f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
               f'<button class="small{" secondary" if snap["state"] == "finished" else ""}">'
               f'{"Run them again" if snap["state"] == "finished" else "Run the checks"}</button></form>')
@@ -680,45 +825,16 @@ def _services_part(found: list[dict]) -> str:
             state = '<span class="chip muted">not running</span>'
             note = f"Start it with <code>{escape(s['start'])}</code>"
         trs.append(f"<tr><td>{escape(s['name'])}<div class=sub>{escape(s['does'])}</div></td>"
-                   f"<td><code>{escape(s['url'])}</code><div class=sub>{escape(s['env'])}</div></td>"
-                   f"<td>{state}<div class=sub>{note}</div></td></tr>")
-    return ("<h2 class=part id=services>Services</h2><p class=lead>The stages above need none of these: scrubbing, the rule "
-            "tagger, document generation and keyword search run inside this process. These add model answers, model "
-            "tagging and live hints.</p><div class=wrap><table><tr><th>Service</th><th>Address</th>"
+                   + _cell("Address", f"<code>{escape(s['url'])}</code><div class=sub>{escape(s['env'])}</div>")
+                   + _cell("State", f"{state}<div class=sub>{note}</div>") + "</tr>")
+    return ("<h2 class=part id=services>Services</h2><p class=lead>Recording, scrubbing, the rule tagger, generating and "
+            "keyword search need none of these: they run inside this dashboard. These add model answers, model tagging "
+            "and live hints.</p><div class=wrap><table class=stack><tr class=head><th>Service</th><th>Address</th>"
             "<th>State</th></tr>" + "".join(trs) + "</table></div>")
 
 
-def _note(all_rows: list[Row], imported: str | None, existed: bool, tagged: str | None) -> str:
-    by_name = {r.name: r for r in all_rows if not r.broken}
-    if imported in by_name:
-        r = by_name[imported]
-        link = f'<a href="/session/{quote(r.name)}">{escape(r.sid)}</a>'
-        if existed:
-            return (f"<div class=note>This recording was imported before, as {link}. Nothing was written: the file "
-                    "there may hold tags and corrections added since.</div>")
-        return (f"<div class=note>Stored as {link}: {_plural(r.commands, 'command')}, {_plural(r.replaced, 'value')} replaced "
-                f"by the scrubber, {_plural(r.annotations, 'step')} tagged, {_plural(r.mistakes, 'mistake')} found. "
-                "Next: review the tags.</div>")
-    if tagged in by_name:
-        r = by_name[tagged]
-        return (f'<div class=note>Tagged <a href="/session/{quote(r.name)}">{escape(r.sid)}</a>: '
-                f"{_plural(r.annotations, 'step')}, {_plural(r.mistakes, 'mistake')} found. Next: review the tags.</div>")
-    return ""
-
-
-def render_pipeline(sessions_dir: Path, folders: list[Path], checks: dict, found: list[dict], *, csrf: str = "",
-                    imported: str | None = None, existed: bool = False, tagged: str | None = None,
-                    problem: str | None = None, form: dict | None = None) -> str:
-    all_rows = rows(sessions_dir)
-    model = local_model(found)
-    good = [r for r in all_rows if not r.broken]
-    counts = (f"{_plural(len(good), 'session')}: {sum(r.scrubbed is not None for r in good)} scrubbed, "
-              f"{sum(r.tagged for r in good)} tagged, {sum(r.reviewed for r in good)} reviewed."
-              if good else "Nothing recorded yet.")
-    body = (f"<style>{PIPE_CSS}</style>"
-            + (f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, imported, existed, tagged))
-            + f"<h1>Pipeline</h1><p class=sub>Each session by the stage it has reached. {counts} "
-            'A reviewed session can be turned into documents; every scrubbed session can be searched on <a href="/ask">Ask</a>.</p>'
-            + _sessions_part(sessions_dir, all_rows, csrf, model) + _add_part(sessions_dir, folders, csrf, form, model)
-            + _checks_part(checks, csrf) + _services_part(found))
-    return page("Pipeline", "pipeline", body, refresh=2 if checks.get("state") == "running" else None)
+def render_system(checks: dict, found: list[dict], *, csrf: str = "") -> str:
+    """The System page: is this install working (the demo checks), and which optional services answer."""
+    body = (f"<style>{PIPE_CSS}</style><h1>System</h1><p class=sub>Whether this install works, and which of the optional "
+            "services are answering on this machine.</p>" + _checks_part(checks, csrf) + _services_part(found))
+    return page("System", "system", body, refresh=2 if checks.get("state") == "running" else None)

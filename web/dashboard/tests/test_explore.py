@@ -63,7 +63,7 @@ def test_filters_narrow_the_list(asker):
     one = asker.browse(session="mock-docker-build", kind="file_edit")
     assert [r.title for r in one.rows] == ["Edit Dockerfile"]
     docs = asker.browse(kind="document", contains="CERTIFICATE")  # case does not matter
-    assert docs.total > 0 and all(r.kind == "document" and r.href is None for r in docs.rows)
+    assert docs.total > 0 and all(r.kind == "document" and r.href.startswith("/document?id=") for r in docs.rows)
     assert asker.browse(contains="no record says this, anywhere").total == 0
     assert asker.browse(kind="not-a-kind").total == asker.browse().total  # an unknown kind is no filter
 
@@ -110,5 +110,5 @@ def test_the_server_lists_filters_and_opens_a_record(server):
     status, html = _get(server + "/explore?id=" + quote("mock-nginx-port#c4"))
     assert status == 200 and "Stored fields" in html
     assert _get(server + "/explore?id=nope")[0] == 404
-    for path in ("/", "/pipeline", "/ask", "/generate", "/privacy"):
+    for path in ("/", "/system", "/ask", "/generate", "/privacy"):
         assert 'href="/explore"' in _get(server + path)[1]
