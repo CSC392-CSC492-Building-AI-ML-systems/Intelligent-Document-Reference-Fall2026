@@ -88,9 +88,9 @@ def test_goal_tree_and_highlights_match_postmortem():
 
 def test_incidents_listed_with_links():
     html = render_review(FIX / NGINX, csrf="t")
-    assert "<h2>Incidents</h2>" in html and "Incident: Serve the site on port 8080" in html and "resolved" in html
+    assert "<h2 class=part>Incidents</h2>" in html and "Incident: Serve the site on port 8080" in html and "resolved" in html
     assert "kind=postmortem" in html and "?step=f5#detail" in html
-    assert "<h2>Incidents</h2>" not in render_review(FIX / "mock-resize-htop.events.jsonl", csrf="t")
+    assert "<h2 class=part>Incidents</h2>" not in render_review(FIX / "mock-resize-htop.events.jsonl", csrf="t")
 
 
 def test_step_selection_and_unknown_step():
@@ -151,7 +151,7 @@ def test_correction_is_appended_and_shown(server):
 
 def test_accept_marks_reviewed_and_unlocks_generator(server):
     base, sessions = server
-    assert "not reviewed" in _req(f"{base}/generate?session={DOCKER}&kind=script")[1]
+    assert "nobody has reviewed" in _req(f"{base}/generate?session={DOCKER}&kind=script")[1]
     html = _req(f"{base}/session/{DOCKER}?step=c2")[1]
     code, _, _ = _post(base, f"/session/{DOCKER}/correct",
                        {"csrf": _csrf(html), "annotation": "a3", "action": "accept", "author": "jack"})
@@ -235,7 +235,7 @@ def test_per_capture_folders_of_the_session_store_are_served(server):
     assert code == 200 and "/session/cap1/session.events.jsonl?step=" in html
     assert 'action="/session/cap1/session.events.jsonl/correct"' in html
     code, html, _ = _req(f"{base}/generate?session=cap1/session.events.jsonl&kind=script")
-    assert code == 200 and 'value="cap1/session.events.jsonl" selected' in html
+    assert code == 200 and 'session=cap1/session.events.jsonl&amp;kind=script" class="on"' in html
     code, _, headers = _req(f"{base}/generate/download?session=cap1/session.events.jsonl&kind=script")
     assert code == 200 and headers["Content-Disposition"] == 'attachment; filename="cap1-session.sh"'
     # the moved flat file is gone, and traversal is still refused

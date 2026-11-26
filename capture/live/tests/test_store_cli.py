@@ -152,7 +152,7 @@ def test_a_copy_of_a_session_is_read_once(tmp_path):
     assert len(session_store.finished_files(store)) == 1
     from web.dashboard.pages import render_home
 
-    assert render_home(store).count('href="/session/') == 1
+    assert render_home(store).count('<tr id="s-') == 1  # one row; a row can link to its session more than once
 
 
 def _alive(pid):
