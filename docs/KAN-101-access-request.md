@@ -40,7 +40,7 @@ Questions, per item. One row per item keeps the answer checkable later.
 
 | Item | May we evaluate on it? | May we train on it (after scrubbing)? | May it sit on personal laptops, or university machines only? | May scores from it be published? | May scrubbed excerpts be published? | Answered by / date / where recorded |
 |---|---|---|---|---|---|---|
-| R1 | | | | | | |
+| R1 | Yes | Yes | | | | Nathan Nguyen, relaying the mentors, 25 Nov 2026, [KAN-153 comment](https://alexsworkspace-43428909.atlassian.net/browse/KAN-153) ("permission to use all the recordings in the mentors' repository"). They hold typed passwords, so they stay out of git and only counts are committed. The other columns are not answered yet |
 | R2 | | | | | | |
 | R3 | | | | | | |
 | R4 | | | | | | |
