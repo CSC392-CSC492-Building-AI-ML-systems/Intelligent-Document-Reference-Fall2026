@@ -1,0 +1,14 @@
+{"id": "long_output-bash5.0-plain", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "long_output", "shell": "bash5.0", "theme": "plain", "chunks": 442, "steps": 12, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.3471, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 38, "t": 3.2399, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./build.sh", "exit_code": 0},
+  {"chunk": 47, "end_chunk": 65, "t": 6.9845, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "seq 1 120", "exit_code": 0},
+  {"chunk": 78, "end_chunk": 104, "t": 10.2878, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat README.md", "exit_code": 0},
+  {"chunk": 108, "end_chunk": 208, "t": 13.3056, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "for i in 1 2 3; do echo \"pass $i\"; sleep 0.4; done", "exit_code": 0},
+  {"chunk": 214, "end_chunk": 248, "t": 20.0449, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tail -5 notes.txt", "exit_code": 0},
+  {"chunk": 252, "end_chunk": 286, "t": 23.0093, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "printf 'ready > '", "exit_code": 0},
+  {"chunk": 290, "end_chunk": 332, "t": 25.3766, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo '$ not a prompt'", "exit_code": 0},
+  {"chunk": 336, "end_chunk": 374, "t": 27.9448, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "find . -name '*.py'", "exit_code": 0},
+  {"chunk": 378, "end_chunk": 396, "t": 30.4732, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sleep 1.5", "exit_code": 0},
+  {"chunk": 399, "end_chunk": 427, "t": 34.5645, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0},
+  {"chunk": 431, "end_chunk": 439, "t": 37.3491, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

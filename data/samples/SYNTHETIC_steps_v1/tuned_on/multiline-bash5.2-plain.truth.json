@@ -1,0 +1,14 @@
+{"id": "multiline-bash5.2-plain", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "multiline", "shell": "bash5.2", "theme": "plain", "chunks": 580, "steps": 12, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.4249, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 106, "t": 3.4764, "where": "shell", "how": "several lines", "ended_with": "enter", "ran": true, "command": "cat > hello.txt <<EOF\nline one\nline two\nEOF", "exit_code": 0},
+  {"chunk": 109, "end_chunk": 135, "t": 8.9251, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat hello.txt", "exit_code": 0},
+  {"chunk": 139, "end_chunk": 168, "t": 11.1301, "where": "shell", "how": "several lines", "ended_with": "enter", "ran": true, "command": "echo one two", "exit_code": 0},
+  {"chunk": 172, "end_chunk": 221, "t": 13.6618, "where": "shell", "how": "several lines", "ended_with": "enter", "ran": true, "command": "echo \"an unclosed\nquote\"", "exit_code": 0},
+  {"chunk": 225, "end_chunk": 289, "t": 17.1746, "where": "shell", "how": "several lines", "ended_with": "enter", "ran": true, "command": "for f in *.txt; do echo $f; done", "exit_code": 0},
+  {"chunk": 295, "end_chunk": 373, "t": 21.3822, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "mkdir -p a/b && cd a/b && pwd; cd ../..", "exit_code": 0},
+  {"chunk": 377, "end_chunk": 415, "t": 25.79, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls | sort | head -3", "exit_code": 0},
+  {"chunk": 419, "end_chunk": 447, "t": 28.4127, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "(cd out && ls)", "exit_code": 0},
+  {"chunk": 451, "end_chunk": 489, "t": 30.6109, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "{ echo a; echo b; }", "exit_code": 0},
+  {"chunk": 494, "end_chunk": 564, "t": 33.8519, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo first; echo second; echo third", "exit_code": 0},
+  {"chunk": 569, "end_chunk": 577, "t": 38.1011, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

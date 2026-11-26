@@ -1,0 +1,10 @@
+{"id": "completion-bash5.2-debian", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "completion", "shell": "bash5.2", "theme": "debian", "chunks": 197, "steps": 8, "lines": [
+  {"chunk": 2, "end_chunk": 14, "t": 1.8079, "where": "shell", "how": "completed", "ended_with": "enter", "ran": true, "command": "cd proj/", "exit_code": 0},
+  {"chunk": 21, "end_chunk": 37, "t": 3.7083, "where": "shell", "how": "completed", "ended_with": "enter", "ran": true, "command": "cat requirements.txt ", "exit_code": 0},
+  {"chunk": 42, "end_chunk": 68, "t": 6.015, "where": "shell", "how": "completed, choices listed", "ended_with": "enter", "ran": true, "command": "ls output.log", "exit_code": 0},
+  {"chunk": 74, "end_chunk": 84, "t": 8.5526, "where": "shell", "how": "completed", "ended_with": "enter", "ran": true, "command": "./build.sh ", "exit_code": 0},
+  {"chunk": 95, "end_chunk": 119, "t": 12.1993, "where": "shell", "how": "completed", "ended_with": "enter", "ran": true, "command": "wc -l notes.txt  data.csv ", "exit_code": 0},
+  {"chunk": 128, "end_chunk": 151, "t": 14.6572, "where": "shell", "how": "completed, choices listed", "ended_with": "enter", "ran": true, "command": "ls out", "exit_code": 0},
+  {"chunk": 157, "end_chunk": 179, "t": 17.4106, "where": "shell", "how": "completed", "ended_with": "enter", "ran": true, "command": "cat out/status.txt ", "exit_code": 0},
+  {"chunk": 186, "end_chunk": 194, "t": 20.3636, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

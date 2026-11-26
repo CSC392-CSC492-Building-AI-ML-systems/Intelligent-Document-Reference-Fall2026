@@ -1,0 +1,15 @@
+{"id": "questions-zsh-arrow", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "questions", "shell": "zsh", "theme": "arrow", "chunks": 231, "steps": 6, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.8644, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 42, "t": 4.3314, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./deploy.sh", "exit_code": 0},
+  {"chunk": 45, "end_chunk": 65, "t": 5.5306, "where": "program"},
+  {"chunk": 68, "end_chunk": 86, "t": 6.6163, "where": "program"},
+  {"chunk": 90, "end_chunk": 92, "t": 9.2238, "where": "program"},
+  {"chunk": 97, "end_chunk": 105, "t": 10.574, "where": "program"},
+  {"chunk": 110, "end_chunk": 142, "t": 11.8587, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm -i output.log", "exit_code": 0},
+  {"chunk": 145, "end_chunk": 147, "t": 13.3723, "where": "program"},
+  {"chunk": 151, "end_chunk": 167, "t": 14.5688, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./ask.sh", "exit_code": 0},
+  {"chunk": 170, "end_chunk": 176, "t": 15.6397, "where": "program"},
+  {"chunk": 179, "end_chunk": 181, "t": 16.2245, "where": "program"},
+  {"chunk": 186, "end_chunk": 216, "t": 17.5557, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat release.txt", "exit_code": 0},
+  {"chunk": 221, "end_chunk": 229, "t": 19.9338, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

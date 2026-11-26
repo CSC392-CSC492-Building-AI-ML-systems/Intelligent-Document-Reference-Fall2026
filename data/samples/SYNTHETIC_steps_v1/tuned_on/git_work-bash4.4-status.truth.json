@@ -1,0 +1,17 @@
+{"id": "git_work-bash4.4-status", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "git_work", "shell": "bash4.4", "theme": "status", "chunks": 598, "steps": 15, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.293, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 38, "t": 3.7685, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status", "exit_code": 0},
+  {"chunk": 42, "end_chunk": 96, "t": 5.8566, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git log --oneline | head -5", "exit_code": 0},
+  {"chunk": 104, "end_chunk": 154, "t": 10.9314, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git checkout -b fix-total", "exit_code": 0},
+  {"chunk": 158, "end_chunk": 222, "t": 14.3581, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/40 + 1/40 + 2/' app.py", "exit_code": 0},
+  {"chunk": 225, "end_chunk": 253, "t": 18.4453, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0},
+  {"chunk": 257, "end_chunk": 273, "t": 21.3886, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff", "exit_code": 0},
+  {"chunk": 277, "end_chunk": 305, "t": 23.3325, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git add app.py", "exit_code": 0},
+  {"chunk": 308, "end_chunk": 366, "t": 25.4951, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -m \"Fix the total\"", "exit_code": 0},
+  {"chunk": 371, "end_chunk": 425, "t": 29.3958, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git log --oneline | head -3", "exit_code": 0},
+  {"chunk": 431, "end_chunk": 465, "t": 34.9925, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git checkout main", "exit_code": 0},
+  {"chunk": 469, "end_chunk": 507, "t": 37.7909, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git merge fix-total", "exit_code": 0},
+  {"chunk": 513, "end_chunk": 559, "t": 41.359, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git branch -d fix-total", "exit_code": 0},
+  {"chunk": 563, "end_chunk": 583, "t": 44.5574, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status", "exit_code": 0},
+  {"chunk": 587, "end_chunk": 595, "t": 46.7436, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

@@ -1,0 +1,1053 @@
+{
+  "ticket": "KAN-153",
+  "what": "step splitters against shell-hook truth on the SYNTHETIC step recordings",
+  "synthetic": true,
+  "counts_as_result": false,
+  "set": "SYNTHETIC_steps_v1/held_out",
+  "inputs_sha256": "77750db401e2ea25093ee03379e83e991e9783015c318dd0287a22b49c89c354",
+  "chunks": 6885,
+  "typed_lines": 252,
+  "lines_not_judged": 0,
+  "importer_scored": true,
+  "importer_by_command_text": {
+    "bash4.4": {
+      "hook_commands": 53,
+      "importer_commands": 28,
+      "same_text": 28
+    },
+    "bash5.0": {
+      "hook_commands": 53,
+      "importer_commands": 20,
+      "same_text": 20
+    },
+    "bash5.2": {
+      "hook_commands": 53,
+      "importer_commands": 28,
+      "same_text": 28
+    },
+    "zsh": {
+      "hook_commands": 53,
+      "importer_commands": 1,
+      "same_text": 1
+    }
+  },
+  "recordings": 16,
+  "steps": 212,
+  "splitters": {
+    "rule.first_key": {
+      "marks": 197,
+      "exact": {
+        "boundaries": 197,
+        "right": 157,
+        "wrong": 40,
+        "missed": 55,
+        "precision": 0.797,
+        "recall": 0.7406,
+        "f1": 0.7677
+      },
+      "within_1": {
+        "boundaries": 197,
+        "right": 157,
+        "wrong": 40,
+        "missed": 55,
+        "precision": 0.797,
+        "recall": 0.7406,
+        "f1": 0.7677
+      },
+      "within_2": {
+        "boundaries": 197,
+        "right": 157,
+        "wrong": 40,
+        "missed": 55,
+        "precision": 0.797,
+        "recall": 0.7406,
+        "f1": 0.7677
+      }
+    },
+    "rule.typed_line": {
+      "marks": 193,
+      "exact": {
+        "boundaries": 193,
+        "right": 193,
+        "wrong": 0,
+        "missed": 19,
+        "precision": 1.0,
+        "recall": 0.9104,
+        "f1": 0.9531
+      },
+      "within_1": {
+        "boundaries": 193,
+        "right": 193,
+        "wrong": 0,
+        "missed": 19,
+        "precision": 1.0,
+        "recall": 0.9104,
+        "f1": 0.9531
+      },
+      "within_2": {
+        "boundaries": 193,
+        "right": 193,
+        "wrong": 0,
+        "missed": 19,
+        "precision": 1.0,
+        "recall": 0.9104,
+        "f1": 0.9531
+      }
+    },
+    "importer": {
+      "marks": 77,
+      "exact": {
+        "boundaries": 77,
+        "right": 72,
+        "wrong": 5,
+        "missed": 140,
+        "precision": 0.9351,
+        "recall": 0.3396,
+        "f1": 0.4983
+      },
+      "within_1": {
+        "boundaries": 77,
+        "right": 72,
+        "wrong": 5,
+        "missed": 140,
+        "precision": 0.9351,
+        "recall": 0.3396,
+        "f1": 0.4983
+      },
+      "within_2": {
+        "boundaries": 77,
+        "right": 72,
+        "wrong": 5,
+        "missed": 140,
+        "precision": 0.9351,
+        "recall": 0.3396,
+        "f1": 0.4983
+      }
+    }
+  },
+  "by_shell": {
+    "bash4.4": {
+      "recordings": 4,
+      "steps": 53,
+      "rule.first_key": {
+        "boundaries": 39,
+        "right": 29,
+        "wrong": 10,
+        "missed": 24,
+        "precision": 0.7436,
+        "recall": 0.5472,
+        "f1": 0.6304
+      },
+      "rule.typed_line": {
+        "boundaries": 43,
+        "right": 43,
+        "wrong": 0,
+        "missed": 10,
+        "precision": 1.0,
+        "recall": 0.8113,
+        "f1": 0.8958
+      },
+      "importer": {
+        "boundaries": 28,
+        "right": 26,
+        "wrong": 2,
+        "missed": 27,
+        "precision": 0.9286,
+        "recall": 0.4906,
+        "f1": 0.642
+      }
+    },
+    "bash5.0": {
+      "recordings": 4,
+      "steps": 53,
+      "rule.first_key": {
+        "boundaries": 32,
+        "right": 22,
+        "wrong": 10,
+        "missed": 31,
+        "precision": 0.6875,
+        "recall": 0.4151,
+        "f1": 0.5176
+      },
+      "rule.typed_line": {
+        "boundaries": 47,
+        "right": 47,
+        "wrong": 0,
+        "missed": 6,
+        "precision": 1.0,
+        "recall": 0.8868,
+        "f1": 0.94
+      },
+      "importer": {
+        "boundaries": 20,
+        "right": 19,
+        "wrong": 1,
+        "missed": 34,
+        "precision": 0.95,
+        "recall": 0.3585,
+        "f1": 0.5205
+      }
+    },
+    "bash5.2": {
+      "recordings": 4,
+      "steps": 53,
+      "rule.first_key": {
+        "boundaries": 63,
+        "right": 53,
+        "wrong": 10,
+        "missed": 0,
+        "precision": 0.8413,
+        "recall": 1.0,
+        "f1": 0.9138
+      },
+      "rule.typed_line": {
+        "boundaries": 50,
+        "right": 50,
+        "wrong": 0,
+        "missed": 3,
+        "precision": 1.0,
+        "recall": 0.9434,
+        "f1": 0.9709
+      },
+      "importer": {
+        "boundaries": 28,
+        "right": 26,
+        "wrong": 2,
+        "missed": 27,
+        "precision": 0.9286,
+        "recall": 0.4906,
+        "f1": 0.642
+      }
+    },
+    "zsh": {
+      "recordings": 4,
+      "steps": 53,
+      "rule.first_key": {
+        "boundaries": 63,
+        "right": 53,
+        "wrong": 10,
+        "missed": 0,
+        "precision": 0.8413,
+        "recall": 1.0,
+        "f1": 0.9138
+      },
+      "rule.typed_line": {
+        "boundaries": 53,
+        "right": 53,
+        "wrong": 0,
+        "missed": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "importer": {
+        "boundaries": 1,
+        "right": 1,
+        "wrong": 0,
+        "missed": 52,
+        "precision": 1.0,
+        "recall": 0.0189,
+        "f1": 0.037
+      }
+    }
+  },
+  "missed_steps_by_how_the_line_was_entered": {
+    "rule.first_key": {
+      "history": {
+        "steps": 4,
+        "missed": 1
+      },
+      "typed": {
+        "steps": 208,
+        "missed": 54
+      }
+    },
+    "rule.typed_line": {
+      "history": {
+        "steps": 4,
+        "missed": 0
+      },
+      "typed": {
+        "steps": 208,
+        "missed": 19
+      }
+    },
+    "importer": {
+      "history": {
+        "steps": 4,
+        "missed": 4
+      },
+      "typed": {
+        "steps": 208,
+        "missed": 136
+      }
+    }
+  },
+  "wrong_marks_landed_on": {
+    "rule.first_key": {
+      "keys typed into a program": 0,
+      "a line that did not run": 0,
+      "a later key of a command": 40,
+      "the terminal answering a program": 0,
+      "somewhere else": 0
+    },
+    "rule.typed_line": {
+      "keys typed into a program": 0,
+      "a line that did not run": 0,
+      "a later key of a command": 0,
+      "the terminal answering a program": 0,
+      "somewhere else": 0
+    },
+    "importer": {
+      "keys typed into a program": 5,
+      "a line that did not run": 0,
+      "a later key of a command": 0,
+      "the terminal answering a program": 0,
+      "somewhere else": 0
+    }
+  },
+  "shells_that_mark_their_prompts": {
+    "recordings": 8,
+    "steps": 106,
+    "splitters": {
+      "rule.first_key": {
+        "marks": 126,
+        "exact": {
+          "boundaries": 126,
+          "right": 106,
+          "wrong": 20,
+          "missed": 0,
+          "precision": 0.8413,
+          "recall": 1.0,
+          "f1": 0.9138
+        },
+        "within_1": {
+          "boundaries": 126,
+          "right": 106,
+          "wrong": 20,
+          "missed": 0,
+          "precision": 0.8413,
+          "recall": 1.0,
+          "f1": 0.9138
+        },
+        "within_2": {
+          "boundaries": 126,
+          "right": 106,
+          "wrong": 20,
+          "missed": 0,
+          "precision": 0.8413,
+          "recall": 1.0,
+          "f1": 0.9138
+        }
+      },
+      "rule.typed_line": {
+        "marks": 103,
+        "exact": {
+          "boundaries": 103,
+          "right": 103,
+          "wrong": 0,
+          "missed": 3,
+          "precision": 1.0,
+          "recall": 0.9717,
+          "f1": 0.9856
+        },
+        "within_1": {
+          "boundaries": 103,
+          "right": 103,
+          "wrong": 0,
+          "missed": 3,
+          "precision": 1.0,
+          "recall": 0.9717,
+          "f1": 0.9856
+        },
+        "within_2": {
+          "boundaries": 103,
+          "right": 103,
+          "wrong": 0,
+          "missed": 3,
+          "precision": 1.0,
+          "recall": 0.9717,
+          "f1": 0.9856
+        }
+      },
+      "importer": {
+        "marks": 29,
+        "exact": {
+          "boundaries": 29,
+          "right": 27,
+          "wrong": 2,
+          "missed": 79,
+          "precision": 0.931,
+          "recall": 0.2547,
+          "f1": 0.4
+        },
+        "within_1": {
+          "boundaries": 29,
+          "right": 27,
+          "wrong": 2,
+          "missed": 79,
+          "precision": 0.931,
+          "recall": 0.2547,
+          "f1": 0.4
+        },
+        "within_2": {
+          "boundaries": 29,
+          "right": 27,
+          "wrong": 2,
+          "missed": 79,
+          "precision": 0.931,
+          "recall": 0.2547,
+          "f1": 0.4
+        }
+      }
+    },
+    "by_scenario": {
+      "mixed_day": {
+        "recordings": 2,
+        "steps": 30,
+        "rule.first_key": {
+          "boundaries": 30,
+          "right": 30,
+          "wrong": 0,
+          "missed": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "rule.typed_line": {
+          "boundaries": 30,
+          "right": 30,
+          "wrong": 0,
+          "missed": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "importer": {
+          "boundaries": 0,
+          "right": 0,
+          "wrong": 0,
+          "missed": 30,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "prompt_changes": {
+        "recordings": 2,
+        "steps": 26,
+        "rule.first_key": {
+          "boundaries": 32,
+          "right": 26,
+          "wrong": 6,
+          "missed": 0,
+          "precision": 0.8125,
+          "recall": 1.0,
+          "f1": 0.8966
+        },
+        "rule.typed_line": {
+          "boundaries": 23,
+          "right": 23,
+          "wrong": 0,
+          "missed": 3,
+          "precision": 1.0,
+          "recall": 0.8846,
+          "f1": 0.9388
+        },
+        "importer": {
+          "boundaries": 5,
+          "right": 5,
+          "wrong": 0,
+          "missed": 21,
+          "precision": 1.0,
+          "recall": 0.1923,
+          "f1": 0.3226
+        }
+      },
+      "tools": {
+        "recordings": 2,
+        "steps": 32,
+        "rule.first_key": {
+          "boundaries": 42,
+          "right": 32,
+          "wrong": 10,
+          "missed": 0,
+          "precision": 0.7619,
+          "recall": 1.0,
+          "f1": 0.8649
+        },
+        "rule.typed_line": {
+          "boundaries": 32,
+          "right": 32,
+          "wrong": 0,
+          "missed": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "importer": {
+          "boundaries": 16,
+          "right": 16,
+          "wrong": 0,
+          "missed": 16,
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6667
+        }
+      },
+      "watching": {
+        "recordings": 2,
+        "steps": 18,
+        "rule.first_key": {
+          "boundaries": 22,
+          "right": 18,
+          "wrong": 4,
+          "missed": 0,
+          "precision": 0.8182,
+          "recall": 1.0,
+          "f1": 0.9
+        },
+        "rule.typed_line": {
+          "boundaries": 18,
+          "right": 18,
+          "wrong": 0,
+          "missed": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "importer": {
+          "boundaries": 8,
+          "right": 6,
+          "wrong": 2,
+          "missed": 12,
+          "precision": 0.75,
+          "recall": 0.3333,
+          "f1": 0.4615
+        }
+      }
+    },
+    "by_theme": {
+      "chevron": {
+        "recordings": 2,
+        "steps": 25,
+        "rule.first_key": {
+          "boundaries": 32,
+          "right": 25,
+          "wrong": 7,
+          "missed": 0,
+          "precision": 0.7812,
+          "recall": 1.0,
+          "f1": 0.8772
+        },
+        "rule.typed_line": {
+          "boundaries": 25,
+          "right": 25,
+          "wrong": 0,
+          "missed": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "importer": {
+          "boundaries": 0,
+          "right": 0,
+          "wrong": 0,
+          "missed": 25,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "clock": {
+        "recordings": 2,
+        "steps": 25,
+        "rule.first_key": {
+          "boundaries": 32,
+          "right": 25,
+          "wrong": 7,
+          "missed": 0,
+          "precision": 0.7812,
+          "recall": 1.0,
+          "f1": 0.8772
+        },
+        "rule.typed_line": {
+          "boundaries": 25,
+          "right": 25,
+          "wrong": 0,
+          "missed": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "importer": {
+          "boundaries": 24,
+          "right": 22,
+          "wrong": 2,
+          "missed": 3,
+          "precision": 0.9167,
+          "recall": 0.88,
+          "f1": 0.898
+        }
+      },
+      "lambda": {
+        "recordings": 2,
+        "steps": 28,
+        "rule.first_key": {
+          "boundaries": 31,
+          "right": 28,
+          "wrong": 3,
+          "missed": 0,
+          "precision": 0.9032,
+          "recall": 1.0,
+          "f1": 0.9492
+        },
+        "rule.typed_line": {
+          "boundaries": 25,
+          "right": 25,
+          "wrong": 0,
+          "missed": 3,
+          "precision": 1.0,
+          "recall": 0.8929,
+          "f1": 0.9434
+        },
+        "importer": {
+          "boundaries": 4,
+          "right": 4,
+          "wrong": 0,
+          "missed": 24,
+          "precision": 1.0,
+          "recall": 0.1429,
+          "f1": 0.25
+        }
+      },
+      "twolines": {
+        "recordings": 2,
+        "steps": 28,
+        "rule.first_key": {
+          "boundaries": 31,
+          "right": 28,
+          "wrong": 3,
+          "missed": 0,
+          "precision": 0.9032,
+          "recall": 1.0,
+          "f1": 0.9492
+        },
+        "rule.typed_line": {
+          "boundaries": 28,
+          "right": 28,
+          "wrong": 0,
+          "missed": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "importer": {
+          "boundaries": 1,
+          "right": 1,
+          "wrong": 0,
+          "missed": 27,
+          "precision": 1.0,
+          "recall": 0.0357,
+          "f1": 0.069
+        }
+      }
+    },
+    "missed_steps_by_how_the_line_was_entered": {
+      "rule.first_key": {
+        "history": {
+          "steps": 2,
+          "missed": 0
+        },
+        "typed": {
+          "steps": 104,
+          "missed": 0
+        }
+      },
+      "rule.typed_line": {
+        "history": {
+          "steps": 2,
+          "missed": 0
+        },
+        "typed": {
+          "steps": 104,
+          "missed": 3
+        }
+      },
+      "importer": {
+        "history": {
+          "steps": 2,
+          "missed": 2
+        },
+        "typed": {
+          "steps": 104,
+          "missed": 77
+        }
+      }
+    },
+    "wrong_marks_landed_on": {
+      "rule.first_key": {
+        "keys typed into a program": 0,
+        "a line that did not run": 0,
+        "a later key of a command": 20,
+        "the terminal answering a program": 0,
+        "somewhere else": 0
+      },
+      "rule.typed_line": {
+        "keys typed into a program": 0,
+        "a line that did not run": 0,
+        "a later key of a command": 0,
+        "the terminal answering a program": 0,
+        "somewhere else": 0
+      },
+      "importer": {
+        "keys typed into a program": 2,
+        "a line that did not run": 0,
+        "a later key of a command": 0,
+        "the terminal answering a program": 0,
+        "somewhere else": 0
+      }
+    }
+  },
+  "shells_that_do_not": {
+    "recordings": 8,
+    "steps": 106,
+    "splitters": {
+      "rule.first_key": {
+        "marks": 71,
+        "exact": {
+          "boundaries": 71,
+          "right": 51,
+          "wrong": 20,
+          "missed": 55,
+          "precision": 0.7183,
+          "recall": 0.4811,
+          "f1": 0.5763
+        },
+        "within_1": {
+          "boundaries": 71,
+          "right": 51,
+          "wrong": 20,
+          "missed": 55,
+          "precision": 0.7183,
+          "recall": 0.4811,
+          "f1": 0.5763
+        },
+        "within_2": {
+          "boundaries": 71,
+          "right": 51,
+          "wrong": 20,
+          "missed": 55,
+          "precision": 0.7183,
+          "recall": 0.4811,
+          "f1": 0.5763
+        }
+      },
+      "rule.typed_line": {
+        "marks": 90,
+        "exact": {
+          "boundaries": 90,
+          "right": 90,
+          "wrong": 0,
+          "missed": 16,
+          "precision": 1.0,
+          "recall": 0.8491,
+          "f1": 0.9184
+        },
+        "within_1": {
+          "boundaries": 90,
+          "right": 90,
+          "wrong": 0,
+          "missed": 16,
+          "precision": 1.0,
+          "recall": 0.8491,
+          "f1": 0.9184
+        },
+        "within_2": {
+          "boundaries": 90,
+          "right": 90,
+          "wrong": 0,
+          "missed": 16,
+          "precision": 1.0,
+          "recall": 0.8491,
+          "f1": 0.9184
+        }
+      },
+      "importer": {
+        "marks": 48,
+        "exact": {
+          "boundaries": 48,
+          "right": 45,
+          "wrong": 3,
+          "missed": 61,
+          "precision": 0.9375,
+          "recall": 0.4245,
+          "f1": 0.5844
+        },
+        "within_1": {
+          "boundaries": 48,
+          "right": 45,
+          "wrong": 3,
+          "missed": 61,
+          "precision": 0.9375,
+          "recall": 0.4245,
+          "f1": 0.5844
+        },
+        "within_2": {
+          "boundaries": 48,
+          "right": 45,
+          "wrong": 3,
+          "missed": 61,
+          "precision": 0.9375,
+          "recall": 0.4245,
+          "f1": 0.5844
+        }
+      }
+    },
+    "by_scenario": {
+      "mixed_day": {
+        "recordings": 2,
+        "steps": 30,
+        "rule.first_key": {
+          "boundaries": 15,
+          "right": 15,
+          "wrong": 0,
+          "missed": 15,
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6667
+        },
+        "rule.typed_line": {
+          "boundaries": 30,
+          "right": 30,
+          "wrong": 0,
+          "missed": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "importer": {
+          "boundaries": 14,
+          "right": 13,
+          "wrong": 1,
+          "missed": 17,
+          "precision": 0.9286,
+          "recall": 0.4333,
+          "f1": 0.5909
+        }
+      },
+      "prompt_changes": {
+        "recordings": 2,
+        "steps": 26,
+        "rule.first_key": {
+          "boundaries": 17,
+          "right": 11,
+          "wrong": 6,
+          "missed": 15,
+          "precision": 0.6471,
+          "recall": 0.4231,
+          "f1": 0.5116
+        },
+        "rule.typed_line": {
+          "boundaries": 10,
+          "right": 10,
+          "wrong": 0,
+          "missed": 16,
+          "precision": 1.0,
+          "recall": 0.3846,
+          "f1": 0.5556
+        },
+        "importer": {
+          "boundaries": 10,
+          "right": 10,
+          "wrong": 0,
+          "missed": 16,
+          "precision": 1.0,
+          "recall": 0.3846,
+          "f1": 0.5556
+        }
+      },
+      "tools": {
+        "recordings": 2,
+        "steps": 32,
+        "rule.first_key": {
+          "boundaries": 26,
+          "right": 16,
+          "wrong": 10,
+          "missed": 16,
+          "precision": 0.6154,
+          "recall": 0.5,
+          "f1": 0.5517
+        },
+        "rule.typed_line": {
+          "boundaries": 32,
+          "right": 32,
+          "wrong": 0,
+          "missed": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "importer": {
+          "boundaries": 16,
+          "right": 16,
+          "wrong": 0,
+          "missed": 16,
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6667
+        }
+      },
+      "watching": {
+        "recordings": 2,
+        "steps": 18,
+        "rule.first_key": {
+          "boundaries": 13,
+          "right": 9,
+          "wrong": 4,
+          "missed": 9,
+          "precision": 0.6923,
+          "recall": 0.5,
+          "f1": 0.5806
+        },
+        "rule.typed_line": {
+          "boundaries": 18,
+          "right": 18,
+          "wrong": 0,
+          "missed": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "importer": {
+          "boundaries": 8,
+          "right": 6,
+          "wrong": 2,
+          "missed": 12,
+          "precision": 0.75,
+          "recall": 0.3333,
+          "f1": 0.4615
+        }
+      }
+    },
+    "by_theme": {
+      "clock": {
+        "recordings": 4,
+        "steps": 53,
+        "rule.first_key": {
+          "boundaries": 57,
+          "right": 47,
+          "wrong": 10,
+          "missed": 6,
+          "precision": 0.8246,
+          "recall": 0.8868,
+          "f1": 0.8545
+        },
+        "rule.typed_line": {
+          "boundaries": 47,
+          "right": 47,
+          "wrong": 0,
+          "missed": 6,
+          "precision": 1.0,
+          "recall": 0.8868,
+          "f1": 0.94
+        },
+        "importer": {
+          "boundaries": 44,
+          "right": 41,
+          "wrong": 3,
+          "missed": 12,
+          "precision": 0.9318,
+          "recall": 0.7736,
+          "f1": 0.8454
+        }
+      },
+      "lambda": {
+        "recordings": 4,
+        "steps": 53,
+        "rule.first_key": {
+          "boundaries": 14,
+          "right": 4,
+          "wrong": 10,
+          "missed": 49,
+          "precision": 0.2857,
+          "recall": 0.0755,
+          "f1": 0.1194
+        },
+        "rule.typed_line": {
+          "boundaries": 43,
+          "right": 43,
+          "wrong": 0,
+          "missed": 10,
+          "precision": 1.0,
+          "recall": 0.8113,
+          "f1": 0.8958
+        },
+        "importer": {
+          "boundaries": 4,
+          "right": 4,
+          "wrong": 0,
+          "missed": 49,
+          "precision": 1.0,
+          "recall": 0.0755,
+          "f1": 0.1404
+        }
+      }
+    },
+    "missed_steps_by_how_the_line_was_entered": {
+      "rule.first_key": {
+        "history": {
+          "steps": 2,
+          "missed": 1
+        },
+        "typed": {
+          "steps": 104,
+          "missed": 54
+        }
+      },
+      "rule.typed_line": {
+        "history": {
+          "steps": 2,
+          "missed": 0
+        },
+        "typed": {
+          "steps": 104,
+          "missed": 16
+        }
+      },
+      "importer": {
+        "history": {
+          "steps": 2,
+          "missed": 2
+        },
+        "typed": {
+          "steps": 104,
+          "missed": 59
+        }
+      }
+    },
+    "wrong_marks_landed_on": {
+      "rule.first_key": {
+        "keys typed into a program": 0,
+        "a line that did not run": 0,
+        "a later key of a command": 20,
+        "the terminal answering a program": 0,
+        "somewhere else": 0
+      },
+      "rule.typed_line": {
+        "keys typed into a program": 0,
+        "a line that did not run": 0,
+        "a later key of a command": 0,
+        "the terminal answering a program": 0,
+        "somewhere else": 0
+      },
+      "importer": {
+        "keys typed into a program": 3,
+        "a line that did not run": 0,
+        "a later key of a command": 0,
+        "the terminal answering a program": 0,
+        "somewhere else": 0
+      }
+    }
+  }
+}
