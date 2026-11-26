@@ -77,6 +77,36 @@ What this does not show:
 - That the remaining 7% are all the model's fault. Some labels contradict the dataset's own definition (a
   keystroke in the middle of a word labelled "new event"), and no structural rule can learn those.
 
+##### On whole recordings (KAN-153)
+
+The scores above are on sampled windows, where one in three is a boundary. In a whole recording about one
+chunk in 300 is. `python -m model0.whole <xml_dir> <time_dir>` judges every chunk of a labelled recording and
+counts the boundaries. Run on the 39 labelled recordings in the mentors' public repository
+(145,622 chunks, 484 labelled boundaries; the files stay under `data/private/`):
+
+| Segmenter | Marks | Exact: precision / recall / F1 | Within 2 chunks: precision / recall / F1 |
+|---|---|---|---|
+| Rule: the first key typed after a prompt | 806 | 0.22 / 0.37 / 0.28 | 0.51 / 0.84 / 0.64 |
+| Rule: every output that shows a prompt | 1,630 | 0.14 / 0.46 / 0.21 | 0.44 / 0.88 / 0.59 |
+| `light`, threshold 0.5 | 4,814 | 0.09 / 0.90 / 0.16 | 0.21 / 0.89 / 0.34 |
+| `light`, threshold 0.9 | 1,893 | 0.21 / 0.83 / 0.34 | 0.40 / 0.90 / 0.56 |
+
+"Within 2 chunks" joins marks at most two chunks apart into one boundary and counts it right when a label is
+within two chunks. It is there because the labels sit sometimes on the prompt and sometimes on the first key
+after it. Which tolerance is the project's metric is not decided (`evals/rules.json`).
+
+What this shows:
+
+- **As shipped, `light` is worse than a one-line rule on whole recordings.** At 0.5 it marks ten times the
+  labelled boundaries; about 3,000 of its marks are keys in the middle of a command or ordinary output
+  (`by_kind_of_chunk` in the report).
+- `light` was fitted to windows sampled from these same recordings, so these numbers are not held out and are,
+  if anything, flattering.
+- The rules stop near precision 0.5 because the labels are coarser than commands: 806 commands, 484 labelled
+  events. Deciding which commands start a new event needs what the command says, not the window's shape.
+
+The report is `eval/results/model0_light_whole_20261125.json`: counts only, with a hash of the inputs.
+
 Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
 file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under
 `data/private/`.
