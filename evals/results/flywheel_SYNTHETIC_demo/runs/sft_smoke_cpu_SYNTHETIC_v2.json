@@ -1,0 +1,78 @@
+{
+  "adapter": {
+    "hub_repo": null,
+    "location": "local",
+    "sha256": "167a7a95a1299c29069948f0c97a9f48346f130b2a28bb03c816c9f16c77a81d"
+  },
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "config_sha256": "a0cff4096230b35d786963e4765508da0baf06ab2ec720911605dd59940750c1",
+  "counts_as_result": false,
+  "dataset": {
+    "dev_sha256": "8d34ff27e785103fb655d6013c360171f3c16d1d51120053b177b5b6f9b1e05b",
+    "manifest_sha256": "8464f96d9657c32b015cd4f1e7232819a7309d6456e4b7fa947a5a0398a8dfd6",
+    "n_dev": 10,
+    "n_dropped_too_long": 0,
+    "n_train": 62,
+    "n_train_used": 62,
+    "redaction_versions": [
+      "synthetic"
+    ],
+    "train_sha256": "ed055a4398fc2c8109db78fc760490be0f273d2cbb7c5de53a2a93f35bfae8f5"
+  },
+  "date": "2026-11-25T20:19:26Z",
+  "environment": {
+    "machine": "arm64",
+    "peft": "0.22.0",
+    "platform": "darwin",
+    "python": "3.12.13",
+    "torch": "2.15.0",
+    "transformers": "5.24.1"
+  },
+  "git": {
+    "dirty": false,
+    "sha": "595f9d18c9e736e411e5edeaae0a536f182b2e19"
+  },
+  "kind": "sft",
+  "notes": "SYNTHETIC_v2 mock corpus, train sessions only (15 sessions; trainrec split 11/2/2). Mock data: not a result.",
+  "reason": null,
+  "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "run_id": "sft_smoke_cpu",
+  "run_type": "cpu-smoke",
+  "schema": "autodocs-flywheel-run/1",
+  "score": {
+    "mean_macro_f1": 0.3272,
+    "mistake_accuracy": 0.5,
+    "mistake_macro_f1": 0.1667,
+    "n_events": 10,
+    "parse_rate": 0.9,
+    "result_accuracy": 0.9,
+    "result_macro_f1": 0.3333,
+    "scorer": "understanding.tagging.score",
+    "tool_accuracy": 0.6,
+    "tool_macro_f1": 0.4815
+  },
+  "split": "dev",
+  "status": "completed",
+  "training": {
+    "device": "cpu",
+    "dtype": "float32",
+    "epochs": 0.129,
+    "loss_curve": [
+      0.653839,
+      0.637688,
+      0.572471,
+      0.558591,
+      0.589726,
+      0.266664,
+      0.469751,
+      0.328788
+    ],
+    "loss_first": 0.653839,
+    "loss_last": 0.328788,
+    "loss_min": 0.266664,
+    "steps": 8,
+    "total_params": 135436608,
+    "trainable_params": 921600,
+    "wall_seconds": 54.4
+  }
+}

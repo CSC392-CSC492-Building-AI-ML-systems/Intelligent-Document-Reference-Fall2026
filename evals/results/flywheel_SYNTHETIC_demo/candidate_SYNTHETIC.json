@@ -1,0 +1,175 @@
+{
+  "schema": "autodocs-flywheel-candidate-SYNTHETIC-demo/1",
+  "synthetic": true,
+  "counts_as_result": false,
+  "what": "SYNTHETIC demo of the KAN-68 selection rule (select_candidate.select, unchanged). The runs are mock CPU smoke runs made eligible in a temporary copy only. Not a candidate; the real evals/results/flywheel/candidate.json is untouched.",
+  "selection_rule": {
+    "version": "selection-v1",
+    "written": "2026-11-18",
+    "doc": "docs/KAN-12-flywheel.md section 14"
+  },
+  "corpus": "data/samples/SYNTHETIC_v2",
+  "dev_sessions": [
+    "SYNTHETIC_v2-disk-full-cleanup-01",
+    "SYNTHETIC_v2-docker-build-missing-dependency-03"
+  ],
+  "honest_floor_rule_tagger": {
+    "mean_macro_f1": 0.7956,
+    "n_events": 10,
+    "tool_macro_f1": 1.0,
+    "result_macro_f1": 1.0,
+    "mistake_macro_f1": 0.3867
+  },
+  "demo_floor": {
+    "value": 0.15,
+    "note": "invented for the demo, below both runs; not a measurement"
+  },
+  "edits_made_in_the_copy_only": [
+    "run_type cpu-smoke -> gpu (results and config)",
+    "counts_as_result -> true",
+    "dataset.redaction_versions 'synthetic' removed",
+    "adapter.hub_repo set to a placeholder",
+    "DPO pairs.n_human_corrected -> 1",
+    "rules.json copy frozen with the floor file and the signed margins"
+  ],
+  "scenarios": {
+    "honest-floor": {
+      "floor": {
+        "mean_macro_f1": 0.7956,
+        "n_events": 10,
+        "tool_macro_f1": 1.0,
+        "result_macro_f1": 1.0,
+        "mistake_macro_f1": 0.3867
+      },
+      "outcome": "no-eligible-candidate",
+      "candidate": null,
+      "reasons": [
+        "no eligible run passes the dev gate (S2)"
+      ],
+      "warnings": [],
+      "gate": {
+        "floor_candidate": "model1.rule_v1",
+        "floor_dev": {
+          "tags.mean_macro_f1": 0.7956,
+          "tags.tool_macro_f1": 1.0,
+          "tags.result_macro_f1": 1.0,
+          "tags.mistake_macro_f1": 0.3867
+        },
+        "rules": [
+          "tags.mean_macro_f1.dev",
+          "tags.tool_macro_f1.dev",
+          "tags.result_macro_f1.dev",
+          "tags.mistake_macro_f1.dev"
+        ]
+      },
+      "runs": [
+        {
+          "run_id": "dpo_smoke_cpu",
+          "eligible": true,
+          "reasons": [
+            "fails the dev gate: tags.mean_macro_f1.dev, tags.tool_macro_f1.dev, tags.result_macro_f1.dev, tags.mistake_macro_f1.dev"
+          ],
+          "dev_mean_macro_f1": null
+        },
+        {
+          "run_id": "sft_smoke_cpu",
+          "eligible": true,
+          "reasons": [
+            "fails the dev gate: tags.mean_macro_f1.dev, tags.tool_macro_f1.dev, tags.result_macro_f1.dev, tags.mistake_macro_f1.dev"
+          ],
+          "dev_mean_macro_f1": null
+        }
+      ]
+    },
+    "demo-floor": {
+      "floor": {
+        "mean_macro_f1": 0.15,
+        "tool_macro_f1": 0.15,
+        "result_macro_f1": 0.15,
+        "mistake_macro_f1": 0.15
+      },
+      "outcome": "chosen",
+      "candidate": "dpo_smoke_cpu",
+      "reasons": [],
+      "warnings": [],
+      "gate": {
+        "floor_candidate": "model1.rule_v1",
+        "floor_dev": {
+          "tags.mean_macro_f1": 0.15,
+          "tags.tool_macro_f1": 0.15,
+          "tags.result_macro_f1": 0.15,
+          "tags.mistake_macro_f1": 0.15
+        },
+        "rules": [
+          "tags.mean_macro_f1.dev",
+          "tags.tool_macro_f1.dev",
+          "tags.result_macro_f1.dev",
+          "tags.mistake_macro_f1.dev"
+        ]
+      },
+      "runs": [
+        {
+          "run_id": "dpo_smoke_cpu",
+          "eligible": true,
+          "reasons": [],
+          "dev_mean_macro_f1": null
+        },
+        {
+          "run_id": "sft_smoke_cpu",
+          "eligible": true,
+          "reasons": [],
+          "dev_mean_macro_f1": null
+        }
+      ]
+    },
+    "tie": {
+      "floor": {
+        "mean_macro_f1": 0.15,
+        "tool_macro_f1": 0.15,
+        "result_macro_f1": 0.15,
+        "mistake_macro_f1": 0.15
+      },
+      "outcome": "tie",
+      "candidate": null,
+      "reasons": [
+        "dpo_smoke_cpu and dpo_smoke_cpu_twin are tied on tags.mean_macro_f1 within 0.0001; the team decides and records it in evals/flywheel/DECISIONS.md (S3)"
+      ],
+      "warnings": [],
+      "gate": {
+        "floor_candidate": "model1.rule_v1",
+        "floor_dev": {
+          "tags.mean_macro_f1": 0.15,
+          "tags.tool_macro_f1": 0.15,
+          "tags.result_macro_f1": 0.15,
+          "tags.mistake_macro_f1": 0.15
+        },
+        "rules": [
+          "tags.mean_macro_f1.dev",
+          "tags.tool_macro_f1.dev",
+          "tags.result_macro_f1.dev",
+          "tags.mistake_macro_f1.dev"
+        ]
+      },
+      "runs": [
+        {
+          "run_id": "dpo_smoke_cpu",
+          "eligible": true,
+          "reasons": [],
+          "dev_mean_macro_f1": null
+        },
+        {
+          "run_id": "dpo_smoke_cpu_twin",
+          "eligible": true,
+          "reasons": [],
+          "dev_mean_macro_f1": null
+        },
+        {
+          "run_id": "sft_smoke_cpu",
+          "eligible": true,
+          "reasons": [],
+          "dev_mean_macro_f1": null
+        }
+      ]
+    }
+  }
+}
