@@ -174,6 +174,21 @@ def _correction_form(file: str, ann: dict, csrf: str, author: str, opened: bool 
             "the tagger’s own tags are kept. Free text is scrubbed before it is stored.</p>")
 
 
+def _explanations(events: list[dict], step_id: str) -> str:
+    """What the person said about this step when the "why?" interviewer asked (KAN-58): the question,
+    their answer (scrubbed before it was stored), who and how. Read only: the interviewer writes them."""
+    said = [e for e in events if e.get("type") == "explanation" and e.get("target") == step_id]
+    if not said:
+        return ""
+    items = "".join(
+        f"<li><q>{inline_code(e.get('question') or '')}</q><div>{inline_code(e.get('answer') or '')}</div>"
+        f"<div class=sub><span class=person>{escape(str(e.get('author') or 'someone'))}</span>"
+        f"{', by voice' if e.get('source') == 'voice' else ''}"
+        f"{(' <span class=m>' + escape(str(e['t_created'])[:16].replace('T', ' ')) + '</span>') if e.get('t_created') else ''}</div></li>"
+        for e in said)
+    return f"<h3 class=gap>In the person&#8217;s words</h3><ul class=explained>{items}</ul>"
+
+
 def _history(events: list[dict], ann_id: str) -> str:
     rows = [e for e in events if e.get("type") == "correction" and e.get("target") == ann_id]
     if not rows:
@@ -211,14 +226,18 @@ def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: s
         # an imported recording has no exit status: a .cast file holds what was printed, not how a command ended
         ended = ("exit status not recorded" if code is None
                  else f"exit <span class='m {'bad' if code not in (0, 130) else 'ok'}'>{escape(str(code))}</span>")
+        took = ev.get("duration")
+        if isinstance(took, (int, float)) and not isinstance(took, bool) and took >= 0:
+            at += f", took <span class=m>{took:.1f}s</span>"
         meta = f"<p class=muted>{nth} {at} in <code>{escape(str(ev.get('cwd') or '?'))}</code>, {ended}</p>"
         out = ev.get("output") or ""
         trunc = "<p class=muted>Output was truncated at capture time.</p>" if ev.get("output_truncated") else ""
         body = (f"<pre class=term>$ {escape(str(ev.get('command', '')))}\n{escape(out)}</pre>{trunc}" if out
                 else f"<pre class=term>$ {escape(str(ev.get('command', '')))}</pre><p class=muted>No output was recorded.</p>")
     else:
+        config = ", a configuration file" if ev.get("is_config") is True else ""
         meta = (f"<p class=muted>{nth} {at}, {escape(str(ev.get('change', '')))} "
-                f"<code>{escape(str(ev.get('path', '')))}</code> with {escape(str(ev.get('tool') or '?'))}</p>")
+                f"<code>{escape(str(ev.get('path', '')))}</code> with {escape(str(ev.get('tool') or '?'))}{config}</p>")
         body = f"<pre class=term>{_diff(ev.get('diff') or '(binary or too large to diff)')}</pre>"
     if not scrubbed:
         what = "output" if s.kind == "command" else "diff"
@@ -232,6 +251,7 @@ def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: s
         tags = (_tags(s.ann) + _earlier(events, s.ann) + _correction_form(file, s.ann, csrf, author, opened)
                 + _history(events, s.ann["id"]))
     # the heading closes before the chip: a chip is a state beside the heading, not a word in it
+    body += _explanations(events, ev["id"])
     return (f"<section id=detail><h2>Step {escape(ev['id'])} </h2>{head}{meta}{body}"
             f"<h3 class=gap>Tags</h3>{tags}</section>")
 

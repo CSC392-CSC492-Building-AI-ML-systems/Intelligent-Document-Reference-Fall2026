@@ -582,7 +582,8 @@ def _stage(r: Row, csrf: str, model: str = "") -> tuple[str, str]:
                 f'<a class=next href="{link}">Review the tags</a>')
     kinds = (["postmortem"] if r.incidents else []) + ["script", "dockerfile"]
     documents = ", ".join(f'<a href="/generate?session={quote(r.name)}&amp;kind={k}">{DOCUMENTS[k]}</a>' for k in kinds)
-    return (f'<span class="chip person">Reviewed</span><div class="sub person">{_plural(r.corrections, "correction")}</div>',
+    incidents = f'<div class=sub>{_plural(r.incidents, "incident")}</div>' if r.incidents else ""
+    return (f'<span class="chip person">Reviewed</span><div class="sub person">{_plural(r.corrections, "correction")}</div>{incidents}',
             documents)
 
 

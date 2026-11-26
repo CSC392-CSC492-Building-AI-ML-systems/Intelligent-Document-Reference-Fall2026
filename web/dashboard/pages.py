@@ -180,7 +180,7 @@ ol.sources pre,ol.sources .excerpt{margin-top:var(--space-2xs);color:var(--color
 .review section{margin:0}
 @media (min-width:901px){.review>#steps{position:sticky;top:var(--space-md);max-height:calc(100dvh - var(--space-xl));overflow:auto}}
 pre.term .ln{display:block}pre.term .add{background:var(--color-ok-soft)}pre.term .del{background:var(--color-bad-soft)}#detail>h2{display:inline-block;margin-right:var(--space-xs)}#detail>h2+.chip{vertical-align:.15em}
-.said{margin-top:var(--space-md)}.said>*{margin-bottom:var(--space-xs)}
+.said{margin-top:var(--space-md)}h1+p.sub{margin-bottom:0}.said>*{margin-bottom:var(--space-xs)}
 ul.tree,ul.steps{list-style:none;margin:0;padding:0}ul.tree ul.tree{margin-left:var(--space-md)}
 .goal{margin-top:var(--space-md);margin-bottom:var(--space-2xs);font-weight:600}ul.tree>li:first-child>.goal{margin-top:0}
 ul.steps{margin-left:var(--space-2xs);border-left:1px solid var(--color-rule-2)}
@@ -209,6 +209,7 @@ p.pager{display:flex;gap:var(--space-md);align-items:baseline;margin-top:var(--s
 .doc .part:target{background:var(--color-paper-2);box-shadow:inset 2px 0 0 var(--color-accent-line)}
 .doc h2{margin-bottom:var(--space-xs)}.doc h3{margin:var(--space-sm) 0 var(--space-2xs)}
 .doc p,.doc ul{margin-bottom:var(--space-sm)}.doc ul{padding-left:var(--space-lg)}
+ul.explained{list-style:none;margin:var(--space-xs) 0 0;padding:0}ul.explained li+li{margin-top:var(--space-sm)}ul.explained q{color:var(--color-muted)}
 ul.plain,ol.plain{margin:0;padding-left:var(--space-lg);max-width:68ch}.plain li+li{margin-top:var(--space-xs)}ul.history{margin-top:var(--space-xs)}
 """
 
@@ -335,7 +336,10 @@ def session_summary(path: Path) -> dict:
         "corrections": sum(e.get("type") == "correction" for e in evs),
         "duration": end, "redaction": version if isinstance(version, str) and version else None,
         "replaced": sum(v for v in counts.values() if isinstance(v, int) and not isinstance(v, bool)),
-        "consent": provenance.get("consent"), "license": provenance.get("license"),
+        "consent": provenance.get("consent"), "license": provenance.get("license"), "source": provenance.get("source"),
+        "replaced_by_kind": {k: v for k, v in counts.items() if isinstance(k, str) and isinstance(v, int)
+                             and not isinstance(v, bool) and v > 0},
+        "explanations": sum(e.get("type") == "explanation" for e in evs),
         "incidents": len(incidents), "unresolved": sum(r["status"] == "unresolved" for r in incidents),
         "valid": not validate_session(h, evs), "skipped": h.get("_skipped_lines", 0),
     }
@@ -359,6 +363,31 @@ def _dur(sec: float) -> str:
 # -- the session trail (KAN-154) ---------------------------------------------------
 
 DOCUMENTS = {"postmortem": "Post-mortem", "script": "Script", "dockerfile": "Dockerfile"}
+
+# What the scrubber replaced, in the reader's words (``capture.scrubbing``'s placeholder kinds). A kind
+# not listed here is shown as its own name, lower case.
+SCRUBBED_KIND = {"HOST": ("host name", "host names"), "USER": ("user name", "user names"),
+                 "PASSWORD": ("password", "passwords"), "TOKEN": ("token", "tokens"), "IP": ("IP address", "IP addresses"),
+                 "SECRET": ("secret", "secrets"), "PRIVATE_KEY": ("private key", "private keys"),
+                 "NAME": ("listed name", "listed names")}
+ORIGIN = {"live": "Captured live", "import": "Imported from a .cast file", "mock": "Synthetic sample"}
+
+
+def _kinds(counts: dict) -> str:
+    """``{"HOST": 1, "USER": 2}`` as "1 host name, 2 user names", largest first."""
+    out = []
+    for kind, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
+        one, many = SCRUBBED_KIND.get(kind, (kind.lower().replace("_", " "), kind.lower().replace("_", " ") + "s"))
+        out.append(f"<span class=nw>{escape(plural(n, one, many))}</span>")
+    return ", ".join(out)
+
+
+def provenance_line(s: dict) -> str:
+    """How the session was recorded and where it came from, as stored in its header."""
+    bits = [f"{escape(str(label))} {escape(str(s[key]))}" for key, label in
+            (("source", "source"), ("consent", "consent"), ("license", "license")) if s.get(key)]
+    how = ORIGIN.get(s.get("origin"), "Recorded")
+    return f"<p class=sub>{how}" + (": " + ", ".join(bits) if bits else "") + ".</p>"
 
 
 def document_kinds(s: dict) -> list[str]:
@@ -391,8 +420,9 @@ def session_trail(s: dict, file: str, tag_buttons: str = "") -> str:
         later = "<span class='val none'>needs scrubbing</span>"
         return ('<ol class=trail aria-label="What has happened to this recording">' + "".join(out)
                 + _station("Tagged", later) + _station("Reviewed", later) + _station("Documents", later) + "</ol>")
+    kinds = _kinds(s.get("replaced_by_kind") or {})
     out.append(_station("Scrubbed", _reading(s.get("replaced", 0), words(s.get("replaced", 0), "value") + " replaced"),
-                        f"by <span class='m tool nw'>{escape(str(s['redaction']))}</span>"))
+                        (f"{kinds}<br>" if kinds else "") + f"by <span class='m tool nw'>{escape(str(s['redaction']))}</span>"))
     if tagged:
         by = ", ".join(f"<span class='m tool nw'>{escape(t)}</span>" for t in s.get("taggers", [])) or "an unnamed tagger"
         mistakes = (f"<span class=bad>{plural(s['mistakes'], 'mistake')}</span>" if s.get("mistakes")
@@ -403,8 +433,10 @@ def session_trail(s: dict, file: str, tag_buttons: str = "") -> str:
     if not tagged:
         out.append(_station("Reviewed", "<span class='val none'>after tagging</span>"))
     elif reviewed:
+        explained = (f", <span class=person>{plural(s['explanations'], 'explanation')}</span>"
+                     if s.get("explanations") else "")
         out.append(_station("Reviewed", _reading(s.get("reviewed", 0), f"of {plural(s['annotations'], 'step')}"),
-                            f"<span class=person>{plural(s['corrections'], 'correction')}</span> by a person"))
+                            f"<span class=person>{plural(s['corrections'], 'correction')}</span>{explained} by a person"))
     else:
         out.append(_station("Reviewed", "<span class='val none'>not yet</span>",
                             f'<a href="{link}#steps">Review the tags</a>', "now"))
@@ -423,7 +455,8 @@ def session_head(path: Path, file: str, active: str, tag_buttons: str = "", note
     s = session_summary(path)
     sid = str(s.get("id", file))
     trail = "" if "broken" in s else session_trail(s, file, tag_buttons)
-    return (f"{crumbs(('Sessions', '/'), (sid, None))}<h1>{escape(sid)}</h1>"
+    where = "" if "broken" in s else provenance_line(s)
+    return (f"{crumbs(('Sessions', '/'), (sid, None))}<h1>{escape(sid)}</h1>{where}"
             + (f"<div class=said>{notes}</div>" if notes else "") + f"{trail}{session_tabs(file, active)}")
 
 

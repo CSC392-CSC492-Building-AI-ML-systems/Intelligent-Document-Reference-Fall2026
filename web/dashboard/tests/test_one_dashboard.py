@@ -395,3 +395,41 @@ def test_document_text_is_shown_as_text(tmp_path):
     assert "&lt;script&gt;" in markdown and "rm -rf &lt;b&gt;/&lt;/b&gt;" in markdown
     assert prose("```\nnever closed") == "<pre>never closed</pre>"
     assert "No such document" in render_document(None)
+
+
+# -- what a session file holds is on its page -----------------------------------------------------
+
+
+def test_the_session_page_shows_how_it_was_recorded_what_was_scrubbed_and_what_the_person_said(tmp_path):
+    done = pipeline.import_recording(CAST.read_text(encoding="utf-8"), tmp_path, **PROVENANCE)
+    path = tmp_path / done.name
+    header, events = read_session(path)
+    replaced = header["redaction"]["replaced"]
+    assert sum(replaced.values()) >= 2  # the sample recording plants more than one kind of value
+    html = render_review(path, name=done.name)
+    # how it was recorded and where it came from, as the header stores them
+    assert "Imported from a .cast file: source test, consent synthetic, license CC0-1.0." in html
+    # what the scrubber replaced, by kind, never the values themselves
+    if replaced.get("HOST"):
+        assert re.search(r"\d+ host names?", html)
+    assert "<HOST_1>" not in html.replace("&lt;HOST_1&gt;", "")  # escaped wherever it shows
+    # a person's answer to the "why?" interviewer shows on the step it is about, escaped
+    step = next(e for e in events if e["type"] == "command")
+    said = {"type": "explanation", "id": "e1", "target": step["id"], "question": "What did you expect `nginx -t` to say?",
+            "answer": "That the config was fine. <b>It wasn't.</b>", "source": "typed", "author": "jack",
+            "t_created": "2026-11-26T17:00:00+00:00"}
+    with path.open("a", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(said) + "\n")
+    assert not validate_session(*read_session(path))
+    html = render_review(path, step["id"], name=done.name)
+    assert "In the person&#8217;s words" in html and "<code>nginx -t</code>" in html
+    assert "&lt;b&gt;It wasn&#x27;t.&lt;/b&gt;" in html and "<b>It wasn't.</b>" not in html
+    other = next(e for e in events if e["type"] == "command" and e["id"] != step["id"])
+    assert "In the person&#8217;s words" not in render_review(path, other["id"], name=done.name)
+
+
+def test_a_live_step_says_how_long_it_took():
+    html = render_review(FIX / NGINX, "c7")
+    assert re.search(r"took <span class=m>\d+\.\ds</span>", html)
+    assert "a configuration file" in render_review(FIX / NGINX, "f5")  # the edited file is nginx's config
+    assert "Synthetic sample: source fixtures, consent synthetic, license CC0-1.0." in html
