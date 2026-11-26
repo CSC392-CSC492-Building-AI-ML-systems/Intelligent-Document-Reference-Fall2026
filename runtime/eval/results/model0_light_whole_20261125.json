@@ -4,131 +4,131 @@
   "model": "model0-light-v1",
   "light_held_out": false,
   "source": "https://github.com/CopyLeft-AI/Autodocs at a4c0eb8baabb81f0b6cea9ddc538f25c5d16bd48, model0/data-preprocessing (parsed_inputs, timestamp-output)",
-  "inputs_sha256": "58105cd2118648a9390903acc9869796f57aa3d56a5b4e4045078123a2a053a7",
+  "inputs_sha256": "5a187ee5e5e422e8a2d2731a1675be3bc88bbf17e887adee0d280e7b6c51d013",
   "recordings": 39,
   "chunks": 145622,
-  "labelled_boundaries": 480,
+  "labelled_boundaries": 484,
   "labels_matching_no_chunk": 0,
-  "one_boundary_per_chunks": 303.4,
+  "one_boundary_per_chunks": 300.9,
   "segmenters": {
     "rule.first_key": {
       "marks": 806,
       "exact": {
         "boundaries": 806,
-        "right": 178,
-        "wrong": 628,
-        "missed": 302,
-        "precision": 0.2208,
-        "recall": 0.3708,
-        "f1": 0.2768
+        "right": 180,
+        "wrong": 626,
+        "missed": 304,
+        "precision": 0.2233,
+        "recall": 0.3719,
+        "f1": 0.2791
       },
       "within_1": {
         "boundaries": 806,
-        "right": 401,
-        "wrong": 405,
-        "missed": 79,
-        "precision": 0.4975,
-        "recall": 0.8354,
-        "f1": 0.6236
+        "right": 404,
+        "wrong": 402,
+        "missed": 80,
+        "precision": 0.5012,
+        "recall": 0.8347,
+        "f1": 0.6264
       },
       "within_2": {
         "boundaries": 801,
-        "right": 406,
-        "wrong": 395,
-        "missed": 74,
-        "precision": 0.5069,
-        "recall": 0.8458,
-        "f1": 0.6339
+        "right": 409,
+        "wrong": 392,
+        "missed": 75,
+        "precision": 0.5106,
+        "recall": 0.845,
+        "f1": 0.6366
       }
     },
     "rule.prompt": {
       "marks": 1630,
       "exact": {
         "boundaries": 1630,
-        "right": 223,
-        "wrong": 1407,
-        "missed": 257,
-        "precision": 0.1368,
-        "recall": 0.4646,
-        "f1": 0.2114
+        "right": 224,
+        "wrong": 1406,
+        "missed": 260,
+        "precision": 0.1374,
+        "recall": 0.4628,
+        "f1": 0.2119
       },
       "within_1": {
         "boundaries": 972,
-        "right": 408,
-        "wrong": 564,
-        "missed": 72,
-        "precision": 0.4198,
-        "recall": 0.85,
-        "f1": 0.562
+        "right": 411,
+        "wrong": 561,
+        "missed": 73,
+        "precision": 0.4228,
+        "recall": 0.8492,
+        "f1": 0.5646
       },
       "within_2": {
         "boundaries": 955,
-        "right": 421,
-        "wrong": 534,
-        "missed": 59,
-        "precision": 0.4408,
-        "recall": 0.8771,
-        "f1": 0.5868
+        "right": 424,
+        "wrong": 531,
+        "missed": 60,
+        "precision": 0.444,
+        "recall": 0.876,
+        "f1": 0.5893
       }
     },
     "light@0.5": {
       "marks": 4814,
       "exact": {
         "boundaries": 4814,
-        "right": 433,
-        "wrong": 4381,
-        "missed": 47,
-        "precision": 0.0899,
-        "recall": 0.9021,
-        "f1": 0.1636
+        "right": 436,
+        "wrong": 4378,
+        "missed": 48,
+        "precision": 0.0906,
+        "recall": 0.9008,
+        "f1": 0.1646
       },
       "within_1": {
         "boundaries": 2861,
-        "right": 445,
-        "wrong": 2416,
-        "missed": 35,
-        "precision": 0.1555,
-        "recall": 0.9271,
-        "f1": 0.2664
+        "right": 448,
+        "wrong": 2413,
+        "missed": 36,
+        "precision": 0.1566,
+        "recall": 0.9256,
+        "f1": 0.2679
       },
       "within_2": {
         "boundaries": 2038,
-        "right": 428,
-        "wrong": 1610,
-        "missed": 52,
-        "precision": 0.21,
-        "recall": 0.8917,
-        "f1": 0.34
+        "right": 431,
+        "wrong": 1607,
+        "missed": 53,
+        "precision": 0.2115,
+        "recall": 0.8905,
+        "f1": 0.3418
       }
     },
     "light@0.9": {
       "marks": 1893,
       "exact": {
         "boundaries": 1893,
-        "right": 401,
-        "wrong": 1492,
-        "missed": 79,
-        "precision": 0.2118,
-        "recall": 0.8354,
-        "f1": 0.338
+        "right": 404,
+        "wrong": 1489,
+        "missed": 80,
+        "precision": 0.2134,
+        "recall": 0.8347,
+        "f1": 0.3399
       },
       "within_1": {
         "boundaries": 1172,
-        "right": 426,
-        "wrong": 746,
-        "missed": 54,
-        "precision": 0.3635,
-        "recall": 0.8875,
-        "f1": 0.5157
+        "right": 429,
+        "wrong": 743,
+        "missed": 55,
+        "precision": 0.366,
+        "recall": 0.8864,
+        "f1": 0.5181
       },
       "within_2": {
         "boundaries": 1081,
-        "right": 433,
-        "wrong": 648,
-        "missed": 47,
-        "precision": 0.4006,
-        "recall": 0.9021,
-        "f1": 0.5548
+        "right": 436,
+        "wrong": 645,
+        "missed": 48,
+        "precision": 0.4033,
+        "recall": 0.9008,
+        "f1": 0.5572
       }
     }
   },
@@ -137,21 +137,21 @@
     "counted": "exact",
     "typed: first key after a prompt": {
       "chunks": 806,
-      "labelled": 178,
+      "labelled": 180,
       "marked": 781,
-      "right": 177
+      "right": 179
     },
     "typed: other key": {
       "chunks": 19994,
-      "labelled": 32,
+      "labelled": 33,
       "marked": 1511,
       "right": 22
     },
     "printed: shows a prompt": {
       "chunks": 1630,
-      "labelled": 223,
+      "labelled": 224,
       "marked": 996,
-      "right": 221
+      "right": 222
     },
     "printed: other output": {
       "chunks": 123192,
@@ -253,7 +253,7 @@
     },
     {
       "chunks": 500,
-      "labelled": 0,
+      "labelled": 4,
       "commands": 16,
       "light_marks": 70
     },

@@ -100,9 +100,28 @@ def test_pairs_leaves_out_a_recording_with_no_label_file(tmp_path):
     (xml_dir / "100_parsed.xml").write_text("<recording/>", encoding="utf-8")
     (xml_dir / "200.xml").write_text("<recording/>", encoding="utf-8")
     (xml_dir / "300_parsed.xml").write_text("<recording/>", encoding="utf-8")
-    (time_dir / "100.time.txt").write_text("", encoding="utf-8")
-    (time_dir / "200.time.txt").write_text("", encoding="utf-8")
+    (time_dir / "100.time.txt").write_text("1.0\n", encoding="utf-8")
+    (time_dir / "200.time.txt").write_text("1.0\n", encoding="utf-8")
     assert [x.name for x, _ in whole.pairs(xml_dir, time_dir)] == ["100_parsed.xml", "200.xml"]
+
+
+def test_pairs_takes_the_label_file_named_for_the_whole_id_over_an_empty_short_one(tmp_path):
+    xml_dir, time_dir = tmp_path / "xml", tmp_path / "time"
+    xml_dir.mkdir()
+    time_dir.mkdir()
+    (xml_dir / "rec.take1_parsed.xml").write_text("<recording/>", encoding="utf-8")
+    (time_dir / "rec.time.txt").write_text("", encoding="utf-8")  # as in the earlier teams' folder
+    (time_dir / "rec.take1.time.txt").write_text("1.0\n", encoding="utf-8")
+    assert [labels.name for _, labels in whole.pairs(xml_dir, time_dir)] == ["rec.take1.time.txt"]
+
+
+def test_pairs_leaves_out_a_recording_whose_only_label_file_is_empty(tmp_path):
+    xml_dir, time_dir = tmp_path / "xml", tmp_path / "time"
+    xml_dir.mkdir()
+    time_dir.mkdir()
+    (xml_dir / "100_parsed.xml").write_text("<recording/>", encoding="utf-8")
+    (time_dir / "100.time.txt").write_text("", encoding="utf-8")
+    assert whole.pairs(xml_dir, time_dir) == []
 
 
 def test_command_line_writes_a_report_with_no_recording_text(tmp_path, capsys):

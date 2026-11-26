@@ -80,12 +80,19 @@ def parse(xml_text: str, time_text: str) -> Recording:
 
 
 def pairs(xml_dir: Path, time_dir: Path) -> list[tuple[Path, Path]]:
-    """Each recording's XML with its label file; an XML with no label file is left out."""
+    """Each recording's XML with its label file; an XML with no label file is left out.
+
+    ``a.b_parsed.xml`` is matched to ``a.b.time.txt`` first and to ``a.time.txt`` second, and an empty
+    label file is passed over: the earlier teams' folder has an empty ``<short id>.time.txt`` beside the
+    real ``<full id>.time.txt`` for one recording, and taking the empty one scores it as having no events."""
     out = []
     for xml in sorted(xml_dir.glob("*.xml")):
-        labels = time_dir / (xml.name.split("_parsed")[0].split(".")[0] + ".time.txt")
-        if labels.is_file():
-            out.append((xml, labels))
+        full = xml.name[: -len("_parsed.xml")] if xml.name.endswith("_parsed.xml") else xml.stem
+        for name in dict.fromkeys((full, full.split(".")[0])):
+            labels = time_dir / f"{name}.time.txt"
+            if labels.is_file() and labels.stat().st_size:
+                out.append((xml, labels))
+                break
     return out
 
 
