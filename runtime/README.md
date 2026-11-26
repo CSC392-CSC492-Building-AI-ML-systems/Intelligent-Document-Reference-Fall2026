@@ -77,6 +77,156 @@ What this does not show:
 - That the remaining 7% are all the model's fault. Some labels contradict the dataset's own definition (a
   keystroke in the middle of a word labelled "new event"), and no structural rule can learn those.
 
+##### On whole recordings (KAN-153)
+
+The scores above are on sampled windows, where one in three is a boundary. In a whole recording about one
+chunk in 300 is. `python -m model0.whole <xml_dir> <time_dir>` judges every chunk of a labelled recording and
+counts the boundaries. Run on the 39 labelled recordings in the mentors' public repository
+(145,622 chunks, 484 labelled boundaries; the files stay under `data/private/`):
+
+| Segmenter | Marks | Exact: precision / recall / F1 | Within 2 chunks: precision / recall / F1 |
+|---|---|---|---|
+| Rule: the first key typed after a prompt | 806 | 0.22 / 0.37 / 0.28 | 0.51 / 0.84 / 0.64 |
+| Rule: every output that shows a prompt | 1,630 | 0.14 / 0.46 / 0.21 | 0.44 / 0.88 / 0.59 |
+| `light`, threshold 0.5 | 4,814 | 0.09 / 0.90 / 0.16 | 0.21 / 0.89 / 0.34 |
+| `light`, threshold 0.9 | 1,893 | 0.21 / 0.83 / 0.34 | 0.40 / 0.90 / 0.56 |
+
+"Within 2 chunks" joins marks at most two chunks apart into one boundary and counts it right when a label is
+within two chunks. It is there because the labels sit sometimes on the prompt and sometimes on the first key
+after it. Which tolerance is the project's metric is not decided (`evals/rules.json`).
+
+What this shows:
+
+- **As shipped, `light` is worse than a one-line rule on whole recordings.** At 0.5 it marks ten times the
+  labelled boundaries; about 3,000 of its marks are keys in the middle of a command or ordinary output
+  (`by_kind_of_chunk` in the report).
+- `light` was fitted to windows sampled from these same recordings, so these numbers are not held out and are,
+  if anything, flattering.
+- The rules stop near precision 0.5 because the labels are coarser than commands: 806 commands, 484 labelled
+  events. Deciding which commands start a new event needs what the command says, not the window's shape.
+
+The report is `eval/results/model0_light_whole_20261125.json`: counts only, with a hash of the inputs.
+
+##### Steps, groups and phases (KAN-153)
+
+An audit of the 484 labels (25 Nov) found they mean three different things and that the same thing is marked
+in two places: 18 recordings put it on the prompt, 17 on the first key. The three commands below take the
+question apart. **The three kinds are a proposal, not the project's convention**: the mentors and the eval
+owner have not agreed to them, and nothing here changes the labels, `contracts/` or the shipped model.
+
+| Kind of mark | What it is | Where it sits |
+|---|---|---|
+| step | one command | its first key |
+| group | a step that starts a new activity | on that step |
+| phase | a stage inside one long command | the output line, or the key typed into the running program |
+
+**1. The old labels, sorted by script.** `python -m model0.marks <xml_dir> <time_dir> --marks-out DIR` places
+every label without anyone relabelling. On the 39 recordings (806 steps):
+
+| The 484 labels became | Labels | Notes |
+|---|---|---|
+| group starts | 418 | on 403 steps. 211 steps had the label on the prompt, 179 on the first key, 2 between them, 11 had more than one |
+| phases | 62 | 31 on a key typed into a running program, 31 on a line of output. 7 are within two chunks after a first key |
+| unplaced | 4 | 2 before the first step, 2 on a prompt nothing was typed after |
+
+So 403 of 806 steps start a group. The per-recording files name the recordings and stay under
+`data/private/`; the report is `eval/results/model0_marks_20261126.json`.
+
+**2. Grouping, asked once per command.** `python -m model0.grouper <xml_dir> <time_dir>` fits a small model
+(first word, pause, what came before) on some recordings and scores it on the others:
+
+| Answer | Says yes | Right | Accuracy | Precision / recall / F1 |
+|---|---|---|---|---|
+| Every step starts a group | 806 | 403 | 0.50 | 0.50 / 1.00 / 0.67 |
+| Small model, held out by recording | 440 | 285 | 0.66 | 0.65 / 0.71 / 0.68 |
+| The same model, told each recording's share of labelled steps | 426 | 339 | 0.81 | 0.80 / 0.84 / 0.82 |
+
+- **This is the number to beat, not a model to ship.** It is right two times in three, and its F1 is level
+  with saying yes every time. Counted the old way (within 2 chunks of any of the 484 labels) it scores F1 0.63
+  against 0.64 for every step. No weights are saved.
+- **Much of the error is the labellers, not the model.** Told only what share of a recording's steps were
+  labelled, which nothing real could know, the same model reaches 0.81. Its accuracy is 0.54 on the 4
+  recordings labelled 40% or less (166 steps), 0.68 on the 26 in between (609 steps) and 0.87 on the 9
+  labelled 90% or more (31 steps).
+
+The report is `eval/results/model0_grouper_baseline_20261126.json`.
+
+**3. Finding the steps, checked against shell hooks.** In the old recordings a step is whatever the first-key
+rule finds, and nothing says the rule is right. `data/samples/SYNTHETIC_steps_v1/` has scripted sessions typed
+into real bash and zsh with AutoDocs' capture hooks loaded, so every command is known
+([its README](../data/samples/SYNTHETIC_steps_v1/README.md)). `python -m model0.steps <part folder>` scores
+splitters that see only the recording:
+
+| Splitter | `tuned_on` (589 steps): found, wrong marks | `held_out` (212 steps): found, wrong marks |
+|---|---|---|
+| `rule.first_key`: the first key typed after a prompt | 472, 62 | 157, 40 |
+| `rule.typed_line`: that key, kept when the line is finished with Enter and has something on it | 577, 3 | 193, 0 |
+| `importer`: `capture.live.importer.segment` | 246, 17 | 72, 5 |
+
+- **These are scripted sessions, not real work.** The awkward cases are there on purpose and in no realistic
+  proportion, so the totals are not a forecast. Both reports carry `"synthetic": true`.
+- `rule.typed_line` was shaped on `tuned_on`, so only its `held_out` column is a check. That part was
+  recorded after the rule was fixed and scored once. All 19 steps it misses there are in the scenario that
+  changes the prompt mid-session. 16 are on bash 4.4 and 5.0, where the rule learns how a prompt ends from the
+  session's first one and loses it when the prompt changes. 3 are on bash 5.2: the prompt `work> `, after a
+  command that printed nothing or one lowercase word, is taken for a continuation prompt. That one is a fault
+  in the check; it is left in so the held-out number stays held out, and fixing it needs new held-out
+  scenarios.
+- On `tuned_on` it misses the 12 lines typed before the prompt was back, and its 3 wrong marks are comment
+  lines in bash, which the hooks do not count as commands.
+- `rule.first_key` is what the whole-recording table above uses and what `marks` builds steps from. Where the
+  shell marks its prompts (bash from 5.1, zsh) it finds 289 of 295 steps with 42 wrong marks: empty lines,
+  lines given up with Ctrl-C, and prompts reprinted in the middle of a line. On bash 4.4 and 5.0 it finds
+  183 of 294, and none with the two prompt themes it has no pattern for. So the 806 steps counted in the old
+  recordings are an estimate.
+- `importer` is the splitter AutoDocs uses for old recordings (Group 1's code; scored here, not changed). It
+  finds none of the 148 zsh steps in `tuned_on` and none with the two prompt themes outside its patterns. On
+  bash 4.4 and 5.0 with a prompt it knows it finds 170 of 189. Matching its commands to the hooks' by text
+  alone, with no times involved, gives the same picture: 259 of 589.
+- `rule.typed_line` reads control keys (Ctrl-C, Ctrl-U), which Parser 0's XML has stripped, so it runs on raw
+  recordings only and was not run on the 39 labelled ones.
+
+Reports: `eval/results/model0_steps_SYNTHETIC_tuned_on_20261126.json` and `..._held_out_20261126.json`, each
+with the same counts by scenario, by shell and by prompt theme.
+
+**4. The grouper.** `python -m model0.groups` answers the question in 2 with a model that beats its baselines
+on recordings it never saw. It reads about 100 facts about a command and the ones before it (most are which
+kind of command followed which): the pause before
+it, what kind of command it is (`cd` moves, `ls` looks, `emacs` edits, `git commit` changes history), how
+like the previous commands it is (a retry with `sudo` added, the same file names), and whether the previous
+command failed or ran long. Nothing after the command is used, so it can answer live.
+
+| Answer | Dev accuracy (538 commands) | Test accuracy (160 commands) | Test F1 | Test ranking inside a recording | Test accuracy at the labeller's count |
+|---|---|---|---|---|---|
+| Every command starts a group | 0.533 | 0.456 | 0.63 | | |
+| The baseline's facts, on the same commands | 0.647 | 0.600 | 0.64 | 0.77 | 0.76 |
+| The grouper | 0.738 | 0.725 | 0.75 | 0.84 | 0.84 |
+
+- **The test column is the check.** `model0.groups_data` puts every fourth recording by size (10 of 39) in a
+  test part before any score is made. The facts were chosen on the other 29, leaving one out at a time, and the
+  test part was scored once, by the weights that are shipped. The majority answer there is right 54% of the time.
+- **The commands are cleaner than in 2.** For the 28 labelled recordings that have a raw file, the commands
+  come from a census: every typed line ending in Enter, read and marked as a shell command or not (by Claude,
+  26 Nov; one reader, not hook truth), with the command line rebuilt from the raw echo. The other 11 have
+  Parser 0 XML only and keep first-key steps, one per typed line. That gives 698 commands where 2 counted 806
+  steps, and 381 of the 484 labels sit on one. The baseline's row is its eight facts refitted on these
+  commands, so the two rows differ only in the facts and the per-recording offset.
+- **The labellers do not agree on how fine a group is.** One marked 41 of 44 commands, another 3 of 18, and
+  the one session that was labelled twice got different marks. So each training recording gets its own offset
+  while the weights are fitted, and `--detail` is that offset at use: 0 is the average recording, above 0
+  makes more groups, below 0 fewer. "Ranking inside a recording" is the chance that a real start is scored
+  above a non-start (0.5 is a coin). "At the labeller's count" marks as many commands in each recording as its
+  labeller did; no model can know that count, so it shows what the level of detail costs: 0.725 becomes 0.84.
+- **What it does not show:** that these are the groups a reader of the documentation wants, or how it does
+  outside bash sessions on a handful of machines. The test part is 160 commands, so its accuracy is good to
+  about 7 points either way.
+
+Try it on a session file: `python -m model0.groups show session.jsonl --detail -1.5` prints the commands with
+the groups they fall into. Rebuild and rescore: `python -m model0.groups_data <files> --census census.json
+--out commands.jsonl`, then `python -m model0.groups eval commands.jsonl`. The census and `commands.jsonl`
+index or hold private recordings, so they stay under `data/private/`. `groups_weights.json` holds fact names
+and numbers only. The report is `eval/results/model0_groups_20261126.json`.
+
 Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
 file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under
 `data/private/`.

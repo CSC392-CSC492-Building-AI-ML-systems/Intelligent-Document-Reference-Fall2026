@@ -1,0 +1,23 @@
+{"id": "pager_editor-bash5.2-debian", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "pager_editor", "shell": "bash5.2", "theme": "debian", "chunks": 299, "steps": 7, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.2828, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 22, "end_chunk": 50, "t": 3.3816, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "less notes.txt", "exit_code": 0},
+  {"chunk": 53, "end_chunk": 53, "t": 5.1179, "where": "program"},
+  {"chunk": 56, "end_chunk": 56, "t": 5.6464, "where": "program"},
+  {"chunk": 58, "end_chunk": 58, "t": 6.1297, "where": "program"},
+  {"chunk": 60, "end_chunk": 60, "t": 6.6328, "where": "program"},
+  {"chunk": 62, "end_chunk": 78, "t": 7.1253, "where": "program"},
+  {"chunk": 123, "end_chunk": 123, "t": 8.1421, "where": "program"},
+  {"chunk": 126, "end_chunk": 126, "t": 8.659, "where": "program"},
+  {"chunk": 132, "end_chunk": 154, "t": 10.4646, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vi todo.txt", "exit_code": 0},
+  {"chunk": 157, "end_chunk": 157, "t": 12.0576, "where": "program"},
+  {"chunk": 159, "end_chunk": 175, "t": 12.6081, "where": "program"},
+  {"chunk": 177, "end_chunk": 177, "t": 13.6818, "where": "program"},
+  {"chunk": 193, "end_chunk": 193, "t": 14.5605, "where": "program"},
+  {"chunk": 195, "end_chunk": 201, "t": 15.1488, "where": "program"},
+  {"chunk": 207, "end_chunk": 231, "t": 16.9682, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat todo.txt", "exit_code": 0},
+  {"chunk": 236, "end_chunk": 250, "t": 19.5169, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git log", "exit_code": 0},
+  {"chunk": 253, "end_chunk": 253, "t": 20.6454, "where": "program"},
+  {"chunk": 256, "end_chunk": 256, "t": 21.1836, "where": "program"},
+  {"chunk": 261, "end_chunk": 281, "t": 22.439, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status", "exit_code": 0},
+  {"chunk": 288, "end_chunk": 296, "t": 24.7193, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

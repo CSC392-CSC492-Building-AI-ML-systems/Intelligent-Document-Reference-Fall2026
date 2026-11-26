@@ -1,0 +1,12 @@
+{"id": "typeahead_paste-bash5.0-plain", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "typeahead_paste", "shell": "bash5.0", "theme": "plain", "chunks": 238, "steps": 10, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.2667, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 60, "t": 2.9335, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sleep 1.2; echo first", "exit_code": 0},
+  {"chunk": 62, "end_chunk": 84, "t": 4.6775, "where": "shell", "how": "typed ahead", "ended_with": "enter", "ran": true, "command": "echo second", "exit_code": 0},
+  {"chunk": 90, "end_chunk": 92, "t": 8.0812, "where": "shell", "how": "pasted", "ended_with": "enter", "ran": true, "command": "ls -la out", "exit_code": 0},
+  {"chunk": 97, "end_chunk": 133, "t": 9.6883, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sleep 1; echo slow", "exit_code": 0},
+  {"chunk": 135, "end_chunk": 147, "t": 11.1309, "where": "shell", "how": "typed ahead", "ended_with": "enter", "ran": true, "command": "echo a", "exit_code": 0},
+  {"chunk": 149, "end_chunk": 161, "t": 11.6841, "where": "shell", "how": "typed ahead", "ended_with": "enter", "ran": true, "command": "echo b", "exit_code": 0},
+  {"chunk": 169, "end_chunk": 171, "t": 14.1659, "where": "shell", "how": "pasted", "ended_with": "enter", "ran": true, "command": "grep -n total app.py", "exit_code": 0},
+  {"chunk": 175, "end_chunk": 223, "t": 16.0822, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo typed after a paste", "exit_code": 0},
+  {"chunk": 227, "end_chunk": 235, "t": 19.426, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

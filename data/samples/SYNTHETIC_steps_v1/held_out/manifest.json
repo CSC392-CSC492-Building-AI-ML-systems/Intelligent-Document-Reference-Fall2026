@@ -1,0 +1,161 @@
+{
+ "format": "steps-set-v1",
+ "synthetic": true,
+ "part": "held_out",
+ "shells": {
+  "bash4.4": "4.4.23(1)-release",
+  "bash5.0": "5.0.18(1)-release",
+  "bash5.2": "5.2.37(1)-release",
+  "zsh": "5.9"
+ },
+ "hooks_sha256": {
+  "capture.bash": "3686713499fe165a529ea0881293f95533831caa2762034020b2749726078d87",
+  "capture.zsh": "5c5ac5b6227b87e3c5022263d0d4cca87364e05eea5dc8a3e20bff59f4ddf7ae"
+ },
+ "recordings": [
+  {
+   "id": "mixed_day-bash4.4-lambda",
+   "scenario": "mixed_day",
+   "shell": "bash4.4",
+   "theme": "lambda",
+   "chunks": 392,
+   "lines": 21,
+   "steps": 15
+  },
+  {
+   "id": "mixed_day-bash5.0-clock",
+   "scenario": "mixed_day",
+   "shell": "bash5.0",
+   "theme": "clock",
+   "chunks": 390,
+   "lines": 21,
+   "steps": 15
+  },
+  {
+   "id": "mixed_day-bash5.2-lambda",
+   "scenario": "mixed_day",
+   "shell": "bash5.2",
+   "theme": "lambda",
+   "chunks": 393,
+   "lines": 21,
+   "steps": 15
+  },
+  {
+   "id": "mixed_day-zsh-twolines",
+   "scenario": "mixed_day",
+   "shell": "zsh",
+   "theme": "twolines",
+   "chunks": 404,
+   "lines": 21,
+   "steps": 15
+  },
+  {
+   "id": "prompt_changes-bash4.4-lambda",
+   "scenario": "prompt_changes",
+   "shell": "bash4.4",
+   "theme": "lambda",
+   "chunks": 306,
+   "lines": 13,
+   "steps": 13
+  },
+  {
+   "id": "prompt_changes-bash5.0-clock",
+   "scenario": "prompt_changes",
+   "shell": "bash5.0",
+   "theme": "clock",
+   "chunks": 306,
+   "lines": 13,
+   "steps": 13
+  },
+  {
+   "id": "prompt_changes-bash5.2-lambda",
+   "scenario": "prompt_changes",
+   "shell": "bash5.2",
+   "theme": "lambda",
+   "chunks": 306,
+   "lines": 13,
+   "steps": 13
+  },
+  {
+   "id": "prompt_changes-zsh-twolines",
+   "scenario": "prompt_changes",
+   "shell": "zsh",
+   "theme": "twolines",
+   "chunks": 313,
+   "lines": 13,
+   "steps": 13
+  },
+  {
+   "id": "tools-bash4.4-clock",
+   "scenario": "tools",
+   "shell": "bash4.4",
+   "theme": "clock",
+   "chunks": 608,
+   "lines": 17,
+   "steps": 16
+  },
+  {
+   "id": "tools-bash5.0-lambda",
+   "scenario": "tools",
+   "shell": "bash5.0",
+   "theme": "lambda",
+   "chunks": 607,
+   "lines": 17,
+   "steps": 16
+  },
+  {
+   "id": "tools-bash5.2-clock",
+   "scenario": "tools",
+   "shell": "bash5.2",
+   "theme": "clock",
+   "chunks": 608,
+   "lines": 17,
+   "steps": 16
+  },
+  {
+   "id": "tools-zsh-chevron",
+   "scenario": "tools",
+   "shell": "zsh",
+   "theme": "chevron",
+   "chunks": 618,
+   "lines": 17,
+   "steps": 16
+  },
+  {
+   "id": "watching-bash4.4-clock",
+   "scenario": "watching",
+   "shell": "bash4.4",
+   "theme": "clock",
+   "chunks": 406,
+   "lines": 12,
+   "steps": 9
+  },
+  {
+   "id": "watching-bash5.0-lambda",
+   "scenario": "watching",
+   "shell": "bash5.0",
+   "theme": "lambda",
+   "chunks": 409,
+   "lines": 12,
+   "steps": 9
+  },
+  {
+   "id": "watching-bash5.2-clock",
+   "scenario": "watching",
+   "shell": "bash5.2",
+   "theme": "clock",
+   "chunks": 406,
+   "lines": 12,
+   "steps": 9
+  },
+  {
+   "id": "watching-zsh-chevron",
+   "scenario": "watching",
+   "shell": "zsh",
+   "theme": "chevron",
+   "chunks": 413,
+   "lines": 12,
+   "steps": 9
+  }
+ ]
+}

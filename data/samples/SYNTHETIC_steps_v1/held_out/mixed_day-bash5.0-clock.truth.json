@@ -1,0 +1,23 @@
+{"id": "mixed_day-bash5.0-clock", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "mixed_day", "shell": "bash5.0", "theme": "clock", "chunks": 390, "steps": 15, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.4292, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 22, "t": 3.2961, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 46, "t": 5.2808, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat app.py", "exit_code": 0},
+  {"chunk": 50, "end_chunk": 68, "t": 8.0713, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vi app.py", "exit_code": 0},
+  {"chunk": 71, "end_chunk": 71, "t": 9.5124, "where": "program"},
+  {"chunk": 73, "end_chunk": 73, "t": 10.0402, "where": "program"},
+  {"chunk": 75, "end_chunk": 75, "t": 10.5321, "where": "program"},
+  {"chunk": 95, "end_chunk": 95, "t": 11.6103, "where": "program"},
+  {"chunk": 97, "end_chunk": 103, "t": 12.2254, "where": "program"},
+  {"chunk": 106, "end_chunk": 134, "t": 14.3505, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0},
+  {"chunk": 138, "end_chunk": 170, "t": 16.8855, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -rn total .", "exit_code": 0},
+  {"chunk": 174, "end_chunk": 178, "t": 19.4465, "where": "shell", "how": "history", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0},
+  {"chunk": 182, "end_chunk": 216, "t": 21.325, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cp app.py app.bak", "exit_code": 0},
+  {"chunk": 219, "end_chunk": 257, "t": 24.0914, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "diff app.py app.bak", "exit_code": 0},
+  {"chunk": 260, "end_chunk": 286, "t": 26.6993, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls -l | wc -l", "exit_code": 0},
+  {"chunk": 290, "end_chunk": 304, "t": 28.7348, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sleep 5", "exit_code": 130},
+  {"chunk": 306, "end_chunk": 306, "t": 29.9346, "where": "program"},
+  {"chunk": 310, "end_chunk": 344, "t": 31.6207, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "history | tail -4", "exit_code": 0},
+  {"chunk": 348, "end_chunk": 368, "t": 34.4952, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm app.bak", "exit_code": 0},
+  {"chunk": 371, "end_chunk": 375, "t": 36.6494, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 379, "end_chunk": 387, "t": 38.437, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

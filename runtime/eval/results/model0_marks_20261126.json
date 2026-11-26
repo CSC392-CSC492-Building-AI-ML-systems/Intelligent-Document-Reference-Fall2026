@@ -1,0 +1,344 @@
+{
+  "ticket": "KAN-153",
+  "what": "the flat boundary labels sorted into step, group and phase marks; counts only",
+  "source": "https://github.com/CopyLeft-AI/Autodocs at a4c0eb8baabb81f0b6cea9ddc538f25c5d16bd48, model0/data-preprocessing (parsed_inputs, timestamp-output)",
+  "inputs_sha256": "5a187ee5e5e422e8a2d2731a1675be3bc88bbf17e887adee0d280e7b6c51d013",
+  "recordings": 39,
+  "chunks": 145622,
+  "labels": 484,
+  "steps": 806,
+  "group_starts": 403,
+  "steps_that_start_a_group": 0.5,
+  "labels_that_became_group_starts": 418,
+  "group_start_label_was_on": {
+    "first_key": 179,
+    "prompt": 211,
+    "between": 2,
+    "several": 11
+  },
+  "labels_that_became_phases": 62,
+  "phases": {
+    "typed": 31,
+    "printed": 31,
+    "of_which_near_a_first_key": 7
+  },
+  "labels_unplaced": 4,
+  "unplaced_because": {
+    "before the first step": 2,
+    "on a prompt nothing was typed after": 2
+  },
+  "per_recording": [
+    {
+      "chunks": 20,
+      "labels": 2,
+      "steps": 1,
+      "group_starts": 1,
+      "phases": 1,
+      "unplaced": 0
+    },
+    {
+      "chunks": 24,
+      "labels": 2,
+      "steps": 1,
+      "group_starts": 1,
+      "phases": 1,
+      "unplaced": 0
+    },
+    {
+      "chunks": 41,
+      "labels": 4,
+      "steps": 4,
+      "group_starts": 4,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 46,
+      "labels": 4,
+      "steps": 3,
+      "group_starts": 3,
+      "phases": 1,
+      "unplaced": 0
+    },
+    {
+      "chunks": 52,
+      "labels": 3,
+      "steps": 3,
+      "group_starts": 3,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 80,
+      "labels": 2,
+      "steps": 1,
+      "group_starts": 1,
+      "phases": 1,
+      "unplaced": 0
+    },
+    {
+      "chunks": 88,
+      "labels": 3,
+      "steps": 4,
+      "group_starts": 3,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 119,
+      "labels": 4,
+      "steps": 4,
+      "group_starts": 4,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 173,
+      "labels": 3,
+      "steps": 5,
+      "group_starts": 3,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 193,
+      "labels": 5,
+      "steps": 4,
+      "group_starts": 4,
+      "phases": 1,
+      "unplaced": 0
+    },
+    {
+      "chunks": 193,
+      "labels": 4,
+      "steps": 4,
+      "group_starts": 2,
+      "phases": 2,
+      "unplaced": 0
+    },
+    {
+      "chunks": 298,
+      "labels": 5,
+      "steps": 6,
+      "group_starts": 5,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 322,
+      "labels": 13,
+      "steps": 13,
+      "group_starts": 7,
+      "phases": 6,
+      "unplaced": 0
+    },
+    {
+      "chunks": 399,
+      "labels": 3,
+      "steps": 20,
+      "group_starts": 3,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 419,
+      "labels": 7,
+      "steps": 7,
+      "group_starts": 5,
+      "phases": 2,
+      "unplaced": 0
+    },
+    {
+      "chunks": 500,
+      "labels": 4,
+      "steps": 16,
+      "group_starts": 3,
+      "phases": 0,
+      "unplaced": 1
+    },
+    {
+      "chunks": 505,
+      "labels": 11,
+      "steps": 10,
+      "group_starts": 10,
+      "phases": 1,
+      "unplaced": 0
+    },
+    {
+      "chunks": 516,
+      "labels": 10,
+      "steps": 10,
+      "group_starts": 6,
+      "phases": 4,
+      "unplaced": 0
+    },
+    {
+      "chunks": 613,
+      "labels": 10,
+      "steps": 13,
+      "group_starts": 9,
+      "phases": 1,
+      "unplaced": 0
+    },
+    {
+      "chunks": 1154,
+      "labels": 13,
+      "steps": 29,
+      "group_starts": 12,
+      "phases": 1,
+      "unplaced": 0
+    },
+    {
+      "chunks": 2836,
+      "labels": 14,
+      "steps": 20,
+      "group_starts": 13,
+      "phases": 1,
+      "unplaced": 0
+    },
+    {
+      "chunks": 4094,
+      "labels": 13,
+      "steps": 58,
+      "group_starts": 12,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 4913,
+      "labels": 6,
+      "steps": 72,
+      "group_starts": 3,
+      "phases": 2,
+      "unplaced": 1
+    },
+    {
+      "chunks": 6598,
+      "labels": 11,
+      "steps": 10,
+      "group_starts": 7,
+      "phases": 2,
+      "unplaced": 1
+    },
+    {
+      "chunks": 6675,
+      "labels": 13,
+      "steps": 11,
+      "group_starts": 6,
+      "phases": 6,
+      "unplaced": 0
+    },
+    {
+      "chunks": 6677,
+      "labels": 14,
+      "steps": 15,
+      "group_starts": 10,
+      "phases": 3,
+      "unplaced": 0
+    },
+    {
+      "chunks": 6695,
+      "labels": 15,
+      "steps": 15,
+      "group_starts": 12,
+      "phases": 2,
+      "unplaced": 0
+    },
+    {
+      "chunks": 6884,
+      "labels": 14,
+      "steps": 15,
+      "group_starts": 9,
+      "phases": 3,
+      "unplaced": 0
+    },
+    {
+      "chunks": 7140,
+      "labels": 19,
+      "steps": 31,
+      "group_starts": 15,
+      "phases": 3,
+      "unplaced": 1
+    },
+    {
+      "chunks": 7409,
+      "labels": 19,
+      "steps": 31,
+      "group_starts": 16,
+      "phases": 2,
+      "unplaced": 0
+    },
+    {
+      "chunks": 7560,
+      "labels": 21,
+      "steps": 21,
+      "group_starts": 14,
+      "phases": 6,
+      "unplaced": 0
+    },
+    {
+      "chunks": 7569,
+      "labels": 12,
+      "steps": 21,
+      "group_starts": 12,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 8341,
+      "labels": 26,
+      "steps": 35,
+      "group_starts": 22,
+      "phases": 2,
+      "unplaced": 0
+    },
+    {
+      "chunks": 8411,
+      "labels": 17,
+      "steps": 42,
+      "group_starts": 17,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 8597,
+      "labels": 21,
+      "steps": 27,
+      "group_starts": 17,
+      "phases": 2,
+      "unplaced": 0
+    },
+    {
+      "chunks": 8783,
+      "labels": 25,
+      "steps": 58,
+      "group_starts": 25,
+      "phases": 0,
+      "unplaced": 0
+    },
+    {
+      "chunks": 9874,
+      "labels": 43,
+      "steps": 67,
+      "group_starts": 40,
+      "phases": 1,
+      "unplaced": 0
+    },
+    {
+      "chunks": 10224,
+      "labels": 47,
+      "steps": 49,
+      "group_starts": 42,
+      "phases": 5,
+      "unplaced": 0
+    },
+    {
+      "chunks": 10587,
+      "labels": 22,
+      "steps": 50,
+      "group_starts": 22,
+      "phases": 0,
+      "unplaced": 0
+    }
+  ]
+}

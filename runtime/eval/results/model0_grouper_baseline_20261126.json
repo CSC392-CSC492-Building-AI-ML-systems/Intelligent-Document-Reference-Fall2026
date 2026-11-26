@@ -1,0 +1,103 @@
+{
+  "ticket": "KAN-153",
+  "what": "does this command start a new group? a small held-out baseline; counts only",
+  "model": "model0-grouper-baseline-v1",
+  "held_out_by": "recording",
+  "weights_saved": false,
+  "source": "https://github.com/CopyLeft-AI/Autodocs at a4c0eb8baabb81f0b6cea9ddc538f25c5d16bd48, model0/data-preprocessing (parsed_inputs, timestamp-output)",
+  "inputs_sha256": "5a187ee5e5e422e8a2d2731a1675be3bc88bbf17e887adee0d280e7b6c51d013",
+  "recordings": 39,
+  "recordings_with_no_step": 0,
+  "folds": 5,
+  "fold_sizes_in_steps": [
+    162,
+    161,
+    161,
+    161,
+    161
+  ],
+  "majority_answer_accuracy": 0.5,
+  "every_step": {
+    "steps": 806,
+    "group_starts": 403,
+    "said_yes": 806,
+    "right": 403,
+    "accuracy": 0.5,
+    "precision": 0.5,
+    "recall": 1.0,
+    "f1": 0.6667,
+    "against_old_labels": {
+      "within_chunks": 2,
+      "boundaries": 801,
+      "right": 409,
+      "labels": 484,
+      "precision": 0.5106,
+      "recall": 0.845,
+      "f1": 0.6366
+    }
+  },
+  "held_out": {
+    "steps": 806,
+    "group_starts": 403,
+    "said_yes": 440,
+    "right": 285,
+    "accuracy": 0.6613,
+    "precision": 0.6477,
+    "recall": 0.7072,
+    "f1": 0.6762,
+    "against_old_labels": {
+      "within_chunks": 2,
+      "boundaries": 440,
+      "right": 290,
+      "labels": 484,
+      "precision": 0.6591,
+      "recall": 0.5992,
+      "f1": 0.6277
+    }
+  },
+  "told_the_share": {
+    "steps": 806,
+    "group_starts": 403,
+    "said_yes": 426,
+    "right": 339,
+    "accuracy": 0.8127,
+    "precision": 0.7958,
+    "recall": 0.8412,
+    "f1": 0.8179
+  },
+  "by_share_labelled": {
+    "at most 40% labelled": {
+      "recordings": 4,
+      "steps": 166,
+      "group_starts": 21,
+      "said_yes": 86,
+      "right": 15,
+      "accuracy": 0.5361,
+      "precision": 0.1744,
+      "recall": 0.7143,
+      "f1": 0.2804
+    },
+    "40% to 90% labelled": {
+      "recordings": 26,
+      "steps": 609,
+      "group_starts": 351,
+      "said_yes": 327,
+      "right": 243,
+      "accuracy": 0.6847,
+      "precision": 0.7431,
+      "recall": 0.6923,
+      "f1": 0.7168
+    },
+    "90% or more labelled": {
+      "recordings": 9,
+      "steps": 31,
+      "group_starts": 31,
+      "said_yes": 27,
+      "right": 27,
+      "accuracy": 0.871,
+      "precision": 1.0,
+      "recall": 0.871,
+      "f1": 0.931
+    }
+  }
+}

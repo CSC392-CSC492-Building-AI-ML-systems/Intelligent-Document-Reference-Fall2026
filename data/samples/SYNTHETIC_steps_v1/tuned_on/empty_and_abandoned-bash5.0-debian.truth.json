@@ -1,0 +1,17 @@
+{"id": "empty_and_abandoned-bash5.0-debian", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "empty_and_abandoned", "shell": "bash5.0", "theme": "debian", "chunks": 246, "steps": 6, "lines": [
+  {"chunk": 1, "end_chunk": 1, "t": 1.0398, "where": "shell", "how": "empty", "ended_with": "enter", "ran": false},
+  {"chunk": 4, "end_chunk": 4, "t": 2.2249, "where": "shell", "how": "empty", "ended_with": "enter", "ran": false},
+  {"chunk": 7, "end_chunk": 11, "t": 3.6496, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 15, "end_chunk": 45, "t": 5.2446, "where": "shell", "how": "given up with Ctrl-C", "ended_with": "ctrl-c", "ran": false},
+  {"chunk": 48, "end_chunk": 48, "t": 8.2789, "where": "shell", "how": "empty", "ended_with": "enter", "ran": false},
+  {"chunk": 51, "end_chunk": 87, "t": 9.6762, "where": "shell", "how": "leading space", "ended_with": "enter", "ran": false, "unhooked": true},
+  {"chunk": 91, "end_chunk": 135, "t": 12.7525, "where": "shell", "how": "comment", "ended_with": "enter", "ran": false},
+  {"chunk": 138, "end_chunk": 146, "t": 15.3105, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "true", "exit_code": 0},
+  {"chunk": 149, "end_chunk": 171, "t": 17.7751, "where": "shell", "how": "erased, then Enter", "ended_with": "enter", "ran": false},
+  {"chunk": 174, "end_chunk": 174, "t": 20.1332, "where": "shell", "how": "given up with Ctrl-C", "ended_with": "ctrl-c", "ran": false},
+  {"chunk": 177, "end_chunk": 191, "t": 21.8887, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo ok", "exit_code": 0},
+  {"chunk": 195, "end_chunk": 201, "t": 23.5792, "where": "shell", "how": "only spaces", "ended_with": "enter", "ran": false},
+  {"chunk": 204, "end_chunk": 214, "t": 25.27, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "false", "exit_code": 1},
+  {"chunk": 217, "end_chunk": 231, "t": 27.0386, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo $?", "exit_code": 0},
+  {"chunk": 235, "end_chunk": 243, "t": 28.9407, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
