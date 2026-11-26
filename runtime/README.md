@@ -183,6 +183,10 @@ splitters that see only the recording:
   finds none of the 148 zsh steps in `tuned_on` and none with the two prompt themes outside its patterns. On
   bash 4.4 and 5.0 with a prompt it knows it finds 170 of 189. Matching its commands to the hooks' by text
   alone, with no times involved, gives the same picture: 259 of 589.
+- **Since KAN-155** the importer learns each prompt from the bracketed-paste mark bash 5.1+ and zsh print with it,
+  and knows three more prompt shapes for older bash. Rerun with the same command: `tuned_on` 527 found, 39 wrong
+  (was 246, 17); `held_out`, scored once, 129 found, 12 wrong (was 72, 5). Reports:
+  `eval/results/model0_steps_SYNTHETIC_*_20261126_KAN-155.json`. The table above is the KAN-153 run.
 - `rule.typed_line` reads control keys (Ctrl-C, Ctrl-U), which Parser 0's XML has stripped, so it runs on raw
   recordings only and was not run on the 39 labelled ones.
 
