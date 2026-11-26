@@ -1,0 +1,90 @@
+{
+  "adapter": {
+    "hub_repo": null,
+    "init_adapter_sha256": "167a7a95a1299c29069948f0c97a9f48346f130b2a28bb03c816c9f16c77a81d",
+    "location": "local",
+    "sha256": "654c2ac26c2519ff958f230ab88df2fbf22d219da924518ba82094f561b30456"
+  },
+  "base_model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "config_sha256": "30e0bf26b807a0910202c40cf54599e9c95c3fd6554799af29a645652575d92f",
+  "counts_as_result": false,
+  "dataset": {
+    "dev_sha256": "8d34ff27e785103fb655d6013c360171f3c16d1d51120053b177b5b6f9b1e05b",
+    "dpo_train_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "manifest_sha256": "8464f96d9657c32b015cd4f1e7232819a7309d6456e4b7fa947a5a0398a8dfd6",
+    "n_dev": 10,
+    "n_train": 62,
+    "redaction_versions": [
+      "synthetic"
+    ],
+    "train_sha256": "ed055a4398fc2c8109db78fc760490be0f273d2cbb7c5de53a2a93f35bfae8f5"
+  },
+  "date": "2026-11-25T20:20:53Z",
+  "environment": {
+    "machine": "arm64",
+    "peft": "0.22.0",
+    "platform": "darwin",
+    "python": "3.12.13",
+    "torch": "2.15.0",
+    "transformers": "5.24.1"
+  },
+  "git": {
+    "dirty": false,
+    "sha": "595f9d18c9e736e411e5edeaae0a536f182b2e19"
+  },
+  "kind": "dpo",
+  "notes": "SYNTHETIC_v2 mock corpus, train sessions only; init adapter = the mock SFT smoke run. Mock data: not a result. Pairs include the gold-vs-rules bootstrap (rejected = the rule baseline), not human preferences.",
+  "pairs": {
+    "n_dropped_too_long": 0,
+    "n_gold_vs_rules": 62,
+    "n_human_corrected": 0,
+    "n_rules_agree": 0,
+    "n_rules_no_answer": 0,
+    "n_used": 62,
+    "source": "corrections+gold-vs-rules"
+  },
+  "reason": null,
+  "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "run_id": "dpo_smoke_cpu",
+  "run_type": "cpu-smoke",
+  "schema": "autodocs-flywheel-run/1",
+  "score": {
+    "mean_macro_f1": 0.345,
+    "mistake_accuracy": 0.7,
+    "mistake_macro_f1": 0.2059,
+    "n_events": 10,
+    "parse_rate": 0.6,
+    "result_accuracy": 0.6,
+    "result_macro_f1": 0.2667,
+    "scorer": "understanding.tagging.score",
+    "tool_accuracy": 0.6,
+    "tool_macro_f1": 0.5625
+  },
+  "split": "dev",
+  "status": "completed",
+  "training": {
+    "beta": 0.1,
+    "device": "cpu",
+    "dtype": "float32",
+    "epochs": 0.129,
+    "loss_curve": [
+      0.693147,
+      0.641507,
+      0.515842,
+      0.342889,
+      0.435757,
+      0.363196,
+      0.233778,
+      0.202572
+    ],
+    "loss_first": 0.693147,
+    "loss_last": 0.202572,
+    "loss_min": 0.202572,
+    "reward_accuracy_last": 0.875,
+    "reward_margin_last": 0.706447,
+    "steps": 8,
+    "total_params": 135436608,
+    "trainable_params": 921600,
+    "wall_seconds": 116.9
+  }
+}

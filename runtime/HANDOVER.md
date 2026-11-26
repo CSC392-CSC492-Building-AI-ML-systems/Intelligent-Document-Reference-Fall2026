@@ -328,6 +328,46 @@ prompts. The KAN-49 floor (router + HTTP, about 1.5 ms) is under 0.02 % of a cal
 (29 GB does not fit in 24 GB), and Phi-4 Q4_K_M as Model 1 has still not been timed through the router; the only
 Phi-4 numbers are KAN-50's Model 0 decisions (28-67 s each on a swapping machine, `eval/results/model0_cpu_*`).
 
+**25 Nov 2026, on synthetic mock data (decision D13).** Latency target recorded by Jack Le in
+`eval/latency_target.json`: **p95 ≤ 30 s per event**, on `jack-dev-mac-m5pro`, provisional until the lab machine is
+named (KAN-101 H1). Reason: a terminal session's commands are usually seconds to minutes apart, so 30 s keeps
+live annotation within one or two commands of the user. `model0_p95_per_decision_ms` stays null
+(`--require-target` does not need it). Speed prompts: the 23 mock **dev** events of `data/samples/SYNTHETIC_v2`
+built with Model 1's real prompt builder (`eval/bench_prompts_SYNTHETIC_v2_dev.jsonl`, 4.7k-5.9k characters).
+Quality: the mock dev split, through `eval/quant_eval_SYNTHETIC.py` (calls `quant_eval.main` unchanged, with the
+mock split, XML and gold labels). Same dev Mac, again shared with other running apps and swapping (~43-50 GB of
+swap in use).
+
+```sh
+python ../data/samples/SYNTHETIC_v2/make_corpus.py --xml-out ~/SYNTHETIC_v2_xml
+python eval/quant_eval_SYNTHETIC.py prompts --xml ~/SYNTHETIC_v2_xml
+python eval/quant_eval_SYNTHETIC.py run --xml ~/SYNTHETIC_v2_xml -- --label jack-dev-mac-m5pro \
+  --model qwen2.5-0.5b,F16,$M/qwen2.5-0.5b-instruct-fp16.gguf --model qwen2.5-0.5b,Q4_K_M,$M/qwen2.5-0.5b-instruct-q4_k_m.gguf \
+  --stand-in qwen2.5-0.5b --prompts eval/bench_prompts_SYNTHETIC_v2_dev.jsonl --n 10 --require-target \
+  --out eval/results/quant_SYNTHETIC_jack-dev-mac-m5pro_20261125.json
+python eval/quant_eval_SYNTHETIC.py run --xml ~/SYNTHETIC_v2_xml -- --label jack-dev-mac-m5pro \
+  --model phi-4,Q4_K_M,$M/phi-4-Q4_K_M.gguf --prompts eval/bench_prompts_SYNTHETIC_v2_dev.jsonl --n 2 --warmup 0 \
+  --timeout 900 --load-timeout 600 --skip-quality --require-target \
+  --out eval/results/quant_SYNTHETIC_phi-4_jack-dev-mac-m5pro_20261125.json
+```
+
+| On synthetic mock data, dev Mac | per-event p50 | per-event p95 | 30 s target | speed vs F16 |
+|---|---|---|---|---|
+| Qwen2.5-0.5B F16 (stand-in, reference) | 9.6 s | 14.3 s | met | - |
+| Qwen2.5-0.5B Q4_K_M (stand-in) | 6.4 s | 10.8 s | **met** | **pass** (p50 1.49x, p95 1.33x faster) |
+| Phi-4 Q4_K_M (ships as Model 1) | 271.5 s (1 of 2 calls) | 271.5 s | **not met** | undecided: no F16 row |
+
+So **the 30 s target is met only by the Qwen2.5-0.5B stand-in (both F16 and Q4_K_M), on mock prompts, on the dev
+Mac. Phi-4 Q4_K_M does not meet it there:** one call took 271.5 s and the second hit the router's 300 s local
+timeout (HTTP 502). **Phi-4 F16 cannot run on this Mac** (29 GB does not fit in 24 GB), so there is no Phi-4
+reference row and Phi-4's speed check stays undecided. Q4_K_M and F16 gave the same tool/result/mistake on all 10
+timed prompts (fidelity 1.0). **Quality on the mock dev split: measured, report mode, "undecided"**, because
+`evals/rules.json` is not frozen (the tool also warns the Model 0 floor is missing). Mean macro-F1: rule tagger
+0.604, Qwen F16 0.214, Qwen Q4_K_M 0.214, so both stand-in files are 0.39 below the rule tagger on mock dev. No
+floor was invented: `floor.*` stays unset. Results files: `eval/results/quant_SYNTHETIC_*_20261125.json`
+(`"synthetic": true`, `"counts_as_result": false`). **Still owed:** the run on the named lab machine with real dev
+XML, and a Phi-4 F16 reference on a machine that holds it.
+
 **Serve the chosen file:** `serve/model1.sh` (Model 1, defaults to Phi-4 Q4_K_M as `phi-4-q4_k_m`; another file
 with `MODEL1_HF_REPO`/`MODEL1_GGUF` and a matching `LOCAL_MODEL`), `serve/model0.sh` (Model 0 on the same base;
 `MODEL0_BASE_GGUF` picks another quant of `unsloth/phi-4-GGUF`), or `docker compose --profile model --profile

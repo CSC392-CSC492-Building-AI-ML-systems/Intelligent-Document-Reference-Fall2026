@@ -10,18 +10,23 @@ nobody has set it, it stays `UNSET` with the ticket that will set it.
 
 | id | Decision | Status | Chosen | Decided by | Date | Evidence |
 |---|---|---|---|---|---|---|
-| D-API | Where is Jack's old correction API, and does it map onto our correction record? | **pending** | — | Jack Le | — | — |
+| D-API | Where is Jack's old correction API, and does it map onto our correction record? | **decided** | (iii) not recoverable | Jack Le | 2026-11-25 | search table in `docs/KAN-12-flywheel.md` §7.1; KAN-65 closing comment, https://alexsworkspace-43428909.atlassian.net/browse/KAN-65 |
 | D-TEACHER | Which teacher model(s) may we use, local or cloud? | **pending** | — | mentors + KAN-116 owner (Nathan) | — | — |
 | D-GPU | Which GPU, whose budget, which dates? | **pending** | — | mentors / budget owner (unknown) | — | — |
 | D-DATA | Which recordings may feed training? | **pending** (interim rule in force, see below) | — | Nathan (KAN-101) | — | — |
 | D-TRAINREC | Is `trainrec-v1` ratified as the KAN-103 training-record format in `pyturtle/autodocs`? | **pending** | — | contracts owners (Groups 1+2) | — | — |
-| D-MARGIN | Margin a fine-tune must beat the rule floor by, for KAN-68 selection | **UNSET** (= `evals/rules.json` `tags.mean_macro_f1.margin` + `tags.field_macro_f1.margin`) | — | KAN-64 sign-off, before the final runs | — | — |
+| D-MARGIN | Margin a fine-tune must beat the rule floor by, for KAN-68 selection | **set** (= `evals/rules.json` `tags.mean_macro_f1.margin` 0.10 + `tags.field_macro_f1.margin` 0) | 0.10 mean, 0 per field | Jack Le (KAN-64 sign-off, PR #125; Richelle to confirm) | 2026-11-25 | `evals/rules.json`, `docs/KAN-11-pass-rules.md` §9 |
 
 ---
 
 ## D-API · the old correction API
 
-Status **pending**. Searched on 2026-11-05 across `pyturtle/autodocs` (all branches), the reference repo, the four
+Status **decided, 2026-11-25, by Jack Le: (iii) not recoverable.** Evidence: the search table in
+`docs/KAN-12-flywheel.md` §7.1 (nothing found anywhere) and the KAN-65 closing comment. The flywheel's correction
+source is the KAN-39 review CLI and the KAN-112 screen; no importer is written. The rest of this section is the
+record of the search.
+
+Previously: status **pending**. Searched on 2026-11-05 across `pyturtle/autodocs` (all branches), the reference repo, the four
 previous-semester course repos, Jack's public GitHub and the local machine; **not found**. The full search table is
 in `docs/KAN-12-flywheel.md` §7.1.
 
@@ -37,6 +42,9 @@ screen. **No other ticket in this epic is blocked by this row.**
 ---
 
 ## D-TEACHER · teacher models
+
+> 2026-11-25: mock runs on 2026-11-25 used a CPU stand-in (Qwen2.5-0.5B), no GPU; this row is still owned by the
+> mentors. (KAN-68 mock runs on `data/samples/SYNTHETIC_v2`, decision D13; nothing here was chosen.)
 
 Status **pending**. Needed for KAN-67 only (teacher rationales and distillation). **KAN-66's first SFT run does not
 need a teacher** — it fine-tunes on human-corrected labels. Nothing in this epic should wait on this row before
@@ -77,6 +85,9 @@ a smaller matrix, honestly labelled — not a substitute teacher.
 ---
 
 ## D-GPU · GPU time
+
+> 2026-11-25: mock runs on 2026-11-25 used a CPU stand-in (Qwen2.5-0.5B), no GPU; this row is still owned by the
+> mentors. (The KAN-68 SFT/DPO smoke runs on the mock corpus ran on the dev Mac's CPU with the 135M smoke model.)
 
 Status **pending**. No provider, no account, no budget owner and no dates exist as of 2026-11-05. The original
 Sprint-1 booking (due 2026-10-15) did not happen.
