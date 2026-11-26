@@ -189,6 +189,44 @@ splitters that see only the recording:
 Reports: `eval/results/model0_steps_SYNTHETIC_tuned_on_20261126.json` and `..._held_out_20261126.json`, each
 with the same counts by scenario, by shell and by prompt theme.
 
+**4. The grouper.** `python -m model0.groups` answers the question in 2 with a model that beats its baselines
+on recordings it never saw. It reads about 100 facts about a command and the ones before it (most are which
+kind of command followed which): the pause before
+it, what kind of command it is (`cd` moves, `ls` looks, `emacs` edits, `git commit` changes history), how
+like the previous commands it is (a retry with `sudo` added, the same file names), and whether the previous
+command failed or ran long. Nothing after the command is used, so it can answer live.
+
+| Answer | Dev accuracy (538 commands) | Test accuracy (160 commands) | Test F1 | Test ranking inside a recording | Test accuracy at the labeller's count |
+|---|---|---|---|---|---|
+| Every command starts a group | 0.533 | 0.456 | 0.63 | | |
+| The baseline's facts, on the same commands | 0.647 | 0.600 | 0.64 | 0.77 | 0.76 |
+| The grouper | 0.738 | 0.725 | 0.75 | 0.84 | 0.84 |
+
+- **The test column is the check.** `model0.groups_data` puts every fourth recording by size (10 of 39) in a
+  test part before any score is made. The facts were chosen on the other 29, leaving one out at a time, and the
+  test part was scored once, by the weights that are shipped. The majority answer there is right 54% of the time.
+- **The commands are cleaner than in 2.** For the 28 labelled recordings that have a raw file, the commands
+  come from a census: every typed line ending in Enter, read and marked as a shell command or not (by Claude,
+  26 Nov; one reader, not hook truth), with the command line rebuilt from the raw echo. The other 11 have
+  Parser 0 XML only and keep first-key steps, one per typed line. That gives 698 commands where 2 counted 806
+  steps, and 381 of the 484 labels sit on one. The baseline's row is its eight facts refitted on these
+  commands, so the two rows differ only in the facts and the per-recording offset.
+- **The labellers do not agree on how fine a group is.** One marked 41 of 44 commands, another 3 of 18, and
+  the one session that was labelled twice got different marks. So each training recording gets its own offset
+  while the weights are fitted, and `--detail` is that offset at use: 0 is the average recording, above 0
+  makes more groups, below 0 fewer. "Ranking inside a recording" is the chance that a real start is scored
+  above a non-start (0.5 is a coin). "At the labeller's count" marks as many commands in each recording as its
+  labeller did; no model can know that count, so it shows what the level of detail costs: 0.725 becomes 0.84.
+- **What it does not show:** that these are the groups a reader of the documentation wants, or how it does
+  outside bash sessions on a handful of machines. The test part is 160 commands, so its accuracy is good to
+  about 7 points either way.
+
+Try it on a session file: `python -m model0.groups show session.jsonl --detail -1.5` prints the commands with
+the groups they fall into. Rebuild and rescore: `python -m model0.groups_data <files> --census census.json
+--out commands.jsonl`, then `python -m model0.groups eval commands.jsonl`. The census and `commands.jsonl`
+index or hold private recordings, so they stay under `data/private/`. `groups_weights.json` holds fact names
+and numbers only. The report is `eval/results/model0_groups_20261126.json`.
+
 Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
 file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under
 `data/private/`.
