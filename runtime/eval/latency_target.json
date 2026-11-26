@@ -1,16 +1,16 @@
 {
   "schema": "autodocs_latency_target_v1",
   "ticket": "KAN-49",
-  "status": "unset",
+  "status": "set",
   "parameter": "p95_per_event_ms",
-  "p95_per_event_ms": null,
+  "p95_per_event_ms": 30000,
   "model0_p95_per_decision_ms": null,
-  "agreed_at": null,
-  "agreed_by": null,
-  "hardware": null,
+  "agreed_at": "2026-11-25",
+  "agreed_by": "Jack Le",
+  "hardware": "jack-dev-mac-m5pro (dev Mac; provisional until the lab machine is named, KAN-101 H1)",
   "owner": "Jack Le",
   "needed_before": "KAN-52 (speed test on quantized models, due 2026-11-19)",
-  "why_null": "Jira KAN-49 says 'the proposal sets the numeric latency target at M1'. No number appears in KAN-49, in epic KAN-8, in KAN-50/51/52, or anywhere in this repository, as of 2026-11-05. It has not been guessed. See docs/jira-handoffs/BLOCKERS.md, entry 'KAN-49 - M1 per-event latency target is not written down'.",
+  "why_null": "Superseded 2026-11-25: p95_per_event_ms was set by Jack Le (see reason). Before that no number was written down anywhere (docs/jira-handoffs/BLOCKERS.md, 'KAN-49 - M1 per-event latency target is not written down').",
   "definitions": {
     "p95_per_event_ms": "95th percentile wall time, in milliseconds, of ONE Model 1 annotation of ONE captured terminal event, measured end to end through RouterClient.chat -> router -> local OpenAI-compatible server -> model, with temperature 0, max_tokens 700, seed 42 and the annotation_v1 generation schema sent as response_format. Percentile is nearest-rank over successful calls.",
     "model0_p95_per_decision_ms": "95th percentile wall time, in milliseconds, of ONE Model 0 boundary decision for one timestamp, given the previous 15 timestamps as context (AutoDocs-Winter2026 model0/Readme.md).",
@@ -26,5 +26,7 @@
   "read_by": [
     "runtime/bench_latency.py (load_target / evaluate_target; reports meets_target=null while unset)",
     "KAN-52's speed check (should run with --require-target, which fails while this is null)"
-  ]
+  ],
+  "reason": "A terminal session's commands are usually seconds to minutes apart, so 30 s p95 per event keeps live annotation within one or two commands of the user. Signed by Jack Le as owner (KAN-49/KAN-52); Danny (epic KAN-8) and the mentors to confirm.",
+  "model0_p95_per_decision_ms_note": "Left null on purpose: --require-target reads only p95_per_event_ms, so no Model 0 number was needed (handoff J8)."
 }
