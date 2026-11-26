@@ -31,23 +31,23 @@ summarised in the block below. The block is generated; do not edit it by hand. A
 with the manifest, or when it holds a value while no manifest exists.
 
 <!-- freeze-manifest:begin (python -m evals.flywheel.freeze --write) -->
-Nothing is frozen yet: no manifest exists under `evals/results/freeze/`.
+Frozen. Manifest: [`evals/results/freeze/freeze-2026-11-24.json`](../evals/results/freeze/freeze-2026-11-24.json). Outcome: **no candidate chosen**. **The final audit is not allowed:** no candidate is chosen, so there is nothing to score on the test split; evals/rules.json is not frozen, and bench.rules.guard_split refuses the test split without it.
 
 | Item | Value | Source |
 |---|---|---|
-| Freeze commit | `UNSET` | git HEAD at freeze time; tree must be clean |
+| Freeze commit | `69ff651a5f7f3e6ef281c4e78f3b19667f88a96b` | git HEAD at freeze time; tree must be clean |
 | Git tag | `candidate-freeze-2026-11-24` (created by Jack after the PR merges; this script does not create it) | by hand |
-| Freeze timestamp (UTC) | `UNSET` | `freeze.py` |
-| Candidate id | `UNSET` | `results/flywheel/candidate.json` |
-| Base model | `UNSET` | ditto |
-| Adapter location | `UNSET` | ditto (Hugging Face repo) |
-| Training config hash | `UNSET` | ditto |
-| Dataset hash | `UNSET` | ditto |
-| Selection rule version | `UNSET` | `docs/KAN-12-flywheel.md` section 14, dated **before** the final runs |
-| Selection margin (D-MARGIN) | `UNSET` | `rules.json` `tags.mean_macro_f1.margin` and `tags.field_macro_f1.margin` (design section 14.2) |
-| Rules file | `UNSET` | `rules.json` |
-| Runs compared | `UNSET` | `results/flywheel/candidate.json` |
-| Dev score of the candidate | `UNSET` | ditto |
+| Freeze timestamp (UTC) | `2026-11-26T02:17:48Z` | `freeze.py` |
+| Candidate id | none chosen | `results/flywheel/candidate.json` |
+| Base model | none chosen | ditto |
+| Adapter location | none chosen | ditto (Hugging Face repo) |
+| Training config hash | none chosen | ditto |
+| Dataset hash | none chosen | ditto |
+| Selection rule version | `selection-v1` | `docs/KAN-12-flywheel.md` section 14, dated **before** the final runs |
+| Selection margin (D-MARGIN) | mean 0.1, per field `0` | `rules.json` `tags.mean_macro_f1.margin` and `tags.field_macro_f1.margin` (design section 14.2) |
+| Rules file | `rules-v1-draft`, frozen: **no**, content hash `656c1c35ce0b` | `rules.json` |
+| Runs compared | `distil_smoke_cpu, distil_v0, dpo_smoke_cpu, dpo_v0, rat_v0, sft_smoke_cpu, sft_v0` | `results/flywheel/candidate.json` |
+| Dev score of the candidate | none chosen | ditto |
 | Rule-baseline dev floor | `UNSET` | `rules.json` `floor.model1.rule_v1.source` (design section 14.2) |
 
 ### Hashed files (content hashes recorded, never edited after the freeze)
@@ -56,18 +56,17 @@ Hash: sha256 of the file's bytes with CRLF normalised to LF.
 
 | Path | Hash | Why it is in the manifest |
 |---|---|---|
-| `understanding/tagging/score.py` | `UNSET` | the scorer |
-| `understanding/tagging/data/labels_v1.jsonl` | `UNSET` | the gold labels |
-| `understanding/tagging/data/split_v1.json` | `UNSET` | dev/test membership |
-| `understanding/tagging/model1_prompt.py` | `UNSET` | train/serve prompt parity |
-| `evals/rules.json` | `UNSET` | benchmark pass rules (KAN-64) |
-| `runtime/eval/routing_test_set.jsonl` | `UNSET` | routing evaluation inputs |
-| `evals/flywheel/tests/test_flywheel_acceptance.py` | `UNSET` | the acceptance rules F1–F8 |
-| `understanding/tagging/model1_schema.py` | `UNSET` | the schema the model's output is constrained to |
-| `evals/bench/rules.py` | `UNSET` | the code that applies the pass rules |
-| `evals/flywheel/select_candidate.py` | `UNSET` | the selection rule as code |
-| the candidate's config and results file | `UNSET` | added when a candidate is chosen |
-| `evals/results/flywheel/candidate.json` | `UNSET` | the selection record (KAN-68), hashed without its `audit` block, which the final audit updates |
+| `understanding/tagging/score.py` | `87ea81e697d144f4c5b68d1986657cef08a08f667d00678f3b0e380fcdfd4a4f` | the scorer |
+| `understanding/tagging/data/labels_v1.jsonl` | `93ef142ef4c89655cd1a2f7e44181023f1c634b6ac90ae9eda79c8f45fa60105` | the gold labels |
+| `understanding/tagging/data/split_v1.json` | `693c3dc6c16ffc1e23de1a228cb4e25c7d564033b7fcf9d62d1943e246cce659` | dev/test membership |
+| `understanding/tagging/model1_prompt.py` | `9204b7402f2214ff1d8752f24c4775dcf4fd0d309597603156452cf06ade1a2d` | train/serve prompt parity |
+| `evals/rules.json` | `15bf7c3cf590d7e286a307d2c9b2cc2d41d4de2721345cbfbd6b600cadca832a` | benchmark pass rules (KAN-64) |
+| `runtime/eval/routing_test_set.jsonl` | `21c3844e6c89c908927e9b04456880ba8374c5f4a6902a84be6ad3729083799c` | routing evaluation inputs |
+| `evals/flywheel/tests/test_flywheel_acceptance.py` | `b68b80bd3176c09b8106e0b36ff9398fe29a672dd57d3ee6486dd976a3c02c0a` | the acceptance rules F1–F8 |
+| `understanding/tagging/model1_schema.py` | `7e4d2fab69e8ca487dbd61fe13ac7843ab003861d3fdbbbb6c0bee654bf0c875` | the schema the model's output is constrained to |
+| `evals/bench/rules.py` | `8d2c0d9df792b373d55793638fd415f61411e09123f6c28217adccea53f823f5` | the code that applies the pass rules |
+| `evals/flywheel/select_candidate.py` | `879b6e8f1f73d6765692f81447089aa2de3db17c0e3c90e94b4df8fe97f17b4e` | the selection rule as code |
+| `evals/results/flywheel/candidate.json` | `c7fdd17dfca57b2ecf002608ab6d3751f8ee13e2a3f5a06b15285cbeb057bb32` | the selection record (KAN-68), hashed without its `audit` block, which the final audit updates |
 <!-- freeze-manifest:end -->
 
 `python -m evals.flywheel.freeze --verify` recomputes every hash, against the working tree and against the freeze
@@ -125,4 +124,4 @@ re-running it.
 
 | Date | Who | What changed | Audit still valid? |
 |---|---|---|---|
-| — | — | nothing yet (not frozen) | n/a |
+| 2026-11-25 | Jack Le | Frozen one day after the planned date (freeze commit `69ff651`, manifest `results/freeze/freeze-2026-11-24.json`, tag `candidate-freeze-2026-11-24`). Between 24 and 25 Nov the only hashed file that changed is `evals/rules.json`, the J1–J7 sign-off (KAN-64, `ab40ed7`, PR #125), recorded before the freeze. The same commit regenerated `results/flywheel/candidate.json` (`select_candidate --write`: four 'unset/open' reasons dropped, rules hash updated, still *no eligible candidate*). Checked with `git log --since=2026-11-23` on every file in the hash table. No candidate, so the final audit is not allowed. | n/a: audit not allowed (no candidate) |

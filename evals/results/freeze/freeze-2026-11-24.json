@@ -1,0 +1,119 @@
+{
+  "audit": {
+    "allowed": false,
+    "final_audit_path": "evals/results/freeze/final_audit.json",
+    "not_allowed_because": [
+      "no candidate is chosen, so there is nothing to score on the test split",
+      "evals/rules.json is not frozen, and bench.rules.guard_split refuses the test split without it"
+    ],
+    "owner": null,
+    "owner_note": "a person, not an agent (evals/FREEZE.md section 3)",
+    "test_split_scored": false
+  },
+  "candidate": null,
+  "freeze": {
+    "commit": "69ff651a5f7f3e6ef281c4e78f3b19667f88a96b",
+    "date": "2026-11-24",
+    "tag": "candidate-freeze-2026-11-24",
+    "tag_note": "the tag is created by a person after the freeze commit is on main",
+    "timestamp_utc": "2026-11-26T02:17:48Z",
+    "tree_clean": true
+  },
+  "hash_method": "sha256 of the file's bytes with CRLF normalised to LF",
+  "hashed_files": [
+    {
+      "path": "understanding/tagging/score.py",
+      "sha256": "87ea81e697d144f4c5b68d1986657cef08a08f667d00678f3b0e380fcdfd4a4f",
+      "why": "the scorer"
+    },
+    {
+      "path": "understanding/tagging/data/labels_v1.jsonl",
+      "sha256": "93ef142ef4c89655cd1a2f7e44181023f1c634b6ac90ae9eda79c8f45fa60105",
+      "why": "the gold labels"
+    },
+    {
+      "path": "understanding/tagging/data/split_v1.json",
+      "sha256": "693c3dc6c16ffc1e23de1a228cb4e25c7d564033b7fcf9d62d1943e246cce659",
+      "why": "dev/test membership"
+    },
+    {
+      "path": "understanding/tagging/model1_prompt.py",
+      "sha256": "9204b7402f2214ff1d8752f24c4775dcf4fd0d309597603156452cf06ade1a2d",
+      "why": "train/serve prompt parity"
+    },
+    {
+      "path": "evals/rules.json",
+      "sha256": "15bf7c3cf590d7e286a307d2c9b2cc2d41d4de2721345cbfbd6b600cadca832a",
+      "why": "benchmark pass rules (KAN-64)"
+    },
+    {
+      "path": "runtime/eval/routing_test_set.jsonl",
+      "sha256": "21c3844e6c89c908927e9b04456880ba8374c5f4a6902a84be6ad3729083799c",
+      "why": "routing evaluation inputs"
+    },
+    {
+      "path": "evals/flywheel/tests/test_flywheel_acceptance.py",
+      "sha256": "b68b80bd3176c09b8106e0b36ff9398fe29a672dd57d3ee6486dd976a3c02c0a",
+      "why": "the acceptance rules F1–F8"
+    },
+    {
+      "path": "understanding/tagging/model1_schema.py",
+      "sha256": "7e4d2fab69e8ca487dbd61fe13ac7843ab003861d3fdbbbb6c0bee654bf0c875",
+      "why": "the schema the model's output is constrained to"
+    },
+    {
+      "path": "evals/bench/rules.py",
+      "sha256": "8d2c0d9df792b373d55793638fd415f61411e09123f6c28217adccea53f823f5",
+      "why": "the code that applies the pass rules"
+    },
+    {
+      "path": "evals/flywheel/select_candidate.py",
+      "sha256": "879b6e8f1f73d6765692f81447089aa2de3db17c0e3c90e94b4df8fe97f17b4e",
+      "why": "the selection rule as code"
+    }
+  ],
+  "outcome": "no-eligible-candidate",
+  "rules": {
+    "ancestry": "n/a",
+    "content_hash": "656c1c35ce0b70941810c24f1098a4da40f3ce69fc87159b041f3631dd76b77b",
+    "frozen": false,
+    "frozen_at": null,
+    "frozen_on": null,
+    "margins": {
+      "tags.field_macro_f1.margin": 0,
+      "tags.mean_macro_f1.margin": 0.1
+    },
+    "path": "evals/rules.json",
+    "signed_off_by": [],
+    "version": "rules-v1-draft"
+  },
+  "schema": "autodocs-flywheel-freeze/1",
+  "selection": {
+    "content_hash": "c7fdd17dfca57b2ecf002608ab6d3751f8ee13e2a3f5a06b15285cbeb057bb32",
+    "content_hash_covers": "candidate.json without its audit block, as canonical JSON",
+    "floor_candidate": "model1.rule_v1",
+    "floor_dev": null,
+    "path": "evals/results/flywheel/candidate.json",
+    "reasons": [
+      "none of the 7 results files is eligible (S1); reasons per run below",
+      "evals/rules.json (rules-v1-draft) is not frozen (KAN-64)",
+      "rules.json floor.model1.rule_v1.source is unset (owed by KAN-61)",
+      "rules.json floor.measured_on is unset (owed by KAN-101 (data access) via KAN-61)"
+    ],
+    "rule": {
+      "doc": "docs/KAN-12-flywheel.md section 14",
+      "version": "selection-v1",
+      "written": "2026-11-18"
+    },
+    "runs_compared": [
+      "distil_smoke_cpu",
+      "distil_v0",
+      "dpo_smoke_cpu",
+      "dpo_v0",
+      "rat_v0",
+      "sft_smoke_cpu",
+      "sft_v0"
+    ],
+    "split": "dev"
+  }
+}
