@@ -107,6 +107,88 @@ What this shows:
 
 The report is `eval/results/model0_light_whole_20261125.json`: counts only, with a hash of the inputs.
 
+##### Steps, groups and phases (KAN-153)
+
+An audit of the 484 labels (25 Nov) found they mean three different things and that the same thing is marked
+in two places: 18 recordings put it on the prompt, 17 on the first key. The three commands below take the
+question apart. **The three kinds are a proposal, not the project's convention**: the mentors and the eval
+owner have not agreed to them, and nothing here changes the labels, `contracts/` or the shipped model.
+
+| Kind of mark | What it is | Where it sits |
+|---|---|---|
+| step | one command | its first key |
+| group | a step that starts a new activity | on that step |
+| phase | a stage inside one long command | the output line, or the key typed into the running program |
+
+**1. The old labels, sorted by script.** `python -m model0.marks <xml_dir> <time_dir> --marks-out DIR` places
+every label without anyone relabelling. On the 39 recordings (806 steps):
+
+| The 484 labels became | Labels | Notes |
+|---|---|---|
+| group starts | 418 | on 403 steps. 211 steps had the label on the prompt, 179 on the first key, 2 between them, 11 had more than one |
+| phases | 62 | 31 on a key typed into a running program, 31 on a line of output. 7 are within two chunks after a first key |
+| unplaced | 4 | 2 before the first step, 2 on a prompt nothing was typed after |
+
+So 403 of 806 steps start a group. The per-recording files name the recordings and stay under
+`data/private/`; the report is `eval/results/model0_marks_20261126.json`.
+
+**2. Grouping, asked once per command.** `python -m model0.grouper <xml_dir> <time_dir>` fits a small model
+(first word, pause, what came before) on some recordings and scores it on the others:
+
+| Answer | Says yes | Right | Accuracy | Precision / recall / F1 |
+|---|---|---|---|---|
+| Every step starts a group | 806 | 403 | 0.50 | 0.50 / 1.00 / 0.67 |
+| Small model, held out by recording | 440 | 285 | 0.66 | 0.65 / 0.71 / 0.68 |
+| The same model, told each recording's share of labelled steps | 426 | 339 | 0.81 | 0.80 / 0.84 / 0.82 |
+
+- **This is the number to beat, not a model to ship.** It is right two times in three, and its F1 is level
+  with saying yes every time. Counted the old way (within 2 chunks of any of the 484 labels) it scores F1 0.63
+  against 0.64 for every step. No weights are saved.
+- **Much of the error is the labellers, not the model.** Told only what share of a recording's steps were
+  labelled, which nothing real could know, the same model reaches 0.81. Its accuracy is 0.54 on the 4
+  recordings labelled 40% or less (166 steps), 0.68 on the 26 in between (609 steps) and 0.87 on the 9
+  labelled 90% or more (31 steps).
+
+The report is `eval/results/model0_grouper_baseline_20261126.json`.
+
+**3. Finding the steps, checked against shell hooks.** In the old recordings a step is whatever the first-key
+rule finds, and nothing says the rule is right. `data/samples/SYNTHETIC_steps_v1/` has scripted sessions typed
+into real bash and zsh with AutoDocs' capture hooks loaded, so every command is known
+([its README](../data/samples/SYNTHETIC_steps_v1/README.md)). `python -m model0.steps <part folder>` scores
+splitters that see only the recording:
+
+| Splitter | `tuned_on` (589 steps): found, wrong marks | `held_out` (212 steps): found, wrong marks |
+|---|---|---|
+| `rule.first_key`: the first key typed after a prompt | 472, 62 | 157, 40 |
+| `rule.typed_line`: that key, kept when the line is finished with Enter and has something on it | 577, 3 | 193, 0 |
+| `importer`: `capture.live.importer.segment` | 246, 17 | 72, 5 |
+
+- **These are scripted sessions, not real work.** The awkward cases are there on purpose and in no realistic
+  proportion, so the totals are not a forecast. Both reports carry `"synthetic": true`.
+- `rule.typed_line` was shaped on `tuned_on`, so only its `held_out` column is a check. That part was
+  recorded after the rule was fixed and scored once. All 19 steps it misses there are in the scenario that
+  changes the prompt mid-session. 16 are on bash 4.4 and 5.0, where the rule learns how a prompt ends from the
+  session's first one and loses it when the prompt changes. 3 are on bash 5.2: the prompt `work> `, after a
+  command that printed nothing or one lowercase word, is taken for a continuation prompt. That one is a fault
+  in the check; it is left in so the held-out number stays held out, and fixing it needs new held-out
+  scenarios.
+- On `tuned_on` it misses the 12 lines typed before the prompt was back, and its 3 wrong marks are comment
+  lines in bash, which the hooks do not count as commands.
+- `rule.first_key` is what the whole-recording table above uses and what `marks` builds steps from. Where the
+  shell marks its prompts (bash from 5.1, zsh) it finds 289 of 295 steps with 42 wrong marks: empty lines,
+  lines given up with Ctrl-C, and prompts reprinted in the middle of a line. On bash 4.4 and 5.0 it finds
+  183 of 294, and none with the two prompt themes it has no pattern for. So the 806 steps counted in the old
+  recordings are an estimate.
+- `importer` is the splitter AutoDocs uses for old recordings (Group 1's code; scored here, not changed). It
+  finds none of the 148 zsh steps in `tuned_on` and none with the two prompt themes outside its patterns. On
+  bash 4.4 and 5.0 with a prompt it knows it finds 170 of 189. Matching its commands to the hooks' by text
+  alone, with no times involved, gives the same picture: 259 of 589.
+- `rule.typed_line` reads control keys (Ctrl-C, Ctrl-U), which Parser 0's XML has stripped, so it runs on raw
+  recordings only and was not run on the 39 labelled ones.
+
+Reports: `eval/results/model0_steps_SYNTHETIC_tuned_on_20261126.json` and `..._held_out_20261126.json`, each
+with the same counts by scenario, by shell and by prompt theme.
+
 Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
 file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under
 `data/private/`.

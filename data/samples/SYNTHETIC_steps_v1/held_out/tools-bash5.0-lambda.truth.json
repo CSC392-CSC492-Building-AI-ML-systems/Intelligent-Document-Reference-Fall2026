@@ -1,0 +1,19 @@
+{"id": "tools-bash5.0-lambda", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "tools", "shell": "bash5.0", "theme": "lambda", "chunks": 607, "steps": 16, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.1716, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 58, "t": 3.4035, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ll() { ls -l \"$@\"; }", "exit_code": 0},
+  {"chunk": 61, "end_chunk": 73, "t": 6.7396, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ll out", "exit_code": 0},
+  {"chunk": 78, "end_chunk": 110, "t": 9.2347, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "alias la='ls -a'", "exit_code": 0},
+  {"chunk": 113, "end_chunk": 117, "t": 11.9355, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "la", "exit_code": 0},
+  {"chunk": 121, "end_chunk": 171, "t": 14.1727, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 -c 'print(6 * 7)'", "exit_code": 0},
+  {"chunk": 175, "end_chunk": 229, "t": 17.6799, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo \"today is $(date +%A)\"", "exit_code": 0},
+  {"chunk": 233, "end_chunk": 261, "t": 21.6232, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "time sleep 0.3", "exit_code": 0},
+  {"chunk": 265, "end_chunk": 291, "t": 24.413, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "yes | head -3", "exit_code": 0},
+  {"chunk": 296, "end_chunk": 354, "t": 26.8345, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls nosuchfile || echo missing", "exit_code": 0},
+  {"chunk": 359, "end_chunk": 419, "t": 30.0773, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh -c 'read -r x; echo got $x'", "exit_code": 0},
+  {"chunk": 421, "end_chunk": 431, "t": 33.1428, "where": "program"},
+  {"chunk": 434, "end_chunk": 476, "t": 34.4374, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat <<< 'here string'", "exit_code": 0},
+  {"chunk": 480, "end_chunk": 518, "t": 37.8696, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "X=5 sh -c 'echo $X'", "exit_code": 0},
+  {"chunk": 522, "end_chunk": 552, "t": 40.4035, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd /tmp && cd -", "exit_code": 0},
+  {"chunk": 556, "end_chunk": 592, "t": 43.0622, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "env | grep -c HOME", "exit_code": 0},
+  {"chunk": 596, "end_chunk": 604, "t": 45.8385, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

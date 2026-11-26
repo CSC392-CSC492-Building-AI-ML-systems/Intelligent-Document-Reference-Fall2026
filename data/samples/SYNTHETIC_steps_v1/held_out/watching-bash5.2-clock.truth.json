@@ -1,0 +1,14 @@
+{"id": "watching-bash5.2-clock", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "watching", "shell": "bash5.2", "theme": "clock", "chunks": 406, "steps": 9, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.1282, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 160, "t": 3.4989, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "(for i in 1 2 3 4 5 6; do echo \"tick $i\" >> run.log; sleep 0.3; done) &", "exit_code": 0},
+  {"chunk": 164, "end_chunk": 194, "t": 10.141, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tail -f run.log", "exit_code": 130},
+  {"chunk": 198, "end_chunk": 198, "t": 13.1617, "where": "program"},
+  {"chunk": 202, "end_chunk": 208, "t": 14.4133, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "top", "exit_code": 0},
+  {"chunk": 215, "end_chunk": 215, "t": 16.3384, "where": "program"},
+  {"chunk": 218, "end_chunk": 298, "t": 18.1056, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "while true; do date +%S; sleep 0.5; done", "exit_code": 130},
+  {"chunk": 304, "end_chunk": 304, "t": 22.7916, "where": "program"},
+  {"chunk": 308, "end_chunk": 334, "t": 24.5947, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "wc -l run.log", "exit_code": 0},
+  {"chunk": 338, "end_chunk": 346, "t": 27.1268, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "wait", "exit_code": 0},
+  {"chunk": 349, "end_chunk": 391, "t": 29.3174, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat run.log | tail -2", "exit_code": 0},
+  {"chunk": 395, "end_chunk": 403, "t": 32.8712, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
