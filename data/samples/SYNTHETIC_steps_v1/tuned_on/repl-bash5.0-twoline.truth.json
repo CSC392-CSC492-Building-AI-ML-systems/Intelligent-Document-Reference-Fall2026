@@ -1,0 +1,19 @@
+{"id": "repl-bash5.0-twoline", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "repl", "shell": "bash5.0", "theme": "twoline", "chunks": 424, "steps": 6, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.1233, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 38, "t": 3.2521, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 -q", "exit_code": 0},
+  {"chunk": 41, "end_chunk": 53, "t": 4.5972, "where": "program"},
+  {"chunk": 56, "end_chunk": 80, "t": 5.3577, "where": "program"},
+  {"chunk": 84, "end_chunk": 120, "t": 6.5282, "where": "program"},
+  {"chunk": 123, "end_chunk": 147, "t": 8.1327, "where": "program"},
+  {"chunk": 150, "end_chunk": 150, "t": 9.3798, "where": "program"},
+  {"chunk": 154, "end_chunk": 172, "t": 9.7305, "where": "program"},
+  {"chunk": 175, "end_chunk": 233, "t": 10.8559, "where": "program"},
+  {"chunk": 236, "end_chunk": 248, "t": 13.0376, "where": "program"},
+  {"chunk": 251, "end_chunk": 295, "t": 14.7496, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo back in the shell", "exit_code": 0},
+  {"chunk": 299, "end_chunk": 329, "t": 18.1098, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat > typed.txt", "exit_code": 0},
+  {"chunk": 331, "end_chunk": 351, "t": 19.9263, "where": "program"},
+  {"chunk": 353, "end_chunk": 375, "t": 21.0695, "where": "program"},
+  {"chunk": 377, "end_chunk": 377, "t": 22.2195, "where": "program"},
+  {"chunk": 379, "end_chunk": 409, "t": 23.7003, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "wc -l typed.txt", "exit_code": 0},
+  {"chunk": 413, "end_chunk": 421, "t": 26.887, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

@@ -1,0 +1,14 @@
+{"id": "typos-zsh-default", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "typos", "shell": "zsh", "theme": "default", "chunks": 442, "steps": 12, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.2644, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 24, "t": 3.4517, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sl", "exit_code": 127},
+  {"chunk": 29, "end_chunk": 33, "t": 4.7886, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 38, "end_chunk": 92, "t": 6.8754, "where": "shell", "how": "corrected", "ended_with": "enter", "ran": true, "command": "cat notes.txt | head -3", "exit_code": 0},
+  {"chunk": 97, "end_chunk": 167, "t": 10.7106, "where": "shell", "how": "corrected", "ended_with": "enter", "ran": true, "command": "grep total app.py", "exit_code": 0},
+  {"chunk": 172, "end_chunk": 238, "t": 14.9137, "where": "shell", "how": "corrected", "ended_with": "enter", "ran": true, "command": "wc -l notes.txt data.csv", "exit_code": 0},
+  {"chunk": 243, "end_chunk": 275, "t": 18.9612, "where": "shell", "how": "corrected", "ended_with": "enter", "ran": true, "command": "echo hello", "exit_code": 0},
+  {"chunk": 279, "end_chunk": 297, "t": 22.564, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "mkdri tmp", "exit_code": 127},
+  {"chunk": 302, "end_chunk": 328, "t": 24.9173, "where": "shell", "how": "history, edited", "ended_with": "enter", "ran": true, "command": "mkdir tmp", "exit_code": 0},
+  {"chunk": 332, "end_chunk": 376, "t": 28.0143, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat notes.txt | hed -2", "exit_code": 127},
+  {"chunk": 381, "end_chunk": 427, "t": 31.0095, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat notes.txt | head -2", "exit_code": 0},
+  {"chunk": 432, "end_chunk": 440, "t": 34.6872, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

@@ -1,0 +1,11 @@
+{"id": "redraw-zsh-default", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "redraw", "shell": "zsh", "theme": "default", "chunks": 213, "steps": 9, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.3599, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 24, "t": 3.8917, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 29, "end_chunk": 39, "t": 5.2318, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "clear", "exit_code": 0},
+  {"chunk": 44, "end_chunk": 70, "t": 7.4634, "where": "shell", "how": "screen redrawn mid-line", "ended_with": "enter", "ran": true, "command": "echo partial", "exit_code": 0},
+  {"chunk": 74, "end_chunk": 109, "t": 10.0244, "where": "shell", "how": "window resized mid-line", "ended_with": "enter", "ran": true, "command": "echo before after", "exit_code": 0},
+  {"chunk": 113, "end_chunk": 157, "t": 13.4918, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "printf '\\033[2J\\033[H'", "exit_code": 0},
+  {"chunk": 161, "end_chunk": 174, "t": 16.3388, "where": "shell", "how": "window resized mid-line", "ended_with": "enter", "ran": true, "command": "ls -la", "exit_code": 0},
+  {"chunk": 180, "end_chunk": 198, "t": 18.6791, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "stty size", "exit_code": 0},
+  {"chunk": 203, "end_chunk": 211, "t": 21.0766, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

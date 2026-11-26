@@ -1,0 +1,18 @@
+{"id": "nested_shells-bash4.4-bracket", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "nested_shells", "shell": "bash4.4", "theme": "bracket", "chunks": 255, "steps": 6, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 0.9857, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 22, "t": 2.6258, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 72, "t": 4.3761, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "bash --norc --noprofile", "exit_code": 0},
+  {"chunk": 75, "end_chunk": 79, "t": 6.3226, "where": "nested shell"},
+  {"chunk": 83, "end_chunk": 105, "t": 6.9069, "where": "nested shell"},
+  {"chunk": 109, "end_chunk": 135, "t": 8.0876, "where": "nested shell"},
+  {"chunk": 138, "end_chunk": 146, "t": 9.43, "where": "nested shell"},
+  {"chunk": 149, "end_chunk": 153, "t": 10.7982, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh", "exit_code": 0},
+  {"chunk": 156, "end_chunk": 156, "t": 11.0872, "where": "terminal reply"},
+  {"chunk": 157, "end_chunk": 173, "t": 11.411, "where": "nested shell"},
+  {"chunk": 177, "end_chunk": 177, "t": 11.8356, "where": "terminal reply"},
+  {"chunk": 178, "end_chunk": 190, "t": 12.2847, "where": "nested shell"},
+  {"chunk": 194, "end_chunk": 194, "t": 12.7363, "where": "terminal reply"},
+  {"chunk": 195, "end_chunk": 203, "t": 13.1856, "where": "nested shell"},
+  {"chunk": 206, "end_chunk": 240, "t": 14.7589, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo back outside", "exit_code": 0},
+  {"chunk": 244, "end_chunk": 252, "t": 17.4589, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

@@ -1,0 +1,557 @@
+{
+ "format": "steps-set-v1",
+ "synthetic": true,
+ "part": "tuned_on",
+ "shells": {
+  "bash4.4": "4.4.23(1)-release",
+  "bash5.0": "5.0.18(1)-release",
+  "bash5.2": "5.2.37(1)-release",
+  "zsh": "5.9"
+ },
+ "hooks_sha256": {
+  "capture.bash": "3686713499fe165a529ea0881293f95533831caa2762034020b2749726078d87",
+  "capture.zsh": "5c5ac5b6227b87e3c5022263d0d4cca87364e05eea5dc8a3e20bff59f4ddf7ae"
+ },
+ "recordings": [
+  {
+   "id": "background-bash4.4-plain",
+   "scenario": "background",
+   "shell": "bash4.4",
+   "theme": "plain",
+   "chunks": 240,
+   "lines": 15,
+   "steps": 12
+  },
+  {
+   "id": "background-bash5.0-bracket",
+   "scenario": "background",
+   "shell": "bash5.0",
+   "theme": "bracket",
+   "chunks": 239,
+   "lines": 15,
+   "steps": 12
+  },
+  {
+   "id": "background-bash5.2-twoline",
+   "scenario": "background",
+   "shell": "bash5.2",
+   "theme": "twoline",
+   "chunks": 240,
+   "lines": 15,
+   "steps": 12
+  },
+  {
+   "id": "background-zsh-rprompt",
+   "scenario": "background",
+   "shell": "zsh",
+   "theme": "rprompt",
+   "chunks": 245,
+   "lines": 15,
+   "steps": 12
+  },
+  {
+   "id": "completion-bash4.4-twoline",
+   "scenario": "completion",
+   "shell": "bash4.4",
+   "theme": "twoline",
+   "chunks": 171,
+   "lines": 8,
+   "steps": 8
+  },
+  {
+   "id": "completion-bash5.0-status",
+   "scenario": "completion",
+   "shell": "bash5.0",
+   "theme": "status",
+   "chunks": 171,
+   "lines": 8,
+   "steps": 8
+  },
+  {
+   "id": "completion-bash5.2-debian",
+   "scenario": "completion",
+   "shell": "bash5.2",
+   "theme": "debian",
+   "chunks": 197,
+   "lines": 8,
+   "steps": 8
+  },
+  {
+   "id": "completion-zsh-rprompt",
+   "scenario": "completion",
+   "shell": "zsh",
+   "theme": "rprompt",
+   "chunks": 177,
+   "lines": 8,
+   "steps": 8
+  },
+  {
+   "id": "empty_and_abandoned-bash4.4-status",
+   "scenario": "empty_and_abandoned",
+   "shell": "bash4.4",
+   "theme": "status",
+   "chunks": 247,
+   "lines": 15,
+   "steps": 6
+  },
+  {
+   "id": "empty_and_abandoned-bash5.0-debian",
+   "scenario": "empty_and_abandoned",
+   "shell": "bash5.0",
+   "theme": "debian",
+   "chunks": 246,
+   "lines": 15,
+   "steps": 6
+  },
+  {
+   "id": "empty_and_abandoned-bash5.2-plain",
+   "scenario": "empty_and_abandoned",
+   "shell": "bash5.2",
+   "theme": "plain",
+   "chunks": 248,
+   "lines": 15,
+   "steps": 6
+  },
+  {
+   "id": "empty_and_abandoned-zsh-userhost",
+   "scenario": "empty_and_abandoned",
+   "shell": "zsh",
+   "theme": "userhost",
+   "chunks": 254,
+   "lines": 15,
+   "steps": 7
+  },
+  {
+   "id": "git_work-bash4.4-status",
+   "scenario": "git_work",
+   "shell": "bash4.4",
+   "theme": "status",
+   "chunks": 598,
+   "lines": 15,
+   "steps": 15
+  },
+  {
+   "id": "git_work-bash5.0-debian",
+   "scenario": "git_work",
+   "shell": "bash5.0",
+   "theme": "debian",
+   "chunks": 597,
+   "lines": 15,
+   "steps": 15
+  },
+  {
+   "id": "git_work-bash5.2-plain",
+   "scenario": "git_work",
+   "shell": "bash5.2",
+   "theme": "plain",
+   "chunks": 598,
+   "lines": 15,
+   "steps": 15
+  },
+  {
+   "id": "git_work-zsh-arrow",
+   "scenario": "git_work",
+   "shell": "zsh",
+   "theme": "arrow",
+   "chunks": 614,
+   "lines": 15,
+   "steps": 15
+  },
+  {
+   "id": "history-bash4.4-bracket",
+   "scenario": "history",
+   "shell": "bash4.4",
+   "theme": "bracket",
+   "chunks": 200,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "history-bash5.0-twoline",
+   "scenario": "history",
+   "shell": "bash5.0",
+   "theme": "twoline",
+   "chunks": 196,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "history-bash5.2-status",
+   "scenario": "history",
+   "shell": "bash5.2",
+   "theme": "status",
+   "chunks": 205,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "history-zsh-arrow",
+   "scenario": "history",
+   "shell": "zsh",
+   "theme": "arrow",
+   "chunks": 202,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "long_output-bash4.4-debian",
+   "scenario": "long_output",
+   "shell": "bash4.4",
+   "theme": "debian",
+   "chunks": 442,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "long_output-bash5.0-plain",
+   "scenario": "long_output",
+   "shell": "bash5.0",
+   "theme": "plain",
+   "chunks": 442,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "long_output-bash5.2-bracket",
+   "scenario": "long_output",
+   "shell": "bash5.2",
+   "theme": "bracket",
+   "chunks": 439,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "long_output-zsh-default",
+   "scenario": "long_output",
+   "shell": "zsh",
+   "theme": "default",
+   "chunks": 449,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "multiline-bash4.4-status",
+   "scenario": "multiline",
+   "shell": "bash4.4",
+   "theme": "status",
+   "chunks": 582,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "multiline-bash5.0-debian",
+   "scenario": "multiline",
+   "shell": "bash5.0",
+   "theme": "debian",
+   "chunks": 582,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "multiline-bash5.2-plain",
+   "scenario": "multiline",
+   "shell": "bash5.2",
+   "theme": "plain",
+   "chunks": 580,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "multiline-zsh-default",
+   "scenario": "multiline",
+   "shell": "zsh",
+   "theme": "default",
+   "chunks": 582,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "nested_shells-bash4.4-bracket",
+   "scenario": "nested_shells",
+   "shell": "bash4.4",
+   "theme": "bracket",
+   "chunks": 255,
+   "lines": 13,
+   "steps": 6
+  },
+  {
+   "id": "nested_shells-bash5.0-twoline",
+   "scenario": "nested_shells",
+   "shell": "bash5.0",
+   "theme": "twoline",
+   "chunks": 255,
+   "lines": 13,
+   "steps": 6
+  },
+  {
+   "id": "nested_shells-bash5.2-status",
+   "scenario": "nested_shells",
+   "shell": "bash5.2",
+   "theme": "status",
+   "chunks": 257,
+   "lines": 13,
+   "steps": 6
+  },
+  {
+   "id": "nested_shells-zsh-userhost",
+   "scenario": "nested_shells",
+   "shell": "zsh",
+   "theme": "userhost",
+   "chunks": 227,
+   "lines": 13,
+   "steps": 6
+  },
+  {
+   "id": "pager_editor-bash4.4-twoline",
+   "scenario": "pager_editor",
+   "shell": "bash4.4",
+   "theme": "twoline",
+   "chunks": 284,
+   "lines": 21,
+   "steps": 7
+  },
+  {
+   "id": "pager_editor-bash5.0-status",
+   "scenario": "pager_editor",
+   "shell": "bash5.0",
+   "theme": "status",
+   "chunks": 279,
+   "lines": 21,
+   "steps": 7
+  },
+  {
+   "id": "pager_editor-bash5.2-debian",
+   "scenario": "pager_editor",
+   "shell": "bash5.2",
+   "theme": "debian",
+   "chunks": 299,
+   "lines": 21,
+   "steps": 7
+  },
+  {
+   "id": "pager_editor-zsh-userhost",
+   "scenario": "pager_editor",
+   "shell": "zsh",
+   "theme": "userhost",
+   "chunks": 288,
+   "lines": 21,
+   "steps": 7
+  },
+  {
+   "id": "plain-bash4.4-debian",
+   "scenario": "plain",
+   "shell": "bash4.4",
+   "theme": "debian",
+   "chunks": 402,
+   "lines": 14,
+   "steps": 14
+  },
+  {
+   "id": "plain-bash5.0-plain",
+   "scenario": "plain",
+   "shell": "bash5.0",
+   "theme": "plain",
+   "chunks": 401,
+   "lines": 14,
+   "steps": 14
+  },
+  {
+   "id": "plain-bash5.2-bracket",
+   "scenario": "plain",
+   "shell": "bash5.2",
+   "theme": "bracket",
+   "chunks": 404,
+   "lines": 14,
+   "steps": 14
+  },
+  {
+   "id": "plain-zsh-userhost",
+   "scenario": "plain",
+   "shell": "zsh",
+   "theme": "userhost",
+   "chunks": 413,
+   "lines": 14,
+   "steps": 14
+  },
+  {
+   "id": "questions-bash4.4-plain",
+   "scenario": "questions",
+   "shell": "bash4.4",
+   "theme": "plain",
+   "chunks": 225,
+   "lines": 13,
+   "steps": 6
+  },
+  {
+   "id": "questions-bash5.0-bracket",
+   "scenario": "questions",
+   "shell": "bash5.0",
+   "theme": "bracket",
+   "chunks": 226,
+   "lines": 13,
+   "steps": 6
+  },
+  {
+   "id": "questions-bash5.2-twoline",
+   "scenario": "questions",
+   "shell": "bash5.2",
+   "theme": "twoline",
+   "chunks": 225,
+   "lines": 13,
+   "steps": 6
+  },
+  {
+   "id": "questions-zsh-arrow",
+   "scenario": "questions",
+   "shell": "zsh",
+   "theme": "arrow",
+   "chunks": 231,
+   "lines": 13,
+   "steps": 6
+  },
+  {
+   "id": "redraw-bash4.4-twoline",
+   "scenario": "redraw",
+   "shell": "bash4.4",
+   "theme": "twoline",
+   "chunks": 210,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "redraw-bash5.0-status",
+   "scenario": "redraw",
+   "shell": "bash5.0",
+   "theme": "status",
+   "chunks": 210,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "redraw-bash5.2-debian",
+   "scenario": "redraw",
+   "shell": "bash5.2",
+   "theme": "debian",
+   "chunks": 242,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "redraw-zsh-default",
+   "scenario": "redraw",
+   "shell": "zsh",
+   "theme": "default",
+   "chunks": 213,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "repl-bash4.4-bracket",
+   "scenario": "repl",
+   "shell": "bash4.4",
+   "theme": "bracket",
+   "chunks": 424,
+   "lines": 17,
+   "steps": 6
+  },
+  {
+   "id": "repl-bash5.0-twoline",
+   "scenario": "repl",
+   "shell": "bash5.0",
+   "theme": "twoline",
+   "chunks": 424,
+   "lines": 17,
+   "steps": 6
+  },
+  {
+   "id": "repl-bash5.2-status",
+   "scenario": "repl",
+   "shell": "bash5.2",
+   "theme": "status",
+   "chunks": 425,
+   "lines": 17,
+   "steps": 6
+  },
+  {
+   "id": "repl-zsh-rprompt",
+   "scenario": "repl",
+   "shell": "zsh",
+   "theme": "rprompt",
+   "chunks": 428,
+   "lines": 17,
+   "steps": 6
+  },
+  {
+   "id": "typeahead_paste-bash4.4-debian",
+   "scenario": "typeahead_paste",
+   "shell": "bash4.4",
+   "theme": "debian",
+   "chunks": 238,
+   "lines": 10,
+   "steps": 10
+  },
+  {
+   "id": "typeahead_paste-bash5.0-plain",
+   "scenario": "typeahead_paste",
+   "shell": "bash5.0",
+   "theme": "plain",
+   "chunks": 238,
+   "lines": 10,
+   "steps": 10
+  },
+  {
+   "id": "typeahead_paste-bash5.2-bracket",
+   "scenario": "typeahead_paste",
+   "shell": "bash5.2",
+   "theme": "bracket",
+   "chunks": 249,
+   "lines": 10,
+   "steps": 10
+  },
+  {
+   "id": "typeahead_paste-zsh-arrow",
+   "scenario": "typeahead_paste",
+   "shell": "zsh",
+   "theme": "arrow",
+   "chunks": 244,
+   "lines": 10,
+   "steps": 10
+  },
+  {
+   "id": "typos-bash4.4-plain",
+   "scenario": "typos",
+   "shell": "bash4.4",
+   "theme": "plain",
+   "chunks": 433,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "typos-bash5.0-bracket",
+   "scenario": "typos",
+   "shell": "bash5.0",
+   "theme": "bracket",
+   "chunks": 433,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "typos-bash5.2-twoline",
+   "scenario": "typos",
+   "shell": "bash5.2",
+   "theme": "twoline",
+   "chunks": 433,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "typos-zsh-default",
+   "scenario": "typos",
+   "shell": "zsh",
+   "theme": "default",
+   "chunks": 442,
+   "lines": 12,
+   "steps": 12
+  }
+ ]
+}

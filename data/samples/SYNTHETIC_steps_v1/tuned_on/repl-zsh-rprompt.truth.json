@@ -1,0 +1,19 @@
+{"id": "repl-zsh-rprompt", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "repl", "shell": "zsh", "theme": "rprompt", "chunks": 428, "steps": 6, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.1765, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 40, "t": 3.8395, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 -q", "exit_code": 0},
+  {"chunk": 43, "end_chunk": 55, "t": 5.1937, "where": "program"},
+  {"chunk": 58, "end_chunk": 82, "t": 5.9494, "where": "program"},
+  {"chunk": 86, "end_chunk": 122, "t": 7.1964, "where": "program"},
+  {"chunk": 125, "end_chunk": 149, "t": 8.6484, "where": "program"},
+  {"chunk": 152, "end_chunk": 152, "t": 9.8773, "where": "program"},
+  {"chunk": 156, "end_chunk": 174, "t": 10.2283, "where": "program"},
+  {"chunk": 177, "end_chunk": 235, "t": 11.2066, "where": "program"},
+  {"chunk": 238, "end_chunk": 250, "t": 13.5072, "where": "program"},
+  {"chunk": 254, "end_chunk": 298, "t": 15.3679, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo back in the shell", "exit_code": 0},
+  {"chunk": 302, "end_chunk": 332, "t": 19.1192, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat > typed.txt", "exit_code": 0},
+  {"chunk": 334, "end_chunk": 354, "t": 20.8818, "where": "program"},
+  {"chunk": 356, "end_chunk": 378, "t": 22.0107, "where": "program"},
+  {"chunk": 380, "end_chunk": 380, "t": 23.189, "where": "program"},
+  {"chunk": 383, "end_chunk": 413, "t": 25.0517, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "wc -l typed.txt", "exit_code": 0},
+  {"chunk": 418, "end_chunk": 426, "t": 27.658, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

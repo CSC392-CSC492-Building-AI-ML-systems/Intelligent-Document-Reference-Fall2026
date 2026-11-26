@@ -1,0 +1,11 @@
+{"id": "redraw-bash5.2-debian", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "redraw", "shell": "bash5.2", "theme": "debian", "chunks": 242, "steps": 9, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.7991, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 21, "end_chunk": 25, "t": 3.6339, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 31, "end_chunk": 41, "t": 5.7679, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "clear", "exit_code": 0},
+  {"chunk": 47, "end_chunk": 76, "t": 7.5526, "where": "shell", "how": "screen redrawn mid-line", "ended_with": "enter", "ran": true, "command": "echo partial", "exit_code": 0},
+  {"chunk": 84, "end_chunk": 122, "t": 9.7741, "where": "shell", "how": "window resized mid-line", "ended_with": "enter", "ran": true, "command": "echo before after", "exit_code": 0},
+  {"chunk": 128, "end_chunk": 172, "t": 12.8977, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "printf '\\033[2J\\033[H'", "exit_code": 0},
+  {"chunk": 178, "end_chunk": 194, "t": 16.526, "where": "shell", "how": "window resized mid-line", "ended_with": "enter", "ran": true, "command": "ls -la", "exit_code": 0},
+  {"chunk": 203, "end_chunk": 221, "t": 18.6371, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "stty size", "exit_code": 0},
+  {"chunk": 231, "end_chunk": 239, "t": 20.9034, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
