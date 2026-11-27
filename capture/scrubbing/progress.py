@@ -6,6 +6,8 @@ sets a callback for its own thread; ``scrub_recording`` and the full-screen pass
 * ``("scrubbing", None, None)`` when the scrub starts,
 * ``("screens", done, total)`` while full-screen programs are rendered and checked (characters of
   full-screen output done so far, out of all of it),
+* ``("merging", covers, None)`` when a full-screen segment has been checked and what was found on its screens
+  is being put together (``screen._consolidate``; on screens full of identifiers, the longest part),
 * ``("scrubbed", None, None)`` when every text has been rewritten.
 
 Nothing is reported when no callback is set (the live daemon, the CLI), and a callback that raises

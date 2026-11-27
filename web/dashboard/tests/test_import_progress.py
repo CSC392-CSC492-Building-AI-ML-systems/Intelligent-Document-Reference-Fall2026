@@ -193,3 +193,28 @@ def test_the_progress_page_names_every_stage_and_the_time():
         assert label in page
     assert "42 <small>seconds so far</small>" in page and "3.0&nbsp;MB" in page and "30&nbsp;s" in page
     assert page.count("chip ok") == 3 and page.count("chip tool") == 1 and page.count(">waiting<") == 2
+
+
+def test_the_page_says_when_the_full_screen_finds_are_being_put_together():
+    from web.dashboard.pipeline import IMPORT_STAGES, MERGING, render_import
+
+    snap = {"stage": "scrub", "fraction": MERGING, "took": {"read": 0.1}, "elapsed": 12, "label": "x.cast",
+            "size": 1000, "started": 0.0}
+    page = render_import(snap)
+    assert "putting together what was found" in page and "% checked" not in page
+    assert [k for k, _ in IMPORT_STAGES][1] == "scrub"
+
+
+def test_a_job_whose_thread_dies_hard_still_ends_and_frees_the_next_upload(tmp_path):
+    """Not only an Exception: anything that stops the thread ends the job (KAN-160 review)."""
+    from web.dashboard.pipeline import ImportRequest, Imports
+
+    def explode(*a, **k):
+        raise KeyboardInterrupt  # a BaseException, as a worker thread could see
+
+    imports = Imports(run=explode)
+    req = ImportRequest(text="{}", size=2, label="x.cast", provenance={}, tagger="rules", kept={})
+    job = imports.start(req, tmp_path)
+    snap = imports.wait(job, 5)
+    assert snap["finished"] is not None and snap["problem"]
+    assert imports.running() is None

@@ -284,6 +284,9 @@ IMPORT_STAGES = (("read", "Reading the file"), ("scrub", "Scrubbing"), ("segment
                  ("save", "Saving the session"))
 STAGE_LABEL = dict(IMPORT_STAGES)
 Progress = Callable[..., None]  # progress(stage, fraction=None)
+# The fraction while the full-screen pass puts together what it found on every screen: on a screen full of
+# addresses and host names that takes longer than the check itself, and a percentage would sit near 100.
+MERGING = -1.0
 
 
 def _quiet(stage: str, fraction: float | None = None) -> None:
@@ -314,6 +317,8 @@ def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str
             step("scrub")
         elif stage == "screens" and done is not None and total:
             step("scrub", min(done / total, 1.0))
+        elif stage == "merging":
+            step("scrub", MERGING)
         elif stage == "scrubbed":
             step("segment")  # what import_cast does next: find the commands in the scrubbed text
 
@@ -476,8 +481,10 @@ class Imports:
     so a long recording no longer holds the page until it is stored. The page that follows one reloads
     itself and shows the stage it is at.
 
-    The raw recording lives only in the thread that imports it and is gone when the thread ends. A job
-    keeps counts, the stage, the file's name or "the uploaded file", and the stored session's name."""
+    The raw recording lives only in the thread that imports it, in memory, and goes when the thread ends,
+    together with the full-screen pass's cache of what it rendered. A job keeps counts, the stage, the file's
+    name or "the uploaded file", and the stored session's name. A tagger that never returns keeps its job
+    running: one upload at a time means the next waits for it."""
 
     def __init__(self, run: Callable[..., Imported] | None = None) -> None:
         self._run = run  # None: import_recording, looked up when a job runs
@@ -499,9 +506,22 @@ class Imports:
             for old in [j for j in self._jobs.values() if j.finished is not None][:-ADDS_KEPT]:
                 del self._jobs[old.id]
         text, req.text = req.text or "", None  # from here on only the thread holds the recording
-        threading.Thread(target=self._work, args=(job, text, req, Path(sessions_dir), tuple(extra_terms), lock),
-                         daemon=True).start()
+        try:
+            threading.Thread(target=self._work, args=(job, text, req, Path(sessions_dir), tuple(extra_terms), lock),
+                             daemon=True).start()
+        except RuntimeError:  # no thread could be started: the job must not stay "running" and block every upload
+            self._finish(job, None, False, "the dashboard couldn't start adding it (no thread); try again")
         return job.id
+
+    def _finish(self, job: ImportJob, name: str | None, existed: bool, problem: str | None) -> None:
+        with self._lock:
+            if job.finished is not None:
+                return
+            now = time.time()
+            if problem is None:
+                job.took[job.stage] = now - job.stage_started
+            job.finished, job.name, job.existed, job.problem, job.fraction = now, name, existed, problem, None
+        job.done.set()
 
     def _work(self, job: ImportJob, text: str, req: ImportRequest, sessions_dir: Path, extra_terms: tuple,
               lock: threading.Lock | None) -> None:
@@ -514,23 +534,24 @@ class Imports:
                 job.fraction = fraction
 
         run = self._run or import_recording
-        name, existed, problem = None, False, None
+        name, existed, problem = None, False, "adding it stopped, so nothing was stored"
         try:
             done = run(text, sessions_dir, extra_terms=extra_terms, tagger=req.tagger, progress=progress, lock=lock,
                        **req.provenance)
-            name, existed = done.name, done.existed
+            name, existed, problem = done.name, done.existed, None
         except PipelineError as e:
             problem = str(e)
-        except Exception as e:  # noqa: BLE001 - the page must say it stopped, never hang on "running"
+        except BaseException as e:  # noqa: BLE001 - in this thread, anything: the page must say it stopped
             problem = f"adding it stopped with an error ({type(e).__name__}), so nothing was stored"
         finally:
             del text
-        with self._lock:
-            now = time.time()
-            if problem is None:
-                job.took[job.stage] = now - job.stage_started
-            job.finished, job.name, job.existed, job.problem, job.fraction = now, name, existed, problem, None
-        job.done.set()
+            # The full-screen pass remembers the segments it rendered (screen._scan_segment_cached, for the live
+            # daemon's repeated scrubs). Here that is raw text from this upload: forget it with the upload.
+            from capture.scrubbing import screen
+
+            screen._scan_segment_cached.cache_clear()
+            # in `finally`, so that even an error that isn't an Exception ends the job and frees the next upload
+            self._finish(job, name, existed, problem)
 
     def get(self, job_id: str) -> dict | None:
         with self._lock:
@@ -578,7 +599,10 @@ def render_import(snap: dict) -> str:
             state = '<span class="chip ok">done</span>' + (f"<div class=sub>{_seconds(took)}</div>" if took is not None else "")
         elif n == now:
             state = '<span class="chip tool">running</span>'
-            if key == "scrub" and snap.get("fraction") is not None:
+            if key == "scrub" and snap.get("fraction") == MERGING:
+                detail = ("<div class=sub>Full-screen programs such as vim, less and top: checked; putting together "
+                          "what was found on each screen</div>")
+            elif key == "scrub" and snap.get("fraction") is not None:
                 detail = (f"<div class=sub>Full-screen programs such as vim, less and top: "
                           f"{int(snap['fraction'] * 100)}% checked</div>")
         else:

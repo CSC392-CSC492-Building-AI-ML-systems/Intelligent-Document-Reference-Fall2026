@@ -544,6 +544,9 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
         # the segment is blanked; learn one value per secret, as the mapped path
         # does, not every prefix seen while it was typed
         return [], _learnable(found, found_cells), False
+    if telling:
+        # on screens full of addresses and host names this takes longer than the check above (KAN-160 review)
+        progress.report("merging", len(covers), None)
     covers = _consolidate(covers)
     # learn only the full values: a prefix seen mid-draw would get its own placeholder
     learned = {(c.kind, c.value): Finding(0, 0, c.kind, c.value, c.priority) for c in covers}
