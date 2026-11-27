@@ -266,3 +266,76 @@ def test_the_builder_answers_help(capsys):
     with pytest.raises(SystemExit) as stop:
         groups_data.main(["--help"])
     assert stop.value.code == 0 and "census" in capsys.readouterr().out
+
+
+# --- two levels from one labeller: tasks and step groups ----------------------------------------------------------
+
+def test_each_label_has_its_own_weights_file():
+    assert groups.weights_for("group") == groups.WEIGHTS
+    assert groups.weights_for("task").name == "groups_weights_task.json"
+    with pytest.raises(ValueError):
+        groups.weights_for("other")
+    for label in ("task", "step"):
+        data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
+        assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
+        report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
+        assert report["label"] == label and "Claude" in report["labelled_by"]
+        assert data["trained_on"]["commands"] == report["dev"]["commands"]
+        assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"]
+
+
+def test_a_row_s_answers_are_not_part_of_the_command():
+    row = {"command": "ls", "t": 1.0, "t_end": 1.2, "t_enter": 1.1, "output_lines": 1, "failed": False, "host": None,
+           "group": True, "task": False, "step": True}
+    assert groups.as_command(row) == Command("ls", 1.0, 1.2, 1.1, 1, False, None)
+
+
+def test_agreement_counts_same_answers_and_corrects_for_chance():
+    data = [{"commands": [{"group": g, "task": t} for g, t in ((1, 1), (1, 0), (0, 0), (0, 0))]}]
+    a = groups.agreement(data, "task", "group")
+    assert (a["commands"], a["task_starts"], a["group_starts"], a["same_answer"]) == (4, 1, 2, 0.75)
+    assert a["kappa"] == 0.5
+    same = groups.agreement([{"commands": [{"group": 1, "task": 1}, {"group": 0, "task": 0}]}], "task", "group")
+    assert same["same_answer"] == 1.0 and same["kappa"] == 1.0
+
+
+def test_two_level_labels_are_added_to_the_commands_and_checked(tmp_path):
+    data = [{"n": 0, "commands": [{"command": "a"}, {"command": "b"}, {"command": "c"}]}, {"n": 1, "commands": []}]
+    labels = tmp_path / "labels.json"
+    labels.write_text(json.dumps({"labels": {"0": "Ts.", "1": ""}}), encoding="utf-8")
+    groups_data.add_levels(data, labels)
+    assert [(c["task"], c["step"]) for c in data[0]["commands"]] == [(True, True), (False, True), (False, False)]
+    for bad in ({"0": "Ts", "1": ""}, {"0": "Tsx", "1": ""}, {"1": ""}):
+        labels.write_text(json.dumps({"labels": bad}), encoding="utf-8")
+        with pytest.raises(ValueError):
+            groups_data.add_levels(data, labels)
+
+
+def test_a_label_can_be_trained_scored_and_shown(tmp_path, capsys):
+    rows = groups.read_commands(_data(tmp_path))
+    for row in rows:
+        for k, c in enumerate(row["commands"]):
+            c["step"], c["task"] = c["group"], c["group"] and k % 2 == 0
+    path = tmp_path / "levels.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    assert groups.main(["train", str(path), "--label", "task", "--out", str(tmp_path / "task.json")]) == 0
+    assert json.loads((tmp_path / "task.json").read_text(encoding="utf-8"))["label"] == "task"
+    assert groups.main(["eval", str(path), "--label", "step", "--out", str(tmp_path / "step_report.json")]) == 0
+    report = json.loads((tmp_path / "step_report.json").read_text(encoding="utf-8"))
+    assert report["label"] == "step" and report["agreement_with_the_earlier_teams_marks"]["same_answer"] == 1.0
+    capsys.readouterr()
+    assert groups.main(["show", str(SESSION), "--label", "task"]) == 0
+    assert "group 1" in capsys.readouterr().out
+
+
+def test_the_committed_two_level_reports_say_what_the_write_up_says():
+    task = json.loads((RESULTS / "model0_groups_task_20261126.json").read_text(encoding="utf-8"))
+    step = json.loads((RESULTS / "model0_groups_step_20261126.json").read_text(encoding="utf-8"))
+    marks = json.loads((RESULTS / "model0_groups_20261126.json").read_text(encoding="utf-8"))
+    for report in (task, step):
+        assert report["test"]["commands"] == marks["test"]["commands"] and report["dev"]["commands"] == marks["dev"]["commands"]
+        s = report["test"]["groups"]
+        assert s["accuracy"] > s["majority_answer_accuracy"] and s["f1"] > s["every_command_f1"]
+        assert s["accuracy"] > marks["test"]["groups"]["accuracy"]  # one labeller is easier to learn than many
+    assert task["test"]["groups"]["group_starts"] < step["test"]["groups"]["group_starts"]  # every task start is a step start
+    assert step["agreement_with_the_earlier_teams_marks"]["same_answer"] > task["agreement_with_the_earlier_teams_marks"]["same_answer"]
