@@ -56,10 +56,7 @@ def render_records(listing: Listing, kind: str = "", session: str = "", mistakes
         f"{label}<span>{count}</span></a>" for k, label, count in kinds)
     options = "".join(f'<option value="{escape(s, quote=True)}"{" selected" if s == session else ""}>{escape(s)}</option>'
                       for s in listing.sessions)
-    what = "every command, file edit and document section" if has_docs else "every command and file edit"
     body = ("<h1>Records</h1>"
-            f"<p class=sub>What search has to work with: {what}, one record each. "
-            "A step marked as showing a secret is never stored.</p>"
             f"{search_tabs('explore')}<nav class=filters aria-label=Kind>{tabs}</nav>"
             '<form class=filter method=get action="/explore">'
             + (f'<input type=hidden name=kind value="{escape(kind, quote=True)}">' if kind else "")
@@ -119,7 +116,7 @@ def render_record(detail: Detail | None) -> str:
     body = (f"{back}<h1>{title}</h1><p class=sub>{LABEL.get(row.kind, 'Record')} from "
             f"{escape(row.where)}.{' ' + _outcome(row) if _outcome(row) else ''}</p>{step}"
             f"<h2 class=part>Stored fields</h2><dl class=fields>{rows}</dl>"
-            "<h2 class=part>Indexed text</h2><p class=sub>What keyword search matches against, in full.</p>"
+            "<h2 class=part>Indexed text</h2>"
             f"<pre class=text>{escape(detail.text)}</pre>")
     return page(row.title[:60] or "Record", "explore", body)
 
@@ -212,7 +209,5 @@ def render_document(doc: Document | None) -> str:
             inner = f"<pre class=plain>{escape(text)}</pre>"
         parts.append(f'<div class=part id="c{int(number)}">{inner}</div>')
     body = (f"{back}<h1>{escape(doc.path)}</h1>"
-            f"<p class=sub>The document as search read it: {plural(len(doc.sections), 'section')}, in the file's order. "
-            "The section a result came from is marked.</p>"
             f"<div class=doc>{''.join(parts)}</div>")
     return page(doc.path[-60:] or "Document", "explore", body)

@@ -89,6 +89,7 @@ header nav.theme a[aria-current]{background:var(--color-nav-on);color:var(--colo
 header nav.theme{order:2}header nav.aux{order:1}}
 main{max-width:var(--container);margin-inline:auto;padding:var(--space-xl) var(--gutter) var(--space-2xl)}
 .crumbs{font-size:var(--text-sm);color:var(--color-muted);margin-bottom:var(--space-xs);overflow-wrap:anywhere}
+main h1{margin-bottom:var(--space-lg)}main h1:has(+ .sub){margin-bottom:0}
 p.sub{color:var(--color-muted);margin-top:var(--space-2xs);margin-bottom:var(--space-lg);max-width:68ch}
 div.sub,span.sub{display:block;color:var(--color-muted);font-size:var(--text-sm);overflow-wrap:anywhere}
 h2.part{margin-top:var(--space-xl);margin-bottom:var(--space-xs)}h2.gap,h3.gap,p.gap{margin-top:var(--space-md)}
@@ -526,7 +527,7 @@ def render_session(path: Path) -> str:
                         f"<pre>{escape(str(e.get('diff') or '(binary or too large)')[:1500])}</pre></td><td></td></tr>")
     pms = "".join(f"<section><pre>{escape(render_markdown(r))}</pre></section>" for r in postmortems(h, evs))
     body = (f"{crumbs(('Sessions', '/'), (str(h.get('id', path.name)), None))}<h1>{_text(h.get('id', path.name))}</h1>"
-            f"<p class=sub>{_date(h.get('started'))}, read-only view. Tag review and correction belong to the session's Steps screen.</p>"
+            f"<p class=sub>{_date(h.get('started'))}</p>"
             + (f"<h2 class=part>Incidents</h2>{pms}" if pms else "")
             + "<div class=wrap><table><tr><th>Time</th><th>Event</th><th>Exit</th></tr>" + "".join(rows) + "</table></div>")
     return page(str(h.get("id", "Session")), "home", body)
@@ -551,8 +552,7 @@ def _cited(text: str, numbers) -> str:
 def render_ask(reply=None, problem: str | None = None, has_docs: bool = False) -> str:
     """reply is web.dashboard.ask.Reply, or None before a question is asked."""
     question = reply.question if reply else ""
-    what = "your recorded sessions and documents" if has_docs else "your recorded sessions"
-    body = (f"<h1>Search</h1><p class=sub>Search {what}. Every result links back to where it came from.</p>"
+    body = ("<h1>Search</h1>"
             f"{search_tabs('ask')}"
             f'<form class=ask method=get action="/ask"><input name=q value="{escape(question, quote=True)}" maxlength=500 '
             f'placeholder="An error message, a command, or a question" aria-label="Question"{"" if question else " autofocus"}>'
@@ -585,9 +585,6 @@ def render_ask(reply=None, problem: str | None = None, has_docs: bool = False) -
                          f"{excerpt}</div></li>")
         if items:
             body += f"<ol class=sources>{''.join(items)}</ol>"
-    else:
-        body += ("<p class=muted>Type what you remember: the text of an error, the command you ran, or a question "
-                 "such as <q>why did nginx refuse to start</q>.</p>")
     return page("Search", "ask", body)
 
 
@@ -609,16 +606,14 @@ SCRUB_RULES = [
 def _cloud_section(policy: dict | None, problem: str | None) -> str:
     head = "<section><h2>What may leave this machine</h2>"
     if policy is None:
-        return (head + "<p class=muted>The model router decides this (<code>runtime/model_router</code>). "
-                f"It isn’t reachable right now: {escape(problem or 'not running')}. Start it, then reload this page. "
-                "Until then, nothing goes to a cloud model through it.</p></section>")
+        return (head + "<p>The model router isn’t running, so nothing goes to a cloud model. "
+                '<a href="/system#services">Start it from System</a>.</p></section>')
     allowed = bool(policy.get("cloud_allowed"))
     tasks = str(policy.get("cloud_tasks") or "*")
     configured = bool(policy.get("cloud_configured"))
     state = ("Cloud models <b>allowed</b> for tasks <code>" + escape(tasks) + "</code>" if allowed
              else "Cloud models <b>not allowed</b>: everything runs locally")
-    return (head + "<div class=stackgap><p class=muted>Set in the model router, which every model call goes through; "
-            "this page changes it through the router and shows the router’s answer.</p>"
+    return (head + "<div class=stackgap>"
             f"<p>Now: {state}. Local model: <code>{escape(str(policy.get('local_model') or '?'))}</code>"
             + (f", cloud model: <code>{escape(str(policy.get('cloud_model')))}</code>" if configured else ", no cloud model configured")
             + ".</p>"
@@ -632,19 +627,17 @@ def _cloud_section(policy: dict | None, problem: str | None) -> str:
 
 def render_privacy(settings: dict, settings_path: Path, saved: bool = False, *, csrf: str = "",
                    policy: dict | None = None, problem: str | None = None) -> str:
-    from capture.scrubbing import REDACTION_VERSION
-
     rules = "".join(f"<tr><td>{escape(a)}</td><td class=muted>{escape(b)}</td></tr>" for a, b in SCRUB_RULES)
     body = (
         ("<div class=note>Saved.</div>" if saved else "")
-        + f"<h1>Privacy</h1><p class=sub>Stored only on this machine in <code>{escape(short_path(settings_path))}</code>.</p>"
+        + "<h1>Privacy</h1>"
         + (f"<div class=note>Model router: {escape(problem)}</div>" if saved and problem else "")
         + "<form method=post action=/privacy>"
         + f"<input type=hidden name=csrf value=\"{escape(csrf)}\">"
-        + f"<section><h2>Scrubbing</h2><p class=muted>Runs at capture time, before anything is stored or sent to a model. Version <code>{escape(REDACTION_VERSION)}</code>.</p>"
+        + "<section><h2>Scrubbing</h2>"
         + f"<div class=wrap><table>{rules}</table></div>"
-        + "<h2 class=gap>Extra terms to always scrub</h2><p class=lead>Customer or project names, one per line. They’re replaced with &lt;NAME_n&gt; in every new recording.</p>"
-        + f"<textarea name=extra_terms autocomplete=off spellcheck=false aria-label=\"Extra terms, one per line\">{escape(chr(10).join(settings['extra_terms']))}</textarea>"
+        + "<h2 class=gap>Extra terms to always scrub</h2>"
+        + f"<textarea name=extra_terms autocomplete=off spellcheck=false placeholder=\"Customer or project names, one per line\" aria-label=\"Extra terms, one per line\">{escape(chr(10).join(settings['extra_terms']))}</textarea>"
         + "</section>"
         + _cloud_section(policy, problem)
         + "<button type=submit>Save</button></form>"

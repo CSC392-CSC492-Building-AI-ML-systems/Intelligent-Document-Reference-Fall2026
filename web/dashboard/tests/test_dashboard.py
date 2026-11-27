@@ -63,7 +63,7 @@ def test_privacy_form_round_trip():
     s = settings.normalize(settings_from_form({"extra_terms": ["Acme Corp\nInitech\n\n"]}))
     assert s == {"extra_terms": ["Acme Corp", "Initech"]}
     html = render_privacy(s, Path("x.json"), problem="not running")
-    assert "Acme Corp" in html and "model_router" in html and "reachable" in html  # cloud policy lives in the router
+    assert "Acme Corp" in html and "model router isn’t running" in html  # cloud policy lives in the router
 
 
 class FakeRouter:
@@ -229,7 +229,7 @@ def test_cloud_policy_is_changed_through_the_router(server, router):
 def test_router_down_is_shown_and_nothing_is_sent(server):
     base, _ = server
     html = _req(base + "/privacy")[1]
-    assert "not reachable" in html and "name=cloud_allowed" not in html
+    assert "isn’t running" in html and "name=cloud_allowed" not in html
     form = f"extra_terms=&csrf={_csrf(base)}&cloud_form=1&cloud_allowed=1&cloud_tasks=*".encode()
     code, _, headers = _req(base + "/privacy", form)
     assert code == 303 and "router=" in headers["Location"]

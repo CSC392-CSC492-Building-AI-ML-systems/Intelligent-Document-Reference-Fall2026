@@ -676,9 +676,7 @@ def _provenance_fields(form: dict, model: str = "", samples: bool = True) -> str
                f'<option value=model1{" selected" if form.get("tagger") == "model1" else ""}>'
                f"Local model {escape(model)}, a few seconds per step</option></select></label>") if model else "")
     return (f"<details{' open' if form else ''}><summary>Where it came from: source, consent and license</summary>"
-            "<p class=lead>Stored with the session, so anyone who reads it later knows where it came from."
-            + (" A bundled sample is always stored as <code>synthetic</code>, <code>CC0-1.0</code>." if samples else "")
-            + "</p><div class=fields>"
+            "<div class=fields>"
             f'<label>Source<input type=text name=source maxlength=80 value="{value("source", "laptop")}" autocomplete=off></label>'
             f'<label>Consent<input type=text name=consent maxlength=80 value="{value("consent", "recorded-by-owner")}" autocomplete=off></label>'
             f'<label>License<input type=text name=license maxlength=80 value="{value("license", "CC-BY-SA-4.0")}" autocomplete=off></label>'
@@ -707,14 +705,12 @@ def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | N
         live_side = (f"<p>Recording now{count}.</p>"
                      '<p><a class="button secondary" href="/capture">Open Capture to stop and save</a></p>')
     else:
-        live_side = ("<p>Record a terminal as you work. Each command is scrubbed when it ends.</p>"
-                     '<p><a class="button secondary" href="/capture">Open Capture</a></p>')
+        live_side = '<p><a class="button secondary" href="/capture">Open Capture</a></p>'
     return ("<div class='panels adds' id=add>"
             '<form class=stackgap method=post action="/sessions/import" enctype="multipart/form-data">'
             f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
             "<div><h2>Add a recording</h2>"
-            f"<p>A <code>.cast</code> file, up to {MAX_RECORDING // (1024 * 1024)}&nbsp;MB. It is scrubbed in memory, then "
-            "tagged; only the scrubbed session is written.</p></div>"
+            f"<p>A <code>.cast</code> file, up to {MAX_RECORDING // (1024 * 1024)}&nbsp;MB.</p></div>"
             '<input type=file name=cast accept=".cast" aria-label="A recording to upload, or drop one here">'
             # the button comes last: after the file, the list and where it came from, whichever were used
             + samples + _provenance_fields(form, model) + "<p><button>Add recording</button></p></form>"
@@ -745,15 +741,14 @@ def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found:
     all_rows = rows(sessions_dir)
     model = local_model(list(found))
     good = [r for r in all_rows if not r.broken]
-    where = f"<code>{escape(_short(sessions_dir))}</code>"
     if good:
-        sub = f"{_plural(len(good), 'session')} in {where}."
+        sub = ""
     elif new_session:
-        sub = f"No sessions in {where} yet. Add a recording or capture a terminal to make the first one."
+        sub = "No sessions yet. Add a recording or capture a terminal to make the first one."
     else:
-        sub = f"No sessions in {where} yet."
+        sub = "No sessions yet."
     body = ((f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, tagged))
-            + f"<h1>Sessions</h1><p class=sub>{sub}</p>"
+            + "<h1>Sessions</h1>" + (f"<p class=sub>{sub}</p>" if sub else "")
             + (_add_part(sessions_dir, list(folders), csrf, form, model, captures) if new_session else "")
             + _sessions_part(sessions_dir, all_rows, csrf, model))
     return page("Sessions", "home", body)
@@ -808,25 +803,18 @@ def render_capture(sessions_dir: Path, found: list[dict] | tuple = (), *, csrf: 
                      '<p><a class="button secondary" href="/capture?attach=1">Show the lines to paste</a></p></div>')
         body = (f"{note}{head}<p class=sub>Recording {since}. {sub}</p>"
                 f"<div class='panels adds'><div class=stackgap>{reading}{stop}"
-                "<p class=sub>Closing the terminal window saves the session too.</p></div>"
+                "</div>"
                 f"{other}</div>")
         return page("Capture", "capture", body, refresh=None if show_lines else CAPTURE_RELOAD_S)
     model = local_model(list(found))
-    body = (f"{note}{head}<p class=sub>Record a terminal as you work. The session is stored in "
-            f"<code>{escape(_short(sessions_dir))}</code> when you stop.</p>"
-            "<div class='panels adds'>"
+    body = (f"{note}{head}"
+            "<div class=panels>"
             '<form class=stackgap method=post action="/sessions/record">'
             f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
-            "<div><h2>Record this machine's terminal</h2><p>Nothing is recorded until you start, and only the "
-            "terminal window that opens is recorded.</p></div>"
+            "<h2>Record this machine's terminal</h2>"
             # Enter in a text field presses a form's first button: Start recording, which is what this form does
             "<p><button>Start recording</button></p>"
-            + _provenance_fields(form or {}, model, samples=False) + "</form>"
-            "<div class=stackgap><h2>What gets recorded</h2><ol class=plain>"
-            "<li>A terminal window opens. Work in it as you usually do.</li>"
-            "<li>Each command and its output is scrubbed when the command ends. Nothing unscrubbed is written.</li>"
-            "<li>Stop and save here, or close the window. The session is tagged and opens so you can read it.</li>"
-            "</ol></div></div>")
+            + _provenance_fields(form or {}, model, samples=False) + "</form></div>")
     return page("Capture", "capture", body)
 
 
@@ -846,16 +834,15 @@ def _checks_part(snap: dict, csrf: str) -> str:
         return head + "<p class=lead>The demo checks (<code>evals/demo</code>) are not part of this install.</p>"
     count = {s: sum(x["status"] == s for x in steps) for s in ("passed", "skipped", "failed")}
     if snap["state"] == "never":
-        lead = (f"Runs all {len(steps)} demo steps on synthetic recordings, in their own process, and shows what each one "
-                f"did. It takes under a minute.")
+        lead = ""
     elif snap["state"] == "running":
         lead = (f"Running since {_clock(snap.get('started'))}: {count['passed']} passed so far, "
-                f"{sum(x['status'] in ('running', 'not run') for x in steps)} to go. This page reloads by itself.")
+                f"{sum(x['status'] in ('running', 'not run') for x in steps)} to go.")
     else:
         took = int((snap.get("finished") or 0) - (snap.get("started") or 0))
         lead = (f"Last run finished at {_clock(snap.get('finished'))} and took {took} s: <b>{count['passed']} passed</b>, "
                 f"{count['skipped']} skipped, {count['failed']} failed.")
-    out = head + f"<p class=lead>{lead}</p>" + ("" if snap["state"] == "running" else f"<p class=lead>{button}</p>")
+    out = head + (f"<p class=lead>{lead}</p>" if lead else "") + ("" if snap["state"] == "running" else f"<p class=lead>{button}</p>")
     if snap.get("problem"):
         out += f"<div class=err>{escape(snap['problem'])}</div>"
     trs = []
@@ -886,17 +873,14 @@ def _services_part(found: list[dict]) -> str:
         else:
             state = '<span class="chip muted">not running</span>'
             note = f"Start it with <code>{escape(s['start'])}</code>"
-        trs.append(f"<tr><td>{escape(s['name'])}<div class=sub>{escape(s['does'])}</div></td>"
+        trs.append(f"<tr><td title='{escape(s['does'], quote=True)}'>{escape(s['name'])}</td>"
                    + _cell("Address", f"<code>{escape(s['url'])}</code><div class=sub>{escape(s['env'])}</div>")
                    + _cell("State", f"{state}<div class=sub>{note}</div>") + "</tr>")
-    return ("<h2 class=part id=services>Services</h2><p class=lead>Recording, scrubbing, the rule tagger, generating and "
-            "keyword search need none of these: they run inside this dashboard. These add model answers, model tagging "
-            "and live hints.</p><div class=wrap><table class=stack><tr class=head><th>Service</th><th>Address</th>"
+    return ("<h2 class=part id=services>Services</h2><div class=wrap><table class=stack><tr class=head><th>Service</th><th>Address</th>"
             "<th>State</th></tr>" + "".join(trs) + "</table></div>")
 
 
 def render_system(checks: dict, found: list[dict], *, csrf: str = "") -> str:
     """The System page: is this install working (the demo checks), and which optional services answer."""
-    body = ("<h1>System</h1><p class=sub>Whether this install works, and which of the optional "
-            "services are answering on this machine.</p>" + _checks_part(checks, csrf) + _services_part(found))
+    body = ("<h1>System</h1>" + _checks_part(checks, csrf) + _services_part(found))
     return page("System", "system", body, refresh=2 if checks.get("state") == "running" else None)

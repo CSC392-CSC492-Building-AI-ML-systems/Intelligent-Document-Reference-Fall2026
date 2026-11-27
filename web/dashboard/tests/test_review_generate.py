@@ -206,7 +206,7 @@ def test_generator_refuses_unreviewed_unscrubbed_and_no_incident(tmp_path):
 def test_generator_screen_states(sessions, tmp_path):
     assert "No readable sessions" in render_generator(tmp_path / "none", None, None)
     html = render_generator(sessions, None, None)
-    assert "Pick a session" in html and "(not reviewed)" in html
+    assert "<select name=session" in html and "(not reviewed)" in html
     assert "not in this folder" in render_generator(sessions, "../x.events.jsonl", "script")
     html = render_generator(sessions, NGINX, "postmortem")
     assert "Download" in html and "Incident" in html

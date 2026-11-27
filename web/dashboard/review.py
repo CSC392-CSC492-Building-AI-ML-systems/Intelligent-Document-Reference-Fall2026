@@ -170,9 +170,7 @@ def _correction_form(file: str, ann: dict, csrf: str, author: str, opened: bool 
             f'<label for=f-result>result</label><select id=f-result name=result>{options(sorted(RESULTS), ann.get("result"))}</select>'
             f'<label for=f-mistake>mistake</label><select id=f-mistake name=mistake>{options(MISTAKES, ann.get("mistake"))}</select>'
             + "".join(inputs)
-            + '</div><button class=secondary name=action value=correct>Save correction</button></details></form>'
-            "<p class='sub gap'>Your answer is appended to the session file with your handle and the time; "
-            "the tagger’s own tags are kept. Free text is scrubbed before it is stored.</p>")
+            + '</div><button class=secondary name=action value=correct>Save correction</button></details></form>')
 
 
 def _explanations(events: list[dict], step_id: str) -> str:
@@ -270,8 +268,7 @@ def _retag(file: str, events: list[dict], csrf: str, model: str) -> str:
         return ""
     buttons = " or ".join(tag_form(file, csrf, tagger, label, "quiet", back="review") for tagger, label in choices)
     # a div, not a p: a form inside a paragraph ends the paragraph
-    return (f"<div class=retag>Tags look wrong throughout? {buttons}. A step a person has reviewed keeps its tags, "
-            "and the earlier tags stay in the file.</div>")
+    return f"<div class=retag>{buttons}</div>"
 
 
 RECEIPT = {

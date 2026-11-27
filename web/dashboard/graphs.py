@@ -392,16 +392,13 @@ def render_graphs(path: Path, show: str | None = None, axis: str | None = None, 
            f"{plural(len(reports), 'incident')}{f', {n_open} not fixed' if n_open else ''}")
     body = (f"<style>{GRAPH_CSS}</style>{session_head(path, file, 'graphs')}{notes}<p class=lead>{sub}</p>"
             f"{_filters(file, show, axis, tool)}"
-            "<section><h2>Timeline</h2><p class=muted>One row per goal. Hover a mark to see the step; click it to open "
-            "the step.</p>"
+            "<section><h2>Timeline</h2>"
             f"{render_timeline(file, steps, reports, mistakes, fixes, show, axis, tool)}"
             f"{_table(file, steps, mistakes, fixes) if steps else ''}</section>"
-            "<section><h2>Goal map</h2><p class=muted>Each box is a goal; a subgoal sits to the right of the goal it "
-            "belongs to. A red bar marks a goal with a mistake in it.</p>"
+            "<section><h2>Goal map</h2>"
             f"{render_goal_map(file, steps, mistakes)}</section>"
-            "<div class=pair><section><h2>Steps per tool</h2><p class=muted>Red is the part that were mistakes. "
-            "Click a tool to highlight it on the timeline.</p>"
+            "<div class=pair><section><h2>Steps per tool</h2>"
             f"{render_bars(tool_rows(file, steps, mistakes, show, axis, tool), 'steps per tool')}</section>"
-            "<section><h2>Mistakes by category</h2><p class=muted>As tagged, after corrections.</p>"
+            "<section><h2>Mistakes by category</h2>"
             f"{render_bars(mistake_rows(steps, mistakes), 'mistakes')}</section></div>")
     return page(f"{h.get('id', 'Session')}: graphs", "home", body)
