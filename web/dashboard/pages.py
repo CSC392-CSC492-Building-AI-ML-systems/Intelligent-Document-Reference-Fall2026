@@ -16,22 +16,26 @@ from contracts import read_session, validate_session
 from contracts.events import apply_corrections, finite
 
 
-# The light paper theme: used when the system is set to light, or when the person picks Light in the top
-# bar (a ``theme`` cookie, which server.py turns into ``data-theme`` on <html>). Dark stays the default.
+# The light theme (KAN-162): a cool grey page with white cards, near-black text and a blue main button. Used
+# when the system is set to light, or when the person picks Light in the top bar (a ``theme`` cookie, which
+# server.py turns into ``data-theme`` on <html>). Dark stays the default.
 LIGHT = """{color-scheme:light;
---color-paper:oklch(98% .006 85);--color-paper-2:oklch(95.5% .007 85);--color-paper-3:oklch(92.5% .008 85);
---color-ink:oklch(19% .01 60);--color-ink-2:oklch(33% .01 60);--color-muted:oklch(45% .012 60);
---color-rule:oklch(87% .008 85);--color-rule-2:oklch(76% .01 85);--color-edge:oklch(58% .012 85);
---color-accent:oklch(81% .16 80);--color-accent-2:oklch(76% .16 77);--color-accent-edge:oklch(62% .15 72);--color-accent-line:oklch(54% .14 70);--color-accent-ink:oklch(21% .04 75);--color-accent-soft:oklch(91% .06 85);--color-accent-text:oklch(42% .12 70);--color-focus:oklch(54% .14 70);
---color-cool:oklch(45% .14 250);--color-cool-soft:oklch(92% .035 250);
---color-ok:oklch(42% .13 150);--color-ok-soft:oklch(93% .045 150);--color-bad:oklch(48% .19 27);--color-bad-soft:oklch(93.5% .035 25)}"""
+--color-paper:oklch(97% .004 255);--color-paper-2:oklch(100% 0 0);--color-paper-3:oklch(98% .003 255);
+--color-ink:oklch(19% .008 265);--color-ink-2:oklch(32% .012 265);--color-muted:oklch(48% .018 265);
+--color-rule:oklch(91.5% .008 255);--color-rule-2:oklch(85% .012 255);--color-edge:oklch(70% .018 255);
+--color-accent:oklch(54% .23 264);--color-accent-2:oklch(48% .22 264);--color-accent-edge:oklch(54% .23 264);--color-accent-line:oklch(54% .23 264);--color-accent-ink:oklch(100% 0 0);--color-accent-soft:oklch(94.5% .03 264);--color-accent-text:oklch(45% .2 264);--color-focus:oklch(54% .23 264);
+--color-cool:oklch(49% .09 185);--color-cool-soft:oklch(95% .025 185);
+--color-ok:oklch(46% .13 150);--color-ok-soft:oklch(95% .04 150);--color-bad:oklch(50% .19 27);--color-bad-soft:oklch(95.5% .03 25);
+--color-bar:oklch(100% 0 0);--color-bar-rule:oklch(19% .008 265);--color-nav-on:oklch(95% .006 255);--shadow-card:0 1px 2px oklch(19% .008 265 / 6%);
+--radius-card:6px;--radius-pill:5px;--radius-chip:3px}"""
 THEMES = ("system", "light", "dark")
 
 # One stylesheet for every screen (KAN-154). Every colour, face and length is a token in the first
 # block; nothing below it names a colour. The system's own faces are used: the CSP loads no font.
-# Two colours carry meaning and never swap: amber is a person (a review, a correction, the next thing
-# to do, the one main button), blue is a tool (the scrubber, a tagger, a model). Green and red are for
-# a result that passed or failed.
+# Two colour tokens carry meaning and never swap: --color-accent is a person (a review, a correction, the
+# next thing to do, the one main button), --color-cool is a tool (the scrubber, a tagger, a model). In dark
+# the accent is amber and the tool colour blue; in light the accent is blue and the tool colour teal. Green
+# and red are for a result that passed or failed.
 CSS = """/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console (deal 1/3, seed local-developer-tool-dashboard-e3bc·34bf5e93·2026-11-26·r0)
  * nav: top bar, the wordmark, three screens, two settings links at the right · signature: the session trail, five stations from recorded to documents · states: empty, error, stored, recording · console: graphite, paper under a light system theme
  * axes: dark/grotesk-sans/chromatic-amber · posture: restrained · modes: light+dark · contrast: pass · v2.0.0
@@ -53,6 +57,7 @@ CSS = """/* Hallmark · shape: app screen · genre: modern-minimal · theme: Con
 --color-cool:oklch(77% .12 245);--color-cool-soft:oklch(29% .05 245);
 --color-ok:oklch(76% .15 150);--color-ok-soft:oklch(24.5% .03 150);--color-bad:oklch(70% .17 25);--color-bad-soft:oklch(24.5% .035 25);
 --font-body:"Host Grotesk",ui-sans-serif,system-ui,sans-serif;--font-mono:"Atkinson Hyperlegible Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+--color-bar:var(--color-paper);--color-bar-rule:var(--color-rule);--color-nav-on:var(--color-paper-2);--shadow-card:none;
 --radius-card:10px;--radius-pill:6px;--radius-chip:4px}
 """ + "@media (prefers-color-scheme:light){:root:not([data-theme=dark])" + LIGHT + "}\n:root[data-theme=light]" + LIGHT + """
 @media (max-width:640px){:root{--gutter:16px}}
@@ -70,16 +75,16 @@ code,pre,.m{font-family:var(--font-mono);font-size:var(--text-sm);font-weight:35
 pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}p code{overflow-wrap:anywhere}
 .skip{position:absolute;left:var(--space-md);top:-96px;padding:var(--space-xs) var(--space-md);background:var(--color-ink);color:var(--color-paper)}
 .skip:focus-visible{top:var(--space-md)}
-header.bar{border-bottom:1px solid var(--color-rule)}
+header.bar{background:var(--color-bar);border-bottom:1px solid var(--color-bar-rule)}
 header.bar>div{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2xs) var(--space-lg);max-width:var(--container);min-height:56px;margin-inline:auto;padding:var(--space-xs) var(--gutter)}
 .brand{font-weight:600;letter-spacing:-.02em;text-decoration:none}
 header nav{display:flex;gap:var(--space-2xs)}
 header nav a{display:inline-flex;align-items:center;min-height:var(--control);padding:0 var(--space-sm);border-radius:var(--radius-pill);color:var(--color-muted);text-decoration:none;white-space:nowrap}
-header nav a.on{background:var(--color-paper-2);color:var(--color-ink)}
+header nav a.on{background:var(--color-nav-on);color:var(--color-ink)}
 header nav.aux{margin-left:auto}
 header nav.theme{gap:0;padding:var(--space-3xs);border:1px solid var(--color-rule);border-radius:var(--radius-pill)}
 header nav.theme a{min-height:28px;padding:0 var(--space-xs);border-radius:var(--radius-chip);font-size:var(--text-sm)}
-header nav.theme a[aria-current]{background:var(--color-paper-2);color:var(--color-ink)}
+header nav.theme a[aria-current]{background:var(--color-nav-on);color:var(--color-ink)}
 @media (max-width:640px){header nav.main{order:3;flex-basis:100%}header nav.main a{flex:1;justify-content:center}
 header nav.theme{order:2}header nav.aux{order:1}}
 main{max-width:var(--container);margin-inline:auto;padding:var(--space-xl) var(--gutter) var(--space-2xl)}
@@ -119,9 +124,9 @@ table.stack td:empty,table.stack td.none{display:none}
 .chip.tool{background:var(--color-cool-soft);border-color:var(--color-cool-soft);color:var(--color-cool)}
 .chip.muted{color:var(--color-muted)}
 .ok{color:var(--color-ok)}.bad{color:var(--color-bad)}.warn,.person{color:var(--color-accent-text)}.tool{color:var(--color-cool)}.muted,.later{color:var(--color-muted)}
-section{background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius-card);padding:var(--space-lg);margin-bottom:var(--space-md)}
+section{background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius-card);box-shadow:var(--shadow-card);padding:var(--space-lg);margin-bottom:var(--space-md)}
 section h2{margin-bottom:var(--space-xs)}
-.panels{display:grid;gap:var(--rule-hair);background:var(--color-rule);border:1px solid var(--color-rule);border-radius:var(--radius-card);overflow:hidden}
+.panels{display:grid;gap:var(--rule-hair);background:var(--color-rule);border:1px solid var(--color-rule);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow-card)}
 .panels>*{background:var(--color-paper-2);padding:var(--space-lg);min-width:0}
 label{display:block;font-size:var(--text-sm);color:var(--color-muted)}
 label.check{display:flex;gap:var(--space-xs);align-items:center;font-size:var(--text-md);color:var(--color-ink)}
@@ -157,7 +162,7 @@ details>summary{cursor:pointer;color:var(--color-muted);font-size:var(--text-sm)
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--space-sm) var(--space-md)}
 .fields input,.fields select{display:block;width:100%;margin-top:var(--space-2xs)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.trail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--rule-hair);margin:var(--space-lg) 0 0;padding:0;list-style:none;background:var(--color-rule);border:1px solid var(--color-rule);border-radius:var(--radius-card);overflow:hidden}
+.trail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--rule-hair);margin:var(--space-lg) 0 0;padding:0;list-style:none;background:var(--color-rule);border:1px solid var(--color-rule);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow-card)}
 .trail li{display:flex;flex-direction:column;gap:var(--space-2xs);min-width:0;padding:var(--space-md);background:var(--color-paper-2)}
 .trail .st{font-size:var(--text-sm);color:var(--color-muted)}
 .trail .val{font-family:var(--font-mono);font-size:var(--text-2xl);font-weight:400;line-height:1.15;letter-spacing:-.03em;font-variant-numeric:tabular-nums slashed-zero}
