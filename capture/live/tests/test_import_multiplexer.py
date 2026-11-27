@@ -177,3 +177,13 @@ def test_a_screen_nothing_was_drawn_on_is_not_read_again():
 def test_spans_of_the_alternate_screen():
     ev = [[0.1, "o", "$ "], [0.5, "o", "\x1b[?1049hx"], [0.9, "o", "\x1b[?1049l$ "], [1.2, "o", "\x1b[?47h"]]
     assert multiplexer.alternate_screen_spans(ev) == [(0.5, 0.9), (1.2, float("inf"))]
+
+
+def test_a_prompt_shaped_line_typed_in_vim_is_not_a_command():
+    """A README in vim with a `$ make` line: the stretch belongs to vim (multiplexer.NOT_A_SHELL), so an Enter
+    there is not read as a shell command, even with a prompt-shaped row at the cursor."""
+    s = Session().out(PROMPT).type("vim README.md").enter("\x1b[?1049h\x1b[1;12r\x1b[H\x1b[2J")
+    s.key("i", "\x1b[12;1H-- INSERT --\x1b[1;1H").out(PROMPT).type("make install")
+    s.enter("\x1b[2;1H").key("\x1b", "\x1b[12;1H            \x1b[2;1H").type(":wq")
+    s.key("\r", "\x1b[?1049l").out(PROMPT).type("ls").enter("README.md\r\n" + PROMPT)
+    assert [c["command"] for c in commands(s.cast())] == ["vim README.md", "ls"]

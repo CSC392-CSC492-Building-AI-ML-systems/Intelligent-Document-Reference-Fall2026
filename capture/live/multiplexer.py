@@ -203,16 +203,35 @@ def lines_at_enter(events: Sequence[Sequence[Any]], enters: Sequence[float], mat
     return out
 
 
+# Programs that take the alternate screen for themselves: a stretch one of them opened is the program's,
+# not a shell's, so a line in it that starts like a prompt (`$ make` in a README in vim) is not a command.
+# The importer's own command just before the stretch says which program opened it.
+NOT_A_SHELL = frozenset({"vi", "vim", "nvim", "view", "vimdiff", "emacs", "nano", "pico", "micro", "joe", "less", "more",
+                         "most", "man", "info", "top", "htop", "btop", "atop", "watch", "mc", "ranger", "tig", "lazygit",
+                         "git", "journalctl", "systemctl", "mutt", "lynx", "w3m", "nmtui", "alsamixer", "iftop"})
+
+
+def _opener(commands: Sequence[dict], at: float) -> str | None:
+    """The program of the last command started before ``at`` (past sudo), if any."""
+    before = [c for c in commands if c.get("type") == "command" and c["t"] <= at]
+    words = (before[-1].get("command") or "").split() if before else []
+    while words and words[0] in ("sudo", "doas", "env", "nohup", "time"):
+        words = words[1:]
+    return words[0].rsplit("/", 1)[-1] if words else None
+
+
 def commands_on_screen(raw_events: Sequence[Sequence[Any]], typed: Sequence[tuple[float, str | None, float]] | None,
                        match: Callable[[str], Any], initial_term: dict | None,
-                       scrub: Callable[[str], str]) -> list[dict]:
+                       scrub: Callable[[str], str], stream_commands: Sequence[dict] = ()) -> list[dict]:
     """Command events (without ids) for every Enter typed on the alternate screen at a shell prompt, read
     off the raw screen and scrubbed with ``scrub`` (see the module docstring). ``typed`` is
     ``importer.typed_lines`` of the scrubbed recording (only its times are used); ``match`` finds a
-    prompt at the start of a line, as the importer does."""
+    prompt at the start of a line, as the importer does. ``stream_commands`` are the commands the importer
+    read from the stream: a stretch opened by an editor, pager or monitor among them (NOT_A_SHELL) is
+    left alone."""
     if pyte is None or not typed:
         return []
-    spans = alternate_screen_spans(raw_events)
+    spans = [(a, b) for a, b in alternate_screen_spans(raw_events) if _opener(stream_commands, a) not in NOT_A_SHELL]
     firsts: dict[float, float] = {}  # Enter time -> first keystroke of its line
     for t, _, first in typed:
         if any(a < t < b for a, b in spans):

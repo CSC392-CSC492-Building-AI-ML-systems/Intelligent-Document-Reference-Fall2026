@@ -370,7 +370,7 @@ def import_cast(
 
         custom = re.compile(prompt_regex) if prompt_regex else None
         found = multiplexer.commands_on_screen(events, typed_lines(rec.events), lambda ln: _match_prompt(ln, custom),
-                                               term_size(header), scrubber.scrub_text)
+                                               term_size(header), scrubber.scrub_text, stream_commands=evs)
         evs = multiplexer.merge(evs, found)
         rec.header["redaction"]["replaced"] = scrubber.map.counts()  # a line read there may hold a new value
     sess = {
