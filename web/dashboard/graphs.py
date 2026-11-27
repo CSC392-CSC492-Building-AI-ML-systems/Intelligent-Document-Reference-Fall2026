@@ -53,6 +53,16 @@ svg.graph .glyph{font-size:var(--text-xs);font-weight:600;text-anchor:middle}svg
 .legend{display:flex;gap:var(--space-2xs) var(--space-md);flex-wrap:wrap;margin-top:var(--space-xs);color:var(--color-muted);font-size:var(--text-sm)}
 .legend svg{display:inline-block;vertical-align:-2px;margin-right:var(--space-2xs)}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-md)}.pair section{margin:0}
+.network-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;align-items:start}
+@media(max-width:1050px){.network-layout{grid-template-columns:1fr}}
+.network .event-node{stroke:var(--color-rule-2);stroke-width:1.5}
+.network a:hover .event-node,.network a:focus-visible .event-node,.network a[aria-current=true] .event-node{stroke:var(--color-ink);stroke-width:3}
+.network .command{fill:#203e68}.network .edit{fill:#4d3268}.network .mistake{fill:#742c42}.network .fix{fill:#155647}
+.network text.caption{fill:#fff;font-size:12px;text-anchor:middle;pointer-events:none}
+.network text.kind{fill:#e3ecfb;font-size:10px;font-weight:700;text-anchor:middle;pointer-events:none}
+.network .flow-edge{stroke:var(--color-edge);stroke-width:1.8;fill:none}
+.network .repair-edge{stroke:var(--color-ok);stroke-dasharray:5 4;stroke-width:2;fill:none}
+.network .arrow{fill:var(--color-edge)}
 @media (max-width:900px){.pair{grid-template-columns:minmax(0,1fr)}}
 details.data{margin-top:var(--space-md)}details.data table{margin-top:var(--space-xs)}
 @media (max-width:720px){.wrap>svg.graph{max-width:none}}
@@ -95,7 +105,7 @@ def _status(eid: str, mistakes: set[str], fixes: set[str]) -> str:
 def graph_href(file: str, show: str = "all", axis: str = "time", tool: str | None = None) -> str:
     """This screen's address for one filter state; defaults are left out so the plain link stays plain."""
     q = {k: v for k, v, default in (("show", show, "all"), ("x", axis, "time"), ("tool", tool, None)) if v != default}
-    return f"/session/{quote(file)}/graphs" + (f"?{urlencode(q)}" if q else "")
+    return f"/session/{quote(file)}/graphs?{urlencode({'view': 'timeline', **q})}"
 
 
 def _step_href(file: str, eid: str) -> str:
@@ -358,8 +368,63 @@ def _table(file: str, steps, mistakes: set[str], fixes: set[str]) -> str:
             f"<th>Took</th><th>Step</th><th>Goal</th><th>Tool</th><th>Status</th></tr>{''.join(trs)}</table></div></details>")
 
 
+def render_network(file, steps, mistakes, fixes, selected, reports, scrubbed):
+    if not steps:
+        return "<p class=muted>No events to graph.</p>"
+    width, row_height, column_width = 820, 116, 200
+    points = {}
+    for i, step in enumerate(steps):
+        row, column = divmod(i, 4)
+        points[step.ev["id"]] = (110 + (3 - column if row % 2 else column) * column_width, 54 + row * row_height)
+    edges, nodes = [], []
+    for first, second in zip(steps, steps[1:]):
+        x, y = points[first.ev["id"]]
+        a, b = points[second.ev["id"]]
+        sign = 1 if a > x else -1
+        start, end = ((x + 80 * sign, y), (a - 83 * sign, b)) if y == b else ((x, y + 29), (a, b - 32))
+        edges.append(f'<path class=flow-edge d="M{start[0]} {start[1]} L{end[0]} {end[1]}" marker-end="url(#flow-arrow)"/>')
+    for report in reports:
+        ids = [parse_evidence_id(e)[1] for item in report.get("timeline", []) for e in item.get("evidence", [])]
+        ids = [i for i in ids if i in points]
+        if not ids or ids[0] == ids[-1] or ids[-1] not in fixes:
+            continue
+        x, y = points[ids[0]]
+        a, b = points[ids[-1]]
+        bend = max(y, b) + 54
+        edges.append(f'<path class=repair-edge d="M{x} {y+28} C{x} {bend} {a} {bend} {a} {b+28}">'
+                     '<title>Linked repair</title></path>')
+    shapes = {
+        "command": "-80,-28 80,-28 80,28 -80,28",
+        "edit": "-64,-28 64,-28 80,0 64,28 -64,28 -80,0",
+        "mistake": "-62,-28 62,-28 80,-11 80,11 62,28 -62,28 -80,11 -80,-11",
+        "fix": "-80,-28 61,-28 80,0 61,28 -80,28 -66,0",
+    }
+    labels = {"command": "Command", "edit": "File edit", "mistake": "Mistake", "fix": "Fix"}
+    for step in steps:
+        event = step.ev["id"]
+        x, y = points[event]
+        kind = _status(event, mistakes, fixes)
+        if kind == "ok":
+            kind = "edit" if step.kind == "file_edit" else "command"
+        title = _clip(_what(step), 23) if scrubbed else event
+        link = f"/session/{quote(file)}/graphs?step={quote(event)}#graph-detail"
+        nodes.append(f'<a href="{escape(link, quote=True)}" aria-current="{str(event == selected).lower()}" '
+                     f'aria-label="{escape(labels[kind] + ": " + title, quote=True)}"><g transform="translate({x},{y})">'
+                     f'<title>{escape(_what(step) if scrubbed else event)}</title>'
+                     f'<polygon class="event-node {kind}" points="{shapes[kind]}"/>'
+                     f'<text class=kind y="-6">{labels[kind]} · {escape(event)}</text>'
+                     f'<text class=caption y="13">{escape(title)}</text></g></a>')
+    height = ((len(steps) - 1) // 4) * row_height + 114
+    return (f'<div class=wrap><svg class="graph network" width="{width}" height="{height}" '
+            f'viewBox="0 0 {width} {height}" aria-label="Linked session events">'
+            '<defs><marker id=flow-arrow markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">'
+            '<path class=arrow d="M0 0 L8 4 L0 8 Z"/></marker></defs>'
+            + "".join(edges + nodes) + '</svg></div>')
+
+
 def render_graphs(path: Path, show: str | None = None, axis: str | None = None, tool: str | None = None, *,
-                  name: str | None = None) -> str:
+                  name: str | None = None, view: str | None = None, selected: str | None = None,
+                  csrf: str = "", chat_result=None) -> str:
     """The whole screen. Unknown filter values fall back to the defaults: a link can't break the page.
 
     ``name`` is the session's name in the URL (its path inside the sessions folder); default: the file name.
@@ -390,8 +455,27 @@ def render_graphs(path: Path, show: str | None = None, axis: str | None = None, 
            f"<span class=bad>{plural(len(mistakes), 'mistake')}</span>, "
            f"<span class=ok>{plural(len(fixes), 'fix', 'fixes')}</span>, "
            f"{plural(len(reports), 'incident')}{f', {n_open} not fixed' if n_open else ''}")
+    timeline = view == "timeline" or show != "all" or axis != "time" or tool is not None
+    controls = ('<nav class=filters aria-label="Graph view">'
+                f'<a href="/session/{quote(file)}/graphs" class="{"on" if not timeline else ""}">Event graph</a>'
+                f'<a href="{graph_href(file)}" class="{"on" if timeline else ""}">Timeline</a></nav>')
+    from .session_chat import panel
+
+    if not timeline:
+        from .review import render_detail
+
+        scrubbed = is_scrubbed(h)
+        picked = next((s for s in steps if s.ev["id"] == selected), None)
+        detail = (render_detail(file, picked, evs, mistakes, fixes, csrf, "", scrubbed)
+                  if picked else "<p class=muted>Select a node to see its command, output and tags.</p>")
+        body = (f"<style>{GRAPH_CSS}</style>{session_head(path, file, 'graphs')}{notes}{controls}"
+                f"<div class=network-layout><div><section><h2>Event graph</h2><p class=lead>{sub}</p>"
+                f"{render_network(file, steps, mistakes, fixes, selected, reports, scrubbed)}"
+                "<p class=muted>Arrows show execution order. Dashed links connect mistakes to their fixes.</p></section></div>"
+                f"<div id=graph-detail>{detail}{panel(file, csrf, selected if picked else None, chat_result, enabled=scrubbed, graph=True)}</div></div>")
+        return page(f"{h.get('id', 'Session')}: event graph", "home", body)
     body = (f"<style>{GRAPH_CSS}</style>{session_head(path, file, 'graphs')}{notes}<p class=lead>{sub}</p>"
-            f"{_filters(file, show, axis, tool)}"
+            f"{controls}{_filters(file, show, axis, tool)}"
             "<section><h2>Timeline</h2>"
             f"{render_timeline(file, steps, reports, mistakes, fixes, show, axis, tool)}"
             f"{_table(file, steps, mistakes, fixes) if steps else ''}</section>"
@@ -400,5 +484,6 @@ def render_graphs(path: Path, show: str | None = None, axis: str | None = None, 
             "<div class=pair><section><h2>Steps per tool</h2>"
             f"{render_bars(tool_rows(file, steps, mistakes, show, axis, tool), 'steps per tool')}</section>"
             "<section><h2>Mistakes by category</h2>"
-            f"{render_bars(mistake_rows(steps, mistakes), 'mistakes')}</section></div>")
+            f"{render_bars(mistake_rows(steps, mistakes), 'mistakes')}</section></div>"
+            f"{panel(file, csrf, result=chat_result, enabled=is_scrubbed(h), graph=True, timeline=True)}")
     return page(f"{h.get('id', 'Session')}: graphs", "home", body)

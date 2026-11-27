@@ -328,7 +328,7 @@ def next_to_review(path: Path, after: str | None) -> str | None:
 
 def render_review(path: Path, step: str | None = None, *, csrf: str = "", author: str = "",
                   saved: bool = False, problem: str | None = None, name: str | None = None,
-                  tagged: bool = False, model: str = "", added: str | None = None) -> str:
+                  tagged: bool = False, model: str = "", added: str | None = None, chat_result=None) -> str:
     """The whole screen. ``step`` is an event id; an unknown one shows the first step and says so.
 
     ``name`` is the session's name in the URL (its path inside the sessions folder); default: the file name.
@@ -365,6 +365,7 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
         notes += ("<div class=err>This session has format problems (schema events-v1); some events may be "
                   "missing from the review.</div>")
     by_id = {s.ev["id"]: s for s in steps}
+    requested_step = step
     # A command that edited a file is shown as its edit step (as in the post-mortems), so a link to the command
     # (a Search result, say) opens that edit.
     edit_of = {s.ev.get("command_id"): s.ev["id"] for s in steps if s.kind == "file_edit" and s.ev.get("command_id")}
@@ -380,6 +381,7 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
                             position=(order.index(step) + 1, len(order))) if step
               else "<section><p class=muted>Nothing to review yet.</p></section>")
     from .pipeline import tag_buttons
+    from .session_chat import panel
 
     untagged = scrubbed and not any(s.ann is not None for s in steps)
     head = session_head(path, file, "review", tag_buttons(file, csrf, model, back="review") if untagged else "", notes)
@@ -387,7 +389,8 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
               f"<span class=ok>{plural(len(fixes), 'fix', 'fixes')}</span>")
     body = (f"{head}{_retag(file, evs, csrf, model) if scrubbed else ''}"
             f"<div class=review><div id=steps><p class=lead>{counts}</p>{render_tree(file, steps, step, mistakes, fixes)}</div>"
-            f"{detail}</div>{_incidents(file, reports)}{_file_part(file)}")
+            f"{detail}</div>{_incidents(file, reports)}{_file_part(file)}"
+            f"{panel(file, csrf, step if edit_of.get(requested_step, requested_step) == step else None, chat_result, enabled=scrubbed)}")
     return page(str(h.get("id", "Session")), "home", body)
 
 

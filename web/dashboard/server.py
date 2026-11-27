@@ -240,7 +240,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                     f = self._session_file(unquote(u.path[len("/session/") : -len("/graphs")]))
                     if f is None:
                         return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
-                    return self._send(200, render_graphs(f, one("show"), one("x"), one("tool"), name=self._name(f)))
+                    return self._send(200, render_graphs(f, one("show"), one("x"), one("tool"), name=self._name(f),
+                                                        view=one("view"), selected=one("step"), csrf=csrf))
                 f = self._session_file(unquote(u.path[len("/session/") :]))
                 if f is None:
                     return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
@@ -481,8 +482,9 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             path = urlparse(self.path).path
             correcting = path.startswith("/session/") and path.endswith("/correct")
             deleting = path.startswith("/session/") and path.endswith("/delete")
+            chatting = path.startswith("/session/") and path.endswith("/ask")
             piping = path in ("/sessions/import", "/sessions/tag", "/sessions/record", "/sessions/stop", "/system/checks")
-            if path != "/privacy" and not correcting and not deleting and not piping:
+            if path != "/privacy" and not correcting and not deleting and not piping and not chatting:
                 return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
             if not self._host_ok() or not self._same_origin():  # another site posting to localhost
                 return self._send(403, page("Forbidden", "privacy", "<h1>Forbidden</h1>"))
@@ -503,6 +505,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 return self._send(413, page("Too large", "privacy", "<h1>Form too large</h1>"))
             if not secrets.compare_digest((form.get("csrf") or [""])[0], csrf):
                 return self._send(403, page("Forbidden", "privacy", "<h1>Forbidden</h1><p>Reload the page and try again.</p>"))
+            if chatting:
+                return self._session_ask(path, form)
             settings_mod.save(settings_from_form(form), settings_path)
             where = "/privacy?saved=1"
             cloud = cloud_from_form(form)
@@ -514,6 +518,31 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
 
                     where += "&router=" + quote(str(e)[:200])
             self._send(303, "", {"Location": where})
+
+        def _session_ask(self, path, form):
+            from .review import _steps, is_scrubbed
+            from .session_chat import answer
+
+            f = self._session_file(unquote(path[len("/session/"):-len("/ask")]))
+            if f is None:
+                return self._send(404, page("Not found", "home", "<h1>Session not found</h1>"))
+            one = lambda key: (form.get(key) or [""])[0]  # noqa: E731
+            question = one("q").strip()[:500]
+            step = one("step") or None
+            try:
+                header, events, _ = _steps(f)
+                if not question or not is_scrubbed(header):
+                    raise ValueError("A question and scrubbed evidence are required.")
+                reply, evidence = answer(question, events, step)
+            except ValueError as error:
+                reply, evidence = str(error), []
+            except Exception:
+                reply, evidence = "The model could not answer. Check the API key and router configuration.", []
+            result = (question, reply, evidence)
+            if one("graph") == "1":
+                return self._send(200, render_graphs(f, name=self._name(f), view=one("view"), selected=step,
+                                                    csrf=csrf, chat_result=result))
+            return self._send(200, render_review(f, step, name=self._name(f), csrf=csrf, chat_result=result))
 
         def log_message(self, fmt: str, *args) -> None:  # keep request paths out of logs
             pass
