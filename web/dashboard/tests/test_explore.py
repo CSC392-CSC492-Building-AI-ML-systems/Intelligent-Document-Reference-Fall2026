@@ -114,3 +114,8 @@ def test_the_server_lists_filters_and_opens_a_record(server):
     for path in ("/", "/system", "/capture", "/generate", "/privacy"):
         assert 'href="/ask"' in _get(server + path)[1]
     assert 'href="/explore"' in _get(server + "/ask")[1]
+
+
+def test_a_record_with_no_outcome_shows_a_dash_not_a_blank_cell(asker):
+    html = render_records(asker.browse())
+    assert "<td></td>" not in html and '<td class="muted none">—</td>' in html

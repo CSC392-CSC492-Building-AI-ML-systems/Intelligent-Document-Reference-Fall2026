@@ -85,7 +85,7 @@ def render_records(listing: Listing, kind: str = "", session: str = "", mistakes
         where += f"<div class=sub>{escape(when)}</div>" if when else ""
         trs.append(f'<tr><td>{LABEL.get(r.kind, "Record")}</td><td><a href="{escape(open_it, quote=True)}">{title}</a>{summary}</td>'
                    f'<td data-label="From"><div>{where}</div></td>'
-                   + (f'<td data-label="Outcome"><div>{_outcome(r)}</div></td>' if _outcome(r) else "<td></td>") + "</tr>")
+                   + (f'<td data-label="Outcome"><div>{_outcome(r)}</div></td>' if _outcome(r) else '<td class="muted none">—</td>') + "</tr>")
     last = offset + len(listing.rows)
     pager = [f"{offset + 1} to {last} of {listing.total}"]
     if offset > 0:

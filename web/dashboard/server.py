@@ -47,7 +47,7 @@ from . import settings as settings_mod
 from .ask import EMBEDDERS, Asker, AskUnavailable
 from .graphs import render_graphs
 from .generator import KINDS, NotGenerated, generate, render_generator, session_files, session_name
-from .pages import cloud_from_form, page, render_ask, render_privacy, settings_from_form
+from .pages import THEMES, apply_theme, cloud_from_form, page, render_ask, render_privacy, settings_from_form
 from . import explore, live, pipeline
 from .review import changes_from_form, render_review
 
@@ -127,7 +127,29 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
         def _name(self, f: Path) -> str:
             return session_name(sessions_dir, f)
 
+        def _theme(self) -> str | None:
+            """The theme picked in the top bar, from the ``theme`` cookie; None means follow the system."""
+            for part in self.headers.get("Cookie", "").split(";"):
+                k, _, v = part.strip().partition("=")
+                if k == "theme" and v in THEMES:
+                    return v
+            return None
+
+        def _set_theme(self, q: dict) -> None:
+            """GET /theme?set=light|dark|system: remember the choice for a year and go back to the page it was
+            made on. Only a path on this server is followed back; anything else lands on Sessions."""
+            theme = (q.get("set") or [""])[0]
+            back = urlparse(self.headers.get("Referer", ""))
+            to = back.path if back.netloc.lower() in self._allowed_hosts() and back.path.startswith("/")                 and not back.path.startswith("//") else "/"
+            if back.query and to != "/":
+                to += "?" + back.query
+            cookie = (f"theme={theme}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly" if theme in ("light", "dark")
+                      else "theme=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly")
+            self._send(303, "", {"Location": to, "Set-Cookie": cookie})
+
         def _send(self, code: int, html: str, headers: dict | None = None) -> None:
+            if html:
+                html = apply_theme(html, self._theme())
             data = html.encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -148,6 +170,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             q = parse_qs(u.query)
             if u.path == "/":
                 return self._send(200, self._sessions(tagged=(q.get("tagged") or [None])[0]))
+            if u.path == "/theme":
+                return self._set_theme(q)
             if u.path == "/capture":
                 return self._send(200, self._capture(opened="noterm" not in q, attach="attach" in q))
             if u.path == "/pipeline":  # the Pipeline screen is now the Sessions page (KAN-154): old links still land

@@ -55,7 +55,7 @@ svg.graph .glyph{font-size:var(--text-xs);font-weight:600;text-anchor:middle}svg
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-md)}.pair section{margin:0}
 @media (max-width:900px){.pair{grid-template-columns:minmax(0,1fr)}}
 details.data{margin-top:var(--space-md)}details.data table{margin-top:var(--space-xs)}
-@media (max-width:720px){.wrap>svg.graph{min-width:560px;max-width:none}}
+@media (max-width:720px){.wrap>svg.graph{max-width:none}}
 """
 
 
@@ -352,8 +352,8 @@ def _table(file: str, steps, mistakes: set[str], fixes: set[str]) -> str:
         cls = {"mistake": " class=bad", "fix": " class=ok"}.get(status, "")
         trs.append(f'<tr><td class=num>{i}</td><td class=num>{_clock(t - t0)}</td><td class=num>{d:.1f}s</td>'
                    f'<td><a href="{escape(_step_href(file, s.ev["id"]), quote=True)}"><code>{escape(_clip(_what(s), 120))}</code></a></td>'
-                   f"<td>{escape(_clip(s.goal or '', 60))}</td><td>{escape(_tool_name(_tool(s)))}</td>"
-                   f"<td{cls}>{status if status != 'ok' else escape(str((s.ann or {}).get('result') or ''))}</td></tr>")
+                   f"<td>{escape(_clip(s.goal or '—', 60))}</td><td>{escape(_tool_name(_tool(s)))}</td>"
+                   f"<td{cls}>{status if status != 'ok' else escape(str((s.ann or {}).get('result') or '—'))}</td></tr>")
     return ("<details class=data><summary>Show the steps as a table</summary><div class=wrap><table><tr><th>#</th><th>At</th>"
             f"<th>Took</th><th>Step</th><th>Goal</th><th>Tool</th><th>Status</th></tr>{''.join(trs)}</table></div></details>")
 

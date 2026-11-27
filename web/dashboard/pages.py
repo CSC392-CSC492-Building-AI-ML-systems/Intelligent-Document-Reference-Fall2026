@@ -16,6 +16,17 @@ from contracts import read_session, validate_session
 from contracts.events import apply_corrections, finite
 
 
+# The light paper theme: used when the system is set to light, or when the person picks Light in the top
+# bar (a ``theme`` cookie, which server.py turns into ``data-theme`` on <html>). Dark stays the default.
+LIGHT = """{color-scheme:light;
+--color-paper:oklch(98% .006 85);--color-paper-2:oklch(95.5% .007 85);--color-paper-3:oklch(92.5% .008 85);
+--color-ink:oklch(19% .01 60);--color-ink-2:oklch(33% .01 60);--color-muted:oklch(45% .012 60);
+--color-rule:oklch(87% .008 85);--color-rule-2:oklch(76% .01 85);--color-edge:oklch(58% .012 85);
+--color-accent:oklch(81% .16 80);--color-accent-2:oklch(76% .16 77);--color-accent-edge:oklch(62% .15 72);--color-accent-line:oklch(54% .14 70);--color-accent-ink:oklch(21% .04 75);--color-accent-soft:oklch(91% .06 85);--color-accent-text:oklch(42% .12 70);--color-focus:oklch(54% .14 70);
+--color-cool:oklch(45% .14 250);--color-cool-soft:oklch(92% .035 250);
+--color-ok:oklch(42% .13 150);--color-ok-soft:oklch(93% .045 150);--color-bad:oklch(48% .19 27);--color-bad-soft:oklch(93.5% .035 25)}"""
+THEMES = ("system", "light", "dark")
+
 # One stylesheet for every screen (KAN-154). Every colour, face and length is a token in the first
 # block; nothing below it names a colour. The system's own faces are used: the CSP loads no font.
 # Two colours carry meaning and never swap: amber is a person (a review, a correction, the next thing
@@ -43,13 +54,7 @@ CSS = """/* Hallmark · shape: app screen · genre: modern-minimal · theme: Con
 --color-ok:oklch(76% .15 150);--color-ok-soft:oklch(24.5% .03 150);--color-bad:oklch(70% .17 25);--color-bad-soft:oklch(24.5% .035 25);
 --font-body:"Host Grotesk",ui-sans-serif,system-ui,sans-serif;--font-mono:"Atkinson Hyperlegible Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
 --radius-card:10px;--radius-pill:6px;--radius-chip:4px}
-@media (prefers-color-scheme:light){:root{color-scheme:light;
---color-paper:oklch(98% .006 85);--color-paper-2:oklch(95.5% .007 85);--color-paper-3:oklch(92.5% .008 85);
---color-ink:oklch(19% .01 60);--color-ink-2:oklch(33% .01 60);--color-muted:oklch(45% .012 60);
---color-rule:oklch(87% .008 85);--color-rule-2:oklch(76% .01 85);--color-edge:oklch(58% .012 85);
---color-accent:oklch(81% .16 80);--color-accent-2:oklch(76% .16 77);--color-accent-edge:oklch(62% .15 72);--color-accent-line:oklch(54% .14 70);--color-accent-ink:oklch(21% .04 75);--color-accent-soft:oklch(91% .06 85);--color-accent-text:oklch(42% .12 70);--color-focus:oklch(54% .14 70);
---color-cool:oklch(45% .14 250);--color-cool-soft:oklch(92% .035 250);
---color-ok:oklch(42% .13 150);--color-ok-soft:oklch(93% .045 150);--color-bad:oklch(48% .19 27);--color-bad-soft:oklch(93.5% .035 25)}}
+""" + "@media (prefers-color-scheme:light){:root:not([data-theme=dark])" + LIGHT + "}\n:root[data-theme=light]" + LIGHT + """
 @media (max-width:640px){:root{--gutter:16px}}
 *,*::before,*::after{box-sizing:border-box}
 html,body{overflow-x:clip}
@@ -72,7 +77,11 @@ header nav{display:flex;gap:var(--space-2xs)}
 header nav a{display:inline-flex;align-items:center;min-height:var(--control);padding:0 var(--space-sm);border-radius:var(--radius-pill);color:var(--color-muted);text-decoration:none;white-space:nowrap}
 header nav a.on{background:var(--color-paper-2);color:var(--color-ink)}
 header nav.aux{margin-left:auto}
-@media (max-width:640px){header nav.main{order:3;flex-basis:100%}header nav.main a{flex:1;justify-content:center}}
+header nav.theme{gap:0;padding:var(--space-3xs);border:1px solid var(--color-rule);border-radius:var(--radius-pill)}
+header nav.theme a{min-height:28px;padding:0 var(--space-xs);border-radius:var(--radius-chip);font-size:var(--text-sm)}
+header nav.theme a[aria-current]{background:var(--color-paper-2);color:var(--color-ink)}
+@media (max-width:640px){header nav.main{order:3;flex-basis:100%}header nav.main a{flex:1;justify-content:center}
+header nav.theme{order:2}header nav.aux{order:1}}
 main{max-width:var(--container);margin-inline:auto;padding:var(--space-xl) var(--gutter) var(--space-2xl)}
 .crumbs{font-size:var(--text-sm);color:var(--color-muted);margin-bottom:var(--space-xs);overflow-wrap:anywhere}
 p.sub{color:var(--color-muted);margin-top:var(--space-2xs);margin-bottom:var(--space-lg);max-width:68ch}
@@ -101,7 +110,7 @@ table.stack tr{padding:var(--space-sm) 0;border-bottom:1px solid var(--color-rul
 table.stack td{border:0;padding:var(--space-3xs) 0;text-align:left}
 table.stack td[data-label]{display:grid;grid-template-columns:96px minmax(0,1fr);gap:var(--space-sm)}
 table.stack td[data-label]::before{content:attr(data-label);color:var(--color-muted);font-size:var(--text-sm)}
-table.stack td:empty{display:none}
+table.stack td:empty,table.stack td.none{display:none}
 }
 .chip{display:inline-block;font-size:var(--text-xs);line-height:1.6;padding:0 var(--space-xs);border:1px solid var(--color-rule-2);border-radius:var(--radius-chip);color:var(--color-ink-2);white-space:nowrap}
 .chip.ok{background:var(--color-ok-soft);border-color:var(--color-ok-soft);color:var(--color-ok)}
@@ -241,8 +250,19 @@ def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
             f"{reload}<title>{escape(title)} - {BRAND}</title><style>{CSS}</style></head><body>"
             '<a class=skip href="#main">Skip to content</a>'
             f'<header class=bar><div><a class=brand href="/" aria-label="{BRAND}, home">{BRAND}</a>'
-            f"<nav class=main aria-label=Screens>{links(NAV)}</nav><nav class=aux aria-label=Settings>{links(AUX)}</nav></div></header>"
-            f"<main id=main>{body}</main></body></html>")
+            f"<nav class=main aria-label=Screens>{links(NAV)}</nav><nav class=aux aria-label=Settings>{links(AUX)}</nav>"
+            "<nav class=theme aria-label=Theme>"
+            + "".join(f'<a href="/theme?set={t}" data-t={t}>{t.capitalize()}</a>' for t in THEMES)
+            + f"</nav></div></header><main id=main>{body}</main></body></html>")
+
+
+def apply_theme(html: str, theme: str | None) -> str:
+    """Stamp the chosen theme on a page drawn by ``page``: ``data-theme`` on <html> (the tokens follow it)
+    and ``aria-current`` on that choice in the top bar. Anything but light or dark means the system's."""
+    theme = theme if theme in THEMES else "system"
+    if theme != "system":
+        html = html.replace("<html lang=en>", f"<html lang=en data-theme={theme}>", 1)
+    return html.replace(f" data-t={theme}>", f" data-t={theme} aria-current=true>", 1)
 
 
 def crumbs(*parts: tuple[str, str | None]) -> str:

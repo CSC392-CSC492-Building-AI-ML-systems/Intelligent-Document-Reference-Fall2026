@@ -19,7 +19,7 @@ Shared: browser dashboard
 | Privacy | `/privacy` | Scrubbing terms and what may go to a cloud model |
 | System | `/system` | Run the demo checks; see which services answer |
 
-**The look** (KAN-154): dark graphite by default, a light paper version when the system is set to light. Every colour, size and space is a token at the top of `pages.CSS`, and nothing below that block names a colour. Two colours carry a meaning and never swap: amber is a person (a review, a correction, the next thing to do, the one main button on a page), blue is a tool (the scrubber, a tagger, a model). Green and red are for a result that passed or failed. The faces are the system's own, because the CSP loads no font.
+**The look** (KAN-154): dark graphite by default, a light paper version when the system is set to light. The System / Light / Dark switch at the right of the top bar overrides the system setting: it is a plain link (`/theme?set=light`) that stores a `theme` cookie for a year and goes back to the same page, so it needs no script. Every colour, size and space is a token at the top of `pages.CSS`, and nothing below that block names a colour. Two colours carry a meaning and never swap: amber is a person (a review, a correction, the next thing to do, the one main button on a page), blue is a tool (the scrubber, a tagger, a model). Green and red are for a result that passed or failed. The faces are the system's own, because the CSP loads no font.
 
 **Sessions** (KAN-111, KAN-23, KAN-154, `/`): the home page. `/pipeline` (the old Pipeline screen) redirects here.
 
