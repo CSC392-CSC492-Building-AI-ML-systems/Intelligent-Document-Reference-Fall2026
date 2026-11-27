@@ -280,8 +280,8 @@ def test_each_label_has_its_own_weights_file():
         assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
         report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
         assert report["label"] == label and "Claude" in report["labelled_by"]
-        assert data["trained_on"]["commands"] == report["dev"]["commands"]
-        assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"]
+        assert data["trained_on"]["commands"] == report["dev"]["commands"] + report["layered"]["commands"]
+        assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"] + report["layered"]["groups"]["group_starts"]
 
 
 def test_a_row_s_answers_are_not_part_of_the_command():
@@ -339,3 +339,60 @@ def test_the_committed_two_level_reports_say_what_the_write_up_says():
         assert s["accuracy"] > marks["test"]["groups"]["accuracy"]  # one labeller is easier to learn than many
     assert task["test"]["groups"]["group_starts"] < step["test"]["groups"]["group_starts"]  # every task start is a step start
     assert step["agreement_with_the_earlier_teams_marks"]["same_answer"] > task["agreement_with_the_earlier_teams_marks"]["same_answer"]
+
+
+# --- v2: the stage of a job, the fix-and-retry loop, and the mentors' layered sessions ----------------------------
+
+@pytest.mark.parametrize("command, stage", [
+    ("wget https://example.org/x.tar.gz", "obtain"), ("git clone https://example.org/x.git", "obtain"), ("tar -xzf x.tar.gz", "unpack"),
+    ("./configure --prefix=/usr", "configure"), ("make -j", "build"), ("sudo make install", "install"), ("apk add gcc", "fix"),
+    ("x --version", "verify"), ("which x", "verify"), ("ls", None), ("", None)])
+def test_stages_of_a_job(command, stage):
+    assert groups.stage(command) == stage
+    assert stage is None or stage in groups.STAGES
+
+
+def test_the_fix_and_retry_loop_is_seen():
+    a = [Command("./configure", 1.0, 2.0, 1.1, 5, True), Command("apk add gcc", 3.0, 4.0, 3.1, 3, False),
+         Command("./configure", 5.0, 6.0, 5.1, 40, False), Command("make -j", 7.0, 9.0, 7.1, 200, False)]
+    fix, retry, build = groups.facts(a, 1), groups.facts(a, 2), groups.facts(a, 3)
+    assert fix["fix_after_a_failure"] == 1.0 and fix["stage_fix"] == 1.0 and fix["new_stage_of_the_job"] == 0.0
+    assert retry["returns_to_an_earlier_command"] == 1.0 and retry["retry_after_a_fix"] == 1.0 and retry["new_stage_of_the_job"] == 0.0
+    assert build["new_stage_of_the_job"] == 1.0 and build["returns_to_an_earlier_command"] == 0.0
+    assert set(fix) | set(retry) | set(build) <= set(groups.all_names())
+    model = groups.load(groups.weights_for("task"))
+    assert model.starts(a)[:3] == [True, False, False]  # the loop stays inside the task that began with configure
+
+
+def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
+    prompt = "~ # [6n"
+    rows = [("system_output", prompt), ("user_input", "[24;5R")]
+    for word in ("wget x", "make"):
+        rows += [("user_input", ch) for ch in word] + [("system_output", word), ("user_input", "\n"), ("system_output", "\ndone\n" + prompt),
+                                                       ("user_input", "[24;5R")]
+    body = "\n".join(f'<{kind} timestamp="{10 + n}.5">{text}</{kind}>' for n, (kind, text) in enumerate(rows))
+    first_make = 10 + next(n for n, (kind, text) in enumerate(rows) if kind == "user_input" and text == "m")
+    xml = ('<recording><annotations><layer title="Overarching goals"><annotation beginning="12000" end="99000">Goal: all</annotation>'
+           f'<annotation beginning="{first_make * 1000}" end="99000">Goal: build</annotation></layer>'
+           '<layer title="Individual commands"><annotation beginning="12000" end="13000">Goal: one</annotation></layer></annotations>\n'
+           + body + "\n</recording>")
+    path = tmp_path / "demo_session.annotated.xml"
+    path.write_text(xml, encoding="utf-8")
+    commands = groups_data.from_layered(path)
+    assert [c["command"] for c in commands] == ["wget x", "make"]  # the cursor answers are not commands, the prompt is taken off
+    assert [c["mentor_goal"] for c in commands] == [True, True] and not any(c["group"] for c in commands)
+    data = []
+    groups_data.add_layered(data, tmp_path)
+    assert [(d["n"], d["part"], len(d["commands"])) for d in data] == [("demo", "layered", 2)]
+    assert groups.as_command(data[0]["commands"][0]).command == "wget x"
+
+
+def test_the_committed_v2_reports_cover_the_layered_sessions():
+    for label in ("task", "step"):
+        report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
+        assert report["model"] == groups.VERSION == "model0-groups-v2"
+        s = report["layered"]["groups"]
+        assert report["layered"]["recordings"] == 5 and s["commands"] == report["layered"]["commands"]
+        assert s["accuracy"] > s["majority_answer_accuracy"]
+    theirs = json.loads((RESULTS / "model0_groups_task_20261126.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
+    assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])

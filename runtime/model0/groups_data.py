@@ -202,6 +202,49 @@ def from_xml(rec: Recording, marks) -> list[dict]:
     return out
 
 
+_LAYER = re.compile(r"<layer(?: title=\"([^\"]*)\")?>")
+_SPAN = re.compile(r'<annotation beginning="(\d+)" end="(\d+)">')
+_CURSOR_ANSWER = re.compile(r"^\[\d+;\d+R$")  # the terminal telling a program where the cursor is, recorded as if typed
+_CURSOR_ASK = "[6n"  # busybox sh asks that at every prompt
+_SH_PROMPT = re.compile(r"^[~/][^#$ ]* [#$] ")
+GOAL_LAYERS = ("Overarching goals", "Subgoals", "")  # the layers of goals; the first session's goal layer has no title
+
+
+def from_layered(path: Path) -> list[dict]:
+    """The commands of one of the mentors' layered sessions (``*_session.annotated.xml``: Parser 0 chunks under layers of
+    annotations with a beginning and an end in milliseconds). ``mentor_goal`` says a goal or subgoal of theirs starts on
+    the command. The terminal's cursor answers are taken out first, or every one of them reads as a typed line."""
+    from model0.marks import convert
+    from model0.whole import _CHUNK
+
+    head, body = path.read_text(encoding="utf-8", errors="replace").split("</annotations>", 1)
+    chunks = [Chunk(m.group(1), m.group(2), (m.group(3) or "").replace(_CURSOR_ASK, "") if m.group(1) == "system_output" else m.group(3) or "", xml=True)
+              for m in _CHUNK.finditer(body) if not (m.group(1) == "user_input" and _CURSOR_ANSWER.match(m.group(3) or ""))]
+    rec = Recording(chunks, frozenset(), 0)
+    commands = from_xml(rec, convert(rec))
+    starts = set()
+    for title, part in zip(_LAYER.findall(head), _LAYER.split(head)[2::2]):
+        if title in GOAL_LAYERS:
+            for begin, end in _SPAN.findall(part):
+                k = next((k for k, c in enumerate(commands) if c["t_enter"] >= int(begin) / 1000 - 0.5), None)
+                if k is not None and commands[k]["t"] <= int(end) / 1000 + 0.5:
+                    starts.add(k)
+    for k, c in enumerate(commands):
+        c.pop("_labels")
+        c["command"] = _SH_PROMPT.sub("", c["command"])  # the prompt is glued to the front of the echoed line
+        c["group"], c["mentor_goal"] = False, k in starts
+    return commands
+
+
+def add_layered(data: list[dict], folder: Path) -> None:
+    """Add the mentors' layered sessions as recordings of their own part, named by their file."""
+    for path in sorted(folder.glob("*_session.annotated.xml")):
+        name = path.name.split("_session")[0]
+        commands = from_layered(path)
+        data.append({"n": name, "part": "layered", "session": name, "source": "xml", "labels": sum(c["mentor_goal"] for c in commands),
+                     "labels_on_a_command": sum(c["mentor_goal"] for c in commands), "commands": commands})
+
+
 def add_levels(data: list[dict], labels_path: Path) -> None:
     """Add ``task`` and ``step`` to every command from a two-level labels file: per recording number, one letter per
     command (``T`` starts a task, ``s`` starts a step group inside it, ``.`` continues). A task start is a step start too."""
@@ -251,12 +294,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True, help="where to write commands.jsonl (private: it holds command text)")
     parser.add_argument("--labels", type=Path, default=None,
                         help="two-level labels (tasks and step groups) to add to each command; see GROUP_LABEL_RULES.md")
+    parser.add_argument("--layered", type=Path, default=None,
+                        help="a folder of the mentors' layered sessions (*_session.annotated.xml) to add as a part of their own")
     args = parser.parse_args(argv)
     data = build(args.files, args.census)
+    if args.layered:
+        add_layered(data, args.layered)
     if args.labels:
         add_levels(data, args.labels)
     args.out.write_text("".join(json.dumps(d) + "\n" for d in data), encoding="utf-8", newline="\n")
-    for part in ("dev", "test"):
+    for part in ("dev", "test", "layered"):
         some = [d for d in data if d["part"] == part]
         print(f"{part}: {len(some)} recordings, {sum(len(d['commands']) for d in some)} commands, "
               f"{sum(c['group'] for d in some for c in d['commands'])} group starts")

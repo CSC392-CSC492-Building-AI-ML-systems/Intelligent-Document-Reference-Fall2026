@@ -200,8 +200,11 @@ command failed or ran long. Nothing after the command is used, so it can answer 
 |---|---|---|---|---|---|
 | Every command starts a group | 0.533 | 0.456 | 0.63 | | |
 | The baseline's facts, on the same commands | 0.647 | 0.600 | 0.64 | 0.77 | 0.76 |
-| The grouper | 0.738 | 0.725 | 0.75 | 0.84 | 0.84 |
+| The grouper | 0.736 | 0.731 | 0.76 | 0.86 | 0.85 |
 
+- **The tables in 4 and 5 show today's models (v2, see 6).** The test part was first scored once, blind, by the v1
+  weights: 0.725 on the earlier marks, then 0.819 for step groups and 0.906 for tasks. It has been scored again
+  since, so it is a check on the fitting and no longer a blind one.
 - **The test column is the check.** `model0.groups_data` puts every fourth recording by size (10 of 39) in a
   test part before any score is made. The facts were chosen on the other 29, leaving one out at a time, and the
   test part was scored once, by the weights that are shipped. The majority answer there is right 54% of the time.
@@ -216,7 +219,7 @@ command failed or ran long. Nothing after the command is used, so it can answer 
   while the weights are fitted, and `--detail` is that offset at use: 0 is the average recording, above 0
   makes more groups, below 0 fewer. "Ranking inside a recording" is the chance that a real start is scored
   above a non-start (0.5 is a coin). "At the labeller's count" marks as many commands in each recording as its
-  labeller did; no model can know that count, so it shows what the level of detail costs: 0.725 becomes 0.84.
+  labeller did; no model can know that count, so it shows what the level of detail costs: 0.731 becomes 0.85.
 - **What it does not show:** that these are the groups a reader of the documentation wants, or how it does
   outside bash sessions on a handful of machines. The test part is 160 commands, so its accuracy is good to
   about 7 points either way.
@@ -236,9 +239,9 @@ without the earlier marks or the grouper's scores. The same facts, fitting and s
 
 | Answer learnt | Starts among the 698 commands | Dev accuracy | Test accuracy | Majority answer on test | Test F1 | Test ranking inside a recording |
 |---|---|---|---|---|---|---|
-| The earlier teams' marks (4) | 360 | 0.738 | 0.725 | 0.544 | 0.75 | 0.84 |
-| Step groups | 385 | 0.846 | 0.819 | 0.538 | 0.84 | 0.92 |
-| Tasks | 164 | 0.914 | 0.906 | 0.738 | 0.80 | 0.99 |
+| The earlier teams' marks (4) | 360 | 0.736 | 0.731 | 0.544 | 0.76 | 0.86 |
+| Step groups | 385 | 0.840 | 0.869 | 0.538 | 0.88 | 0.93 |
+| Tasks | 164 | 0.907 | 0.925 | 0.738 | 0.84 | 0.99 |
 
 - **One consistent labeller is much easier to learn.** That is the whole gain: nothing in the model changed.
 - **The new labels and the earlier marks agree on 76% of commands** at the step level (kappa 0.52) and 66% at the
@@ -254,6 +257,38 @@ without the earlier marks or the grouper's scores. The same facts, fitting and s
 `python -m model0.groups_data <files> --census census.json --labels labels.json --out commands.jsonl`, then
 `python -m model0.groups eval commands.jsonl --label task`. The labels file holds one letter per command and
 indexes private recordings, so it stays under `data/private/` with the census.
+
+**6. Stages of a job, and the mentors' layered sessions (v2).** The mentors' repository has five sessions that
+were not used before (building GNU `hello`, `bc`, `m4`, `guile` and `help2man` on Alpine, in busybox `sh`), each
+annotated by them in layers: overarching goals, subgoals, individual commands, and lines typed inside a program.
+
+- **Finding the commands carried over.** All 110 of their individual commands land on a command the line-level
+  first-key finder found, once the terminal's cursor answers are taken out (busybox asks where the cursor is at
+  every prompt, and the answer is recorded as if typed). One step of ours was text typed inside `vi`. Their 5
+  annotations of lines typed inside `bc` and Guile are not found at all: nothing here looks inside a program.
+- **Grouping did not, at first.** The v1 task model, fitted on the older recordings only, said 11 goal starts and
+  6 matched the mentors' 13 overarching goals. It cut on pauses, where their goals are stages of a job, and it
+  split the loop they keep as one subgoal: configure fails, install the missing package, configure again.
+- **v2 adds facts for that**: the stage a command belongs to (fetch, unpack, configure, build, install, check),
+  whether the job moved to a new stage, and the fix-and-retry loop. The five sessions were labelled at the two
+  levels of 5, following the mentors' goals and subgoals where they exist, and join the training data.
+
+| Scored on | Tasks, v1 facts | Tasks, v2 | Step groups, v1 facts | Step groups, v2 |
+|---|---|---|---|---|
+| The five layered sessions, one left out (111 commands) | 0.802 | 0.883 | 0.910 | 0.919 |
+| The older test part (160 commands) | 0.906 | 0.925 | 0.819 | 0.869 |
+| The older dev part (538 commands) | 0.914 | 0.907 | 0.846 | 0.840 |
+
+- The v1 column for the layered sessions is from a run with the layered sessions in training and the v1 facts; it
+  is not in a committed report. Everything else is in the reports named in 4 and 5.
+- **Against the mentors' own goal and subgoal starts** the v2 task model says 19 starts and 9 are theirs (they
+  have 19). Its accuracy there, 0.82, is level with never saying start (0.83), so against their layers it ranks
+  starts well (0.81) but does not yet place them. The labels it was fitted to agree with their starts on 85% of
+  commands.
+- **What this does not show:** a blind test. The stage facts were written after reading these five sessions, and
+  five sessions of one kind of job is a small base. The next check has to be sessions nobody here has read.
+
+`python -m model0.groups_data ... --layered <folder of *_session.annotated.xml>` adds them as a part of their own.
 
 Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
 file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under
