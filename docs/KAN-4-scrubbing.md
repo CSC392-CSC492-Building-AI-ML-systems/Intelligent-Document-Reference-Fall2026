@@ -110,7 +110,7 @@ The scrubbed `.cast` header gets:
 | A6 | Codes and timestamps are unchanged; the only events removed are the keystrokes of a secret typed at a no-echo prompt (section 3). |
 | A7 | `hard_negatives` comes out byte-for-byte unchanged, with zero replacements. |
 
-**Current result:** all pass. Recall is 84/84 (100%) with 0 false positives on the hard-negative set. The same set was also regenerated with 300 different seeds (4,500 recordings, 27 Nov 2026): 0 leaks and 0 over-scrubbed strings. On the mentors' 45 real recordings (all but the 12-hour one), scrub-0.6.0 stores the same commands and the same placeholder counts as 0.5.0: none of them has a password typed at the shell. These numbers measure the syntax listed in section 2 and planted here, not every way a credential can be typed: see "Not covered by the inline rule" above.
+**Current result:** all pass. Recall is 84/84 (100%) with 0 false positives on the hard-negative set. The same set was also regenerated with 300 different seeds (4,500 recordings, 27 Nov 2026): 0 leaks and 0 over-scrubbed strings. Of the mentors' 46 recordings (29 raw, 12 that exist only as Parser 0 XML, 5 GNU sessions), 42 import with both versions, and on those scrub-0.6.0 stores the same commands and the same placeholder counts as 0.5.0: none of them has a password typed at the shell. The other 4 are XML-only and fail the same way in both versions (pyte raises `TypeError` on a cursor sequence, in our copies with ESC restored). These numbers measure the syntax listed in section 2 and planted here, not every way a credential can be typed: see "Not covered by the inline rule" above.
 
 ```
 pip install -r capture/requirements.txt              # pytest, and pyte for full-screen programs
