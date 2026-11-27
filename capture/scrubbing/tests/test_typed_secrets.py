@@ -154,3 +154,15 @@ def test_live_capture_without_a_recording_hides_exit_127(tmp_path):
     _, evs = loads_session(text)
     assert PW not in text
     assert [e["command"] for e in evs if e["type"] == "command"] == ["<PASSWORD_1>", "gti status", "pyhton"]
+
+
+@pytest.mark.parametrize("line", ["Wi-Fi key for HomeNet: {v}", "Network key: {v}", "  Security key:  {v}"])
+def test_a_key_echoed_after_its_prompt_is_found_in_shown_text_alone(line):
+    """The router builds prompts from the screen, without the keystrokes (runtime/tests/test_capture_scrubber.py)."""
+    out = Scrubber().scrub_text("$ nmcli --ask dev wifi connect HomeNet\n" + line.format(v=PW) + "\nConnected.")
+    assert PW not in out and "<PASSWORD_1>" in out
+
+
+def test_key_settings_shown_without_a_value_stay():
+    text = "Security key: none\nNetwork key: (hidden)\nwep key index: 1\nkey-mgmt: wpa-psk"
+    assert Scrubber().scrub_text(text) == text

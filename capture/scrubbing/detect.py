@@ -934,12 +934,18 @@ _PRINTS_KEY = re.compile(
     r"[ \t]*(?P<v>[^\r\n]{4,128}?)[ \t\r]*$"
 )
 _KEY_CONTENT = re.compile(r"(?mi)^[ \t]*Key Content[ \t]*:[ \t]*(?P<v>[^\r\n]*?\S)[ \t\r]*$")
+# A Wi-Fi tool's prompt with the key echoed after it ("Wi-Fi key for HomeNet: VALUE"). The keystrokes
+# show it too, but text without them (a model prompt built from the screen, the router) has only this.
+_KEY_PROMPT_ECHO = re.compile(
+    r"(?mi)^[^\r\n]{0,40}?\b(?:network|wi-?fi|wireless|wlan|wpa2?|wep|security|encryption|pre-?shared|shared)"
+    r"[ _-]?key\b[^\r\n:=]{0,60}:[ \t]+(?P<v>\S[^\r\n]{3,127}?)[ \t\r]*$")
 _ERRORISH = re.compile(r"(?i)error|not found|could not|couldn't|no such|usage|denied|unknown|invalid|[$#%>] ?$")
 
 
 def detect_printed_keys(text: str) -> list[Finding]:
     out = []
-    wanted = [r for r, hint in ((_PRINTS_KEY, ("security", "nmcli")), (_KEY_CONTENT, ("Key Content", "key content")))
+    wanted = [r for r, hint in ((_PRINTS_KEY, ("security", "nmcli")), (_KEY_CONTENT, ("Key Content", "key content")),
+                                (_KEY_PROMPT_ECHO, ("key", "Key", "KEY")))
               if any(h in text for h in hint)]
     for r in wanted:
         for m in r.finditer(text):
