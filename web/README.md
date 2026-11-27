@@ -12,8 +12,7 @@ Shared: browser dashboard
 
 | Screen | Address | What you do there |
 |---|---|---|
-| Sessions | `/` | Add a recording; see every session, how far it has come and what to do next |
-| Capture | `/capture` | Record a terminal live: start, watch the count, stop and save |
+| Sessions | `/` | Record your terminal (start, watch the count, stop and save) or add a recording; see every session, how far it has come and what to do next |
 | A session: Steps, Graphs, Documents | `/session/<file>`, `/session/<file>/graphs`, `/generate?session=<file>` | Read what was done to the recording, review its tags, see its graphs, generate documents |
 | Search, a record, a document | `/ask`, `/explore?id=<record>`, `/document?id=<record>` | With an empty box, every record with filters; with a query, the closest matches; open one record or a whole document |
 | Settings: Privacy, Appearance, System | `/privacy`, `/appearance`, `/system` | Scrubbing terms and what may go to a cloud model; the theme; the demo checks and which services answer |

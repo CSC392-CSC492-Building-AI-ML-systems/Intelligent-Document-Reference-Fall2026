@@ -181,16 +181,18 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             u = urlparse(self.path)
             q = parse_qs(u.query)
             if u.path == "/":
-                return self._send(200, self._sessions(tagged=(q.get("tagged") or [None])[0]))
+                saved = recorder.take_saved_on_close() if not live.discover(sessions_dir) else None
+                if saved:  # the recorded terminal was closed and its session saved: open it, as Stop and save does
+                    return self._send(303, "", {"Location": f"/session/{quote(saved)}?added=recorded"})
+                return self._send(200, self._sessions(tagged=(q.get("tagged") or [None])[0],
+                                                      opened="noterm" not in q, attach="attach" in q))
             if u.path == "/theme":
                 return self._set_theme(q)
             if u.path == "/appearance":
                 return self._send(200, render_appearance())
-            if u.path == "/capture":
-                saved = recorder.take_saved_on_close() if not live.discover(sessions_dir) else None
-                if saved:  # the terminal was closed and the session saved: open it, as Stop and save does
-                    return self._send(303, "", {"Location": f"/session/{quote(saved)}?added=recorded"})
-                return self._send(200, self._capture(opened="noterm" not in q, attach="attach" in q))
+            if u.path == "/capture":  # Capture is the top of Sessions now; old links and bookmarks land there
+                kept = "&".join(k for k in ("noterm", "attach") if k in q)
+                return self._send(303, "", {"Location": "/" + (f"?{kept}" if kept else "") + "#add"})
             if u.path == "/pipeline":  # the Pipeline screen is now the Sessions page (KAN-154): old links still land
                 return self._send(303, "", {"Location": "/"})
             if u.path == "/system":
@@ -298,10 +300,6 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             return pipeline.render_sessions(sessions_dir, folders, pipeline.services(), csrf=csrf,
                                             captures=live.discover(sessions_dir), **kw)
 
-        def _capture(self, **kw) -> str:
-            return pipeline.render_capture(sessions_dir, pipeline.services(), csrf=csrf,
-                                           captures=live.discover(sessions_dir), **kw)
-
         def _sessions_post(self, path: str) -> None:
             """Record, stop, add a recording, tag a session, or start the checks. Host and origin were checked by do_POST."""
             importing = path == "/sessions/import"
@@ -343,13 +341,13 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                                              license=one("license"), tagger=tagger,
                                              extra_terms=settings_mod.load(settings_path)["extra_terms"])
                 except pipeline.PipelineError as e:
-                    return self._send(400, self._capture(problem=f"Not recording: {e}.", form=kept))
-                return self._send(303, "", {"Location": "/capture" + ("" if started.opened else "?noterm=1")})
+                    return self._send(400, self._sessions(problem=f"Not recording: {e}.", form={**kept, "_from": "record"}))
+                return self._send(303, "", {"Location": "/" + ("" if started.opened else "?noterm=1") + "#add"})
             if path == "/sessions/stop":
                 try:
                     name = recorder.stop(sessions_dir, one("capture"))
                 except pipeline.PipelineError as e:
-                    return self._send(400, self._capture(problem=f"Not saved: {e}."))
+                    return self._send(400, self._sessions(problem=f"Not saved: {e}."))
                 return self._send(303, "", {"Location": f"/session/{quote(name)}?added=recorded"})
             try:
                 with write_lock:

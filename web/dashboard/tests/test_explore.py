@@ -114,7 +114,7 @@ def test_the_server_lists_filters_and_opens_a_record(server):
     status, html = _get(server + "/explore?id=" + quote("mock-nginx-port#c4"))
     assert status == 200 and "Stored fields" in html
     assert _get(server + "/explore?id=nope")[0] == 404
-    for path in ("/", "/system", "/capture", "/generate", "/privacy"):  # every screen's bar reaches Search
+    for path in ("/", "/system", "/generate", "/privacy"):  # every screen's bar reaches Search
         assert 'href="/ask"' in _get(server + path)[1]
 
 

@@ -177,7 +177,7 @@ details>summary{cursor:pointer;color:var(--color-muted);font-size:var(--text-sm)
 .trail li.now{box-shadow:inset 0 2px 0 var(--color-accent-line)}
 .trail form{display:inline}a.next,.trail li.now a{color:var(--color-accent-text)}
 @media (max-width:900px){.trail{grid-template-columns:minmax(0,1fr)}.trail li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 var(--space-sm);align-items:baseline;padding:var(--space-sm) var(--space-md)}.trail .sub{grid-column:2}.trail li.now{box-shadow:inset 2px 0 0 var(--color-accent-line)}}
-.adds{grid-template-columns:minmax(0,5fr) minmax(0,3fr);margin-bottom:var(--space-xl)}
+.adds{grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:var(--space-xl)}
 @media (max-width:900px){.adds{grid-template-columns:minmax(0,1fr)}}
 .adds h2{margin-bottom:var(--space-2xs)}.adds p{color:var(--color-muted);max-width:60ch}.adds p.reading{color:var(--color-ink)}
 table.sessions td.name a{font-family:var(--font-mono);font-size:var(--text-sm);font-weight:350;font-variant-numeric:tabular-nums slashed-zero}
@@ -246,7 +246,7 @@ KIND = {"terminal_event": "Command", "file_edit": "File edit", "document": "Docu
 BRAND = "AutoDocs"
 # (key, address, label). The flow is the first three: a session comes in (Sessions adds a recording,
 # Capture records one live), and Search reads every session and document. Settings holds the rest.
-NAV = (("home", "/", "Sessions"), ("capture", "/capture", "Capture"), ("ask", "/ask", "Search"))
+NAV = (("home", "/", "Sessions"), ("ask", "/ask", "Search"))
 AUX = (("settings", "/privacy", "Settings"),)
 # A screen that belongs to one of those: Records and the document page to Search, Generate to a session,
 # Privacy, Appearance and System to Settings.
