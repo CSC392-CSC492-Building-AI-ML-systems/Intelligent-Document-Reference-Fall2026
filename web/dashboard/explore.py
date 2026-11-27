@@ -27,7 +27,7 @@ from .pages import crumbs, inline_code, page, plural, search_form
 
 PAGE = 50
 LABEL = {"terminal_event": "Command", "file_edit": "File edit", "document": "Document"}
-PLURAL = {"terminal_event": "Commands", "file_edit": "File edits", "document": "Document sections"}
+PLURAL = {"terminal_event": "Commands", "file_edit": "File edits", "document": "Documents"}
 
 
 
@@ -53,18 +53,18 @@ def render_records(listing: Listing, kind: str = "", session: str = "", mistakes
     total_all = sum(listing.counts.values())
     kinds = [("", "All", total_all)] + [(k, PLURAL[k], listing.counts.get(k, 0)) for k in KINDS]
     tabs = "".join(
-        f'<a href="{escape(_query(k, session, mistakes, contains), quote=True)}" class="{"on" if k == kind else ""}">'
-        f"{label}<span>{count}</span></a>" for k, label, count in kinds)
+        f'<a href="{escape(_query(k, session, mistakes, contains), quote=True)}" class="{"on" if k == kind else ""}"'
+        f'{" aria-current=true" if k == kind else ""}>{label}<span>{count}</span></a>' for k, label, count in kinds)
+    tabs += (f'<a class="only{" on" if mistakes else ""}"{" aria-current=true" if mistakes else ""} '
+             f'href="{escape(_query(kind, session, not mistakes, contains), quote=True)}">Only mistakes</a>')
     options = "".join(f'<option value="{escape(s, quote=True)}"{" selected" if s == session else ""}>{escape(s)}</option>'
                       for s in listing.sessions)
-    body = ("<h1>Search</h1>" + search_form()
-            + f"<nav class=filters aria-label=Kind>{tabs}</nav>"
-            '<form class=filter method=get action="/ask">'
-            + (f'<input type=hidden name=kind value="{escape(kind, quote=True)}">' if kind else "")
-            + (f'<input type=hidden name=contains value="{escape(contains, quote=True)}">' if contains else "")
-            + f'<select name=session aria-label=Session><option value="">Any session</option>{options}</select>'
-            f'<label><input type=checkbox name=mistakes value=1{" checked" if mistakes else ""}> Mistakes only</label>'
-            "<button class=secondary>Filter</button></form>")
+    keep = ((f'<input type=hidden name=kind value="{escape(kind, quote=True)}">' if kind else "")
+            + ('<input type=hidden name=mistakes value=1>' if mistakes else "")
+            + (f'<input type=hidden name=contains value="{escape(contains, quote=True)}">' if contains else ""))
+    picker = f'<select name=session aria-label=Session><option value="">Any session</option>{options}</select>'
+    body = ("<h1>Search</h1>" + search_form(extra=picker + keep)
+            + f"<nav class=kinds aria-label=Show>{tabs}</nav>")
     if not total_all:
         return page("Search", "ask", body + "<p class=muted>Nothing is recorded yet. Record a terminal or add a "
                     'recording on the <a href="/#add">Sessions</a> page.</p>')

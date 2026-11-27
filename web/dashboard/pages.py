@@ -184,8 +184,16 @@ table.sessions td.name a{font-family:var(--font-mono);font-size:var(--text-sm);f
 table.checks td:first-child{width:1%;color:var(--color-muted)}table.checks td:last-child{width:1%}
 .reading{font-family:var(--font-mono);font-size:var(--text-2xl);letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums slashed-zero}
 .reading small{font-family:var(--font-body);font-size:var(--text-md);letter-spacing:0;color:var(--color-ink-2)}
-form.ask{display:flex;gap:var(--space-xs);margin-bottom:var(--space-lg);max-width:76ch}
-form.ask input{flex:1;min-height:var(--control-l)}form.ask button{min-height:var(--control-l)}
+form.ask{display:flex;gap:var(--space-xs);margin-bottom:var(--space-lg);max-width:960px}
+form.ask input{flex:1;min-height:var(--control-l)}form.ask button,form.ask select{min-height:var(--control-l)}
+form.ask input{min-width:0}form.ask select{flex:0 0 200px}
+@media (max-width:640px){form.ask{flex-wrap:wrap}form.ask input{flex-basis:100%}form.ask select{flex:1 1 0}}
+nav.kinds{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-xs) var(--space-lg);margin:calc(-1 * var(--space-xs)) 0 var(--space-md);font-size:var(--text-sm)}
+nav.kinds a{color:var(--color-muted);text-decoration:none;padding-block:var(--space-2xs)}nav.kinds a:hover{color:var(--color-ink)}
+nav.kinds a span{margin-left:var(--space-2xs);font-variant-numeric:tabular-nums}
+nav.kinds a.on{color:var(--color-ink);box-shadow:inset 0 -2px 0 var(--color-accent-line)}
+nav.kinds a.only{margin-left:auto}
+@media (max-width:640px){nav.kinds{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}}
 .answer{max-width:72ch;margin-bottom:var(--space-lg);font-size:var(--text-lg);line-height:1.45}.answer p+p{margin-top:var(--space-xs)}
 ol.sources{list-style:none;margin:0;padding:0;max-width:92ch}
 ol.sources li{display:grid;grid-template-columns:var(--space-xl) minmax(0,1fr);padding:var(--space-md) 0;border-top:1px solid var(--color-rule)}
@@ -316,11 +324,12 @@ def render_appearance() -> str:
                 + f"<section><h2>Theme</h2><nav class=choice aria-label=Theme>{choices}</nav></section>")
 
 
-def search_form(question: str = "") -> str:
-    """The one search box. Empty, the Search screen lists every record under it (explore.render_records)."""
+def search_form(question: str = "", extra: str = "") -> str:
+    """The one search box. Empty, the Search screen lists every record under it (explore.render_records), and
+    ``extra`` holds that list's session picker and kept filters, so one Search button does both."""
     return (f'<form class=ask method=get action="/ask"><input name=q value="{escape(question, quote=True)}" maxlength=500 '
             f'placeholder="An error message, a command, or a question" aria-label="Search"{"" if question else " autofocus"}>'
-            "<button>Search</button></form>")
+            f"{extra}<button>Search</button></form>")
 
 
 def plural(n: int, word: str, many: str | None = None) -> str:
