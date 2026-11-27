@@ -475,7 +475,7 @@ def test_starting_the_checks_goes_back_to_the_page(server):
 
 def test_every_page_links_to_sessions_and_settings(server):
     base, _ = server
-    for path in ("/", "/ask", "/generate", "/privacy", "/system", "/explore"):
+    for path in ("/", "/ask", "/ask?q=nginx", "/generate", "/privacy", "/system"):
         bar = _req(base + path)[1].split("<main")[0]
         assert 'href="/"' in bar and 'href="/privacy"' in bar and ">Settings</a>" in bar  # System is a Settings tab
 

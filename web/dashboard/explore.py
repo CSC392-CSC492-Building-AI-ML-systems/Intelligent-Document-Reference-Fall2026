@@ -23,7 +23,7 @@ from html import escape
 from urllib.parse import quote, urlencode
 
 from .ask import KINDS, Detail, Document, Listing
-from .pages import crumbs, inline_code, page, plural, search_tabs
+from .pages import crumbs, inline_code, page, plural, search_form
 
 PAGE = 50
 LABEL = {"terminal_event": "Command", "file_edit": "File edit", "document": "Document"}
@@ -32,10 +32,11 @@ PLURAL = {"terminal_event": "Commands", "file_edit": "File edits", "document": "
 
 
 def _query(kind: str, session: str, mistakes: bool, contains: str, **extra) -> str:
-    """The list's address for these filters; empty filters are left out."""
-    fields = {"kind": kind, "session": session, "mistakes": "1" if mistakes else "", "q": contains, **extra}
+    """The list's address for these filters; empty filters are left out. The list is the Search screen with an
+    empty box, so the address is /ask; ``contains`` only comes from an old Records link."""
+    fields = {"kind": kind, "session": session, "mistakes": "1" if mistakes else "", "contains": contains, **extra}
     kept = {k: v for k, v in fields.items() if v not in ("", None, 0)}
-    return "/explore" + ("?" + urlencode(kept) if kept else "")
+    return "/ask" + ("?" + urlencode(kept) if kept else "")
 
 
 def _outcome(row) -> str:
@@ -56,20 +57,20 @@ def render_records(listing: Listing, kind: str = "", session: str = "", mistakes
         f"{label}<span>{count}</span></a>" for k, label, count in kinds)
     options = "".join(f'<option value="{escape(s, quote=True)}"{" selected" if s == session else ""}>{escape(s)}</option>'
                       for s in listing.sessions)
-    body = ("<h1>Records</h1>"
-            f"{search_tabs('explore')}<nav class=filters aria-label=Kind>{tabs}</nav>"
-            '<form class=filter method=get action="/explore">'
+    body = ("<h1>Search</h1>" + search_form()
+            + f"<nav class=filters aria-label=Kind>{tabs}</nav>"
+            '<form class=filter method=get action="/ask">'
             + (f'<input type=hidden name=kind value="{escape(kind, quote=True)}">' if kind else "")
+            + (f'<input type=hidden name=contains value="{escape(contains, quote=True)}">' if contains else "")
             + f'<select name=session aria-label=Session><option value="">Any session</option>{options}</select>'
-            f'<input type=text name=q value="{escape(contains, quote=True)}" maxlength=200 placeholder="Contains this text" aria-label="Contains this text">'
             f'<label><input type=checkbox name=mistakes value=1{" checked" if mistakes else ""}> Mistakes only</label>'
             "<button class=secondary>Filter</button></form>")
     if not total_all:
-        return page("Records", "explore", body + "<p class=muted>Nothing is indexed yet. Record a terminal or add a "
+        return page("Search", "ask", body + "<p class=muted>Nothing is recorded yet. Record a terminal or add a "
                     'recording on the <a href="/#add">Sessions</a> page.</p>')
     if not listing.rows:
         clear = _query("", "", False, "")
-        return page("Records", "explore", body + f'<p class=muted>No record matches. <a href="{clear}">Clear the filters</a>.</p>')
+        return page("Search", "ask", body + f'<p class=muted>Nothing matches these filters. <a href="{clear}">Clear the filters</a>.</p>')
     trs = []
     for r in listing.rows:
         open_it = f"/explore?id={quote(r.record_id)}"
@@ -91,7 +92,7 @@ def render_records(listing: Listing, kind: str = "", session: str = "", mistakes
         pager.append(f'<a href="{escape(_query(kind, session, mistakes, contains, offset=last), quote=True)}">Next</a>')
     body += ("<div class=wrap><table class='records stack'><tr class=head><th>Kind</th><th>Record</th><th>From</th><th>Outcome</th></tr>"
              + "".join(trs) + "</table></div><p class=pager>" + "".join(f"<span>{p}</span>" for p in pager) + "</p>")
-    return page("Records", "explore", body)
+    return page("Search", "ask", body)
 
 
 def _value(value) -> str:
@@ -102,7 +103,7 @@ def _value(value) -> str:
 
 
 def render_record(detail: Detail | None) -> str:
-    back = crumbs(("Search", "/ask"), ("Records", "/explore"), ("One record", None))
+    back = crumbs(("Search", "/ask"), ("One record", None))
     if detail is None:
         return page("Not found", "explore", back + "<h1>No such record</h1><p class=muted>It may have been removed "
                     "since the list was loaded: sessions are re-read when their files change.</p>")
@@ -193,7 +194,7 @@ def prose(text: str) -> str:
 
 def render_document(doc: Document | None) -> str:
     """Every indexed section of one document. A link from a result ends in ``#c<n>``, which marks that section."""
-    back = crumbs(("Search", "/ask"), ("Records", "/explore?kind=document"), ("Document", None))
+    back = crumbs(("Search", "/ask"), ("Document", None))
     if doc is None:
         return page("Not found", "explore", back + "<h1>No such document</h1><p class=muted>It may have been removed "
                     "from the documents folder since the list was loaded.</p>")

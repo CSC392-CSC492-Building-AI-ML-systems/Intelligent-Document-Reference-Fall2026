@@ -316,11 +316,11 @@ def render_appearance() -> str:
                 + f"<section><h2>Theme</h2><nav class=choice aria-label=Theme>{choices}</nav></section>")
 
 
-def search_tabs(active: str) -> str:
-    """Search's two ways in: ask a question, or page through everything that is indexed."""
-    tabs = (("ask", "/ask", "Search"), ("explore", "/explore", "Browse records"))
-    return "<nav class=tabs aria-label=Search>" + "".join(
-        f'<a href="{href}" class="{"on" if key == active else ""}">{label}</a>' for key, href, label in tabs) + "</nav>"
+def search_form(question: str = "") -> str:
+    """The one search box. Empty, the Search screen lists every record under it (explore.render_records)."""
+    return (f'<form class=ask method=get action="/ask"><input name=q value="{escape(question, quote=True)}" maxlength=500 '
+            f'placeholder="An error message, a command, or a question" aria-label="Search"{"" if question else " autofocus"}>'
+            "<button>Search</button></form>")
 
 
 def plural(n: int, word: str, many: str | None = None) -> str:
@@ -580,11 +580,9 @@ def _cited(text: str, numbers) -> str:
 def render_ask(reply=None, problem: str | None = None, has_docs: bool = False) -> str:
     """reply is web.dashboard.ask.Reply, or None before a question is asked."""
     question = reply.question if reply else ""
-    body = ("<h1>Search</h1>"
-            f"{search_tabs('ask')}"
-            f'<form class=ask method=get action="/ask"><input name=q value="{escape(question, quote=True)}" maxlength=500 '
-            f'placeholder="An error message, a command, or a question" aria-label="Question"{"" if question else " autofocus"}>'
-            "<button>Search</button></form>")
+    body = "<h1>Search</h1>" + search_form(question)
+    if question:
+        body += '<p class=pager><a href="/ask">Clear the search and list everything</a></p>'
     if problem:
         body += f'<p class=bad>{escape(problem)}</p>'
     elif reply and question:

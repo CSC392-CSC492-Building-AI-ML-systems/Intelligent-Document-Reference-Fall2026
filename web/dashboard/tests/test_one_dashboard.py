@@ -393,7 +393,7 @@ def test_a_document_result_opens_its_document_with_the_section_marked(sessions, 
         assert status == 200 and f'id="{anchor}"' in html and "<h1>tls-certificate-rotation.md</h1>" in html
         assert str(DOCS.resolve()) not in html and DOCS.resolve().as_posix() not in html  # never the machine's path
         assert html.count("<div class=part ") >= 3  # the whole document, section by section
-        listed = _req(base + "/explore?kind=document")[1]
+        listed = _req(base + "/ask?kind=document")[1]
         assert 'href="/document?id=' in listed
         one = _req(base + "/explore?id=" + quote(record.split("id=")[1]))[1]
         assert "Open the whole document" in one

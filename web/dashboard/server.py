@@ -36,7 +36,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from html import escape
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 
 from contracts import store as session_store
 from contracts.events import apply_corrections
@@ -200,6 +200,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             if u.path == "/privacy":
                 return self._send(200, self._privacy("saved" in q, (q.get("router") or [None])[0]))
             if u.path == "/ask":  # read-only, so a plain GET: the question stays in the address bar, never in a log
+                if not " ".join((q.get("q") or [""])[0].split()):
+                    return self._send(*self._records(q))  # an empty box lists everything, with its filters
                 try:
                     reply = asker.ask((q.get("q") or [""])[0])
                 except AskUnavailable as e:
@@ -221,7 +223,13 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                                                      tagged="tagged" in q, added=one("added"),
                                                      model=pipeline.local_model(pipeline.services())))
             if u.path == "/explore":
-                return self._send(*self._explore(q))
+                one_record = self._explore(q)
+                if one_record is None:  # the old Records list: Search lists everything now
+                    kept = {k: v[0] for k, v in q.items() if k in ("kind", "session", "mistakes", "offset") and v}
+                    if q.get("q"):
+                        kept["contains"] = q["q"][0]
+                    return self._send(303, "", {"Location": "/ask" + ("?" + urlencode(kept) if kept else "")})
+                return self._send(*one_record)
             if u.path == "/generate":
                 return self._send(200, render_generator(sessions_dir, (q.get("session") or [None])[0],
                                                         (q.get("kind") or [None])[0]))
@@ -249,24 +257,34 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             self.end_headers()
             self.wfile.write(data)
 
-        def _explore(self, q: dict) -> tuple[int, str]:
-            """The Records screen (KAN-23): one record when ``id`` is given, else a filtered page of the list."""
+        def _explore(self, q: dict) -> tuple[int, str] | None:
+            """One record when ``id`` is given. The list that was here (Records) is now Search with an empty box:
+            None tells do_GET to send the old address there, filters kept."""
+            one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
+            if not one("id"):
+                return None
+            try:
+                detail = asker.record(one("id"))
+            except AskUnavailable as e:
+                return 200, page("Search", "ask", f"<h1>Search</h1><p class=bad>{escape(str(e))}</p>")
+            return (200 if detail else 404), explore.render_record(detail)
+
+        def _records(self, q: dict) -> tuple[int, str]:
+            """Search with an empty box (KAN-23's Records list): every record, filtered by kind, session and
+            mistakes, a page at a time."""
             one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
             try:
-                if one("id"):
-                    detail = asker.record(one("id"))
-                    return (200 if detail else 404), explore.render_record(detail)
                 try:
                     offset = max(0, int(one("offset") or 0))
                 except ValueError:
                     offset = 0
                 kind = one("kind") if one("kind") in explore.KINDS else ""
                 filters = {"kind": kind, "session": one("session")[:200], "mistakes": bool(one("mistakes")),
-                           "contains": " ".join(one("q").split())[:200]}
+                           "contains": " ".join(one("contains").split())[:200]}
                 listing = asker.browse(offset=offset, limit=explore.PAGE, **filters)
                 return 200, explore.render_records(listing, offset=offset, has_docs=bool(asker.docs), **filters)
             except AskUnavailable as e:
-                return 200, page("Records", "explore", f"<h1>Records</h1><p class=bad>{escape(str(e))}</p>")
+                return 200, render_ask(problem=str(e), has_docs=bool(asker.docs))
 
         def _document(self, record_id: str) -> tuple[int, str]:
             """The document page (KAN-154): the whole document a result's section belongs to."""
