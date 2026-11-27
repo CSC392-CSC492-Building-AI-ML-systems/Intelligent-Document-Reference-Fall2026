@@ -67,9 +67,11 @@ RULE_TAGGER = "rules-v1"
 MODEL_TAGGER = "model1"  # understanding.modelio.router.MODEL1_NAME, repeated so this page needs no router client
 TAGGERS = ("rules", "model1")
 TAGGER_NAME = {"rules": RULE_TAGGER, "model1": MODEL_TAGGER}
-# The grouper's level of detail for the goal tree: 0 marks as many starts as the average labeller did, lower
-# makes fewer and larger goals. -1 gave 2 goals on the 6-command sample and 6 on a 15-command git session.
-GROUP_DETAIL = -1.0
+# The goal tree uses the grouper's two levels (runtime/model0/GROUP_LABEL_RULES.md): a task, a stretch of work with
+# one outcome, is a top-level goal; a step group, one immediate purpose inside it, is a sub-goal. GROUP_DETAIL
+# shifts both answers: 0 is the level they were labelled at, lower makes fewer and larger goals, higher more.
+GROUP_LABELS = ("task", "step")
+GROUP_DETAIL = 0.0
 CHECKS_TIMEOUT_S = 900
 PROBE_TIMEOUT_S = 0.4
 PROBE_CACHE_S = 5.0
@@ -191,31 +193,53 @@ def _provenance(value: str, what: str) -> str:
 def group_goals(events: list[dict], annotations: list[dict], detail: float = GROUP_DETAIL) -> list[dict]:
     """Set each tag's place in the goal tree from the grouper (``model0.groups``, KAN-153). Changes the tags in place.
 
-    The tagger names each step's goal. Which steps belong to one goal is the grouper's answer: a command that
-    starts a new group begins a new top-level goal, so the last tagged step before it closes the goal (``depth``
-    1) and every other step continues it (``depth`` 0). The goal's name is the one the tagger gave the group's
-    first step. The tagger's own ``depth`` is kept under ``meta``, with the grouper's version and the detail
-    used, so a reader can tell who placed the step. If the grouper cannot be loaded, the tags are returned as
-    the tagger made them."""
+    The tagger names each step's goal. Which steps belong together is the grouper's answer, at its two levels:
+
+    * a command that starts a new **task** begins a new top-level goal, so the last tagged step before it closes
+      everything that is open;
+    * inside a task, a **step group** of two or more steps becomes a sub-goal: its first step opens it (``depth``
+      -1) and its last closes it. The task's first step group and any group of one step sit directly under the task,
+      because one ``depth`` cannot both open a sub-goal and close it.
+
+    A goal or sub-goal is named by the tag of its first step. The tagger's own ``depth`` is kept under ``meta``,
+    with the grouper's version and the detail used, so a reader can tell who placed the step. If the grouper
+    cannot be loaded, the tags are returned as the tagger made them."""
     try:
         runtime = str(REPO / "runtime")
         if runtime not in sys.path:
             sys.path.append(runtime)
         from model0 import groups
 
-        model = groups.load()
+        tasks, steps = (groups.load(groups.weights_for(label)) for label in GROUP_LABELS)
     except (ImportError, OSError, ValueError, KeyError):
         return annotations
     commands = [e for e in events if e.get("type") == "command"]
-    group, n = {}, 0
-    for e, start in zip(commands, model.starts(groups.from_events(commands), detail)):
-        n += start
-        group[e.get("id")] = n
-    tagged = [a for a in annotations if a.get("target") in group]
+    as_commands = groups.from_events(commands)
+    place, task, step = {}, 0, 0
+    for e, new_task, new_step in zip(commands, tasks.starts(as_commands, detail), steps.starts(as_commands, detail)):
+        task += new_task
+        step += new_task or new_step  # a task start is a step-group start too
+        place[e.get("id")] = (task, step)
+    tagged = [a for a in annotations if a.get("target") in place]
+    first_of_task: dict[int, int] = {}
+    size: dict[tuple[int, int], int] = {}
+    for a in tagged:
+        where = place[a["target"]]
+        first_of_task.setdefault(where[0], where[1])
+        size[where] = size.get(where, 0) + 1
     for k, a in enumerate(tagged):
-        closes = k + 1 < len(tagged) and group[tagged[k + 1]["target"]] != group[a["target"]]
-        a["meta"] = {**(a.get("meta") or {}), "depth_from": groups.VERSION, "group_detail": detail, "tagger_depth": a.get("depth", 0)}
-        a["depth"] = int(closes)
+        where = place[a["target"]]
+        before = place[tagged[k - 1]["target"]] if k else None
+        after = place[tagged[k + 1]["target"]] if k + 1 < len(tagged) else None
+        sub_goal = size[where] > 1 and where[1] != first_of_task[where[0]]
+        if sub_goal and before != where:
+            depth = -1  # opens the sub-goal
+        else:
+            depth = (int(sub_goal and after != where)  # closes the sub-goal
+                     + int(after is not None and after[0] != where[0]))  # closes the task
+        a["meta"] = {**(a.get("meta") or {}), "depth_from": f"{groups.VERSION}/{'+'.join(GROUP_LABELS)}", "group_detail": detail,
+                     "tagger_depth": a.get("depth", 0)}
+        a["depth"] = depth
     return annotations
 
 

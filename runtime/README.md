@@ -227,6 +227,34 @@ the groups they fall into. Rebuild and rescore: `python -m model0.groups_data <f
 index or hold private recordings, so they stay under `data/private/`. `groups_weights.json` holds fact names
 and numbers only. The report is `eval/results/model0_groups_20261126.json`.
 
+**5. Two levels from one labeller.** In 4 the level of detail was the largest loss: on the dev recordings the
+grouper is right 73.8% of the time at one setting and 89.6% with the best setting for each recording. So all 698
+commands were labelled again by one labeller at two levels, from rules written down first
+([GROUP_LABEL_RULES.md](model0/GROUP_LABEL_RULES.md)): a **task** is a stretch of work with one outcome, and a
+**step group** is one immediate purpose inside it. The labeller is Claude (AI), reading each session's commands
+without the earlier marks or the grouper's scores. The same facts, fitting and split as in 4:
+
+| Answer learnt | Starts among the 698 commands | Dev accuracy | Test accuracy | Majority answer on test | Test F1 | Test ranking inside a recording |
+|---|---|---|---|---|---|---|
+| The earlier teams' marks (4) | 360 | 0.738 | 0.725 | 0.544 | 0.75 | 0.84 |
+| Step groups | 385 | 0.846 | 0.819 | 0.538 | 0.84 | 0.92 |
+| Tasks | 164 | 0.914 | 0.906 | 0.738 | 0.80 | 0.99 |
+
+- **One consistent labeller is much easier to learn.** That is the whole gain: nothing in the model changed.
+- **The new labels and the earlier marks agree on 76% of commands** at the step level (kappa 0.52) and 66% at the
+  task level (kappa 0.33). So a second reader agrees with the earlier labellers about as often as the grouper in 4
+  does, which says 4 was near what those labels allow.
+- **What this does not show:** that a person would draw the same groups. The labeller also chose the grouper's
+  facts, so the labels may lean towards what those facts can see, and no person has checked them. The test part
+  is the same 10 recordings as in 4, so it is no longer unseen by the author, only by the fitting.
+
+`python -m model0.groups show session.jsonl --label task` (or `step`) uses these models. Weights:
+`groups_weights_task.json` and `groups_weights_step.json`, fitted on the dev part. Reports:
+`eval/results/model0_groups_task_20261126.json` and `..._step_20261126.json`. Rebuild with
+`python -m model0.groups_data <files> --census census.json --labels labels.json --out commands.jsonl`, then
+`python -m model0.groups eval commands.jsonl --label task`. The labels file holds one letter per command and
+indexes private recordings, so it stays under `data/private/` with the census.
+
 Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
 file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under
 `data/private/`.

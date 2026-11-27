@@ -202,6 +202,18 @@ def from_xml(rec: Recording, marks) -> list[dict]:
     return out
 
 
+def add_levels(data: list[dict], labels_path: Path) -> None:
+    """Add ``task`` and ``step`` to every command from a two-level labels file: per recording number, one letter per
+    command (``T`` starts a task, ``s`` starts a step group inside it, ``.`` continues). A task start is a step start too."""
+    labels = json.loads(labels_path.read_text(encoding="utf-8"))["labels"]
+    for d in data:
+        marks = labels.get(str(d["n"]))
+        if marks is None or len(marks) != len(d["commands"]) or set(marks) - set("Ts."):
+            raise ValueError(f"recording {d['n']}: the labels file does not have one of T, s or . for each of its {len(d['commands'])} commands")
+        for c, mark in zip(d["commands"], marks):
+            c["task"], c["step"] = mark == "T", mark in "Ts"
+
+
 def build(files: Path, census_path: Path) -> list[dict]:
     _, converted = load_marks(files / "model0/data-preprocessing/parsed_inputs", files / "model0/data-preprocessing/timestamp-output")
     raw_dir = files / "last-Iteration/data/model_0/raw"
@@ -237,8 +249,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("files", type=Path, help="the copy of the mentors' folders (see the top of this file)")
     parser.add_argument("--census", type=Path, required=True, help="census.json: which typed lines of the raw recordings are commands")
     parser.add_argument("--out", type=Path, required=True, help="where to write commands.jsonl (private: it holds command text)")
+    parser.add_argument("--labels", type=Path, default=None,
+                        help="two-level labels (tasks and step groups) to add to each command; see GROUP_LABEL_RULES.md")
     args = parser.parse_args(argv)
     data = build(args.files, args.census)
+    if args.labels:
+        add_levels(data, args.labels)
     args.out.write_text("".join(json.dumps(d) + "\n" for d in data), encoding="utf-8", newline="\n")
     for part in ("dev", "test"):
         some = [d for d in data if d["part"] == part]

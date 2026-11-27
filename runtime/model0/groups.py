@@ -51,6 +51,10 @@ from model0.grouper import fit
 
 VERSION = "model0-groups-v1"
 WEIGHTS = Path(__file__).with_name("groups_weights.json")
+# Which answer a model was fitted to. ``group``: the earlier teams' marks, one labeller per recording, each with
+# their own level of detail. ``task`` and ``step``: one labeller's two levels over the same recordings (Claude,
+# from GROUP_LABEL_RULES.md): a task is a stretch of work with one outcome, a step group one immediate purpose in it.
+LABELS = ("group", "task", "step")
 L2 = 1.0
 L2_OFFSET = 0.3  # the per-recording offsets are held less tightly than the facts
 
@@ -249,6 +253,18 @@ class Model:
         return out
 
 
+def weights_for(label: str) -> Path:
+    """The weights file for one of ``LABELS``."""
+    if label not in LABELS:
+        raise ValueError(f"label must be one of {LABELS}, got {label!r}")
+    return WEIGHTS if label == "group" else WEIGHTS.with_name(f"groups_weights_{label}.json")
+
+
+def as_command(row: dict) -> Command:
+    """A ``Command`` from one row of ``commands.jsonl``; the answers in the row are left out."""
+    return Command(**{k: v for k, v in row.items() if k not in LABELS})
+
+
 def load(path: Path = WEIGHTS) -> Model:
     data = json.loads(path.read_text(encoding="utf-8"))
     return Model({str(n): float(v) for n, v in data["weights"].items()})
@@ -309,12 +325,24 @@ def summary(results: list[tuple[list[float], list[bool]]]) -> dict:
     }
 
 
-def evaluate(data: list[dict]) -> dict:
+def agreement(data: list[dict], a: str, b: str) -> dict:
+    """How often two label fields give the same answer for a command, and Cohen's kappa (0 is chance, 1 is the same)."""
+    pairs = [(bool(c[a]), bool(c[b])) for d in data for c in d["commands"]]
+    n = max(len(pairs), 1)
+    same = sum(x == y for x, y in pairs) / n
+    pa, pb = sum(x for x, _ in pairs) / n, sum(y for _, y in pairs) / n
+    chance = pa * pb + (1 - pa) * (1 - pb)
+    return {"commands": len(pairs), a + "_starts": sum(x for x, _ in pairs), b + "_starts": sum(y for _, y in pairs),
+            "same_answer": round(same, 4), "kappa": round((same - chance) / max(1 - chance, 1e-9), 4)}
+
+
+def evaluate(data: list[dict], label: str = "group") -> dict:
     """``data``: one dict per recording with ``part`` (dev or test), ``session``, ``source`` and ``commands`` (each a
-    ``Command``'s fields and ``group``). Dev is scored leaving one session out at a time; test is scored once by the
-    model fitted on all of dev."""
-    recs = [[Command(**{k: v for k, v in c.items() if k != "group"}) for c in d["commands"]] for d in data]
-    gold = [[bool(c["group"]) for c in d["commands"]] for d in data]
+    ``Command``'s fields and the answers: ``group``, and ``task`` and ``step`` when they were labelled). ``label``
+    picks the answer to learn. Dev is scored leaving one session out at a time; test is scored once by the model
+    fitted on all of dev."""
+    recs = [[as_command(c) for c in d["commands"]] for d in data]
+    gold = [[bool(c[label]) for c in d["commands"]] for d in data]
     dev = [r for r, d in enumerate(data) if d["part"] == "dev"]
     test = [r for r, d in enumerate(data) if d["part"] == "test"]
     out: dict = {"dev": {"recordings": len(dev), "commands": sum(len(recs[r]) for r in dev)},
@@ -352,7 +380,7 @@ def _show(args: argparse.Namespace) -> int:
     if not commands:
         print(f"no command events in {args.session}", file=sys.stderr)
         return 2
-    model = load(args.weights)
+    model = load(args.weights or weights_for(args.label))
     group = 0
     for c, start, z in zip(commands, model.starts(commands, args.detail), model.scores(commands, args.detail)):
         group += start
@@ -366,10 +394,12 @@ def main(argv: list[str] | None = None) -> int:
     show = sub.add_parser("show", help="print a session's commands with the groups they fall into")
     show.add_argument("session", type=Path, help="a session file (contracts/events.py), e.g. from python -m capture.live import")
     show.add_argument("--detail", type=float, default=0.0, help="0 is the average labeller; above 0 makes more groups, below 0 fewer")
-    show.add_argument("--weights", type=Path, default=WEIGHTS)
+    show.add_argument("--label", choices=LABELS, default="group", help="which model: the earlier teams' marks, or tasks or step groups")
+    show.add_argument("--weights", type=Path, default=None, help="a weights file to use in place of the label's own")
     for name, text in (("eval", "held-out scores on labelled recordings"), ("train", "fit on the dev recordings and write the weights")):
         p = sub.add_parser(name, help=text)
         p.add_argument("commands", type=Path, help="commands.jsonl from python -m model0.groups_data (private: it holds command text)")
+        p.add_argument("--label", choices=LABELS, default="group", help="which answer to learn (task and step need --labels in groups_data)")
         p.add_argument("--out", type=Path, default=None, help="where to write the report (eval) or the weights (train)")
     args = parser.parse_args(argv)
     if args.mode == "show":
@@ -377,7 +407,13 @@ def main(argv: list[str] | None = None) -> int:
     data = read_commands(args.commands)
     if args.mode == "eval":
         report = {"ticket": "KAN-153", "what": "does this command start a new group? held-out scores; counts only", "model": VERSION,
-                  "held_out_by": "recording (the session labelled twice is kept together)", **evaluate(data)}
+                  "label": args.label, "held_out_by": "recording (the session labelled twice is kept together)",
+                  **evaluate(data, args.label)}
+        if args.label != "group":
+            report["labelled_by"] = "Claude (AI), one labeller, two levels, from runtime/model0/GROUP_LABEL_RULES.md"
+            report["agreement_with_the_earlier_teams_marks"] = agreement(data, args.label, "group")
+            a = report["agreement_with_the_earlier_teams_marks"]
+            print(f"{args.label} against the earlier teams' marks: same answer {a['same_answer']:.3f}, kappa {a['kappa']:.2f}")
         for part in ("dev", "test"):
             for name in ("first_baselines_facts", "groups"):
                 s = report[part][name]
@@ -388,13 +424,13 @@ def main(argv: list[str] | None = None) -> int:
             args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
         return 0
     dev = [d for d in data if d["part"] == "dev"]
-    model = train([[Command(**{k: v for k, v in c.items() if k != "group"}) for c in d["commands"]] for d in dev],
-                  [[bool(c["group"]) for c in d["commands"]] for d in dev])
-    out = args.out or WEIGHTS
+    model = train([[as_command(c) for c in d["commands"]] for d in dev], [[bool(c[args.label]) for c in d["commands"]] for d in dev])
+    out = args.out or weights_for(args.label)
     out.write_text(json.dumps({
         "version": VERSION, "what": "the grouper: ridge logistic regression over facts about a command and the ones before it",
+        "label": args.label,
         "trained_on": {"recordings": len(dev), "commands": sum(len(d["commands"]) for d in dev),
-                       "group_starts": sum(c["group"] for d in dev for c in d["commands"]),
+                       "group_starts": sum(bool(c[args.label]) for d in dev for c in d["commands"]),
                        "note": "the dev part only, so these are the weights the test part was scored with"},
         "l2": L2, "l2_offset": L2_OFFSET,
         "weights": {n: round(v, 6) for n, v in model.weights.items()},
