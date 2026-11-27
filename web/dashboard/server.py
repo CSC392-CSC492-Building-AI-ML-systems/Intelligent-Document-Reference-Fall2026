@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import ipaddress
+import re
 import secrets
 import sys
 import threading
@@ -47,9 +48,9 @@ from . import settings as settings_mod
 from .ask import EMBEDDERS, Asker, AskUnavailable
 from .graphs import render_graphs
 from .generator import KINDS, NotGenerated, generate, render_generator, session_files, session_name
-from .pages import THEMES, apply_theme, cloud_from_form, page, render_ask, render_privacy, settings_from_form
+from .pages import THEMES, apply_theme, cloud_from_form, page, render_appearance, render_ask, render_privacy, settings_from_form
 from . import explore, live, pipeline
-from .review import changes_from_form, render_review
+from .review import changes_from_form, next_to_review, render_review
 
 MAX_FORM = 64 * 1024
 # Docker creates /.dockerenv in every container, Podman /run/.containerenv.
@@ -58,6 +59,9 @@ CONTAINER_MARKERS = (Path("/.dockerenv"), Path("/run/.containerenv"))
 
 def in_container() -> bool:
     return any(m.exists() for m in CONTAINER_MARKERS)
+
+
+REVIEWER = re.compile(r"[A-Za-z0-9_.\-]{1,40}")  # the same rule the review form's name field has
 
 
 def bind_host_ok(host: str) -> bool:
@@ -127,6 +131,14 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
         def _name(self, f: Path) -> str:
             return session_name(sessions_dir, f)
 
+        def _reviewer(self) -> str:
+            """The name the person last reviewed under, from the ``reviewer`` cookie, so it is typed once."""
+            for part in self.headers.get("Cookie", "").split(";"):
+                k, _, v = part.strip().partition("=")
+                if k == "reviewer" and REVIEWER.fullmatch(v):
+                    return v
+            return ""
+
         def _theme(self) -> str | None:
             """The theme picked in the top bar, from the ``theme`` cookie; None means follow the system."""
             for part in self.headers.get("Cookie", "").split(";"):
@@ -172,7 +184,12 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 return self._send(200, self._sessions(tagged=(q.get("tagged") or [None])[0]))
             if u.path == "/theme":
                 return self._set_theme(q)
+            if u.path == "/appearance":
+                return self._send(200, render_appearance())
             if u.path == "/capture":
+                saved = recorder.take_saved_on_close() if not live.discover(sessions_dir) else None
+                if saved:  # the terminal was closed and the session saved: open it, as Stop and save does
+                    return self._send(303, "", {"Location": f"/session/{quote(saved)}?added=recorded"})
                 return self._send(200, self._capture(opened="noterm" not in q, attach="attach" in q))
             if u.path == "/pipeline":  # the Pipeline screen is now the Sessions page (KAN-154): old links still land
                 return self._send(303, "", {"Location": "/"})
@@ -200,6 +217,7 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                     return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
                 # the handle is never taken from the address: a link or a framing page must not pick it
                 return self._send(200, render_review(f, one("step"), csrf=csrf, saved="saved" in q, name=self._name(f),
+                                                     author=self._reviewer(),
                                                      tagged="tagged" in q, added=one("added"),
                                                      model=pipeline.local_model(pipeline.services())))
             if u.path == "/explore":
@@ -361,7 +379,13 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 return self._send(400, render_review(f, step, csrf=csrf, author=author, problem=f"Not saved: {e}",
                                                      name=self._name(f)))
             where = f"/session/{quote(self._name(f))}?step={quote(step or '')}&saved=1#detail"
-            self._send(303, "", {"Location": where})
+            if action == "accept":  # on to the next step that still needs a look; none left: its documents
+                nxt = next_to_review(f, step)
+                where = (f"/session/{quote(self._name(f))}?step={quote(nxt)}&saved=1#detail" if nxt
+                         else f"/generate?session={quote(self._name(f))}")
+            cookie = {"Set-Cookie": f"reviewer={author}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly"} \
+                if REVIEWER.fullmatch(author) else {}
+            self._send(303, "", {"Location": where, **cookie})
 
         def do_POST(self) -> None:  # noqa: N802
             path = urlparse(self.path).path

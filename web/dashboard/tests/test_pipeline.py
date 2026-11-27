@@ -473,11 +473,11 @@ def test_starting_the_checks_goes_back_to_the_page(server):
     assert status == 200 and "Checks" in html and "Services" in html and 'href="/system" class="on"' in html
 
 
-def test_every_page_links_to_sessions_and_system(server):
+def test_every_page_links_to_sessions_and_settings(server):
     base, _ = server
     for path in ("/", "/ask", "/generate", "/privacy", "/system", "/explore"):
-        html = _req(base + path)[1]
-        assert 'href="/"' in html and 'href="/system"' in html
+        bar = _req(base + path)[1].split("<main")[0]
+        assert 'href="/"' in bar and 'href="/privacy"' in bar and ">Settings</a>" in bar  # System is a Settings tab
 
 
 def test_the_old_pipeline_address_lands_on_sessions(server):

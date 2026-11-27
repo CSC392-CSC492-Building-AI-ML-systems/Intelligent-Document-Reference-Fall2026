@@ -82,11 +82,15 @@ header nav{display:flex;gap:var(--space-2xs)}
 header nav a{display:inline-flex;align-items:center;min-height:var(--control);padding:0 var(--space-sm);border-radius:var(--radius-pill);color:var(--color-muted);text-decoration:none;white-space:nowrap}
 header nav a.on{background:var(--color-nav-on);color:var(--color-ink)}
 header nav.aux{margin-left:auto}
-header nav.theme{gap:0;padding:var(--space-3xs);border:1px solid var(--color-rule);border-radius:var(--radius-pill)}
-header nav.theme a{min-height:28px;padding:0 var(--space-xs);border-radius:var(--radius-chip);font-size:var(--text-sm)}
-header nav.theme a[aria-current]{background:var(--color-nav-on);color:var(--color-ink)}
-@media (max-width:640px){header nav.main{order:3;flex-basis:100%}header nav.main a{flex:1;justify-content:center}
-header nav.theme{order:2}header nav.aux{order:1}}
+@media (max-width:640px){header nav.main{order:3;flex-basis:100%}header nav.main a{flex:1;justify-content:center}}
+a.flip{display:inline-flex;align-items:center;justify-content:center;width:var(--control);height:var(--control);border-radius:var(--radius-pill);color:var(--color-muted)}
+a.flip svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+a.flip.to-light{display:none}
+:root[data-theme=dark] a.flip.to-dark{display:none}:root[data-theme=dark] a.flip.to-light{display:inline-flex}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) a.flip.to-dark{display:none}:root:not([data-theme=light]) a.flip.to-light{display:inline-flex}}
+nav.choice{display:inline-flex;gap:var(--space-3xs);padding:var(--space-3xs);background:var(--color-paper-3);border:1px solid var(--color-rule);border-radius:var(--radius-pill)}
+nav.choice a{display:inline-flex;align-items:center;min-height:var(--control);padding:0 var(--space-md);border-radius:var(--radius-chip);color:var(--color-muted);text-decoration:none}
+nav.choice a[aria-current]{background:var(--color-paper-2);color:var(--color-ink);box-shadow:var(--shadow-card)}
 main{max-width:var(--container);margin-inline:auto;padding:var(--space-xl) var(--gutter) var(--space-2xl)}
 .crumbs{font-size:var(--text-sm);color:var(--color-muted);margin-bottom:var(--space-xs);overflow-wrap:anywhere}
 main h1{margin-bottom:var(--space-lg)}main h1:has(+ .sub){margin-bottom:0}
@@ -149,7 +153,7 @@ button.quiet:active{transform:none}
 form.inline{display:inline;margin:0}
 @media (hover:hover) and (pointer:fine){
 a:hover{color:var(--color-accent-text);text-decoration-color:currentColor}
-header nav a:hover,.tabs a:hover,.steps a:hover{color:var(--color-ink)}
+header nav a:hover,.tabs a:hover,.steps a:hover,a.flip:hover{color:var(--color-ink)}a.flip:hover{background:var(--color-nav-on)}
 button:hover,a.button:hover{background:var(--color-accent-2);color:var(--color-accent-ink)}
 button.secondary:hover,a.button.secondary:hover{background:var(--color-paper-3);border-color:var(--color-edge);color:var(--color-ink)}
 button.quiet:hover{background:none;color:var(--color-accent-text)}
@@ -233,11 +237,12 @@ KIND = {"terminal_event": "Command", "file_edit": "File edit", "document": "Docu
 
 BRAND = "AutoDocs"
 # (key, address, label). The flow is the first three: a session comes in (Sessions adds a recording,
-# Capture records one live), and Search reads every session and document. The last two are settings.
+# Capture records one live), and Search reads every session and document. Settings holds the rest.
 NAV = (("home", "/", "Sessions"), ("capture", "/capture", "Capture"), ("ask", "/ask", "Search"))
-AUX = (("privacy", "/privacy", "Privacy"), ("system", "/system", "System"))
-# A screen that belongs to one of those: Records and the document page to Search, Generate to a session.
-PARENT = {"explore": "ask", "generate": "home"}
+AUX = (("settings", "/privacy", "Settings"),)
+# A screen that belongs to one of those: Records and the document page to Search, Generate to a session,
+# Privacy, Appearance and System to Settings.
+PARENT = {"explore": "ask", "generate": "home", "privacy": "settings", "appearance": "settings", "system": "settings"}
 
 
 def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
@@ -257,14 +262,21 @@ def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
             '<a class=skip href="#main">Skip to content</a>'
             f'<header class=bar><div><a class=brand href="/" aria-label="{BRAND}, home">{BRAND}</a>'
             f"<nav class=main aria-label=Screens>{links(NAV)}</nav><nav class=aux aria-label=Settings>{links(AUX)}</nav>"
-            "<nav class=theme aria-label=Theme>"
-            + "".join(f'<a href="/theme?set={t}" data-t={t}>{t.capitalize()}</a>' for t in THEMES)
-            + f"</nav></div></header><main id=main>{body}</main></body></html>")
+            f"{FLIP}</div></header><main id=main>{body}</main></body></html>")
+
+
+# The sun/moon in the top bar: one click to the other theme. Both links are on every page and CSS shows the
+# one that fits what is on screen (a set theme, else the system's), since no script may read it.
+_MOON = '<svg viewBox="0 0 24 24" aria-hidden=true><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>'
+_SUN = ('<svg viewBox="0 0 24 24" aria-hidden=true><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4'
+        'M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>')
+FLIP = (f'<a class="flip to-dark" href="/theme?set=dark" aria-label="Switch to the dark theme" title="Dark theme">{_MOON}</a>'
+        f'<a class="flip to-light" href="/theme?set=light" aria-label="Switch to the light theme" title="Light theme">{_SUN}</a>')
 
 
 def apply_theme(html: str, theme: str | None) -> str:
     """Stamp the chosen theme on a page drawn by ``page``: ``data-theme`` on <html> (the tokens follow it)
-    and ``aria-current`` on that choice in the top bar. Anything but light or dark means the system's."""
+    and, on Settings > Appearance, ``aria-current`` on that choice. Anything but light or dark means the system's."""
     theme = theme if theme in THEMES else "system"
     if theme != "system":
         html = html.replace("<html lang=en>", f"<html lang=en data-theme={theme}>", 1)
@@ -286,6 +298,22 @@ def session_tabs(file: str, active: str) -> str:
     return "<nav class=tabs aria-label=Session>" + "".join(
         f'<a href="{escape(href, quote=True)}" class="{"on" if key == active else ""}">{label}</a>'
         for key, href, label in tabs) + "</nav>"
+
+
+def settings_tabs(active: str) -> str:
+    """Settings' three parts. Each keeps its own address, so a link or a bookmark to Privacy still works."""
+    tabs = (("privacy", "/privacy", "Privacy"), ("appearance", "/appearance", "Appearance"), ("system", "/system", "System"))
+    return "<nav class=tabs aria-label=Settings>" + "".join(
+        f'<a href="{href}" class="{"on" if key == active else ""}"{" aria-current=page" if key == active else ""}>{label}</a>'
+        for key, href, label in tabs) + "</nav>"
+
+
+def render_appearance() -> str:
+    """Settings > Appearance: the theme. Each choice is a link (the CSP allows no script); server.py marks the
+    current one through ``apply_theme`` and remembers the choice in a cookie."""
+    choices = "".join(f'<a href="/theme?set={t}" data-t={t}>{t.capitalize()}</a>' for t in THEMES)
+    return page("Appearance", "appearance", "<h1>Settings</h1>" + settings_tabs("appearance")
+                + f"<section><h2>Theme</h2><nav class=choice aria-label=Theme>{choices}</nav></section>")
 
 
 def search_tabs(active: str) -> str:
@@ -630,7 +658,7 @@ def render_privacy(settings: dict, settings_path: Path, saved: bool = False, *, 
     rules = "".join(f"<tr><td>{escape(a)}</td><td class=muted>{escape(b)}</td></tr>" for a, b in SCRUB_RULES)
     body = (
         ("<div class=note>Saved.</div>" if saved else "")
-        + "<h1>Privacy</h1>"
+        + "<h1>Settings</h1>" + settings_tabs("privacy")
         + (f"<div class=note>Model router: {escape(problem)}</div>" if saved and problem else "")
         + "<form method=post action=/privacy>"
         + f"<input type=hidden name=csrf value=\"{escape(csrf)}\">"

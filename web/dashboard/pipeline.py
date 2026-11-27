@@ -54,7 +54,7 @@ from contracts import store as session_store
 
 from . import router_policy
 from .generator import is_inside, session_files, session_name
-from .pages import DOCUMENTS, _date, _dur, current_annotations, page, session_summary, short_path
+from .pages import DOCUMENTS, _date, _dur, current_annotations, page, session_summary, settings_tabs, short_path
 from .pages import plural as _plural
 
 REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
@@ -882,5 +882,5 @@ def _services_part(found: list[dict]) -> str:
 
 def render_system(checks: dict, found: list[dict], *, csrf: str = "") -> str:
     """The System page: is this install working (the demo checks), and which optional services answer."""
-    body = ("<h1>System</h1>" + _checks_part(checks, csrf) + _services_part(found))
+    body = ("<h1>Settings</h1>" + settings_tabs("system") + _checks_part(checks, csrf) + _services_part(found))
     return page("System", "system", body, refresh=2 if checks.get("state") == "running" else None)

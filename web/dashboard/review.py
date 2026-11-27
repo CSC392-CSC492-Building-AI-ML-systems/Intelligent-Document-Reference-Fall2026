@@ -114,6 +114,8 @@ def _tags(ann: dict) -> str:
         cls = " class=bad" if (f == "mistake" and v not in ("none", False)) or (f == "result" and v == "failure") else ""
         # "warn" reads in the person's amber, like "person"; the end-to-end test names this class
         mark = ' <span class="tag warn">corrected</span>' if f in changed else ""
+        if f in ("result", "mistake") and not isinstance(v, list):
+            shown = _value(v)
         text = inline_code(shown) if f in ("summary", "mistake_note") else escape(shown)
         rows.append(f"<dt>{escape(_label(f))}</dt><dd{cls}>{text}{mark}</dd>")
     who = escape(str(ann.get("model") or "unknown model"))
@@ -121,9 +123,21 @@ def _tags(ann: dict) -> str:
     return f"<p class=muted>Tagged by <span class='m tool'>{who}</span> {state}</p><dl class=tags>{''.join(rows)}</dl>"
 
 
+# What each tag field is called on screen. The stored names (goal, mistake_note, depth) stay in the file.
+LABELS = {"goal": "What you were doing", "tool": "Tool", "subtools": "Other tools", "result": "Did it work?",
+          "mistake": "Mistake", "mistake_note": "What went wrong", "summary": "Summary", "secrets": "Secrets shown",
+          "depth": "Level in the goal tree"}
+
+
 def _label(field: str) -> str:
-    """A tag's name as the screen shows it: the stored name with its underscore read as a space."""
-    return field.replace("_", " ")
+    """A tag's name as the screen shows it."""
+    return LABELS.get(field, field.replace("_", " "))
+
+
+def _value(v) -> str:
+    """A stored tag value as words: ``missing_dependency`` reads as "Missing dependency"."""
+    text = str(v).replace("_", " ")
+    return text[:1].upper() + text[1:]
 
 
 def _earlier(events: list[dict], ann: dict) -> str:
@@ -152,7 +166,8 @@ def _correction_form(file: str, ann: dict, csrf: str, author: str, opened: bool 
     One form, so the handle is typed once. The fields sit in a closed ``details`` (their values are
     still posted) so the step reads as tags first; ``opened`` shows them, after a correction was refused."""
     def options(values, current) -> str:
-        return "".join(f'<option{" selected" if v == current else ""}>{escape(v)}</option>' for v in values)
+        return "".join(f'<option value="{escape(v, quote=True)}"{" selected" if v == current else ""}>{escape(_value(v))}</option>'
+                       for v in values)
 
     inputs = []
     for f in ("goal", "tool", "subtools", "summary", "mistake_note", "depth"):
@@ -162,13 +177,13 @@ def _correction_form(file: str, ann: dict, csrf: str, author: str, opened: bool 
     return (f'<form class="fix-tags stackgap" method=post action="{action}">'
             f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
             f'<input type=hidden name=annotation value="{escape(ann["id"], quote=True)}">'
-            '<div class=row><label for=f-author>Your handle</label>'
+            '<div class=row><label for=f-author>Your name</label>'
             f'<input id=f-author name=author required pattern="[A-Za-z0-9_.\\-]{{1,40}}" '
             f'value="{escape(author, quote=True)}" placeholder="e.g. jack" autocomplete=off>'
             "<button name=action value=accept>Tags are right</button></div>"
             f"<details{' open' if opened else ''}><summary>Change a tag</summary><div class=grid>"
-            f'<label for=f-result>result</label><select id=f-result name=result>{options(sorted(RESULTS), ann.get("result"))}</select>'
-            f'<label for=f-mistake>mistake</label><select id=f-mistake name=mistake>{options(MISTAKES, ann.get("mistake"))}</select>'
+            f'<label for=f-result>{_label("result")}</label><select id=f-result name=result>{options(sorted(RESULTS), ann.get("result"))}</select>'
+            f'<label for=f-mistake>{_label("mistake")}</label><select id=f-mistake name=mistake>{options(MISTAKES, ann.get("mistake"))}</select>'
             + "".join(inputs)
             + '</div><button class=secondary name=action value=correct>Save correction</button></details></form>')
 
@@ -277,6 +292,25 @@ RECEIPT = {
                 "tags and corrections added since."),
     "recorded": "Saved. Each command was scrubbed as it ended, and the session was tagged when the recording stopped.",
 }
+
+
+def next_to_review(path: Path, after: str | None) -> str | None:
+    """The next step, in recorded order after ``after``, whose tags nobody has checked; then any earlier
+    one; None when every tagged step has been checked."""
+    from .pages import current_annotations
+
+    try:
+        _, events = read_session(path)
+    except Exception:
+        return None
+    open_steps = [a["target"] for a in current_annotations(events) if not a.get("reviewed")]
+    order = [e.get("id") for e in events if e.get("type") in ("command", "file_edit")]
+    open_steps.sort(key=lambda t: order.index(t) if t in order else len(order))
+    if after in order:
+        later = [t for t in open_steps if t in order and order.index(t) > order.index(after)]
+        if later:
+            return later[0]
+    return open_steps[0] if open_steps else None
 
 
 def render_review(path: Path, step: str | None = None, *, csrf: str = "", author: str = "",

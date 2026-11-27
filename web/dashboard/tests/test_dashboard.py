@@ -338,22 +338,36 @@ def test_wildcard_bind_keeps_the_host_and_origin_checks(tmp_path, monkeypatch):
 
 
 def test_theme_switch_remembers_the_choice_and_goes_back(server):
-    from web.dashboard.pages import apply_theme, page
+    from web.dashboard.pages import apply_theme, page, render_appearance
 
-    html = page("T", "home", "<p>x</p>")
+    html = render_appearance()
     assert "data-theme" not in apply_theme(html, None).split("<head>")[0]
     assert "data-t=system aria-current=true" in apply_theme(html, None)
     assert "<html lang=en data-theme=light>" in apply_theme(html, "light")
     assert "data-t=light aria-current=true" in apply_theme(html, "light")
     assert "data-theme" not in apply_theme(html, "<script>").split("<head>")[0]  # anything else: the system's
+    bar = page("T", "home", "<p>x</p>")
+    assert "data-t=" not in bar  # System / Light / Dark lives in Settings; the top bar has the sun/moon flip
+    assert 'href="/theme?set=dark" aria-label="Switch to the dark theme"' in bar and 'href="/theme?set=light"' in bar
 
     base, _ = server
     here = base.split("//")[1]
-    code, _, h = _req(base + "/theme?set=light", headers={"Referer": base + "/ask?q=nginx"})
-    assert code == 303 and h["Location"] == "/ask?q=nginx" and h["Set-Cookie"].startswith("theme=light;")
+    code, _, h = _req(base + "/theme?set=light", headers={"Referer": base + "/appearance"})
+    assert code == 303 and h["Location"] == "/appearance" and h["Set-Cookie"].startswith("theme=light;")
     assert "<html lang=en data-theme=light>" in _req(base + "/", headers={"Cookie": "theme=light"})[1]
-    assert "data-t=dark aria-current=true" in _req(base + "/", headers={"Cookie": "a=1; theme=dark"})[1]
+    assert "data-t=dark aria-current=true" in _req(base + "/appearance", headers={"Cookie": "a=1; theme=dark"})[1]
     assert "data-theme" not in _req(base + "/", headers={"Cookie": "theme=bogus"})[1].split("<head>")[0]
     # another site's page is never followed back to, and System clears the cookie
     code, _, h = _req(base + "/theme?set=system", headers={"Referer": "http://evil.example/x", "Host": here})
     assert code == 303 and h["Location"] == "/" and "Max-Age=0" in h["Set-Cookie"]
+
+
+def test_settings_is_one_link_with_three_tabs(server):
+    base, _ = server
+    home = _req(base + "/")[1]
+    assert ">Settings</a>" in home and 'href="/system"' not in home.split("<main")[0]
+    for path, title in (("/privacy", "Privacy"), ("/appearance", "Appearance"), ("/system", "System")):
+        html = _req(base + path)[1]
+        assert "<h1>Settings</h1>" in html and f"{title} - AutoDocs" in html
+        assert 'href="/settings' not in html and ">Settings</a>" in html.split("<main")[0]
+        assert all(f'href="{p}"' in html for p in ("/privacy", "/appearance", "/system"))

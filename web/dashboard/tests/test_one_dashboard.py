@@ -179,6 +179,33 @@ def test_closing_the_recorded_terminal_saves_the_session(sessions):
     assert (sessions / "live-1.events.jsonl").exists() and not live.discover(sessions)
 
 
+
+def test_closing_the_terminal_takes_the_capture_page_to_the_session(sessions, tmp_path, monkeypatch):
+    """The Capture page reloads while it records; once the closed terminal's session is saved, its next
+    reload opens that session, as Stop and save does. Only once: Capture after that is for recording again."""
+    capture, window = FakeCapture(sessions), _Window()
+    recorder = live.Recorder(capture.run, lambda folder, shell: (window, True))
+    srv, base = _server(sessions, tmp_path, monkeypatch, recorder)
+    try:
+        html = _req(base + "/capture")[1]
+        assert _post(base, "/sessions/record", {"csrf": _csrf(html), **PROVENANCE})[0] == 303
+        assert "Stop and save" in _req(base + "/capture")[1]
+        window.closed.set()
+        for _ in range(200):
+            if not live.discover(sessions) and (sessions / "live-1.events.jsonl").exists():
+                break
+            threading.Event().wait(0.02)
+        status, _, headers = (0, "", {})
+        for _ in range(100):  # the saved name is recorded just after the capture folder goes away
+            status, _, headers = _req(base + "/capture")
+            if status == 303:
+                break
+            threading.Event().wait(0.02)
+        assert status == 303 and headers["Location"] == "/session/live-1.events.jsonl?added=recorded"
+        assert _req(base + "/capture")[0] == 200
+    finally:
+        srv.shutdown()
+
 def test_with_no_terminal_window_the_page_gives_the_lines_to_paste(sessions, tmp_path, monkeypatch):
     capture = FakeCapture(sessions)
     srv, base = _server(sessions, tmp_path, monkeypatch, live.Recorder(capture.run, lambda folder, shell: (None, False)))
