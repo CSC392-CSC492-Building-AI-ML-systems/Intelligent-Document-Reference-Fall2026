@@ -28,12 +28,14 @@ edge piles up in the last column and a secret drawn there is never seen.
 from __future__ import annotations
 
 import re
+import threading
 from bisect import bisect_right
 from collections import defaultdict
 from functools import lru_cache
 from itertools import accumulate
 from dataclasses import dataclass, field
 
+from . import progress
 from .core import scrubbed_already as _already_scrubbed
 from .detect import Finding, LineMemo, detect_all, detect_lines
 
@@ -281,9 +283,13 @@ def scan_alt_screens(
     if not segments:
         return result
     ends = {b for _, b in bounds}
+    total, done = sum(max(b - a, 0) for a, b in segments), 0  # full-screen characters, for progress.report
     for start, end in segments:
         if start >= end:
             continue
+        progress.report("screens", done, total)
+        _done_before.value = (done, total)
+        done += end - start
         if not HAVE_PYTE:
             result.covers.append(_blank_segment(raw, start, end))
             continue
@@ -301,7 +307,15 @@ def scan_alt_screens(
         else:
             result.covers.append(_blank_segment(raw, start, end))
             result.findings.extend(found)  # still learned, so contiguous copies elsewhere go too
+    progress.report("screens", total, total)
     return result
+
+
+# (characters of full-screen output done before the segment being scanned, all of them): what
+# _scan_segment adds its own share to when it reports progress. Per thread, like progress's callback.
+_done_before = threading.local()
+_TELL_SHARE = 1 / 200  # of a segment, at least _TELL_MIN_CHARS characters apart
+_TELL_MIN_CHARS = 16384
 
 
 @lru_cache(maxsize=16)
@@ -496,7 +510,15 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
     text_run = getattr(type(stream), "_text_pattern", None)
     k = s = 0
     i = start
+    # how far this segment has got, for a caller that shows it (counts only; nothing when nobody listens)
+    telling = progress.listening()
+    before, total = getattr(_done_before, "value", None) or (0, end - start)
+    step = max(int((end - start) * _TELL_SHARE), _TELL_MIN_CHARS)
+    tell_at = start + step
     while i < end:
+        if telling and i >= tell_at:
+            progress.report("screens", before + i - start, total)
+            tell_at = i + step
         while k < len(pending) and pending[k][0] <= i:
             _, c, r = pending[k]
             screen.resize(max(r, 1), max(c, 1))

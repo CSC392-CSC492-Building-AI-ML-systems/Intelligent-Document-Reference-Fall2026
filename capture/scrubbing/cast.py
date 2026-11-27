@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import progress
 from .core import PLACEHOLDER, REDACTION_VERSION, PlaceholderMap, Scrubber, only_placeholders
 from .detect import _KEYWORD, PASSWORD, SECRET, SECRET_KINDS, USER, Finding, not_found_answers, strip_controls, used_as_command, used_elsewhere
 from .typed import hide_unknown_command
@@ -225,6 +226,7 @@ def scrub_recording(
     The returned scrubber's ``map`` holds the originals; keep it in memory
     only (tests use it to check consistency).
     """
+    progress.report("scrubbing")
     header = json.loads(json.dumps(rec.header))
     previous = header.pop("redaction", None)
     prev_counts = previous.get("replaced") if isinstance(previous, dict) else None
@@ -280,7 +282,7 @@ def scrub_recording(
 
     events = _collapse_hidden_input(events, in_idx, in_bounds, typed, relative=header.get("version") == 3)
     header["redaction"] = {"version": REDACTION_VERSION, "replaced": scrubber.map.counts()}
-
+    progress.report("scrubbed")
     return Recording(header, events), scrubber
 
 
