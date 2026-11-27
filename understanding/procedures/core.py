@@ -177,7 +177,6 @@ def canonical_procedure(runs: Sequence[Run], min_support: float = 0.5) -> list[d
                                   "from": run})
         slots = new_slots
     out = []
-    installed: dict[str, dict] = {}  # a system package install already in the procedure, by its normalized command
     for n, slot in enumerate(slots):
         s: Step = slot["step"]
         support = len(slot["runs"]) / len(runs)
@@ -186,14 +185,12 @@ def canonical_procedure(runs: Sequence[Run], min_support: float = 0.5) -> list[d
         cwd = s.ev.get("cwd") if s.kind == "command" else _cwd_of_edit(s, slot.get("from", ref))
         prev = out[-1] if out else None
         norm = normalize_command(s.ev["command"]) if s.kind == "command" else None
-        same = None
-        if norm and prev is not None and "command" in prev and prev["cwd"] == cwd and normalize_command(prev["command"]) == norm:
-            same = prev  # the same command again with nothing kept in between (only looking around, or a failure)
-        elif norm and _PACKAGE_INSTALL.match(norm):
-            same = installed.get(norm)  # installing the same packages twice: the second does nothing
-        if same is not None:
-            # once is the procedure (KAN-158); every run stays cited
-            same["evidence"] = same["evidence"] + [e for e in slot["evidence"] if e not in same["evidence"]]
+        if (norm and ">" not in norm and prev is not None and "command" in prev and prev["cwd"] == cwd
+                and normalize_command(prev["command"]) == norm):
+            # the same command again with nothing kept in between (only looking around, or a failure): once
+            # is the procedure, and every run stays cited (KAN-158). Not a command that writes a file: two
+            # `echo ... >> ~/.bashrc` are two lines in it.
+            prev["evidence"] = prev["evidence"] + [e for e in slot["evidence"] if e not in prev["evidence"]]
             continue
         item = {"n": len(out) + 1, "action": s.label(), "support": round(support, 2), "evidence": slot["evidence"]}
         item["cwd"] = cwd
@@ -208,14 +205,7 @@ def canonical_procedure(runs: Sequence[Run], min_support: float = 0.5) -> list[d
         if s.ann and s.ann.get("summary"):
             item["why"] = s.ann["summary"]
         out.append(item)
-        if norm and _PACKAGE_INSTALL.match(norm):
-            installed[norm] = item
     return out
-
-
-# System package installs (sudo already dropped by normalize_command): idempotent, so a repeat adds nothing.
-_PACKAGE_INSTALL = re.compile(r"^(?:apk add|apt(?:-get)? install|dnf install|yum install|zypper (?:install|in)|"
-                              r"pacman -S[a-z]*|brew install|port install)\b")
 
 
 def _cwd_of_edit(s: Step, run: Run) -> str | None:

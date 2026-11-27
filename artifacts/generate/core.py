@@ -40,14 +40,14 @@ INTERACTIVE = frozenset({"vim", "vi", "nvim", "nano", "emacs", "less", "more", "
                          "screen", "watch", "python3 -i", "mysql", "psql",
                          # they ask the person something whatever their arguments (KAN-158: passwd and
                          # Alpine's setup-apkrepos sat in the mentors' sessions' scripts, waiting)
-                         "passwd", "su", "visudo", "vipw", "telnet", "ftp", "info", "lynx", "w3m", "links", "mutt",
-                         "mc", "nmtui", "alsamixer", "dialog", "whiptail", "mosh", "pinentry", "btop", "iftop",
+                         "passwd", "su", "visudo", "vipw", "telnet", "ftp", "sftp", "info", "lynx", "w3m", "links",
+                         "mutt", "nmtui", "alsamixer", "dialog", "whiptail", "mosh", "pinentry", "btop", "iftop",
                          "crontab -e", "git rebase -i", "git add -p", "git add -i", "git add --patch",
                          "git add --interactive", "systemctl edit"})
 # Read-eval-print programs: started with no script or code to run, they wait at their own prompt (bc, guile).
 REPLS = frozenset({"python", "python2", "python3", "ipython", "node", "irb", "bc", "dc", "guile", "ghci", "lua", "R",
                    "sqlite3", "redis-cli", "mongo", "mongosh", "julia", "scala", "sbcl", "ocaml", "erl", "iex",
-                   "gdb", "lldb", "ftp", "sftp", "php", "perl", "tclsh", "wish", "clojure", "racket", "swipl"})
+                   "gdb", "lldb", "php", "perl", "tclsh", "wish", "clojure", "racket", "swipl"})
 _SETUP_SCRIPT = re.compile(r"^setup-[a-z]+$")  # Alpine's setup-alpine, setup-apkrepos, setup-disk...
 NOT_IN_CONTAINERS = frozenset({"systemctl", "service", "reboot", "shutdown", "journalctl", "docker", "podman"})
 SAFE_HEREDOC = "CSC398_PATCH_EOF"
@@ -286,9 +286,10 @@ def _interactive(cmd: str) -> bool:
     head = words[0].rsplit("/", 1)[-1]
     if head in INTERACTIVE or " ".join([head, *words[1:2]]) in INTERACTIVE or " ".join([head, *words[1:3]]) in INTERACTIVE:
         return True
-    if _SETUP_SCRIPT.match(head) or (head == "git" and words[1:2] == ["commit"] and not _commit_message(words)):
-        return True  # `git commit` with no message opens an editor
-    # a REPL with only options (`bc -l`, `python3 -q`), or su without -c; `python3 app.py` and `bc < calc` run on their own
+    git = _git_subcommand(words) if head == "git" else None
+    if _SETUP_SCRIPT.match(head) or (git and git[0] == "commit" and not _commit_message(git[1])):
+        return True  # `git commit` (also `git -C repo commit`) with no message opens an editor
+    # a REPL with only options (`bc -l`, `python3 -q`); `python3 app.py` and `bc < calc` run on their own
     if (head in REPLS or re.sub(r"[\d.]+$", "", head) in REPLS) and "<" not in cmd and "|" not in cmd:
         if any(w in ("-V", "--version", "-h", "--help", "-version") for w in words[1:]):
             return False  # asks the program about itself and exits
@@ -298,10 +299,19 @@ def _interactive(cmd: str) -> bool:
     return False
 
 
-def _commit_message(words: list[str]) -> bool:
+def _git_subcommand(words: list[str]) -> tuple[str, list[str]] | None:
+    """(subcommand, its arguments) past git's own options (`git -C repo -c k=v commit ...`)."""
+    j = 1
+    while j < len(words) and words[j].startswith("-"):
+        j += 2 if words[j] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
+    return (words[j], words[j + 1 :]) if j < len(words) else None
+
+
+def _commit_message(args: list[str]) -> bool:
+    """Does `git commit` get its message without an editor?"""
     return any(w in ("-m", "-F", "--file", "-C", "--reuse-message", "--no-edit", "--fixup")
-               or w.startswith(("-m", "--message", "-F", "--file=")) or (w.startswith("-") and not w.startswith("--")
-                                                                        and "m" in w[1:]) for w in words[2:])
+               or w.startswith(("-m", "--message", "-F", "--file=", "--fixup=", "--reuse-message=", "-C"))
+               or (w.startswith("-") and not w.startswith("--") and "m" in w[1:]) for w in args)
 
 
 # A step whose recording had no exit status (an imported recording, KAN-158): say how its result was known.
@@ -442,19 +452,27 @@ def base_image(procedure: Sequence[dict]) -> str:
     return DEFAULT_BASE
 
 
+# The system inside an image named by hand, from its name and tag: python:3.12-alpine, node:20-alpine and
+# registry:5000/alpine:3.20 are Alpine; most others (python:3.12-slim) are Debian-based.
+_FAMILY = (("alpine", 0), ("fedora", 2), ("centos", 2), ("rockylinux", 2), ("almalinux", 2), ("ubi", 2),
+           ("archlinux", 3), ("opensuse", 4), ("suse", 4))
+
+
+def _family(base: str) -> int:
+    """Index into _SYSTEMS of the system an image runs."""
+    name = base.lower().rsplit("/", 1)[-1]
+    return next((i for word, i in _FAMILY if re.search(rf"(?<![a-z]){word}(?![a-z])", name)), 1)
+
+
 def _install_patch(base: str) -> str:
-    name = base.split(":", 1)[0].rsplit("/", 1)[-1]
-    for _, image, install in _SYSTEMS:
-        if image.split(":", 1)[0].rsplit("/", 1)[-1] == name:
-            return install
-    return _SYSTEMS[1][2]  # an image named by hand (python:3.12-slim): Debian-based, like most
+    return _SYSTEMS[_family(base)][2]
 
 
 def to_dockerfile(procedure: Sequence[dict], base: str | None = None, title: str = "Recorded procedure") -> str:
     """``base`` None: the image the recorded system looks like (``base_image``)."""
     vs = variables(procedure)
     base = base or base_image(procedure)
-    alpine = base.split(":", 1)[0].rsplit("/", 1)[-1] == "alpine"
+    alpine = _family(base) == 0
     out = [
         "# syntax=docker/dockerfile:1",
         *comment(f"{title}: generated from recorded terminal sessions (python -m artifacts.generate dockerfile). Review before building."),

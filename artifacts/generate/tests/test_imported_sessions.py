@@ -122,12 +122,48 @@ def test_rule_tags_read_from_the_output():
     assert hello["result"] == "failure" and hello["mistake"] == "wrong_usage"
 
 
-def test_installing_the_same_packages_again_is_written_once():
-    proc = _procedure(("apk add gcc musl-dev", "(1/12) Installing libgcc"), ("apk add make", "(1/1) Installing make"),
-                      ("apk add gcc musl-dev", "OK: 120 MiB in 40 packages"), ("make", "  CCLD  hello"),
+def test_a_repeat_with_a_step_in_between_stays():
+    """Installing again after adding a repository upgrades the package; after removing it, installs it again."""
+    proc = _procedure(("apt install -y nodejs", "Setting up nodejs"), ("bash nodesource_setup.sh", "repo added"),
+                      ("apt install -y nodejs", "Setting up nodejs (20.1)"), ("make", "  CCLD  hello"),
                       ("make", "make: Nothing to be done"))
-    assert [p["command"] for p in proc] == ["apk add gcc musl-dev", "apk add make", "make"]
-    assert proc[0]["evidence"] == ["imp-test#c1", "imp-test#c3"]
+    assert [p["command"] for p in proc] == ["apt install -y nodejs", "bash nodesource_setup.sh",
+                                            "apt install -y nodejs", "make"]
+
+
+def test_a_repeated_command_that_writes_a_file_is_not_merged():
+    proc = _procedure(("echo 'export A=1' >> ~/.bashrc", ""), ("echo 'export A=1' >> ~/.bashrc", ""))
+    assert len(proc) == 2
+
+
+@pytest.mark.parametrize("cmd, out", [
+    ("./configure --enable-x", "checking for gcc... gcc\nconfigure: WARNING: unrecognized options: --enable-x\n"
+                               "config.status: creating Makefile"),
+    ("cat README.md", "# hello\nUsage: hello [OPTION]...\n"),
+    ("java -help", "Usage: java [options] <mainclass> [args...]"),
+    ("gcc --help=common", "Usage: gcc [options] file...\nThe following options are language-independent:"),
+])
+def test_warnings_help_and_shown_files_are_not_failures(cmd, out):
+    tag = json.loads(RuleAnnotator().complete(
+        "annotate", [], json.dumps({"type": "command", "id": "c1", "command": cmd, "exit_code": None, "output": out})))
+    assert tag["result"] == "success"
+
+
+@pytest.mark.parametrize("base", ["python:3.12-alpine", "node:20-alpine", "registry:5000/alpine:3.20"])
+def test_an_alpine_image_named_by_hand_gets_bash_and_apk(base):
+    edit = {"n": 2, "path": "a.txt", "diff": "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\n", "cwd": "/w",
+            "evidence": ["s#f1"]}
+    df = to_dockerfile([{"n": 1, "command": "make", "cwd": "/w", "evidence": ["s#c1"]}, edit], base=base)
+    assert "RUN apk add --no-cache bash" in df and "RUN apk add --no-cache patch" in df and "apt-get" not in df
+
+
+@pytest.mark.parametrize("cmd, waits", [
+    ("mc alias set local http://localhost:9000", False),  # the MinIO client, not Midnight Commander
+    ("sftp user@host", True), ("git -C repo commit", True), ("git commit --fixup=abc123", False),
+    ("git commit --reuse-message=HEAD", False),
+])
+def test_more_programs_that_wait_or_not(cmd, waits):
+    assert _interactive(cmd) is waits
 
 
 def test_a_program_answering_with_its_usage_line_was_called_wrongly():

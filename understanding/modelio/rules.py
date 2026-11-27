@@ -21,12 +21,23 @@ _ERR = re.compile(
     r"(?i)(?<![\w./-])(?<!\b0 )(?<!\bno )"
     r"(error|failed|failure|fatal|emerg|denied|not found|no such|conflict|traceback|refused|invalid|cannot)"
     r"(?![\w/-]|\.\w)"
-    r"|unrecognized option|unknown option|illegal option|missing operand|extra operand"
-    r"|^Try '[^'\n]{1,80} --help'"  # GNU: "Try 'tar --help' or 'tar --usage' for more information."
 )
-# A program that answers with its own usage line was called wrongly, unless help is what was asked for.
+# A rejected argument. Not on a warning line: autoconf's "configure: WARNING: unrecognized options:
+# --enable-x" exits 0 and its Makefile is there.
+_USAGE_ERR = re.compile(r"(?i)unrecognized option|unknown option|illegal option|missing operand|extra operand"
+                        r"|^Try '[^'\n]{1,80} --help'")  # GNU: "Try 'tar --help' or 'tar --usage' for more information."
+_WARNING = re.compile(r"(?i)\bwarn(?:ing)?\b")
+# A program that answers a wrong call with its own usage line, and little else. Not when help was asked for
+# (`-h`, `--help`, `-help`, `--help=common`, `help`), and not when the command only shows a file (a README's
+# "Usage:" section printed by cat).
 _USAGE_LINE = re.compile(r"(?i)^\s*usage:")
-_ASKS_FOR_HELP = re.compile(r"(?:^|\s)(?:--help|-h|-\?|help|--usage)(?:\s|$)")
+_ASKS_FOR_HELP = re.compile(r"(?:^|\s)(?:--?help(?:=\S*)?|-h|-\?|help|--usage)(?:\s|$)")
+_SHOWS_A_FILE = {"cat", "less", "more", "head", "tail", "bat", "batcat", "grep", "rg", "man", "zcat", "view"}
+_USAGE_ANSWER_LINES = 25  # a usage answer is short; a banner followed by real work is not one
+
+
+def _is_error(line: str) -> bool:
+    return bool(_ERR.search(line) or (_USAGE_ERR.search(line) and not _WARNING.search(line)))
 _WRAP = {"sudo", "env", "time", "nohup", "doas"}
 _NAVIGATION = {"cd", "pwd", "clear", "exit", "history"}
 
@@ -87,9 +98,12 @@ class RuleAnnotator:
             raise KeyError("navigation only")  # nothing to teach; don't let `cd` become a goal-tree root
         out = ev.get("output") or ""
         code = ev.get("exit_code")
-        errors = [ln.strip() for ln in out.splitlines() if _ERR.search(ln)]
-        if not errors and not _ASKS_FOR_HELP.search(cmd):
-            errors = [ln.strip() for ln in out.splitlines() if _USAGE_LINE.match(ln)][:1]
+        errors = [ln.strip() for ln in out.splitlines() if _is_error(ln)]
+        shown = [ln for ln in out.splitlines() if ln.strip()]
+        head = (_words(cmd) or [""])[-1].rsplit("/", 1)[-1]
+        if (not errors and not _ASKS_FOR_HELP.search(cmd) and head not in _SHOWS_A_FILE
+                and len(shown) <= _USAGE_ANSWER_LINES):
+            errors = [ln.strip() for ln in shown[:3] if _USAGE_LINE.match(ln)][:1]
         failed = (code not in (None, 0, 130)) or (code is None and bool(errors))
         words = _words(cmd)
         tool = _tool_name(words[-1]) if words else "none"
