@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 import pytest
 
-from web.dashboard.graphs import graph_href, lanes, render_graphs
+from web.dashboard.graphs import graph_href, lanes, render_graphs as render_graph_page
 from web.dashboard.review import _steps, highlights, render_review
 from web.dashboard.server import make_handler
 
@@ -22,6 +22,10 @@ REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "sample
 FIX = REPO / "data/samples/schema_v1_sessions"
 NGINX = "mock-nginx-port.events.jsonl"  # two mistakes, two fixes, one resolved incident
 HTOP = "mock-resize-htop.events.jsonl"  # no mistakes
+
+def render_graphs(*args, **kwargs):
+    return render_graph_page(*args, view="timeline", **kwargs)
+
 
 MARK = re.compile(r'<a href="([^"]+)" aria-label="[^"]*"><rect class="(m[^"]*)"')
 
@@ -135,10 +139,10 @@ def test_highlight_filter_dims_every_other_mark(sessions):
 
 def test_clicking_a_tool_bar_highlights_that_tool_and_clicking_it_again_clears_it(sessions):
     html = render_graphs(sessions / NGINX)
-    assert f'href="/session/{NGINX}/graphs?tool=vim"' in html
+    assert f'href="/session/{NGINX}/graphs?view=timeline&amp;tool=vim"' in html
     picked = render_graphs(sessions / NGINX, tool="vim")
     assert sorted(eid for eid, cls in _marks(picked).items() if "dim" not in cls) == ["f10", "f5"]  # the two vim edits
-    assert f'<a href="/session/{NGINX}/graphs" aria-label="vim: 2 steps' in picked  # the bar now clears the filter
+    assert f'<a href="/session/{NGINX}/graphs?view=timeline" aria-label="vim: 2 steps' in picked  # the bar now clears the filter
     assert "vim ✕" in picked
 
 
@@ -148,14 +152,14 @@ def test_step_order_spaces_the_marks_evenly_and_keeps_the_filters(sessions):
     xs = sorted(float(x) for x in re.findall(r'<rect class="m[^"]*" x="([\d.]+)" y="\d+" width="[\d.]+" height="16"', by_order))
     assert len(xs) == len(_marks(by_order)) and len({round(b - a, 1) for a, b in zip(xs, xs[1:])}) == 1
     assert ">0:00</text>" in by_time and ">0:00</text>" not in by_order
-    assert f'href="/session/{NGINX}/graphs?show=fixes&amp;x=order"' in by_order  # switching highlight keeps the axis
+    assert f'href="/session/{NGINX}/graphs?view=timeline&amp;show=fixes&amp;x=order"' in by_order  # switching highlight keeps the axis
 
 
 def test_unknown_filter_values_fall_back_to_the_defaults(sessions):
     plain = render_graphs(sessions / NGINX)
     assert render_graphs(sessions / NGINX, show="<script>", axis="sideways", tool="no-such-tool") == plain
-    assert graph_href("a b.jsonl") == "/session/a%20b.jsonl/graphs"
-    assert graph_href("s", "fixes", "order", "git") == "/session/s/graphs?show=fixes&x=order&tool=git"
+    assert graph_href("a b.jsonl") == "/session/a%20b.jsonl/graphs?view=timeline"
+    assert graph_href("s", "fixes", "order", "git") == "/session/s/graphs?view=timeline&show=fixes&x=order&tool=git"
 
 
 # -- goal map, bars, table ------------------------------------------------------------
@@ -275,7 +279,41 @@ def test_a_session_in_a_sub_folder_keeps_its_folder_in_every_link(server):
     base, sessions = server
     (sessions / "run 1").mkdir()
     shutil.move(sessions / NGINX, sessions / "run 1" / "session.events.jsonl")
-    code, html, _ = _get(f"{base}/session/{quote('run 1/session.events.jsonl')}/graphs")
+    code, html, _ = _get(f"{base}/session/{quote('run 1/session.events.jsonl')}/graphs?view=timeline")
     assert code == 200
     assert 'href="/session/run%201/session.events.jsonl?step=c7#detail"' in html
-    assert 'href="/session/run%201/session.events.jsonl/graphs?show=mistakes"' in html
+    assert 'href="/session/run%201/session.events.jsonl/graphs?view=timeline&amp;show=mistakes"' in html
+
+def test_default_graph_has_linked_nodes_and_scoped_inspector(server):
+    base, _ = server
+    code, html, _ = _get(f"{base}/session/{NGINX}/graphs")
+    assert code == 200
+    assert 'class="event-node mistake"' in html and 'class="event-node fix"' in html
+    assert "class=flow-edge" in html and "view=timeline" in html
+    code, inspector, _ = _get(f"{base}/session/{NGINX}/graphs?step=f5")
+    assert code == 200
+    assert "Event f5" in inspector and ">Ask<" in inspector and "Step f5" in inspector
+    assert "Entire session" in html and "name=scope" not in inspector
+
+
+def test_graph_ask_posts_the_selected_scope(server, monkeypatch):
+    from urllib.parse import urlencode
+
+    from web.dashboard import session_chat
+
+    base, _ = server
+    _, html, _ = _get(f"{base}/session/{NGINX}/graphs?step=f5")
+    token = re.search(r'name=csrf value="([^"]+)"', html)[1]
+    calls = []
+
+    def fake_answer(question, events, step):
+        calls.append((question, step))
+        return "The edit is recorded here [1].", [(1, "f5")]
+
+    monkeypatch.setattr(session_chat, "answer", fake_answer)
+    body = urlencode({"csrf": token, "q": "What changed?", "step": "f5", "graph": "1"})
+    request = urllib.request.Request(f"{base}/session/{NGINX}/ask", data=body.encode())
+    with urllib.request.urlopen(request) as response:
+        html = response.read().decode()
+    assert calls == [("What changed?", "f5")]
+    assert "The edit is recorded here" in html and 'href="#s1"' in html

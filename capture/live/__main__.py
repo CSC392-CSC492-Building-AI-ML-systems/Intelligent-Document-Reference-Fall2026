@@ -282,7 +282,7 @@ def _annotator_factory(kind: str | None):
     if kind == "rules":
         from understanding.modelio.rules import RuleAnnotator
 
-        return lambda header: StreamingAnnotator(Guarded(RuleAnnotator()), header, model_name="rules-v1")
+        return lambda header: StreamingAnnotator(RuleAnnotator(), header, model_name="rules-v1")
     if kind != "model1":
         raise ValueError(f"unknown --annotate {kind!r}")
     from understanding.modelio.router import MODEL1_NAME, model1
