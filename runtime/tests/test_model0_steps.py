@@ -323,3 +323,46 @@ def test_the_recorder_takes_its_truth_from_the_hooks(tmp_path, monkeypatch):
     typed = [e for e in events if e[1] in ("i", "o")]
     assert all(typed[line["chunk"]][1] == "i" for line in truth["lines"])
     assert typed[ran[0]["chunk"]][2] == "e"  # the step sits on the first key of `echo one`
+
+
+# --- full-screen programs (the alternate screen) -------------------------------------------------------------------
+
+ALT_ON, ALT_OFF = "\x1b[?1049h", "\x1b[?1049l"
+
+
+def test_a_line_typed_inside_a_full_screen_program_is_not_a_step():
+    tape = Tape()
+    editor = tape.type("emacs notes.txt")
+    tape.key("\r")
+    tape.out("\r\n" + OFF + ALT_ON + ON + "-UUU:----F1  notes.txt")  # emacs takes the screen and turns bracketed paste on
+    tape.type("a line of text")
+    tape.key("\r")  # Enter inside the editor
+    tape.out("\r\n")
+    tape.type("more")
+    tape.key("\x18\x13")  # save: no Ctrl-C in it, so nothing drops the line by accident
+    tape.out(ALT_OFF + ON + "$ ")  # the editor gives the screen back and the shell prompts
+    after = tape.command("ls")
+    assert steps.typed_line(tape.chunks) == [editor, after]
+
+
+def test_a_shell_inside_a_program_that_keeps_the_screen_still_gives_steps():
+    tape = Tape()
+    attach = tape.type("screen -dr")
+    tape.key("\r")
+    tape.out("\r\n" + OFF + ALT_ON + ON + "inner$ ")  # screen takes the screen and shows the shell inside it
+    first = tape.command("make")  # the prompt after it is the second mark: a shell is hosted here
+    second = tape.command("make test")
+    assert steps.typed_line(tape.chunks) == [attach, first, second]
+
+
+def test_one_line_inside_a_program_that_then_gives_the_screen_back_is_dropped():
+    tape = Tape()
+    pager = tape.type("less notes.txt")
+    tape.key("\r")
+    tape.out("\r\n" + OFF + ALT_ON + ON + "notes.txt (END)")
+    tape.type("/word")
+    tape.key("\r")  # a search inside the pager
+    tape.out("\r\n")
+    tape.key("q")
+    tape.out(ALT_OFF + ON + "$ ")
+    assert steps.typed_line(tape.chunks) == [pager]
