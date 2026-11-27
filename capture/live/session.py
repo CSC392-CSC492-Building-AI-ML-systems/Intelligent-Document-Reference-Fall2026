@@ -329,7 +329,8 @@ class Session:
 
         # commands and cwds: scrub together so values learned in one spread to all
         cmds = [e for e in events if e["type"] == "command"]
-        _hide_unknown_commands(cmds, scrubber)
+        if cast is None:  # with a .cast, its scrub already decided from the shell's own answer and the prompt
+            _hide_unknown_commands(cmds, scrubber)
         texts = [e["command"] for e in cmds] + [e["cwd"] or "" for e in cmds]
         clean_texts = scrubber.scrub_texts(texts) if texts else []
         for e, c, w in zip(cmds, clean_texts[: len(cmds)], clean_texts[len(cmds) :]):
@@ -410,11 +411,14 @@ def _hide_unknown_commands(cmds: list[dict], scrubber: Scrubber) -> None:
     from capture.scrubbing.typed import hide_unknown_command
 
     lines = [(e, (e.get("command") or "").strip()) for e in cmds]
+    dirs = {e.get("cwd") or "" for e in cmds}
     for e, word in lines:
         if e.get("exit_code") != COMMAND_NOT_FOUND or not word or any(ch.isspace() for ch in word):
             continue
-        elsewhere = any(word in c for other, c in lines if c != word)
-        if scrubber.map.lookup(word) is None and hide_unknown_command(word, used_elsewhere=elsewhere):
+        elsewhere = any(word in c for other, c in lines if c != word) or any(word in d for d in dirs)
+        as_command = any(c.split()[:1] == [word] and len(c.split()) > 1 or f"install {word}" in c for _, c in lines)
+        if scrubber.map.lookup(word) is None and hide_unknown_command(word, used_elsewhere=elsewhere,
+                                                                      used_as_command=as_command):
             scrubber.map.get(PASSWORD, word)
 
 

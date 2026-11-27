@@ -16,16 +16,19 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .core import PLACEHOLDER, REDACTION_VERSION, PlaceholderMap, Scrubber, only_placeholders
-from .detect import _KEYWORD, PASSWORD, SECRET, SECRET_KINDS, USER, Finding, not_found_answers, strip_controls, used_elsewhere
+from .detect import _KEYWORD, PASSWORD, SECRET, SECRET_KINDS, USER, Finding, not_found_answers, strip_controls, used_as_command, used_elsewhere
 from .typed import hide_unknown_command
 from .screen import Cover, scan_alt_screens
 
 # Output that ends with one of these means the next line typed is secret.
 PASSWORD_PROMPT = re.compile(
-    r"(?i)(?:pass ?(?:word|phrase|code)|passwd|\bpin\b|secret|token|one-time|\botp\b|verification code"
-    # Wi-Fi tools ask for a key (KAN-157): "Network key:", "Wi-Fi key for HomeNet:", "Security key:", "PSK:"
-    r"|(?:network|wi-?fi|wireless|wlan|wpa2?|wep|security|encryption|pre-?shared|shared)[ _-]?key\b|\bpsk\b)"
+    r"(?i)(?:(?:pass ?(?:word|phrase|code)|passwd|\bpin\b|secret|token|one-time|\botp\b|verification code)"
     r"[^\n\r]{0,80}?[:?][ \t]*$"
+    # Wi-Fi tools ask for a key (KAN-157): "Network key:", "Wi-Fi key for HomeNet:", "Security key:". A colon
+    # only: "Use a network key? " asks yes or no, and a learned "yes" would hide "yesterday"
+    r"|(?:network|wi-?fi|wireless|wlan|wpa2?|wep|security|pre-?shared)[ _-]?key\b[^\n\r:?]{0,80}?:[ \t]*$"
+    # wpa_passphrase SSID with no key argument reads the key from stdin, echoed
+    r"|(?:^|\n)# reading passphrase from stdin[ \t\r\n]*$)"  # no (?m): $ is the end of the output so far
 )
 USER_PROMPT = re.compile(r"(?i)(?:\busername|\blogin)[^\n\r]{0,80}?:[ \t]*$")
 
@@ -61,11 +64,19 @@ def write_cast(rec: Recording) -> str:
 
 
 def typed_value(raw: str) -> str:
-    """What the user actually entered, after applying backspaces."""
+    """What the user actually entered, after applying backspaces, Ctrl-U (erase the line) and Ctrl-W
+    (erase the word before the cursor). Arrow keys and history can't be followed from keystrokes."""
     out: list[str] = []
     for ch in _ESCAPE.sub("", raw):  # drop arrow keys etc., keep backspaces
         if ch in _ERASE:
             if out:
+                out.pop()
+        elif ch == "\x15":  # Ctrl-U
+            out.clear()
+        elif ch == "\x17":  # Ctrl-W
+            while out and out[-1] == " ":
+                out.pop()
+            while out and out[-1] != " ":
                 out.pop()
         elif ch >= " ":
             out.append(ch)
@@ -130,7 +141,8 @@ def hidden_typed_words(out_text: str, in_text: str) -> set[str]:
         return set()
     lines = {typed_value(ln).strip() for ln in re.split(r"[\r\n\x03\x04]", in_text)} if in_text else set()
     return {a.word for a in answers if (a.echo is not None or a.word in lines)
-            and hide_unknown_command(a.word, used_elsewhere=used_elsewhere(clean, a.word, answers))}
+            and hide_unknown_command(a.word, used_elsewhere=used_elsewhere(clean, a.word, answers),
+                                     used_as_command=used_as_command(clean, a.word))}
 
 
 ECHO_SLACK = 0.05  # a keystroke's echo can be logged a moment before the keystroke

@@ -77,12 +77,16 @@ def is_command_name(word: str) -> bool:
     return any(len(c) >= MIN_HIDDEN and _one_edit(low, c) for c in KNOWN_COMMANDS if abs(len(c) - len(low)) <= 1)
 
 
-def hide_unknown_command(word: str, used_elsewhere: bool) -> bool:
+def hide_unknown_command(word: str, used_elsewhere: bool, used_as_command: bool = False) -> bool:
     """Should a one-word line that the shell couldn't run be hidden?
 
     ``used_elsewhere``: the word also appears in the session outside the line
-    and the shell's answer to it (a file, a package, a later command)."""
+    and the shell's answer to it (a file, a package, a later command).
+    ``used_as_command``: it starts a command with arguments, or is installed, somewhere in the session
+    (`s3cmd` not found, then `apt install s3cmd`): a program, whatever its letters."""
     w = word.strip()
-    if len(w) < MIN_HIDDEN or "/" in w or w[0] in "-<$~.%" or is_command_name(w):
+    if len(w) < MIN_HIDDEN or "/" in w or w[0] in "-<$~.%" or is_command_name(w) or used_as_command:
         return False
+    if w.startswith("cd") and set(w[2:]) <= set("./"):
+        return False  # cd.. typed without its space
     return not (used_elsewhere and _PLAIN_WORD.fullmatch(w))

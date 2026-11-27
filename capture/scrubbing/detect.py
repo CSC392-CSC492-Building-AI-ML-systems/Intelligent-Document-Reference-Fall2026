@@ -200,9 +200,10 @@ _KEYWORD = (
     r"|private[_-]?key|client[_-]?secret|credentials?"
     # Wi-Fi keys (KAN-157): psk= in wpa_supplicant.conf and .nmconnection files, nmcli's
     # 802-11-wireless-security.psk, WIFI_PSK=, wep-key0=, WIFI_KEY=, network_key=. Only as a name
-    # of its own (start, or after _ . -): "psk" inside random base64 (...apskD9...) is not a key.
+    # of its own, at the start or after _ . - and with nothing after it: "psk" inside random base64
+    # (...apskD9...) is not a key, nor are wpa_key_mgmt, wpa_psk_file or tls-psk-identity.
     r"|(?<![A-Za-z0-9])(?:psk|wep[_-]?key\d?|(?:wi-?fi|wlan|wpa2?|wireless|network|pre[_-]?shared|shared)[_-]?key)"
-    r"(?![A-Za-z]))"
+    r"(?![A-Za-z0-9_-]))"
 )
 _KEY_VALUE = re.compile(
     r"(?i)(?<![A-Za-z0-9])([A-Za-z0-9_.-]*" + _KEYWORD + r"[A-Za-z0-9_.-]*)[\"']?[ \t]*[=:][ \t]*[\"']?([^\s\"'&]{4,})"
@@ -221,7 +222,8 @@ _FLAG_QUOTED = re.compile(
 )
 _MYSQL_P = re.compile(r"(?<=\s)-p([^\s]{4,})")
 _MYSQL_LINE = re.compile(r"\b(?:mysql|mariadb|mysqldump|mysqladmin)\b")
-_NOT_A_VALUE = re.compile(r"(?i)^(?:true|false|null|none|yes|no|required|optional|\*+|x+)$")
+_NOT_A_VALUE = re.compile(r"(?i)^(?:true|false|null|none|yes|no|required|optional|\*+|x+"
+                          r"|present|absent|wpa2?-psk|wpa-eap|sae|ft-psk)$")  # Wi-Fi settings, not keys (KAN-157)
 
 
 _WIFI_KEY_NAME = re.compile(r"psk|wep[_-]?key|(?:wi-?fi|wlan|wpa2?|wireless|network)[_-]?key")
@@ -360,6 +362,7 @@ _ASSIGNMENT_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 PLACEHOLDER_PASSWORDS = frozenset({
     "password", "passwd", "pass", "passphrase", "secret", "changeme", "token", "mypassword",
     "yourpassword", "your_password", "your-password", "my_password", "my-password", "pass123",
+    "caffeine",  # the nmcli man pages' example Wi-Fi password
 })
 
 
@@ -866,8 +869,8 @@ def detect_high_entropy(text: str) -> list[Finding]:
 # x: command not found" comes from a script, not from something typed.
 _NOT_FOUND = re.compile(
     r"(?m)^[ \t\r]*(?:"  # bash's "\x1b[?2004l\r" (bracketed paste off) leaves a carriage return first
-    r"-?(?:ba|z|k|da|a|mk|tc|c)?sh: (?:\d+: )?(?P<a>[^\s:]+): (?:command )?not found[ \t\r]*$"
-    r"|(?P<b>[^\s:]+): (?:command not found|Command not found\.)[ \t\r]*$"
+    r"-?(?:ba|z|k|da|a|mk|tc|c)?sh: (?:\d+: )?(?P<a>\S+?): (?:command )?not found[ \t\r]*$"  # \S+?: a : may be in it
+    r"|(?P<b>\S+?): (?:command not found|Command not found\.)[ \t\r]*$"
     r"|zsh: command not found: (?P<c>\S+)[ \t\r]*$"
     r"|fish: Unknown command:? '?(?P<d>[^\s']+)'?[ \t\r]*$"
     r"|Command '(?P<e>[^'\s]+)' not found\b"
@@ -904,9 +907,18 @@ def not_found_answers(text: str) -> list[NotFound]:
 
 
 def used_elsewhere(text: str, word: str, answers: list[NotFound]) -> bool:
-    """Does ``word`` appear in ``text`` outside the lines that typed it and the shell's answers?"""
-    inside = sum(text.count(word, *a.block) for a in answers if a.word == word)
-    return text.count(word) > inside
+    """Does ``word`` appear in ``text`` anywhere but where it was typed and where the shell answered it? The
+    rest of the echoed line counts: a prompt showing ~/rails-app makes `rails` a name the session uses."""
+    own = sum(1 + (a.echo is not None) for a in answers if a.word == word)
+    return text.count(word) > own
+
+
+def used_as_command(text: str, word: str) -> bool:
+    """Does ``word`` start a command with arguments somewhere (after a prompt sign, or at a line start), or is it
+    installed? Then it is a program that wasn't installed yet (`s3cmd`, `Rscript`), whatever its letters."""
+    w = re.escape(word)
+    return bool(re.search(r"(?m)(?:^|[$#%>❯»][ \t]?)[ \t]*" + w + r"[ \t]+[^\s:]", text)
+                or re.search(r"\b(?:install|add|-S|-Sy)\b[^\r\n]{0,200}?(?<![\w.@/-])" + w + r"(?![\w.@/-])", text))
 
 
 def detect_unknown_commands(text: str) -> list[Finding]:
@@ -918,41 +930,80 @@ def detect_unknown_commands(text: str) -> list[Finding]:
 
     answers = not_found_answers(text)
     out = []
+    decided: dict[str, bool] = {}  # once per word: a session can answer the same word many times
     for a in answers:
-        if a.echo is not None and hide_unknown_command(a.word, used_elsewhere=used_elsewhere(text, a.word, answers)):
+        if a.echo is None:
+            continue
+        if a.word not in decided:
+            decided[a.word] = hide_unknown_command(a.word, used_elsewhere=used_elsewhere(text, a.word, answers),
+                                                   used_as_command=used_as_command(text, a.word))
+        if decided[a.word]:
             out.append(Finding(a.echo, a.echo + len(a.word), PASSWORD, a.word, 1))
             out.append(Finding(a.start, a.end, PASSWORD, a.word, 1))
     return out
 
 
 # Commands that print a stored Wi-Fi or keychain password on its own line: macOS
-# `security find-generic-password -w`, `nmcli -s -g 802-11-wireless-security.psk con show X`.
-# Windows `netsh wlan show profile X key=clear` prints it as "Key Content : VALUE".
-_PRINTS_KEY = re.compile(
-    r"(?m)^[^\r\n]*(?:\bsecurity\s+find-(?:generic|internet)-password\b[^\r\n]*\s-[A-Za-z]*w"
-    r"|\bnmcli\b[^\r\n]*\s(?:-g|--get-values)\s+[^\s]*(?:psk|password|wep-key)[^\r\n]*)[^\r\n]*\r?\n"
-    r"[ \t]*(?P<v>[^\r\n]{4,128}?)[ \t\r]*$"
-)
-_KEY_CONTENT = re.compile(r"(?mi)^[ \t]*Key Content[ \t]*:[ \t]*(?P<v>[^\r\n]*?\S)[ \t\r]*$")
+# `security find-generic-password -w`, `nmcli -s -g 802-11-wireless-security.psk con show X`. Each part is
+# checked on its own on one line (a pattern that spans the line backtracks badly on hostile output), and the
+# value is the next line that shows anything: after Enter, bash 5.1+ prints ESC[?2004l and a carriage
+# return, zsh an empty line too.
+_SECURITY_W = re.compile(r"\bsecurity\s+find-(?:generic|internet)-password\b")
+_W_FLAG = re.compile(r"(?:^|\s)-[A-Za-z]*w[A-Za-z]*(?=\s|$)")
+_NMCLI = re.compile(r"\bnmcli\b")
+_NMCLI_GET_KEY = re.compile(r"(?:^|\s)(?:-g|--get-values)\s+\S*(?:psk|password|wep-key)")
+# Windows `netsh wlan show profile X key=clear` prints the key as "Key Content : VALUE".
+_KEY_CONTENT = re.compile(r"(?mi)^[ \t\r]*Key Content[ \t]*:[ \t]*(?P<v>[^\r\n]*?\S)[ \t\r]*$")
 # A Wi-Fi tool's prompt with the key echoed after it ("Wi-Fi key for HomeNet: VALUE"). The keystrokes
 # show it too, but text without them (a model prompt built from the screen, the router) has only this.
+# Only these four names: netsh's own "Security key : Present" and "Shared key rotation: docs/x" are
+# settings and prose, not keys.
 _KEY_PROMPT_ECHO = re.compile(
-    r"(?mi)^[^\r\n]{0,40}?\b(?:network|wi-?fi|wireless|wlan|wpa2?|wep|security|encryption|pre-?shared|shared)"
-    r"[ _-]?key\b[^\r\n:=]{0,60}:[ \t]+(?P<v>\S[^\r\n]{3,127}?)[ \t\r]*$")
+    r"(?mi)^[^\r\n:]{0,40}?\b(?:network|wi-?fi|wireless|wlan)[ _-]?key\b[^\r\n:=]{0,60}:[ \t]+"
+    r"(?P<v>\S[^\r\n]{3,127}?)[ \t\r]*$")
 _ERRORISH = re.compile(r"(?i)error|not found|could not|couldn't|no such|usage|denied|unknown|invalid|[$#%>] ?$")
+# What a key line says when it shows no key
+_NOT_A_KEY = re.compile(r"(?i)^(?:present|absent|none|open|hidden|enabled|disabled|on|off|yes|no|required|"
+                        r"not set|not present|wpa2?-psk|wpa-eap|sae|\(hidden\)|\*+|-+)$")
+_LINES_AFTER = 3  # the key is the first line after the command that shows anything, within this many
+
+
+def _printed_after(text: str) -> list[Finding]:
+    """The line a key-printing command printed: the part after its last carriage return, as shown."""
+    out = []
+    lines = text.split("\n")
+    starts, pos = [], 0
+    for ln in lines:
+        starts.append(pos)
+        pos += len(ln) + 1
+    for i, ln in enumerate(lines):
+        if not ((_SECURITY_W.search(ln) and _W_FLAG.search(ln)) or (_NMCLI.search(ln) and _NMCLI_GET_KEY.search(ln))):
+            continue
+        for j in range(i + 1, min(i + 1 + _LINES_AFTER, len(lines))):
+            body = lines[j].rstrip("\r")
+            cut = body.rfind("\r") + 1  # a carriage return inside the line: what follows it is what shows
+            shown = body[cut:]
+            if not shown.strip():
+                continue
+            lead = len(shown) - len(shown.lstrip())
+            v = shown.strip()
+            if 4 <= len(v) <= 128:
+                at = starts[j] + cut + lead
+                out.append(Finding(at, at + len(v), PASSWORD, v, 1))
+            break
+    return out
 
 
 def detect_printed_keys(text: str) -> list[Finding]:
-    out = []
-    wanted = [r for r, hint in ((_PRINTS_KEY, ("security", "nmcli")), (_KEY_CONTENT, ("Key Content", "key content")),
-                                (_KEY_PROMPT_ECHO, ("key", "Key", "KEY")))
-              if any(h in text for h in hint)]
-    for r in wanted:
-        for m in r.finditer(text):
-            v = m.group("v").strip()
-            if len(v) >= 4 and not _ERRORISH.search(v) and _real_value(v):
-                out.append(Finding(m.start("v"), m.start("v") + len(v), PASSWORD, v, 1))
-    return out
+    found = []
+    if ("security" in text or "nmcli" in text) and "\n" in text:
+        found += _printed_after(text)
+    lower = text.lower() if "ey" in text or "EY" in text else ""
+    for r, hint in ((_KEY_CONTENT, "key content"), (_KEY_PROMPT_ECHO, "key")):
+        if hint in lower:
+            found += [Finding(m.start("v"), m.end("v"), PASSWORD, m.group("v"), 1) for m in r.finditer(text)]
+    return [f for f in found if len(f.value) >= 4 and not _ERRORISH.search(f.value) and _real_value(f.value)
+            and not _NOT_A_KEY.match(f.value)]
 
 
 DETECTORS = (
