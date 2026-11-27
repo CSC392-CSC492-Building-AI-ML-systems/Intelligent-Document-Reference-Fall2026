@@ -13,7 +13,20 @@ import re
 
 from contracts.events import normalize_tool
 
-_ERR = re.compile(r"(?i)\b(error|failed|failure|fatal|emerg|denied|not found|no such|conflict|traceback|refused|invalid|cannot)\b")
+# Error words, as words of their own: `CC lib/error.o`, `error.c`, `-Werror` and `error_log` are file
+# names and flags, and "0 failed" / "no errors" report success (KAN-158: a build of GNU hello was
+# dropped from its script because make printed lib/error.o). A program that rejects its arguments
+# ("unrecognized option '--helpt'", "Try 'hello --help'") failed too, whatever its exit code was.
+_ERR = re.compile(
+    r"(?i)(?<![\w./-])(?<!\b0 )(?<!\bno )"
+    r"(error|failed|failure|fatal|emerg|denied|not found|no such|conflict|traceback|refused|invalid|cannot)"
+    r"(?![\w/-]|\.\w)"
+    r"|unrecognized option|unknown option|illegal option|missing operand|extra operand"
+    r"|^Try '[^'\n]{1,80} --help'"  # GNU: "Try 'tar --help' or 'tar --usage' for more information."
+)
+# A program that answers with its own usage line was called wrongly, unless help is what was asked for.
+_USAGE_LINE = re.compile(r"(?i)^\s*usage:")
+_ASKS_FOR_HELP = re.compile(r"(?:^|\s)(?:--help|-h|-\?|help|--usage)(?:\s|$)")
 _WRAP = {"sudo", "env", "time", "nohup", "doas"}
 _NAVIGATION = {"cd", "pwd", "clear", "exit", "history"}
 
@@ -75,12 +88,17 @@ class RuleAnnotator:
         out = ev.get("output") or ""
         code = ev.get("exit_code")
         errors = [ln.strip() for ln in out.splitlines() if _ERR.search(ln)]
+        if not errors and not _ASKS_FOR_HELP.search(cmd):
+            errors = [ln.strip() for ln in out.splitlines() if _USAGE_LINE.match(ln)][:1]
         failed = (code not in (None, 0, 130)) or (code is None and bool(errors))
         words = _words(cmd)
         tool = _tool_name(words[-1]) if words else "none"
         subtools = [_tool_name(w) for w in words[:-1]]
         summary = f"`{cmd}` failed: {errors[0][:120]}" if failed and errors else (
             f"`{cmd}` failed with exit {code}." if failed else f"Ran `{cmd}`.")
+        # With no exit status and no output (an imported `sed -i`) nothing says how it went. The tag stays
+        # "success": contracts.group6 drops an unknown step that has no exit code, and search would lose the
+        # fix. The procedure marks such steps instead (procedures.core, result_from "nothing", KAN-158).
         result = "failure" if failed else ("success" if code is not None or out or not errors else "unknown")
         return json.dumps({"goal": f"Use {tool}" if tool != "none" else "Run a command", "tool": tool,
                            "subtools": subtools, "result": result,

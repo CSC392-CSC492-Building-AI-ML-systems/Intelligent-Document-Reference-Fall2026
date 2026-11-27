@@ -8,6 +8,7 @@
     ],
     "cwd": "/etc/nginx/sites-available",
     "command": "sudo sed -i 's/listen 8080 default_server$/listen 8080 default_server;/' default",
+    "result_from": "nothing",
     "why": "Ran `sudo sed -i 's/listen 8080 default_server$/listen 8080 default_server;/' default`."
   },
   {
@@ -19,6 +20,7 @@
     ],
     "cwd": "/etc/nginx/sites-available",
     "command": "sudo nginx -t",
+    "result_from": "output",
     "why": "Ran `sudo nginx -t`."
   },
   {
@@ -30,6 +32,7 @@
     ],
     "cwd": "/etc/nginx/sites-available",
     "command": "sudo systemctl reload nginx",
+    "result_from": "nothing",
     "why": "Ran `sudo systemctl reload nginx`."
   },
   {
@@ -41,6 +44,7 @@
     ],
     "cwd": "/etc/nginx/sites-available",
     "command": "curl -sI http://localhost:8080 | head -1",
+    "result_from": "output",
     "why": "Ran `curl -sI http://localhost:8080 | head -1`."
   }
 ]
