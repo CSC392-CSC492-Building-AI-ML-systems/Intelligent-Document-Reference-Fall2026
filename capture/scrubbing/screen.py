@@ -10,11 +10,14 @@ scanned with the usual detectors at each event boundary. A finding is
 mapped back to the raw offsets of its cells.
 
 The result is a list of :class:`Cover` objects: raw output ranges to remove,
-with the placeholder to put at the start of each. When a finding can't be
-mapped back exactly (a cell was shifted by insert/delete-character codes,
-never drawn, or pyte isn't installed), the whole segment's text is blanked
-and replaced with one ``<SCREEN_n>``: losing a vim screen is better than
-leaking a key.
+with the placeholder to put at the start of each. Cells shifted by insert or
+delete-character codes (readline and ``screen`` editing a line in the middle)
+carry their raw offsets with them (KAN-159). When a finding can't be mapped
+back exactly (a cell erased under it or never drawn, or pyte isn't
+installed), the whole segment's text is blanked and replaced with one
+``<SCREEN_n>``: losing a vim screen is better than leaking a key. A shell
+session run inside ``screen`` or ``tmux`` is one long segment, so the
+fallback costs the whole session there: it is kept for what can't be mapped.
 
 Text outside the alternate screen is not touched here: the normal path
 already scans it.
@@ -211,6 +214,41 @@ if HAVE_PYTE:
                                 del h[0]
                             h.append(old)
                     origins[x] = pos
+
+        def insert_characters(self, count: int | None = None) -> None:
+            """ICH (``CSI n @``, and insert mode while drawing) shifts the rest of the row right:
+            each cell's raw offset moves with its character. readline and screen insert this way
+            when a typed line is edited in the middle (KAN-159); without following the shift, every
+            cell right of the cursor pointed at the wrong raw character and the whole segment was
+            blanked, which for a session run inside ``screen`` is the whole session."""
+            n = max(count or 1, 1)
+            _, origins, history = self._entry(self.buffer[self.cursor.y])
+            for d in (origins, history):
+                for x in sorted((x for x in d if x >= self.cursor.x), reverse=True):
+                    v = d.pop(x)
+                    if x + n < self.columns:  # pushed past the right edge: no longer on screen
+                        d[x + n] = v
+            super().insert_characters(count)
+
+        def delete_characters(self, count: int | None = None) -> None:
+            """DCH (``CSI n P``) removes cells at the cursor and shifts the rest of the row left,
+            each cell's raw offset with it. The removed characters are no longer on screen but
+            they are in the recording: their offsets join the history of the column they were
+            in, where a secret drawn there later still finds them (``overdrawn_earlier``)."""
+            n = max(count or 1, 1)
+            x0 = self.cursor.x
+            _, origins, history = self._entry(self.buffer[self.cursor.y])
+            removed = {x: [*history.get(x, ()), *([origins[x]] if x in origins else [])]
+                       for x in range(x0, min(x0 + n, self.columns))}
+            for d in (origins, history):
+                moved = {x - n: d.pop(x) for x in sorted(x for x in d if x >= x0 + n)}
+                for x in [x for x in d if x >= x0]:
+                    del d[x]
+                d.update(moved)
+            for x, offs in removed.items():
+                if offs:
+                    history[x] = [*offs, *history.get(x, ())][-_HISTORY:]
+            super().delete_characters(count)
 
         def reset(self) -> None:
             super().reset()
@@ -435,7 +473,7 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
                 if ch != " ":  # padding never drawn, e.g. between PEM rows, is fine
                     mapped = False
             elif raw[origin] != ch:
-                mapped = False  # cell moved (insert/delete chars): mapping is unsafe
+                mapped = False  # the cell shows what its raw offset didn't draw (erased over, a charset): unsafe
             else:
                 placed.append((origin, y, x))
         found.append(Finding(0, 0, f.kind, f.value, f.priority))

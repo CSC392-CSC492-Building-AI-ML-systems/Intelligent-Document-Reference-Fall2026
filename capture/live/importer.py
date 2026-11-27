@@ -5,7 +5,10 @@ the screen: a line that starts with a shell prompt is a command, and the
 output runs until the next prompt. Exit codes are unknown (``null``).
 
 The recording is **scrubbed first** (KAN-35); segmentation only ever sees
-scrubbed text, so nothing unscrubbed can reach the events file.
+scrubbed text, so nothing unscrubbed can reach the events file. One step
+reads raw text: a command typed in a shell inside screen or tmux is read off
+the rendered raw screen and scrubbed with the same scrubber before it is kept
+(KAN-159, see ``multiplexer``).
 Broken lines (bad JSON, wrong shape) are skipped and counted, not fatal.
 """
 
@@ -39,6 +42,10 @@ _PROMPTS = [
 _PS2 = re.compile(r"^(?:[a-z]+(?: [a-z]+)*)?>(?: |$)")
 _HEREDOC = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_.-]*)\2")
 MAX_CONTINUATION_LINES = 500
+
+# The busybox and Alpine default prompt, PS1='\h:\w\$ ': the host with no user@ before it, as in
+# host:~/dir# (KAN-159: a session run inside screen, logged in to such a box).
+_PROMPTS.append(re.compile(r"^(?P<p>(?:\([^)\n]{1,40}\) )?[^\s@:$#%]{1,80}:(?P<cwd>[~/][^\n$#%]{0,200}?)[$#%] )"))
 
 
 def _unfinished(lines: list[str]) -> bool:
@@ -356,6 +363,16 @@ def import_cast(
 
     sid = session_id or session_id_for(text)
     evs = segment(rec.events, initial_term=term_size(header), prompt_regex=prompt_regex)
+    if "SCREEN" not in rec.header["redaction"]["replaced"]:
+        # a shell run inside screen or tmux: its command lines are read off the raw screen and scrubbed
+        # with this recording's own scrubber before they are kept (KAN-159, capture/live/multiplexer.py)
+        from . import multiplexer
+
+        custom = re.compile(prompt_regex) if prompt_regex else None
+        found = multiplexer.commands_on_screen(events, typed_lines(rec.events), lambda ln: _match_prompt(ln, custom),
+                                               term_size(header), scrubber.scrub_text)
+        evs = multiplexer.merge(evs, found)
+        rec.header["redaction"]["replaced"] = scrubber.map.counts()  # a line read there may hold a new value
     sess = {
         "type": "session",
         "schema": SCHEMA_VERSION,
