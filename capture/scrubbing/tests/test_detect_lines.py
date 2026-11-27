@@ -27,6 +27,7 @@ def _v(n: int = 12) -> str:
     return "".join(_RNG.choice(string.ascii_letters) for _ in range(n - 2)) + str(_RNG.randint(10, 99))
 
 
+_BARE = _v(13)  # a password typed at the shell by mistake (KAN-157)
 TOKEN = "gh" + "p_" + "".join(_RNG.choice(string.ascii_letters + string.digits) for _ in range(36))
 KEY = " ".join(("RSA", "PRIVATE", "KEY"))
 LINES = [
@@ -81,6 +82,19 @@ LINES = [
     f"token: '{_v()}' secret: \"{_v()}\" api_key='{_v()}'",
     "PASSWORD='never closed",
     f"OTHER_SECRET=\"it\\'s {_v()} \\\"quoted\\\"\"",
+    # KAN-157: Wi-Fi keys, and a password typed at the shell (its answer reads the line before it)
+    f"nmcli dev wifi connect HomeNet password {_v()}",
+    f"psk={_v()}",
+    f'  psk="{_v()}"',
+    f"    Key Content            : {_v()}",
+    "$ security find-generic-password -wa HomeNet",
+    _v(),
+    f"wpa_passphrase HomeNet {_v()}",
+    f"iwctl --psk '{_v()}' station wlan0 connect HomeNet",
+    f"dana@thinkpad:~$ {_BARE}",
+    f"bash: {_BARE}: command not found",
+    "dana@thinkpad:~$ gti status",
+    "bash: gti: command not found",
 ]
 
 
@@ -120,7 +134,8 @@ def test_the_detectors_are_still_the_ones_detect_lines_reproduces():
     # detect_lines spells out DETECTORS pass by pass: a detector added there must be added here too
     assert [d.__name__ for d in detect.DETECTORS] == [
         "detect_private_keys", "detect_known_tokens", "detect_connection_strings", "detect_assignments",
-        "detect_inline_credentials", "detect_user_at_host", "detect_home_dirs", "detect_ips",
+        "detect_inline_credentials", "detect_unknown_commands", "detect_printed_keys", "detect_user_at_host",
+        "detect_home_dirs", "detect_ips",
         "detect_hostnames", "detect_high_entropy"]
 
 

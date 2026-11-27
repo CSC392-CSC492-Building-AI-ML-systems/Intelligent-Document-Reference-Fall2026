@@ -1120,7 +1120,7 @@ _PASS_INDEX = {id(p): i for i, p in enumerate(_LINE_PASSES)}
 _KEY_QUOTED_HEAD = re.compile(
     r"(?i)(?<![A-Za-z0-9])[A-Za-z0-9_.-]*" + _KEYWORD + r"""[A-Za-z0-9_.-]*["']?[ \t]*[=:][ \t]*["']""")
 _FLAG_QUOTED_HEAD = re.compile(
-    r"""(?i)(?<![\w-])--?[a-z-]*(?:password|passwd|passphrase|token|secret|api-key)[= ][ \t]*["']""")
+    r"""(?i)(?<![\w-])--?[a-z-]*(?:password|passwd|passphrase|token|secret|api-key|psk)[= ][ \t]*["']""")
 _QUOTED_REACH = 2 * 512 + 64  # a value of 512 escaped characters, both quotes, and room to spare
 _SQL_START = re.compile(r"(?i)(?<![\w$])(?:PASSWORD|IDENTIFIED)")
 _SQL_SET_START = re.compile(r"(?i)(?<![\w$])SET")
@@ -1228,6 +1228,9 @@ def detect_lines(clean: str, memo: LineMemo) -> list[Finding]:
     found += lines.gather(detect_connection_strings)
     found += detect_assignments(clean, lines)
     found += detect_inline_credentials(clean, memo.commands, lines)
+    # these read the line before or after a match (KAN-157), and return at once when their words are absent
+    found += detect_unknown_commands(clean)
+    found += detect_printed_keys(clean)
     found += lines.gather(detect_user_at_host)
     found += lines.gather(detect_home_dirs)
     found += lines.gather(_ipv4_findings) + lines.gather(_ipv6_findings)
