@@ -185,6 +185,14 @@ splitters that see only the recording:
   alone, with no times involved, gives the same picture: 259 of 589.
 - `rule.typed_line` reads control keys (Ctrl-C, Ctrl-U), which Parser 0's XML has stripped, so it runs on raw
   recordings only and was not run on the 39 labelled ones.
+- **One change after the held-out score, for a reason from other data.** On the mentors' 28 raw recordings
+  (517 commands by a hand census of the typed lines, read by Claude; not committed) the rule marked 15 lines
+  typed inside a full-screen program, 14 of them in emacs, which turns bracketed paste on when it starts. The
+  rule now holds back lines typed while a program has the alternate screen and drops them when it gives the
+  screen back, unless the program shows a second prompt mark (screen and tmux host a shell). On those
+  recordings that leaves 2 such marks and the same 506 commands found. Both scripted parts score exactly as
+  before, so the two reports are unchanged; the held-out part is still a check that the rule was not fitted to
+  the 60, but the rule is no longer the one frozen before it was recorded.
 
 Reports: `eval/results/model0_steps_SYNTHETIC_tuned_on_20261126.json` and `..._held_out_20261126.json`, each
 with the same counts by scenario, by shell and by prompt theme.
