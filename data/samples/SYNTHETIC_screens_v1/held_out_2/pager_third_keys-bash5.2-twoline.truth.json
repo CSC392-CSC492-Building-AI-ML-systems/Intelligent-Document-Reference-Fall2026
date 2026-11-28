@@ -1,0 +1,13 @@
+{"id": "pager_third_keys-bash5.2-twoline", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "pager_third_keys", "shell": "bash5.2", "theme": "twoline", "chunks": 212, "steps": 5, "files": [{"path": ".lesshst", "change": "created"}], "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.4227, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 46, "t": 3.3068, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "less notes.txt", "exit_code": 0},
+  {"chunk": 49, "end_chunk": 49, "t": 4.9545, "where": "program", "does": [["end"]]},
+  {"chunk": 53, "end_chunk": 69, "t": 5.4983, "where": "program", "does": [["search", "item 70"]]},
+  {"chunk": 95, "end_chunk": 95, "t": 6.5751, "where": "program"},
+  {"chunk": 98, "end_chunk": 114, "t": 8.304, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "man less", "exit_code": 0},
+  {"chunk": 118, "end_chunk": 134, "t": 9.6376, "where": "program", "does": [["search", "OPTIONS"]]},
+  {"chunk": 172, "end_chunk": 172, "t": 10.6621, "where": "program", "does": [["end"]]},
+  {"chunk": 176, "end_chunk": 176, "t": 11.2064, "where": "program"},
+  {"chunk": 179, "end_chunk": 197, "t": 13.1278, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo read", "exit_code": 0},
+  {"chunk": 201, "end_chunk": 209, "t": 15.716, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

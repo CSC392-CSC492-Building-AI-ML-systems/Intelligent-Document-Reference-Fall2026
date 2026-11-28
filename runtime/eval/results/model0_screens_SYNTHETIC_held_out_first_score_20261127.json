@@ -1,0 +1,73 @@
+{
+  "ticket": "KAN-153",
+  "version": "model0-screens-v1",
+  "scored_once": true,
+  "note": "The held-out score: held_out/ scored once, by the first draft of model0.screens, before it had seen these recordings. After it, four faults it showed were fixed (vim ZZ counted twice; a vi ruler ending in % read as a shell prompt, which cut a :q! off its visit; a pager status line that is a /tmp path read as a search being typed; less :n read as an open prompt), so held_out/ is no longer held out. The current code does not reproduce this file; model0_screens_SYNTHETIC_held_out_20261127.json is the current code on the same part.",
+  "what": "what was done inside full-screen programs, against the scripted sessions' truth; counts only",
+  "synthetic": true,
+  "counts_as_result": false,
+  "set": "SYNTHETIC_screens_v1/held_out",
+  "visits": 16,
+  "visits_found": 16,
+  "visits_said_right": 10,
+  "actions": 28,
+  "said": 26,
+  "right": 24,
+  "precision": 0.9231,
+  "recall": 0.8571,
+  "by_kind": {
+    "save": {
+      "actions": 6,
+      "said": 8,
+      "right": 6,
+      "precision": 0.75,
+      "recall": 1.0
+    },
+    "discard": {
+      "actions": 4,
+      "said": 2,
+      "right": 2,
+      "precision": 1.0,
+      "recall": 0.5
+    },
+    "search": {
+      "actions": 6,
+      "said": 6,
+      "right": 6,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "end": {
+      "actions": 4,
+      "said": 2,
+      "right": 2,
+      "precision": 1.0,
+      "recall": 0.5
+    },
+    "sort": {
+      "actions": 4,
+      "said": 4,
+      "right": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "tree": {
+      "actions": 2,
+      "said": 2,
+      "right": 2,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "kill": {
+      "actions": 2,
+      "said": 2,
+      "right": 2,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  },
+  "saves_checked_on_disk": {
+    "saves_said": 8,
+    "file_changed_on_disk": 6
+  }
+}

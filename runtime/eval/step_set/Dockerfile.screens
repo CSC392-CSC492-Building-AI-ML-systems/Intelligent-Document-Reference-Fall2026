@@ -1,0 +1,12 @@
+# The SYNTHETIC screen recordings (KAN-153): the step set's shells, plus the full-screen programs whose visits
+# are recorded (vim, busybox vi, nano, less, man, htop, top, emacs). Nothing here ships with AutoDocs.
+FROM bash:5.0 AS bash50
+FROM bash:5.2 AS bash52
+
+FROM python:3.11-alpine
+RUN apk add --no-cache zsh less git vim nano htop procps-ng emacs-nox mandoc less-doc nano-doc
+COPY --from=bash50 /usr/local/bin/bash /opt/bash-5.0/bash
+COPY --from=bash52 /usr/local/bin/bash /opt/bash-5.2/bash
+RUN adduser -D dev
+USER dev
+WORKDIR /home/dev

@@ -62,11 +62,18 @@ PROMPTS = re.compile(r"(?:>>>|\.\.\.|\(gdb\)|\(Pdb\)|sqlite>|mysql>|=[#>]|irb\([
                      r"In \[\d+\]:|ftp>|sftp>|redis[^>]*>|mongo>)\s*$")
 # status lines of full-screen programs
 STATUS = re.compile(r"\(press h for help or q to quit\)|\(END\)|--F1 |-UUU:|\*\*-F1|Minibuf|\bAll L\d+|lines \d+-\d+|"
-                    r"^\s*:\s*$|\d+/\d+ +\d+%|^~\s*$|-- INSERT --|Tasks: \d+")
+                    r"^\s*:\s*$|\d+/\d+ +\d+%|^~\s*$|-- INSERT --|Tasks: \d+|"
+                    r"\d+,\d+(?:-\d+)?\s+(?:\d{1,3}%|All|Top|Bot)\s*$")  # the last one: vim's ruler
 # programs that read lines from the person at their own prompt
 INTERACTIVE = {"python", "python2", "python3", "ipython", "node", "irb", "guile", "bc", "dc", "sqlite3", "psql", "mysql", "lua", "R",
                "ghci", "gdb", "pdb", "ftp", "sftp", "redis-cli", "mongo", "mongosh", "nslookup", "scheme", "racket", "ocaml",
                "julia", "erl", "iex", "telnet", "nc", "cat", "tt++", "tintin", "bash", "sh", "zsh", "dash", "ash"}
+# programs that take the whole screen and read keys, not lines: keys typed ahead while one starts go to it
+VI = {"vi", "vim", "nvim", "view", "vimdiff", "ex", "elvis", "nvi"}
+EDITORS = VI | {"nano", "pico", "emacs", "emacsclient", "micro", "joe", "jed", "mg", "ne", "kak", "hx", "zile"}
+PAGERS = {"less", "more", "most", "man", "pg", "journalctl"}
+MONITORS = {"top", "htop", "btop", "atop", "iotop", "nmon", "glances", "bpytop", "bashtop", "nvtop"}
+FULL_SCREEN_PROGRAMS = EDITORS | PAGERS | MONITORS
 CR, LF, DEL, BS, CTRL_U, CTRL_C, CTRL_D = "\r", "\n", "\x7f", "\x08", "\x15", "\x03", "\x04"
 
 
@@ -79,11 +86,24 @@ class Line:
     program: str  # what was running: the command line it was typed into; "" for a command or a blank line
     text: str  # what was typed, after backspaces; "" for a secret
     reply: bool  # the terminal answered a program on this line
+    command: str = ""  # for a command: the line as the screen shows it (a completed or recalled one is only there)
 
 
 _XML_KEY = re.compile(r"(?<!\x1b)(\[[0-9;]*[A-D~]|O[A-D])")  # an arrow or function key with its escape taken out
 _XML_LEFTOVER = re.compile(r"(?<!\x1b)\[[0-9;?]*[A-Za-z@]")  # what Parser 0 leaves of an escape sequence in output
 _ASK_CURSOR = re.compile(r"\x1b?\[6n")  # a program asking where the cursor is: draws nothing
+_CURSOR_MOVE = re.compile(r"\x1b?\[\d*;?\d*[Hf]|\x1b?\[\d+d|\x1b?\[\d+;\d+r")  # put the cursor at a row, or set a scroll region
+
+
+def _paste_mark_is_a_prompt(before: list[str]) -> bool:
+    """The last bracketed-paste mark in this output reads as a shell's prompt. A shell turns bracketed paste on as it
+    prints its prompt and then waits for keys; a full-screen program (vim 9) turns it on as it starts and goes on
+    drawing the screen, putting the cursor at one row after another."""
+    text = "".join(before)
+    last = None
+    for last in _PASTE_ON.finditer(text):
+        pass
+    return last is not None and not _CURSOR_MOVE.search(text[last.end():])
 
 
 def _text(chunk: Chunk) -> str:
@@ -164,6 +184,7 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
     first: int | None = None
     keys, reply, echo = "", False, []
     back_at: tuple[int, int] | None = None
+    back_key: int | None = None  # the first key typed after the prompt came back part way through a line
     running = ""  # the last command line
     last_kind = ""
     for i, c in enumerate(chunks):
@@ -186,6 +207,7 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
                 echo.append(text)
                 if is_prompt(text) or _PASTE_ON.search(text):
                     back_at = (len(echo), len(keys))  # a prompt came back part way through the line: where, in both
+                    back_key = None
             continue
         bare = _REPLY.sub("", text)
         if _FULL_SCREEN_REPLY.search(text):
@@ -193,7 +215,9 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
         if not bare:
             continue  # only the terminal answering: not a key
         if first is None:
-            first, keys, echo, back_at = i, "", [], None
+            first, keys, echo, back_at, back_key = i, "", [], None, None
+        elif back_at is not None and back_key is None:
+            back_key = i
         keys += bare
         if CTRL_C in bare or CTRL_D in bare:  # the line is given up, or the input ended: not a line
             first, keys, reply, echo, since_enter, back_at = None, "", False, [], [], None
@@ -214,12 +238,14 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
         status = _status(now) or _status(shown)  # a pager's or editor's status line
         # the alternate screen alone is weak: a recording can start inside screen or tmux, which hold it for good.
         # A status line ending in % is not a zsh prompt.
-        shell_look = (bool(_SHELL_PROMPT_END.search(shown)) and not status) or (not app and any(_PASTE_ON.search(t) for t in before))
-        if full and not hosting and shell_look:
-            hosting = True  # a shell's prompt on the alternate screen: something there hosts a shell
+        shell_look = (bool(_SHELL_PROMPT_END.search(shown)) and not status) or (not app and _paste_mark_is_a_prompt(before))
+        if full and not hosting and shell_look and program_name(running) not in FULL_SCREEN_PROGRAMS:
+            hosting = True  # a shell's prompt on the alternate screen: something there hosts a shell (an editor does not)
         # the program ended part way through the line (q in a pager) and the rest was typed at the shell
-        came_back = bool(line_text.strip() or recalled) and (any(is_prompt(t) or _PASTE_ON.search(t) for t in echo)
-                                                             or bool(_PROMPT_THEN_TEXT.match(now)))
+        # While a program still has the alternate screen the shell cannot be back (a "37%" in vim's ruler before a typed
+        # ":q!" reads like a zsh prompt with a command after it).
+        came_back = (bool(line_text.strip() or recalled) and not (full and not hosting)
+                     and (any(is_prompt(t) or _PASTE_ON.search(t) for t in echo) or bool(_PROMPT_THEN_TEXT.match(now))))
         # an editor answered as one, the alternate screen with no shell on it, or a pager's or editor's status line
         in_full = (full and not hosting) or app or status
         at_shell = not in_full and (shell_look or is_prompt(shown))
@@ -239,6 +265,8 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
             kind = "secret"  # nothing typed was shown: input with echo off
         elif QUESTION.search(shown) and re.search(r"[A-Za-z]", shown):
             kind = "answer"
+        elif running and program_name(running) in FULL_SCREEN_PROGRAMS:
+            kind = "full_screen"  # typed before an editor or pager had drawn its screen: it reads the keys all the same
         elif running and line_text.strip() and program_name(running) not in INTERACTIVE:
             kind = "command"  # typed ahead while a command that reads nothing ran: the shell reads it when it is back
         else:
@@ -250,9 +278,10 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
             now = _screen_line(before + echo, xml)
             line_text = typed(re.split(r"[\r\n]", line_keys)[0])
             keys = line_keys
+            first = back_key if back_key is not None else first  # the command starts where the prompt came back
             echoed = bool(line_text.strip()) and line_text.strip()[:3] in steps.visible("".join(echo[back_at[0]:]))
         if kind == "command":
-            if line_text.strip() and not re.search(r"[\x00-\x08\x0b-\x1f]", keys.rstrip("\r\n")):
+            if line_text.strip() and not re.search(r"[\x00-\x09\x0b-\x1f]", keys.rstrip("\r\n")):  # Tab completes: \x09
                 running = line_text.strip()  # what was typed, when nothing was recalled, searched for or completed
             else:  # rebuilt from the screen: a recalled or completed line is only there
                 running = _SEARCH.sub("", (now[len(shown):] if now.startswith(shown) else now).strip()) or line_text
@@ -262,7 +291,7 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
         # never keep what was typed at a password prompt, or what was typed and not shown, whatever kind the line got
         hidden = kind == "secret" or bool(SECRET.search(shown)) or (bool(line_text.strip()) and not echoed and kind != "full_screen")
         out.append(Line(first, i, kind, shown.rstrip(), "" if kind in ("command", "empty") else running,
-                        "" if hidden else line_text, reply))
+                        "" if hidden else line_text, reply, running if kind == "command" and not hidden else ""))
         last_kind = kind
         first, keys, reply, echo, since_enter, back_at = None, "", False, [], [], None
     return out
@@ -274,7 +303,7 @@ def inside(found: list[Line]) -> list[dict]:
     out: list[dict] = []
     for line in found:
         if line.kind == "command":
-            out.append({"first": line.first, "enter": line.enter, "command": line.text, "typed_into": dict.fromkeys(NOT_COMMANDS, 0),
+            out.append({"first": line.first, "enter": line.enter, "command": line.command or line.text, "typed_into": dict.fromkeys(NOT_COMMANDS, 0),
                         "program_lines": []})
         elif line.kind != "empty" and out:
             out[-1]["typed_into"][line.kind] += 1
@@ -293,7 +322,9 @@ def describe(step: dict) -> str:
         parts.append(f"{n['answer']} answer{'s' if n['answer'] > 1 else ''} to its questions")
     if n["secret"]:
         parts.append(f"{n['secret']} password{'s' if n['secret'] > 1 else ''} (not shown)")
-    if n["full_screen"]:
+    if step.get("screen"):  # model0.screens read what the keys did there
+        parts.append(f"in {step['screen']['program']}: {step['screen']['done']}")
+    elif n["full_screen"]:
         parts.append(f"{n['full_screen']} line{'s' if n['full_screen'] > 1 else ''} of keys in a full-screen program")
     return ", ".join(parts)
 

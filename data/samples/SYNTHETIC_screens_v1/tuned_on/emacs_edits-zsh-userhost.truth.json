@@ -1,0 +1,10 @@
+{"id": "emacs_edits-zsh-userhost", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "emacs_edits", "shell": "zsh", "theme": "userhost", "chunks": 168, "steps": 4, "files": [{"path": "proj/notes.txt", "change": "modified"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.3802, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 58, "t": 3.5549, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "emacs -nw notes.txt", "exit_code": 0},
+  {"chunk": 68, "end_chunk": 68, "t": 7.2934, "where": "program", "does": [["end"]]},
+  {"chunk": 71, "end_chunk": 71, "t": 7.9846, "where": "program"},
+  {"chunk": 111, "end_chunk": 111, "t": 9.8642, "where": "program", "does": [["save", "notes.txt"]]},
+  {"chunk": 115, "end_chunk": 115, "t": 10.5507, "where": "program"},
+  {"chunk": 119, "end_chunk": 153, "t": 11.9003, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tail -1 notes.txt", "exit_code": 0},
+  {"chunk": 158, "end_chunk": 166, "t": 14.3812, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

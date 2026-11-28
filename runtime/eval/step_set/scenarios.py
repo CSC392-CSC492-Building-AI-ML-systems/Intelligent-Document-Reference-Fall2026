@@ -68,6 +68,7 @@ class Program:
     end: str = ENTER
     until: str | None = None  # wait for this text; None = a short quiet moment
     back: bool = False  # these keys end the program: wait for the shell to come back
+    does: tuple = ()  # what these keys do in the program, e.g. (("save", "todo.txt"),): the screen set's truth
 
 
 @dataclass(frozen=True)
