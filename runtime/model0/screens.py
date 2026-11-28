@@ -568,7 +568,12 @@ def done(visit: Visit) -> str:
 
 def read_cast(path: Path) -> tuple[list[Chunk], tuple[int, int], dict[int, tuple[int, int]]]:
     """The typed and printed events of an asciicast file, its starting size, and the resizes by event number."""
-    raw = path.read_bytes().split(b"\n")
+    return parse_cast(path.read_bytes())
+
+
+def parse_cast(text: str | bytes) -> tuple[list[Chunk], tuple[int, int], dict[int, tuple[int, int]]]:
+    """``read_cast`` for a recording already in memory (asciicast v2: every event carries its time from the start)."""
+    raw = text.split(b"\n" if isinstance(text, bytes) else "\n")
     try:
         header = json.loads(raw[0])
     except ValueError:

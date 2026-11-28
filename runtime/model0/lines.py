@@ -323,7 +323,7 @@ def describe(step: dict) -> str:
     if n["secret"]:
         parts.append(f"{n['secret']} password{'s' if n['secret'] > 1 else ''} (not shown)")
     if step.get("screen"):  # model0.screens read what the keys did there
-        parts.append(f"in {step['screen']['program']}: {step['screen']['done']}")
+        parts.append(step["screen"]["done"])  # the command line beside it names the program
     elif n["full_screen"]:
         parts.append(f"{n['full_screen']} line{'s' if n['full_screen'] > 1 else ''} of keys in a full-screen program")
     return ", ".join(parts)

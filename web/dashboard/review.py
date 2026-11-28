@@ -213,6 +213,18 @@ def _diff(text: str) -> str:
     return "".join(out)
 
 
+def _inside(ann: dict | None) -> str:
+    """What was typed into the command while it ran: answers, passwords (counted, never shown), and what was done in
+    an editor, a pager or a process list. Read from the recording when it was added (``pipeline.typed_into``)."""
+    meta = (ann or {}).get("meta")
+    said = meta.get("inside") if isinstance(meta, dict) else None
+    if not isinstance(said, str) or not said.strip():
+        return ""
+    by = meta.get("inside_from")
+    reader = f" <span class=muted>Read from the recording by <span class='m tool nw'>{escape(str(by))}</span>.</span>" if by else ""
+    return f"<p class=inside>While it ran: {escape(said)}.{reader}</p>"
+
+
 def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: set[str], csrf: str, author: str,
                   scrubbed: bool = True, opened: bool = False, position: tuple[int, int] | None = None) -> str:
     """One step. When the session was never scrubbed, its output, diff and correction form are withheld.
@@ -231,6 +243,7 @@ def render_detail(file: str, s, events: list[dict], mistakes: set[str], fixes: s
         if isinstance(took, (int, float)) and not isinstance(took, bool) and took >= 0:
             at += f", took <span class=m>{took:.1f}s</span>"
         meta = f"<p class=muted>{nth} {at} in <code>{escape(str(ev.get('cwd') or '?'))}</code>, {ended}</p>"
+        meta += _inside(s.ann) if scrubbed else ""
         out = ev.get("output") or ""
         trunc = "<p class=muted>Output was truncated at capture time.</p>" if ev.get("output_truncated") else ""
         body = (f"<pre class=term>$ {escape(str(ev.get('command', '')))}\n{escape(out)}</pre>{trunc}" if out

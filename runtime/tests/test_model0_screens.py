@@ -86,8 +86,7 @@ def test_a_command_s_summary_says_what_was_done_in_its_program():
     chunks, size, resizes = screens.read_cast(SET / "tuned_on" / "vim_edits-zsh-rprompt.cast")
     step = next(s for s in screens.inside(chunks, size, resizes) if s["command"] == "vim todo.txt")
     assert step["screen"]["actions"] == [["save", "todo.txt"]]
-    assert lines.describe(step).startswith("1 line of keys") is False
-    assert lines.describe(step).startswith("in vim: saved todo.txt (")
+    assert lines.describe(step).startswith("saved todo.txt (")
 
 
 def test_without_pyte_there_are_no_visits(monkeypatch, capsys):
@@ -224,6 +223,7 @@ def test_each_held_out_part_s_one_score_is_kept_with_what_changed_after_it(part,
 
 def test_the_cli_shows_and_scores(tmp_path, capsys):
     assert screens.main(["show", str(SET / "tuned_on" / "nano_edits-zsh-default.cast")]) == 0
-    assert "in nano: saved todo.txt" in capsys.readouterr().out
+    shown = capsys.readouterr().out
+    assert "nano todo.txt" in shown and "saved todo.txt (" in shown
     assert screens.main(["eval", str(SET / "held_out"), "--out", str(tmp_path / "r.json")]) == 0
     assert json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["visits"] == 16
