@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import ipaddress
+import re
 import secrets
 import sys
 import threading
@@ -52,6 +53,7 @@ from . import explore, live, pipeline
 from .review import changes_from_form, render_review
 
 MAX_FORM = 64 * 1024
+IMPORT_ID = re.compile(r"[A-Za-z0-9_-]{8,40}")  # an import's id in its progress address (secrets.token_urlsafe)
 # Docker creates /.dockerenv in every container, Podman /run/.containerenv.
 CONTAINER_MARKERS = (Path("/.dockerenv"), Path("/run/.containerenv"))
 
@@ -80,10 +82,16 @@ def bind_host_ok(host: str) -> bool:
 
 def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = None,
                  recordings: list[Path] | None = None, checks: pipeline.Checks | None = None,
-                 recorder: live.Recorder | None = None):
+                 recorder: live.Recorder | None = None, imports: pipeline.Imports | None = None,
+                 import_wait: float | None = None):
+    """``imports`` runs the recordings added from the Sessions page in the background (KAN-160); one that is
+    stored within ``import_wait`` seconds of the post goes straight to its session, a longer one to a page
+    that shows its stage."""
     folders = pipeline.recording_folders(recordings or [])  # where the Sessions page's picker looks for .cast files
     checks = checks or pipeline.Checks()
     recorder = recorder or live.Recorder()
+    imports = imports or pipeline.Imports()
+    wait = pipeline.ADD_WAIT_S if import_wait is None else import_wait
     csrf = secrets.token_urlsafe(24)  # per server instance; a page from this server is the only way to get it
     write_lock = threading.Lock()  # corrections pick the next free id, then append: one writer at a time
     asker = asker or Asker(sessions_dir)
@@ -152,6 +160,14 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 return self._send(200, self._capture(opened="noterm" not in q, attach="attach" in q))
             if u.path == "/pipeline":  # the Pipeline screen is now the Sessions page (KAN-154): old links still land
                 return self._send(303, "", {"Location": "/"})
+            if u.path.startswith("/sessions/import/"):  # a recording being added (KAN-160)
+                job = u.path[len("/sessions/import/"):]
+                snap = imports.get(job) if IMPORT_ID.fullmatch(job) else None
+                if snap is None:
+                    return self._send(404, page("Not found", "home", "<h1>Not found</h1><p>This dashboard is not "
+                                                "adding that recording: it may have been restarted since. Its "
+                                                '<a href="/">Sessions</a> page lists what was stored.</p>'))
+                return self._import_answer(snap, failed=200)
             if u.path == "/system":
                 return self._send(200, pipeline.render_system(checks.snapshot(), pipeline.services(), csrf=csrf))
             if u.path == "/document":
@@ -236,7 +252,18 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
 
         def _sessions(self, **kw) -> str:
             return pipeline.render_sessions(sessions_dir, folders, pipeline.services(), csrf=csrf,
-                                            captures=live.discover(sessions_dir), **kw)
+                                            captures=live.discover(sessions_dir), adding=imports.running(), **kw)
+
+        def _import_answer(self, snap: dict, failed: int) -> None:
+            """Where an import has got: on to the stored session, its progress page while it runs, or the
+            Sessions page with the reason it was not stored (status ``failed``) and the form filled again."""
+            if snap["finished"] is None:
+                return self._send(200, pipeline.render_import(snap))
+            if snap["problem"] is not None:
+                return self._send(failed, self._sessions(problem=f"Not stored: {snap['problem']}.", form=snap["kept"]))
+            # straight to the session: what was done to the recording is on its page, with its steps under it
+            added = "existed" if snap["existed"] else "stored"
+            self._send(303, "", {"Location": f"/session/{quote(snap['name'])}?added={added}"})
 
         def _capture(self, **kw) -> str:
             return pipeline.render_capture(sessions_dir, pipeline.services(), csrf=csrf,
@@ -292,13 +319,17 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                     return self._send(400, self._capture(problem=f"Not saved: {e}."))
                 return self._send(303, "", {"Location": f"/session/{quote(name)}?added=recorded"})
             try:
-                with write_lock:
-                    done = pipeline.import_from_form(form, files, sessions_dir, folders,
-                                                     settings_mod.load(settings_path)["extra_terms"])
+                req = pipeline.import_request(form, files, sessions_dir, folders)
+                del files  # the upload is the request's now, and the import thread's once it starts
+                job = imports.start(req, sessions_dir, settings_mod.load(settings_path)["extra_terms"], lock=write_lock)
+            except pipeline.ImportBusy as e:
+                return self._send(409, self._sessions(problem=f"Not stored: {e}.", form=kept))
             except pipeline.PipelineError as e:
                 return self._send(400, self._sessions(problem=f"Not stored: {e}.", form=kept))
-            # straight to the session: what was done to the recording is on its page, with its steps under it
-            self._send(303, "", {"Location": f"/session/{quote(done.name)}?added={'existed' if done.existed else 'stored'}"})
+            snap = imports.wait(job, wait)
+            if snap is None or snap["finished"] is None:  # still going: its page shows the stage it is at
+                return self._send(303, "", {"Location": f"/sessions/import/{job}"})
+            self._import_answer(snap, failed=400)
 
         def _read_form(self) -> dict | None:
             try:
