@@ -1,0 +1,106 @@
+{
+ "format": "steps-set-v1",
+ "synthetic": true,
+ "part": "held_out_2",
+ "shells": {
+  "bash5.0": "5.0.18(1)-release",
+  "bash5.2": "5.2.37(1)-release",
+  "zsh": "5.9"
+ },
+ "hooks_sha256": {
+  "capture.bash": "3686713499fe165a529ea0881293f95533831caa2762034020b2749726078d87",
+  "capture.zsh": "5c5ac5b6227b87e3c5022263d0d4cca87364e05eea5dc8a3e20bff59f4ddf7ae"
+ },
+ "recordings": [
+  {
+   "id": "emacs_third_keys-bash5.2-debian",
+   "scenario": "emacs_third_keys",
+   "shell": "bash5.2",
+   "theme": "debian",
+   "chunks": 190,
+   "lines": 12,
+   "steps": 4
+  },
+  {
+   "id": "emacs_third_keys-zsh-rprompt",
+   "scenario": "emacs_third_keys",
+   "shell": "zsh",
+   "theme": "rprompt",
+   "chunks": 189,
+   "lines": 12,
+   "steps": 4
+  },
+  {
+   "id": "htop_third_keys-bash5.2-status",
+   "scenario": "htop_third_keys",
+   "shell": "bash5.2",
+   "theme": "status",
+   "chunks": 198,
+   "lines": 16,
+   "steps": 7
+  },
+  {
+   "id": "htop_third_keys-zsh-arrow",
+   "scenario": "htop_third_keys",
+   "shell": "zsh",
+   "theme": "arrow",
+   "chunks": 197,
+   "lines": 16,
+   "steps": 7
+  },
+  {
+   "id": "nano_third_keys-bash5.2-bracket",
+   "scenario": "nano_third_keys",
+   "shell": "bash5.2",
+   "theme": "bracket",
+   "chunks": 135,
+   "lines": 8,
+   "steps": 4
+  },
+  {
+   "id": "nano_third_keys-zsh-userhost",
+   "scenario": "nano_third_keys",
+   "shell": "zsh",
+   "theme": "userhost",
+   "chunks": 127,
+   "lines": 8,
+   "steps": 4
+  },
+  {
+   "id": "pager_third_keys-bash5.2-twoline",
+   "scenario": "pager_third_keys",
+   "shell": "bash5.2",
+   "theme": "twoline",
+   "chunks": 212,
+   "lines": 11,
+   "steps": 5
+  },
+  {
+   "id": "pager_third_keys-zsh-default",
+   "scenario": "pager_third_keys",
+   "shell": "zsh",
+   "theme": "default",
+   "chunks": 215,
+   "lines": 11,
+   "steps": 5
+  },
+  {
+   "id": "vim_third_keys-bash5.2-plain",
+   "scenario": "vim_third_keys",
+   "shell": "bash5.2",
+   "theme": "plain",
+   "chunks": 184,
+   "lines": 14,
+   "steps": 5
+  },
+  {
+   "id": "vim_third_keys-zsh-rprompt",
+   "scenario": "vim_third_keys",
+   "shell": "zsh",
+   "theme": "rprompt",
+   "chunks": 191,
+   "lines": 14,
+   "steps": 5
+  }
+ ]
+}

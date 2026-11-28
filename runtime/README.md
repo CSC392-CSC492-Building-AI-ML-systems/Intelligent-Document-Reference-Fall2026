@@ -321,11 +321,64 @@ at a password prompt, or typed and not echoed, is never kept, whatever kind the 
 - **Some knowledge is put in by hand**: the prompts of common interactive programs, the status lines of common
   pagers and editors, and which programs read lines from a person. A program outside those lists is judged by the
   general rules only.
-- **Not done:** what the person did inside a full-screen program (which file changed, which `htop` action was taken);
-  marking a program line as its own step in the session file, which needs a change to `contracts/` agreed with
-  Groups 1 and 2; and the Ctrl-D or `exit` that leaves a program, as a step of its own.
+- **Not done:** marking a program line as its own step in the session file, which needs a change to `contracts/`
+  agreed with Groups 1 and 2; and the Ctrl-D or `exit` that leaves a program, as a step of its own. What was done
+  inside a full-screen program is in 8.
+- **Fixed while building 8**, each found on the screen recordings and checked against their hooks: vim 9's
+  bracketed-paste mark and its ruler ("37%") no longer read as a shell prompt; a command typed straight after
+  quitting a pager starts at its own first key; a Tab-completed command is named as the screen shows it
+  (`Line.command`); keys typed before an editor has drawn its screen go to the editor. The four rows above are
+  unchanged by these fixes.
 
 Reports: `eval/results/model0_lines_SYNTHETIC_tuned_on_20261127.json` and `..._held_out_20261127.json`, counts only.
+
+**8. What was done inside a full-screen program.** `python -m model0.screens show recording.cast` says, for each
+command that opened an editor, a pager or a process list, what was done there, for example
+`vim app.py: saved app.py, searched for 'total', left without saving the last changes (23 keys)`. A program like
+that redraws the screen with cursor moves, so its output read as text is a jumble. `model0.screens` replays it
+through a terminal emulator (pyte, the one capture's scrubber uses, now also in `requirements.txt`) and reads the
+screen as the person saw it at each key:
+
+- a prompt the program drew, when Enter ends it: vim's `:` and `/` lines, less's `/`, nano's `Search:` and
+  `Write to File:`, emacs's `Find file:` and `Query replace`, htop's `Search:`;
+- the answer to a question on the screen, such as `n` at nano's `Save modified buffer?`;
+- the program's message after an action (`"todo.txt" [New] 2L, 18B written`, `Wrote /home/dev/notes.txt`). A save
+  asked for by keys waits for that message, and a message drawn again with no key pressed since is not a new save;
+- a single key from the program's own table (`G` in less, `M` in htop, `ZZ` in vim). For htop's kill key, the
+  process is the row it had selected;
+- an emacs search, counted when its `I-search:` prompt goes away;
+- a pager's place when it was left, from its status line ("stopped at line 47").
+
+The per-command summary (`lines.describe`, and `screens.inside` for a whole recording) uses this in place of "N
+lines of keys in a full-screen program".
+
+| Scored on | Visits | Every action right | Actions: real / said / right |
+|---|---|---|---|
+| `SYNTHETIC_screens_v1/tuned_on` (12 scripted sessions) | 24 | 24 | 32 / 32 / 32 |
+| `held_out` (10), scored once by the first draft | 16 | 10 | 28 / 26 / 24 |
+| `held_out_2` (10), written after the fixes it showed, scored once | 16 | 14 | 30 / 28 / 28 |
+| both held-out parts, with the code now | 32 | 32 | 58 / 58 / 58 |
+| the mentors' raw recordings: 27 visits to emacs and man | 27 | 27 | 27 / 27 / 27 |
+
+- **The truth** in the screen set is the script's: what its keys do there (save, discard, search, go to the end,
+  sort, tree, kill). Each save is also checked against the disk: every save said, in every part, is of a file that
+  changed.
+- **The held-out scores are the second and third rows.** After the first, four faults it showed were fixed (vim's
+  `ZZ` counted twice; vim's ruler read as a shell prompt, which cut a `:q!` off its visit; a pager status line that
+  is a `/tmp` path read as a search being typed; less's `:n` read as an open prompt). `held_out_2` was then written
+  and recorded, and scored once: it missed two saves where nano 9 asks `Write to File:` with a capital F, fixed
+  since. Neither part is held out any more.
+- **The mentors' row is not a check.** Claude labelled those visits from their keys and status rows before the
+  reader ran on them, then wrote the emacs rules while reading the same rows, and corrected one label after the
+  reader disagreed (a "Wrote" message emacs erased before the next key). No person has checked the labels. Their
+  recordings have no vim, nano, less or htop visits.
+- **Not covered:** a program inside `screen` or `tmux` (the recording holds their redraws, not the program's own
+  output); Parser 0's XML (its escape characters are gone, so no screen can be replayed); htop's F6 sort menu and
+  top's kill (which asks for a process number); what changed in a file beyond its name; and showing this on the
+  dashboard, which needs the recording at import time or a field in the session format.
+
+Reports: `eval/results/model0_screens_SYNTHETIC_{tuned_on,held_out,held_out_2}_20261127.json` (the code now) and
+`..._held_out_first_score_...` and `..._held_out_2_first_score_...` (the one score each part got while held out).
 
 Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
 file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under

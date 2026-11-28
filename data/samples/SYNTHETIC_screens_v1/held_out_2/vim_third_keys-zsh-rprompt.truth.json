@@ -1,0 +1,18 @@
+{"id": "vim_third_keys-zsh-rprompt", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "vim_third_keys", "shell": "zsh", "theme": "rprompt", "chunks": 191, "steps": 5, "files": [{"path": ".viminfo", "change": "created"}, {"path": "proj/app2.py", "change": "created"}, {"path": "proj/plan.txt", "change": "created"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.7685, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 44, "t": 3.8523, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim plan.txt", "exit_code": 0},
+  {"chunk": 49, "end_chunk": 49, "t": 4.8932, "where": "terminal reply"},
+  {"chunk": 53, "end_chunk": 53, "t": 5.4041, "where": "program"},
+  {"chunk": 56, "end_chunk": 56, "t": 5.8973, "where": "program"},
+  {"chunk": 76, "end_chunk": 76, "t": 6.8978, "where": "program"},
+  {"chunk": 80, "end_chunk": 85, "t": 7.4992, "where": "program", "does": [["save", "plan.txt"]]},
+  {"chunk": 92, "end_chunk": 112, "t": 9.5939, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim app.py", "exit_code": 0},
+  {"chunk": 118, "end_chunk": 118, "t": 10.3317, "where": "terminal reply"},
+  {"chunk": 121, "end_chunk": 121, "t": 10.927, "where": "program"},
+  {"chunk": 126, "end_chunk": 146, "t": 11.4878, "where": "program", "does": [["save", "app2.py"]]},
+  {"chunk": 151, "end_chunk": 151, "t": 12.6877, "where": "program"},
+  {"chunk": 155, "end_chunk": 155, "t": 13.2077, "where": "program"},
+  {"chunk": 160, "end_chunk": 166, "t": 13.7987, "where": "program", "does": [["discard"]]},
+  {"chunk": 172, "end_chunk": 176, "t": 15.6028, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 181, "end_chunk": 189, "t": 17.7733, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
