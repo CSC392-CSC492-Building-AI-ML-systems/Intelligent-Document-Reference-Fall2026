@@ -40,6 +40,10 @@ _PS2 = re.compile(r"^(?:[a-z]+(?: [a-z]+)*)?>(?: |$)")
 _HEREDOC = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_.-]*)\2")
 MAX_CONTINUATION_LINES = 500
 
+# The busybox and Alpine default prompt, PS1='\h:\w\$ ': the host with no user@ before it, as in
+# host:~/dir# (KAN-159: a session run inside screen on such a box). Matched to an Enter like the others.
+_PROMPTS.append(re.compile(r"^(?P<p>(?:\([^)\n]{1,40}\) )?[^\s@:$#%]{1,80}:(?P<cwd>[~/][^\n$#%]{0,200}?)[$#%] )"))
+
 
 def _unfinished(lines: list[str]) -> bool:
     """Would the shell still be waiting for more input after these lines?
