@@ -298,6 +298,35 @@ annotated by them in layers: overarching goals, subgoals, individual commands, a
 
 `python -m model0.groups_data ... --layered <folder of *_session.annotated.xml>` adds them as a part of their own.
 
+**7. What each typed line is.** A step is one command, but people also type into the programs commands start:
+answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or
+a pager. The mentors annotate the third kind in a layer of its own. `python -m model0.lines show recording.cast`
+gives every typed line one of six kinds (`command`, `empty`, `secret`, `answer`, `program`, `full_screen`) and
+sums up, per command, what was typed into it ("3 answers to its questions, 1 password (not shown)"). It reads the
+screen as a terminal would: the alternate screen a full-screen program switches to (and `screen` or `tmux`, which
+hold it to show a shell), the terminal's answers to an editor, a pager's or editor's status line, a password prompt,
+whether what was typed was echoed, and a shell prompt coming back part way through a line. The text of a line typed
+at a password prompt, or typed and not echoed, is never kept, whatever kind the line gets.
+
+| Scored on | Lines | Right | What the truth is |
+|---|---|---|---|
+| `SYNTHETIC_steps_v1/tuned_on` (60 scripted sessions) | 716 | 716 | shell hooks for commands; the scenario script for what was typed into a program |
+| `SYNTHETIC_steps_v1/held_out` (16) | 220 | 220 | the same; 215 before any rule was tuned, and only 8 of its lines are not commands |
+| The mentors' 28 raw recordings | 889 | 887 | Claude's reading of every typed line (517 commands, 57 passwords, 9 answers, 300 lines of keys in full-screen programs, 3 lines in a program, 3 blank); not committed |
+| The mentors' five layered sessions | 5 of their annotations of lines inside a program | 3 found | their own layer; the 2 missed are the Ctrl-D that leaves the program, which Parser 0's XML does not keep |
+
+- **The rules were written and tuned on the first and third rows**, so those are not checks. The fourth row is
+  the outside one, and it is small: 4 lines we call `program` there, all inside one of the mentors' annotations; all
+  10 answers to `setup-apkrepos`'s question and the keys typed in busybox `vi` are told apart from them.
+- **Some knowledge is put in by hand**: the prompts of common interactive programs, the status lines of common
+  pagers and editors, and which programs read lines from a person. A program outside those lists is judged by the
+  general rules only.
+- **Not done:** what the person did inside a full-screen program (which file changed, which `htop` action was taken);
+  marking a program line as its own step in the session file, which needs a change to `contracts/` agreed with
+  Groups 1 and 2; and the Ctrl-D or `exit` that leaves a program, as a step of its own.
+
+Reports: `eval/results/model0_lines_SYNTHETIC_tuned_on_20261127.json` and `..._held_out_20261127.json`, counts only.
+
 Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
 file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under
 `data/private/`.
