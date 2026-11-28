@@ -75,6 +75,8 @@ TAGGER_NAME = {"rules": RULE_TAGGER, "model1": MODEL_TAGGER}
 # shifts both answers: 0 is the level they were labelled at, lower makes fewer and larger goals, higher more.
 GROUP_LABELS = ("task", "step")
 GROUP_DETAIL = 0.0
+# What was typed into a command while it ran (typed_into) is matched to the command by the time of its Enter key.
+INSIDE_MATCH_S = 1.0
 CHECKS_TIMEOUT_S = 900
 PROBE_TIMEOUT_S = 0.4
 PROBE_CACHE_S = 5.0
@@ -272,6 +274,51 @@ def tag(header: dict, events: list[dict], tagger: str = "rules") -> list[dict]:
     return group_goals(events, annotations)
 
 
+def typed_into(cast: str, events: list[dict], annotations: list[dict]) -> list[dict]:
+    """Say on each tag what was typed into its command while it ran (``model0.lines`` and ``model0.screens``,
+    KAN-153). Changes the tags in place.
+
+    A command event holds what was printed, not the keys typed into the program it started. Those are only in the
+    recording, and the dashboard has the recording (scrubbed) at import and never after. So the summary is made
+    here: answers to the program's questions and passwords, counted (a password's text is never kept), and what was
+    done in an editor, a pager or a process list ("saved app.py, searched for 'total'"). It goes under the tag's
+    ``meta`` as ``inside``, with ``inside_from`` naming the version that wrote it, next to the grouper's own notes.
+
+    A summary belongs to the command whose Enter key is nearest in time, within ``INSIDE_MATCH_S``. A recording
+    without its typed keys has none. If the reader cannot be loaded, or fails on this recording, the tags are
+    returned as they were: a summary never stops an import."""
+    try:
+        runtime = str(REPO / "runtime")
+        if runtime not in sys.path:
+            sys.path.append(runtime)
+        from model0 import lines, screens
+
+        chunks, size, resizes = screens.parse_cast(cast)
+        said = [(float(chunks[step["enter"]].timestamp), lines.describe(step)) for step in screens.inside(chunks, size, resizes)]
+        version = screens.VERSION
+    except Exception:  # noqa: BLE001  (see the docstring: whatever goes wrong here, the session is still imported)
+        return annotations
+    said = [(t, text) for t, text in said if text]
+    tag_of = {a.get("target"): a for a in annotations}
+    for e in events:
+        a = tag_of.get(e.get("id")) if e.get("type") == "command" else None
+        if a is None or not said or not isinstance(e.get("t"), (int, float)):
+            continue
+        gap, k = min((abs(t - e["t"]), k) for k, (t, _) in enumerate(said))
+        if gap <= INSIDE_MATCH_S:
+            a["meta"] = {**(a.get("meta") or {}), "inside": said.pop(k)[1], "inside_from": version}
+    return annotations
+
+
+def keep_typed_into(annotations: list[dict], earlier: dict[str, dict]) -> list[dict]:
+    """A session tagged again has no recording to read: each new tag keeps the summary its step's earlier tag had."""
+    for a in annotations:
+        meta = (earlier.get(a.get("target")) or {}).get("meta") or {}
+        if meta.get("inside"):
+            a["meta"] = {**(a.get("meta") or {}), "inside": meta["inside"], "inside_from": meta.get("inside_from")}
+    return annotations
+
+
 @dataclass
 class Imported:
     name: str
@@ -325,8 +372,8 @@ def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str
     step("read")
     try:
         with scrubbing.reporting(heard):
-            header, events, _cast, _scrubber = import_cast(text, source=source, consent=consent, license=license,
-                                                           extra_terms=list(extra_terms))
+            header, events, cast, _scrubber = import_cast(text, source=source, consent=consent, license=license,
+                                                          extra_terms=list(extra_terms))
     except Exception as e:  # never echo the file's contents: they are not scrubbed yet
         raise PipelineError(f"this file can't be read as a terminal recording ({type(e).__name__})") from None
     if not any(e.get("type") == "command" for e in events):
@@ -337,7 +384,7 @@ def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str
     annotations = []
     if tag_it:
         step("tag")
-        annotations = tag(header, events, tagger)
+        annotations = typed_into(cast, events, tag(header, events, tagger))  # cast is the scrubbed recording
     step("check")
     errors = validate_session(header, events + annotations)
     if errors:
@@ -652,6 +699,7 @@ def tag_session(path: Path, tagger: str = "rules") -> int:
     if in_force and all(a.get("model") == name for a in open_steps):
         raise PipelineError(f"these steps are already tagged by {name}; choose the other tagger to tag them again")
     annotations = [a for a in tag(header, events, tagger) if not in_force.get(a["target"], {}).get("reviewed")]
+    annotations = keep_typed_into(annotations, in_force)
     if not annotations:
         raise PipelineError("the tagger found no steps to tag in this session")
     # ids come from every object in the file, not only the events a reader keeps
