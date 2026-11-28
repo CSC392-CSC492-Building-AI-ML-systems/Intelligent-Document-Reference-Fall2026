@@ -5,7 +5,9 @@ A session comes in one of two ways, and both end on the session's own page:
 * **Add a recording** (Sessions): upload a ``.cast``, or pick one from a recordings folder. It is
   scrubbed in memory (``capture.live.importer.import_cast``, the code behind
   ``python -m capture.live import``), tagged, checked against the schema and written to the session
-  folder. The raw recording is never written anywhere by this page.
+  folder. The raw recording is never written anywhere by this page. It runs in the background
+  (``Imports``, KAN-160): one that takes more than a moment lands on a page that shows its stage and
+  reloads itself until the session is stored.
 * **Capture** (live.py): starts a capture and opens a terminal window that is recorded. Stop and save
   writes the scrubbed session to the folder.
 
@@ -31,6 +33,7 @@ itself every two seconds only while the checks are running, and Capture every fi
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import ipaddress
 import json
@@ -275,21 +278,55 @@ class Imported:
     existed: bool = False
 
 
+# The stages of adding a recording (KAN-160), in order: (key, what the progress page calls it).
+IMPORT_STAGES = (("read", "Reading the file"), ("scrub", "Scrubbing"), ("segment", "Finding the commands"),
+                 ("tag", "Tagging the steps"), ("check", "Checking it against the event schema"),
+                 ("save", "Saving the session"))
+STAGE_LABEL = dict(IMPORT_STAGES)
+Progress = Callable[..., None]  # progress(stage, fraction=None)
+# The fraction while the full-screen pass puts together what it found on every screen: on a screen full of
+# addresses and host names that takes longer than the check itself, and a percentage would sit near 100.
+MERGING = -1.0
+
+
+def _quiet(stage: str, fraction: float | None = None) -> None:
+    pass
+
+
 def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str, license: str,
                      extra_terms: list[str] | tuple[str, ...] = (), tag_it: bool = True,
-                     tagger: str = "rules") -> Imported:
+                     tagger: str = "rules", progress: Progress | None = None,
+                     lock: threading.Lock | None = None) -> Imported:
     """Scrub a raw ``.cast`` in memory and write the session to the folder. Only the scrubbed session
-    is written. The same recording imported twice is not written again (its id is a hash of the file)."""
+    is written. The same recording imported twice is not written again (its id is a hash of the file).
+
+    ``progress(stage, fraction)`` hears each stage of ``IMPORT_STAGES`` as it starts, and while scrubbing,
+    the fraction of the full-screen programs checked so far (``capture.scrubbing.progress``). ``lock`` is
+    held only while the file is checked for and written, so a long import never holds up other writers."""
+    step = progress or _quiet
     problem = unwritable(sessions_dir)
     if problem:
         raise PipelineError(problem)
     source, consent, license = (_provenance(source, "Source"), _provenance(consent, "Consent"),
                                 _provenance(license, "License"))
     from capture.live.importer import import_cast
+    from capture.scrubbing import progress as scrubbing
 
+    def heard(stage: str, done: int | None, total: int | None) -> None:
+        if stage == "scrubbing":
+            step("scrub")
+        elif stage == "screens" and done is not None and total:
+            step("scrub", min(done / total, 1.0))
+        elif stage == "merging":
+            step("scrub", MERGING)
+        elif stage == "scrubbed":
+            step("segment")  # what import_cast does next: find the commands in the scrubbed text
+
+    step("read")
     try:
-        header, events, _cast, _scrubber = import_cast(text, source=source, consent=consent, license=license,
-                                                       extra_terms=list(extra_terms))
+        with scrubbing.reporting(heard):
+            header, events, _cast, _scrubber = import_cast(text, source=source, consent=consent, license=license,
+                                                           extra_terms=list(extra_terms))
     except Exception as e:  # never echo the file's contents: they are not scrubbed yet
         raise PipelineError(f"this file can't be read as a terminal recording ({type(e).__name__})") from None
     if not any(e.get("type") == "command" for e in events):
@@ -297,13 +334,21 @@ def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str
     out = session_store.session_path(sessions_dir, header["id"])
     if out.exists():
         return Imported(out.name, existed=True)
-    annotations = tag(header, events, tagger) if tag_it else []
+    annotations = []
+    if tag_it:
+        step("tag")
+        annotations = tag(header, events, tagger)
+    step("check")
     errors = validate_session(header, events + annotations)
     if errors:
         raise PipelineError(f"the scrubbed session does not match the event schema ({len(errors)} problem(s)), "
                             "so it was not stored")
-    session_store.make_private_dir(sessions_dir)
-    session_store.write_atomic(out, dumps_session(header, events + annotations))
+    step("save")
+    with lock or contextlib.nullcontext():
+        if out.exists():  # the same recording was added while this one was being scrubbed
+            return Imported(out.name, existed=True)
+        session_store.make_private_dir(sessions_dir)
+        session_store.write_atomic(out, dumps_session(header, events + annotations))
     return Imported(out.name)
 
 
@@ -332,10 +377,27 @@ def parse_form(content_type: str, body: bytes) -> tuple[dict[str, list[str]], di
     return fields, files
 
 
-def import_from_form(form: dict[str, list[str]], files: dict[str, bytes], sessions_dir: Path, folders: list[Path],
-                     extra_terms: list[str] | tuple[str, ...] = ()) -> Imported:
-    """The Add a recording form: a recording picked from the list, or an uploaded file, never both."""
+@dataclass
+class ImportRequest:
+    """What the Add a recording form asked for, checked. ``text`` is the raw recording: it is handed to
+    the thread that imports it and dropped from here (``Imports.start``)."""
+
+    text: str | None
+    size: int  # bytes
+    label: str  # how the progress page names the file: a listed file's name, or "the uploaded file"
+    provenance: dict[str, str]
+    tagger: str
+    kept: dict[str, str]  # the form's own fields, to fill it again if the import fails (never the file)
+
+
+def import_request(form: dict[str, list[str]], files: dict[str, bytes], sessions_dir: Path,
+                   folders: list[Path]) -> ImportRequest:
+    """The Add a recording form: a recording picked from the list, or an uploaded file, never both.
+    Everything that can be checked before the recording is read is checked here."""
     one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
+    problem = unwritable(sessions_dir)
+    if problem:
+        raise PipelineError(problem)
     key, upload = one("recording"), files.get("cast") or b""
     provenance = {"source": one("source"), "consent": one("consent"), "license": one("license")}
     if key and upload:
@@ -345,19 +407,217 @@ def import_from_form(form: dict[str, list[str]], files: dict[str, bytes], sessio
         if picked is None:
             raise PipelineError("that recording is not in the list any more; reload the page")
         try:
-            if picked.stat().st_size > MAX_RECORDING:
+            size = picked.stat().st_size
+            if size > MAX_RECORDING:
                 raise PipelineError(f"that recording is larger than {MAX_RECORDING // (1024 * 1024)} MB")
             text = picked.read_text(encoding="utf-8", errors="replace")
         except OSError as e:
             raise PipelineError(f"that recording can't be read ({type(e).__name__})") from None
         if is_sample(picked):
             provenance = dict(SAMPLE_PROVENANCE)
+        label = picked.name
     elif upload:
-        text = upload.decode("utf-8", "replace")
+        size, text, label = len(upload), upload.decode("utf-8", "replace"), "the uploaded file"
     else:
         raise PipelineError("choose a recording from the list, or upload a .cast file")
+    for k, what in (("source", "Source"), ("consent", "Consent"), ("license", "License")):
+        provenance[k] = _provenance(provenance[k], what)
     tagger = one("tagger") if one("tagger") in TAGGERS else "rules"
-    return import_recording(text, sessions_dir, extra_terms=extra_terms, tagger=tagger, **provenance)
+    kept = {k: one(k) for k in ("recording", "source", "consent", "license", "tagger")}
+    return ImportRequest(text, size, label, provenance, tagger, kept)
+
+
+def import_from_form(form: dict[str, list[str]], files: dict[str, bytes], sessions_dir: Path, folders: list[Path],
+                     extra_terms: list[str] | tuple[str, ...] = ()) -> Imported:
+    """The Add a recording form, imported here and now (the dashboard runs it in the background: ``Imports``)."""
+    req = import_request(form, files, sessions_dir, folders)
+    return import_recording(req.text or "", sessions_dir, extra_terms=extra_terms, tagger=req.tagger, **req.provenance)
+
+
+# -- adding a recording in the background (KAN-160) ------------------------------------------------
+
+# (Not named IMPORT_*: evals/integration/test_settings_and_ports.py reads an integer constant whose name
+# holds "PORT" as a port number.)
+ADD_WAIT_S = 2.0  # a recording stored this soon after the form is posted goes straight to its session
+ADDING_RELOAD_S = 1  # the progress page reloads itself this often
+ADDS_KEPT = 20  # finished additions remembered, so their progress address still answers
+
+
+@dataclass
+class ImportJob:
+    id: str
+    label: str
+    size: int
+    started: float
+    kept: dict[str, str]
+    stage: str = "read"
+    fraction: float | None = None  # of the full-screen programs checked, while scrubbing
+    took: dict[str, float] = field(default_factory=dict)  # seconds each finished stage took
+    stage_started: float = 0.0
+    finished: float | None = None
+    name: str | None = None  # the stored session's name, when it is done
+    existed: bool = False
+    problem: str | None = None
+    done: threading.Event = field(default_factory=threading.Event, repr=False)
+
+    def snapshot(self, now: float | None = None) -> dict:
+        now = time.time() if now is None else now
+        return {"id": self.id, "label": self.label, "size": self.size, "started": self.started,
+                "elapsed": (self.finished or now) - self.started, "stage": self.stage, "fraction": self.fraction,
+                "took": dict(self.took), "finished": self.finished, "name": self.name, "existed": self.existed,
+                "problem": self.problem, "kept": dict(self.kept)}
+
+
+class ImportBusy(PipelineError):
+    """Another recording is still being added."""
+
+    def __init__(self, job: ImportJob) -> None:
+        super().__init__(f"another recording ({job.label}) is still being added; add this one when it is stored")
+        self.job_id = job.id
+
+
+class Imports:
+    """Recordings being added from the Sessions page (KAN-160): each in a thread of its own, one at a time,
+    so a long recording no longer holds the page until it is stored. The page that follows one reloads
+    itself and shows the stage it is at.
+
+    The raw recording lives only in the thread that imports it, in memory, and goes when the thread ends,
+    together with the full-screen pass's cache of what it rendered. A job keeps counts, the stage, the file's
+    name or "the uploaded file", and the stored session's name. A tagger that never returns keeps its job
+    running: one upload at a time means the next waits for it."""
+
+    def __init__(self, run: Callable[..., Imported] | None = None) -> None:
+        self._run = run  # None: import_recording, looked up when a job runs
+        self._lock = threading.Lock()
+        self._jobs: dict[str, ImportJob] = {}
+
+    def start(self, req: ImportRequest, sessions_dir: Path, extra_terms: list[str] | tuple[str, ...] = (),
+              lock: threading.Lock | None = None) -> str:
+        """Start importing ``req`` and return the job's id. Raises ``ImportBusy`` while another one runs."""
+        import secrets
+
+        with self._lock:
+            busy = next((j for j in self._jobs.values() if j.finished is None), None)
+            if busy is not None:
+                raise ImportBusy(busy)
+            now = time.time()
+            job = ImportJob(secrets.token_urlsafe(12), req.label, req.size, now, req.kept, stage_started=now)
+            self._jobs[job.id] = job
+            for old in [j for j in self._jobs.values() if j.finished is not None][:-ADDS_KEPT]:
+                del self._jobs[old.id]
+        text, req.text = req.text or "", None  # from here on only the thread holds the recording
+        try:
+            threading.Thread(target=self._work, args=(job, text, req, Path(sessions_dir), tuple(extra_terms), lock),
+                             daemon=True).start()
+        except RuntimeError:  # no thread could be started: the job must not stay "running" and block every upload
+            self._finish(job, None, False, "the dashboard couldn't start adding it (no thread); try again")
+        return job.id
+
+    def _finish(self, job: ImportJob, name: str | None, existed: bool, problem: str | None) -> None:
+        with self._lock:
+            if job.finished is not None:
+                return
+            now = time.time()
+            if problem is None:
+                job.took[job.stage] = now - job.stage_started
+            job.finished, job.name, job.existed, job.problem, job.fraction = now, name, existed, problem, None
+        job.done.set()
+
+    def _work(self, job: ImportJob, text: str, req: ImportRequest, sessions_dir: Path, extra_terms: tuple,
+              lock: threading.Lock | None) -> None:
+        def progress(stage: str, fraction: float | None = None) -> None:
+            with self._lock:
+                if stage != job.stage:
+                    now = time.time()
+                    job.took[job.stage] = now - job.stage_started
+                    job.stage, job.stage_started = stage, now
+                job.fraction = fraction
+
+        run = self._run or import_recording
+        name, existed, problem = None, False, "adding it stopped, so nothing was stored"
+        try:
+            done = run(text, sessions_dir, extra_terms=extra_terms, tagger=req.tagger, progress=progress, lock=lock,
+                       **req.provenance)
+            name, existed, problem = done.name, done.existed, None
+        except PipelineError as e:
+            problem = str(e)
+        except BaseException as e:  # noqa: BLE001 - in this thread, anything: the page must say it stopped
+            problem = f"adding it stopped with an error ({type(e).__name__}), so nothing was stored"
+        finally:
+            del text
+            # The full-screen pass remembers the segments it rendered (screen._scan_segment_cached, for the live
+            # daemon's repeated scrubs). Here that is raw text from this upload: forget it with the upload.
+            from capture.scrubbing import screen
+
+            screen._scan_segment_cached.cache_clear()
+            # in `finally`, so that even an error that isn't an Exception ends the job and frees the next upload
+            self._finish(job, name, existed, problem)
+
+    def get(self, job_id: str) -> dict | None:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            return job.snapshot() if job else None
+
+    def wait(self, job_id: str, seconds: float) -> dict | None:
+        """The job's snapshot once it has finished, or after ``seconds`` if it is still running."""
+        with self._lock:
+            job = self._jobs.get(job_id)
+        if job is None:
+            return None
+        job.done.wait(seconds)
+        return self.get(job_id)
+
+    def running(self) -> dict | None:
+        with self._lock:
+            job = next((j for j in self._jobs.values() if j.finished is None), None)
+            return job.snapshot() if job else None
+
+
+def _size(n: int) -> str:
+    if n < 1024:
+        return _plural(n, "byte")
+    if n < 1024 * 1024:
+        return f"{n / 1024:.0f}&nbsp;KB"
+    return f"{n / (1024 * 1024):.1f}&nbsp;MB"
+
+
+def _seconds(s: float) -> str:
+    return f"{s:.1f}&nbsp;s" if s < 10 else f"{s:.0f}&nbsp;s"
+
+
+def render_import(snap: dict) -> str:
+    """The page an import that takes a while lands on (KAN-160): which stage it is at, what each finished
+    stage took, and how long it has been going. It reloads itself until the session is stored, then the
+    server sends it on to the session's page."""
+    keys = [k for k, _ in IMPORT_STAGES]
+    now = keys.index(snap["stage"]) if snap["stage"] in keys else 0
+    trs = []
+    for n, (key, label) in enumerate(IMPORT_STAGES):
+        detail = ""
+        if n < now:
+            took = snap["took"].get(key)
+            state = '<span class="chip ok">done</span>' + (f"<div class=sub>{_seconds(took)}</div>" if took is not None else "")
+        elif n == now:
+            state = '<span class="chip tool">running</span>'
+            if key == "scrub" and snap.get("fraction") == MERGING:
+                detail = ("<div class=sub>Full-screen programs such as vim, less and top: checked; putting together "
+                          "what was found on each screen</div>")
+            elif key == "scrub" and snap.get("fraction") is not None:
+                detail = (f"<div class=sub>Full-screen programs such as vim, less and top: "
+                          f"{int(snap['fraction'] * 100)}% checked</div>")
+        else:
+            state = "<span class=muted>waiting</span>"
+        trs.append(f"<tr><td>{n + 1}</td><td>{escape(label)}{detail}</td><td class=nw>{state}</td></tr>")
+    elapsed = int(snap["elapsed"])
+    body = (f"<nav class=crumbs aria-label=\"You are here\"><a href=\"/\">Sessions</a> / <span>Adding a recording</span></nav>"
+            "<h1>Adding a recording</h1>"
+            f"<p class=sub>{escape(snap['label'])}, {_size(snap['size'])}, since {_clock(snap['started'], seconds=True)}. "
+            "It is scrubbed in memory before anything is written. This page reloads by itself and opens the "
+            "session when it is stored.</p>"
+            f"<div class=stackgap><p class='reading gap'>{elapsed} <small>{'second' if elapsed == 1 else 'seconds'} so far"
+            "</small></p><div class=wrap><table class=checks><tr><th>Stage</th><th>What happens</th><th>State</th></tr>"
+            + "".join(trs) + "</table></div></div>")
+    return page("Adding a recording", "home", body, refresh=ADDING_RELOAD_S)
 
 
 def _free_id(wanted: str, used: set) -> str:
@@ -738,9 +998,10 @@ def _note(all_rows: list[Row], tagged: str | None) -> str:
 
 def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found: list[dict] | tuple = (), *,
                     csrf: str = "", captures=(), tagged: str | None = None, problem: str | None = None,
-                    form: dict | None = None, new_session: bool = True) -> str:
+                    form: dict | None = None, new_session: bool = True, adding: dict | None = None) -> str:
     """The Sessions page: the two ways a session comes in, then every session with how far it has come
     and the next thing to do with it. ``captures`` are the captures running now (``live.discover``).
+    ``adding`` is a recording being added in the background (``Imports.running``), with a link to its page.
     ``new_session`` False leaves out the Add a recording form: the list alone, as ``pages.render_home`` gives it."""
     all_rows = rows(sessions_dir)
     model = local_model(list(found))
@@ -752,7 +1013,12 @@ def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found:
         sub = f"No sessions in {where} yet. Add a recording or capture a terminal to make the first one."
     else:
         sub = f"No sessions in {where} yet."
-    body = ((f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, tagged))
+    busy = ""
+    if adding:
+        busy = (f'<div class="note live">Adding {escape(adding["label"])}: '
+                f'{escape(STAGE_LABEL.get(adding["stage"], adding["stage"]).lower())}. '
+                f'<a href="/sessions/import/{quote(adding["id"])}">See how far it has got</a></div>')
+    body = ((f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, tagged)) + busy
             + f"<h1>Sessions</h1><p class=sub>{sub}</p>"
             + (_add_part(sessions_dir, list(folders), csrf, form, model, captures) if new_session else "")
             + _sessions_part(sessions_dir, all_rows, csrf, model))

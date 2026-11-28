@@ -12,6 +12,7 @@ identifiers, then the high-randomness guess, which is the noisiest.
 
 from __future__ import annotations
 
+import functools
 import ipaddress
 import math
 import re
@@ -158,9 +159,17 @@ _AUTH_HEADER = re.compile(
 )
 
 
+def _token_findings(pattern: re.Pattern, text: str) -> list[Finding]:
+    return [Finding(m.start(), m.end(), TOKEN, m.group(), 0) for m in pattern.finditer(text)]
+
+
+def _auth_findings(text: str) -> list[Finding]:
+    return [_f(m, 1, TOKEN, 0) for m in _AUTH_HEADER.finditer(text)]
+
+
 def detect_known_tokens(text: str) -> list[Finding]:
-    out = [Finding(m.start(), m.end(), TOKEN, m.group(), 0) for r in _TOKEN_RES for m in r.finditer(text)]
-    out += [_f(m, 1, TOKEN, 0) for m in _AUTH_HEADER.finditer(text)]
+    out = [f for r in _TOKEN_RES for f in _token_findings(r, text)]
+    out += _auth_findings(text)
     return out
 
 
@@ -238,11 +247,28 @@ def _real_value(v: str) -> bool:
     return not (v[0] in "$<{%*(" or _NOT_A_VALUE.match(v))
 
 
-def detect_assignments(text: str) -> list[Finding]:
+def _value_findings(pattern: re.Pattern, text: str) -> list[Finding]:
+    """Unquoted key=value and --flag values; detect_assignments then drops those inside a quoted value."""
+    return [_f(m, 2, _value_kind(m.group(1)), 1) for m in pattern.finditer(text) if _real_value(m.group(2))]
+
+
+def _mysql_findings(text: str) -> list[Finding]:
+    out = []
+    for line in re.finditer(r"[^\r\n]+", text):
+        if _MYSQL_LINE.search(line.group()):
+            for m in _MYSQL_P.finditer(line.group()):
+                s = line.start() + m.start(1)
+                out.append(Finding(s, s + len(m.group(1)), PASSWORD, m.group(1), 1))
+    return out
+
+
+def detect_assignments(text: str, lines: "_Lines | None" = None) -> list[Finding]:
+    """``lines`` is the same text split into lines, with what the line passes found in each
+    (``detect_lines``): the unquoted values are then taken from there instead of searched for again."""
     out = []
     quoted: list[tuple[int, int]] = []
-    for r in (_KEY_QUOTED, _FLAG_QUOTED):
-        for m in r.finditer(text):
+    for r, which in ((_KEY_QUOTED, _KEYQ), (_FLAG_QUOTED, _FLAGQ)):
+        for m in (lines.quoted(r, which) if lines is not None else r.finditer(text)):
             quoted.append((m.start(3), m.end(3)))
             v = m.group(3)
             if len(v.strip()) >= 4 and _real_value(v.strip()):
@@ -254,14 +280,9 @@ def detect_assignments(text: str) -> list[Finding]:
         return any(a <= pos < b for a, b in quoted)
 
     for r in (_KEY_VALUE, _FLAG_VALUE):
-        for m in r.finditer(text):
-            if _real_value(m.group(2)) and not in_quotes(m.start(2)):
-                out.append(_f(m, 2, _value_kind(m.group(1)), 1))
-    for line in re.finditer(r"[^\r\n]+", text):
-        if _MYSQL_LINE.search(line.group()):
-            for m in _MYSQL_P.finditer(line.group()):
-                s = line.start() + m.start(1)
-                out.append(Finding(s, s + len(m.group(1)), PASSWORD, m.group(1), 1))
+        found = lines.gather(_value_pass(r)) if lines is not None else _value_findings(r, text)
+        out += [f for f in found if not in_quotes(f.start)]
+    out += lines.gather(_mysql_findings) if lines is not None else _mysql_findings(text)
     return out
 
 
@@ -702,32 +723,55 @@ def _sshpass_options(words: list[_Word], k: int):
         j += 1
 
 
-def detect_inline_credentials(text: str) -> list[Finding]:
+def detect_inline_credentials(text: str, commands: dict | None = None, lines: "_Lines | None" = None) -> list[Finding]:
+    """``commands`` remembers what each command line held (``_line_credentials``) and ``lines`` says where
+    each pass can start (``_Lines``), for a caller that checks many texts with the same lines in them
+    (``detect_lines``). Neither changes what is found."""
     out = []
-    for r in (*_SQL_PASSWORD, _SQL_SET_PASSWORD):
-        for m in r.finditer(text):
+    for r, which in ((_SQL_PASSWORD[0], _SQL), (_SQL_PASSWORD[1], _SQL), (_SQL_SET_PASSWORD, _SET)):
+        for m in (lines.started(r, which) if lines is not None else r.finditer(text)):
             v = m.group("v")
             if len(v.strip()) >= 4 and _real_value(v.strip()) and (
                     r is _SQL_SET_PASSWORD or _sql_statement_context(text, m.start())):
                 out.append(Finding(m.start("v"), m.end("v"), PASSWORD, v, 1))
+    if lines is not None and lines.plain:
+        logical = lines.hinted()  # every logical line is a line, and the line says whether it has a command word
+    else:
+        logical = [(m.start(), m.group()) for m in _LOGICAL_LINE.finditer(text) if _COMMAND_HINT.search(m.group())]
     scanned_to = 0  # multi-line scans never overlap, so their total cost is linear
-    for line in _LOGICAL_LINE.finditer(text):
-        ln = line.group()
-        if not _COMMAND_HINT.search(ln):
-            continue
-        cmds, _, unclosed = _commands(ln, line.start())
-        for words in cmds:
-            out += _command_credentials(text, words)
-        if unclosed and line.start() >= scanned_to:
+    for at, ln in logical:
+        if commands is None:
+            cmds, _, unclosed = _commands(ln, at)
+            for words in cmds:
+                out += _command_credentials(text, words)
+        else:
+            found, unclosed = _line_credentials(ln, commands)
+            out += [_shifted(f, at) for f in found]
+        if unclosed and at >= scanned_to:
             # a quoted value that goes on over the next lines: curl -d '{ ... }' -u ...
-            start = line.start()
-            window = text[start : line.end() + _MULTILINE_QUOTE_LIMIT]
+            start = at
+            window = text[start : at + len(ln) + _MULTILINE_QUOTE_LIMIT]
             cmds, end, unclosed = _commands(window, start, multiline=True)
             scanned_to = start + end
             if not unclosed:
                 for words in cmds:
                     out += _command_credentials(text, words)
     return out
+
+
+def _line_credentials(line: str, memo: dict) -> tuple[tuple[Finding, ...], bool]:
+    """What ``detect_inline_credentials`` finds in one logical line on its own (offsets from the line's
+    start), and whether a quote is still open at its end; remembered per line text in ``memo``. A
+    command's words and values all lie inside its line, so the findings are those of the whole text,
+    moved by where the line starts."""
+    hit = memo.get(line)
+    if hit is None:
+        cmds, _, unclosed = _commands(line, 0)
+        hit = (tuple(f for words in cmds for f in _command_credentials(line, words)), unclosed)
+        if len(memo) >= LINE_MEMO_MAX:
+            memo.clear()
+        memo[line] = hit
+    return hit
 
 
 _CONN = re.compile(
@@ -771,11 +815,20 @@ _IPV6 = re.compile(r"(?<![\w:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%[\w
 
 
 def detect_ips(text: str) -> list[Finding]:
+    return _ipv4_findings(text) + _ipv6_findings(text)
+
+
+def _ipv4_findings(text: str) -> list[Finding]:
     out = []
     for m in _IPV4.finditer(text):
         ip = _parse_ip(m.group())
         if ip is not None and not ip_allowed(ip):
             out.append(Finding(m.start(), m.end(), IP, m.group(), 2))
+    return out
+
+
+def _ipv6_findings(text: str) -> list[Finding]:
+    out = []
     for m in _IPV6.finditer(text):
         s = m.group()
         if "::" not in s and s.count(":") != 7:
@@ -1026,4 +1079,161 @@ def detect_all(clean: str) -> list[Finding]:
     found: list[Finding] = []
     for d in DETECTORS:
         found.extend(d(clean))
+    return found
+
+
+# ---------------------------------------------------------------------------
+# 5. The same findings, line by line (KAN-160)
+# ---------------------------------------------------------------------------
+#
+# A full-screen program's screen is checked after every event that changed it (screen.py), and from one
+# screen to the next most rows hold the same text: the screen scrolled. The passes below never match
+# across a line break, and what they check around a match (\b, a lookbehind or lookahead, ^ and $ under
+# re.M) comes out the same at a line break as at the start or end of a text. So each line is checked on
+# its own and what it held is remembered: detect_lines(text, memo) is detect_all(text), every finding in
+# the same order (tests/test_detect_lines.py compares the two). The other passes still read the whole
+# text: a private key's body, a quoted value, an SQL statement and a quote that runs over several lines
+# can all cross a line break.
+
+LINE_MEMO_MAX = 50_000  # lines remembered at most; past that the memo starts again
+
+_TOKEN_PASSES = tuple(functools.partial(_token_findings, r) for r in _TOKEN_RES)
+_KEY_VALUE_PASS = functools.partial(_value_findings, _KEY_VALUE)
+_FLAG_VALUE_PASS = functools.partial(_value_findings, _FLAG_VALUE)
+_LINE_PASSES = (
+    *_TOKEN_PASSES, _auth_findings,  # detect_known_tokens
+    detect_connection_strings,
+    _KEY_VALUE_PASS, _FLAG_VALUE_PASS, _mysql_findings,  # the unquoted part of detect_assignments
+    detect_user_at_host,
+    detect_home_dirs,
+    _ipv4_findings, _ipv6_findings,  # detect_ips
+    detect_hostnames,
+    detect_high_entropy,
+)
+_PASS_INDEX = {id(p): i for i, p in enumerate(_LINE_PASSES)}
+
+# The passes that can cross a line break still run on the whole text, but only from where a match can
+# start, and each line says where that is. A quoted value's key, its = or : and its opening quote are on
+# one line, and the value runs on for at most _QUOTED_REACH characters past that line's end: searching a
+# line with the text cut that far after it finds the same match as searching the whole text. An SQL
+# PASSWORD / IDENTIFIED BY / SET PASSWORD match starts on its first keyword, so the pattern is tried there.
+_KEY_QUOTED_HEAD = re.compile(
+    r"(?i)(?<![A-Za-z0-9])[A-Za-z0-9_.-]*" + _KEYWORD + r"""[A-Za-z0-9_.-]*["']?[ \t]*[=:][ \t]*["']""")
+_FLAG_QUOTED_HEAD = re.compile(
+    r"""(?i)(?<![\w-])--?[a-z-]*(?:password|passwd|passphrase|token|secret|api-key|psk)[= ][ \t]*["']""")
+_QUOTED_REACH = 2 * 512 + 64  # a value of 512 escaped characters, both quotes, and room to spare
+_SQL_START = re.compile(r"(?i)(?<![\w$])(?:PASSWORD|IDENTIFIED)")
+_SQL_SET_START = re.compile(r"(?i)(?<![\w$])SET")
+_FEW = 0  # a line no pass found anything in and no whole-text pass can start in: one shared answer
+
+
+def _value_pass(pattern: re.Pattern):
+    return _KEY_VALUE_PASS if pattern is _KEY_VALUE else _FLAG_VALUE_PASS
+
+
+def _shifted(f: Finding, by: int) -> Finding:
+    return f if by == 0 else Finding(f.start + by, f.end + by, f.kind, f.value, f.priority)
+
+
+class LineMemo:
+    """What ``detect_lines`` found in each line, kept from one call to the next. It holds unscrubbed text,
+    so it lives in memory only, for one scan, like the placeholder map."""
+
+    def __init__(self) -> None:
+        self.lines: dict[str, tuple] = {}
+        self.commands: dict[str, tuple] = {}  # logical command lines, for detect_inline_credentials
+
+
+def _line_entry(line: str):
+    """What one line holds: each line pass's findings, then where the whole-text passes may start in it."""
+    hits = tuple(tuple(p(line)) for p in _LINE_PASSES)
+    starts = (bool(_COMMAND_HINT.search(line)), bool(_KEY_QUOTED_HEAD.search(line)),
+              bool(_FLAG_QUOTED_HEAD.search(line)), tuple(m.start() for m in _SQL_START.finditer(line)),
+              tuple(m.start() for m in _SQL_SET_START.finditer(line)))
+    if not any(hits) and not any(starts):
+        return _FEW
+    return hits, starts
+
+
+_HINT, _KEYQ, _FLAGQ, _SQL, _SET = range(5)
+
+
+class _Lines:
+    """A text cut at its line breaks, with what each line pass found in each line."""
+
+    def __init__(self, text: str, memo: dict[str, tuple]) -> None:
+        self.text = text
+        # (where the line starts, the line, what it holds) for every line that holds anything
+        self.parts: list[tuple[int, str, tuple]] = []
+        pos = 0
+        for line in text.split("\n"):
+            entry = memo.get(line)
+            if entry is None:
+                entry = _line_entry(line)
+                if len(memo) >= LINE_MEMO_MAX:
+                    memo.clear()
+                memo[line] = entry
+            if entry is not _FEW:
+                self.parts.append((pos, line, entry))
+            pos += len(line) + 1
+        # logical lines are the lines themselves: no carriage return, no backslash at the end of a line
+        self.plain = "\r" not in text and "\\\n" not in text
+
+    def gather(self, line_pass) -> list[Finding]:
+        """What one pass found, over the whole text, in text order."""
+        i = _PASS_INDEX[id(line_pass)]
+        return [_shifted(f, start) for start, _, (hits, _) in self.parts for f in hits[i]]
+
+    def quoted(self, pattern: re.Pattern, which: int):
+        """``pattern.finditer(text)`` for a quoted-value pattern whose head is on one line (_KEY_QUOTED,
+        _FLAG_QUOTED): only lines that have the head are searched, each with the text cut _QUOTED_REACH
+        past its end."""
+        text, pos = self.text, 0
+        for start, line, (_, starts) in self.parts:
+            end = start + len(line)
+            if not starts[which] or end < pos:
+                continue
+            s = max(start, pos)
+            while s <= end:
+                m = pattern.search(text, s, min(len(text), end + 1 + _QUOTED_REACH))
+                if m is None or m.start() > end:
+                    break
+                yield m
+                pos = s = m.end()
+
+    def started(self, pattern: re.Pattern, which: int):
+        """``pattern.finditer(text)`` for a pattern whose matches start where the line says (an SQL keyword)."""
+        text, pos = self.text, 0
+        for start, _, (_, starts) in self.parts:
+            for off in starts[which]:
+                if start + off < pos:
+                    continue
+                m = pattern.match(text, start + off)
+                if m is not None:
+                    yield m
+                    pos = m.end()
+
+    def hinted(self):
+        """(start, line) for each line with a command word in it, when lines are the logical lines."""
+        return [(start, line) for start, line, (_, starts) in self.parts if starts[_HINT]]
+
+
+def detect_lines(clean: str, memo: LineMemo) -> list[Finding]:
+    """``detect_all(clean)``, finding for finding and in the same order, for many texts that share lines."""
+    lines = _Lines(clean, memo.lines)
+    found = detect_private_keys(clean)
+    for p in _TOKEN_PASSES:
+        found += lines.gather(p)
+    found += lines.gather(_auth_findings)
+    found += lines.gather(detect_connection_strings)
+    found += detect_assignments(clean, lines)
+    found += detect_inline_credentials(clean, memo.commands, lines)
+    # these read the line before or after a match (KAN-157), and return at once when their words are absent
+    found += detect_unknown_commands(clean)
+    found += detect_printed_keys(clean)
+    found += lines.gather(detect_user_at_host)
+    found += lines.gather(detect_home_dirs)
+    found += lines.gather(_ipv4_findings) + lines.gather(_ipv6_findings)
+    found += lines.gather(detect_hostnames)
+    found += lines.gather(detect_high_entropy)
     return found

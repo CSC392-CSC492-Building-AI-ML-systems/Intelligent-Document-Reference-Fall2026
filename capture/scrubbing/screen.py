@@ -28,13 +28,16 @@ edge piles up in the last column and a secret drawn there is never seen.
 from __future__ import annotations
 
 import re
+import threading
 from bisect import bisect_right
+from collections import defaultdict
 from functools import lru_cache
 from itertools import accumulate
 from dataclasses import dataclass, field
 
+from . import progress
 from .core import scrubbed_already as _already_scrubbed
-from .detect import Finding, detect_all
+from .detect import Finding, LineMemo, detect_all, detect_lines
 
 SCREEN = "SCREEN"
 
@@ -45,6 +48,8 @@ _ONLY_PLACEHOLDERS = re.compile(r"\s*(?:<[A-Z]+(?:_[A-Z]+)*_\d+>[\s:@/.,;'\"]*)+
 _ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[@-Z\\-_]|.)")
 # Earlier raw offsets kept per screen cell (to remove a secret's earlier draws).
 _HISTORY = 16
+# Texts whose findings are remembered while one segment is scanned (wrapped rows, single rows), at most.
+_MEMO_MAX = 50_000
 # Overdrawn earlier text is removed where it shares this many characters in a row with the secret.
 _SHARED_RUN = 4
 # A row that fills the last column may continue on the next row behind a blank
@@ -101,11 +106,65 @@ def alt_screen_segments(raw: str) -> list[tuple[int, int]]:
 
 if HAVE_PYTE:
 
+    class _Line(pyte.screens.StaticDefaultDict):
+        """A screen row that keeps its text until one of its cells changes (KAN-160).
+
+        pyte marks every row dirty when the screen scrolls, and a terminal multiplexer or a long log
+        scrolls on nearly every event, but a row that only moved holds the same cells: its text is
+        not built again. Every way pyte changes a row goes through a method below, and each one
+        forgets the text."""
+
+        def __init__(self, default) -> None:
+            self.text: tuple[int, str] | None = None  # (columns, text) as last built
+            super().__init__(default)
+
+        @property
+        def default(self):
+            return self._default
+
+        @default.setter
+        def default(self, value) -> None:
+            self._default = value
+            self.text = None
+
+        def __setitem__(self, key, value) -> None:
+            dict.__setitem__(self, key, value)
+            self.text = None
+
+        def __delitem__(self, key) -> None:
+            dict.__delitem__(self, key)
+            self.text = None
+
+        def pop(self, *args):
+            self.text = None
+            return dict.pop(self, *args)
+
+        def popitem(self):
+            self.text = None
+            return dict.popitem(self)
+
+        def clear(self) -> None:
+            self.text = None
+            dict.clear(self)
+
+        def update(self, *args, **kwargs) -> None:
+            self.text = None
+            dict.update(self, *args, **kwargs)
+
+        def setdefault(self, key, default=None):
+            self.text = None
+            return dict.setdefault(self, key, default)
+
+        def __ior__(self, other):
+            self.text = None
+            return dict.__ior__(self, other)
+
     class _TrackingScreen(pyte.Screen):
         """A pyte screen whose cells remember the raw offset that drew them."""
 
         def __init__(self, columns: int, lines: int) -> None:
             super().__init__(columns, lines)
+            self.buffer = defaultdict(lambda: _Line(self.default_char))  # rows that keep their text
             self.pos = -1
             # id(line) -> (line, {column: raw offset now shown}, {column: earlier raw offsets})
             self._origin: dict[int, tuple[dict, dict[int, int], dict[int, list[int]]]] = {}
@@ -166,8 +225,23 @@ if HAVE_PYTE:
 
 
 def _row_text(screen, y: int) -> str:
+    """Row y as text, trailing blanks dropped: each column's character, a blank where none was drawn.
+
+    Built from the cells the row holds, not by asking for every column (most are never drawn), and a
+    row that has not changed since (a :class:`_Line`) gives back the text it built last time."""
     line = screen.buffer[y]
-    return "".join(line[x].data or " " for x in range(screen.columns)).rstrip()
+    columns = screen.columns
+    kept = getattr(line, "text", None)
+    if kept is not None and kept[0] == columns:
+        return kept[1]
+    cells = [line.default.data or " "] * columns
+    for x, char in dict.items(line):
+        if 0 <= x < columns:
+            cells[x] = char.data or " "
+    text = "".join(cells).rstrip()
+    if isinstance(line, _Line):
+        line.text = (columns, text)
+    return text
 
 
 def _cell_at(row_starts: list[int], i: int) -> tuple[int, int]:
@@ -209,9 +283,13 @@ def scan_alt_screens(
     if not segments:
         return result
     ends = {b for _, b in bounds}
+    total, done = sum(max(b - a, 0) for a, b in segments), 0  # full-screen characters, for progress.report
     for start, end in segments:
         if start >= end:
             continue
+        progress.report("screens", done, total)
+        _done_before.value = (done, total)
+        done += end - start
         if not HAVE_PYTE:
             result.covers.append(_blank_segment(raw, start, end))
             continue
@@ -229,7 +307,15 @@ def scan_alt_screens(
         else:
             result.covers.append(_blank_segment(raw, start, end))
             result.findings.extend(found)  # still learned, so contiguous copies elsewhere go too
+    progress.report("screens", total, total)
     return result
+
+
+# (characters of full-screen output done before the segment being scanned, all of them): what
+# _scan_segment adds its own share to when it reports progress. Per thread, like progress's callback.
+_done_before = threading.local()
+_TELL_SHARE = 1 / 200  # of a segment, at least _TELL_MIN_CHARS characters apart
+_TELL_MIN_CHARS = 16384
 
 
 @lru_cache(maxsize=16)
@@ -249,8 +335,20 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
     found_cells: list[frozenset] = []  # the screen cells (row, column) of each finding
     also_learn: list[Finding] = []  # row values cut at the edge when a join is not certain
     seen_screens: set[str] = set()
+    # Rows that wrap at the right edge are read joined, and the same joined rows come back screen after
+    # screen as the screen scrolls: what the detectors find in a text is the same every time (KAN-160).
+    joined_found: dict[str, tuple[Finding, ...]] = {}
+    line_memo = LineMemo()
     ok = True
     plain: bytearray | None = None
+
+    def detect_joined(joined: str) -> tuple[Finding, ...]:
+        found = joined_found.get(joined)
+        if found is None:
+            if len(joined_found) >= _MEMO_MAX:
+                joined_found.clear()
+            found = joined_found[joined] = tuple(detect_all(joined))
+        return found
 
     rows = [""] * screen.lines
 
@@ -372,7 +470,7 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
         good = True
         all_rows = range(len(rows))
         at_edge: dict[int, list[Finding]] = {}  # row -> findings that end in its last column
-        for f in detect_all(text):
+        for f in detect_lines(text, line_memo):  # detect_all(text), with each row's own findings remembered
             if f.value.strip() and not _already_scrubbed(f.value):
                 good = place(f, text, row_starts, all_rows) and good
                 y, x = _cell_at(row_starts, f.end - 1)
@@ -385,7 +483,7 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
         for group, offs in _wrapped_rows(rows, screen.columns):
             joined = "".join(rows[y][k:] for y, k in zip(group, offs))
             starts = list(accumulate([0] + [len(rows[y]) - k for y, k in zip(group[:-1], offs[:-1])]))
-            for f in detect_all(joined):
+            for f in detect_joined(joined):
                 crossed = [g for g in range(1, len(group)) if f.start < starts[g] < f.end]
                 if not crossed or not f.value.strip() or _already_scrubbed(f.value):
                     continue
@@ -412,7 +510,15 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
     text_run = getattr(type(stream), "_text_pattern", None)
     k = s = 0
     i = start
+    # how far this segment has got, for a caller that shows it (counts only; nothing when nobody listens)
+    telling = progress.listening()
+    before, total = getattr(_done_before, "value", None) or (0, end - start)
+    step = max(int((end - start) * _TELL_SHARE), _TELL_MIN_CHARS)
+    tell_at = start + step
     while i < end:
+        if telling and i >= tell_at:
+            progress.report("screens", before + i - start, total)
+            tell_at = i + step
         while k < len(pending) and pending[k][0] <= i:
             _, c, r = pending[k]
             screen.resize(max(r, 1), max(c, 1))
@@ -438,6 +544,9 @@ def _scan_segment(raw, start, end, ends, columns, lines, resizes=()):
         # the segment is blanked; learn one value per secret, as the mapped path
         # does, not every prefix seen while it was typed
         return [], _learnable(found, found_cells), False
+    if telling:
+        # on screens full of addresses and host names this takes longer than the check above (KAN-160 review)
+        progress.report("merging", len(covers), None)
     covers = _consolidate(covers)
     # learn only the full values: a prefix seen mid-draw would get its own placeholder
     learned = {(c.kind, c.value): Finding(0, 0, c.kind, c.value, c.priority) for c in covers}
