@@ -346,3 +346,18 @@ def test_an_unavailable_model_leaves_the_event_unannotated_and_the_stream_going(
     out = sa.feed(cmd("c1", 1)) + sa.flush() + sa.feed(cmd("c2", 3)) + sa.flush()
     assert [a["target"] for a in out] == ["c2"]
     assert sa.unannotated == ["c1"] and sa.failures == 1
+
+
+def test_a_command_that_is_only_a_scrubbed_value_is_not_tagged():
+    """A password typed at the shell becomes the command "<PASSWORD_1>" (KAN-157): no model sees it,
+    and no goal is named after it."""
+    from understanding.modelio.rules import RuleAnnotator
+
+    header = {"type": "session", "id": "t-hidden", "redaction": {"version": "scrub-0.6.0", "replaced": {"PASSWORD": 1}}}
+    events = [
+        {"type": "command", "id": "c1", "t": 1.0, "command": "<PASSWORD_1>", "cwd": "~", "exit_code": 127,
+         "output": "bash: <PASSWORD_1>: command not found"},
+        {"type": "command", "id": "c2", "t": 2.0, "command": "ls", "cwd": "~", "exit_code": 0, "output": "a.txt"},
+    ]
+    anns, _ = annotate_session(Guarded(RuleAnnotator()), header, events, model_name="rules")
+    assert [a["target"] for a in anns] == ["c2"]

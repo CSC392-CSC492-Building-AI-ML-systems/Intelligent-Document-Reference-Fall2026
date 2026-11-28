@@ -377,6 +377,34 @@ def build_cases(seed: int = SEED) -> list[Case]:
                       keep=["Tasks: 41, 2 thr; 1 running", "node sync.js --auth ", "TIME+  Command"]))
 
     # 14 --------------------------------------------------------------
+    # KAN-157 (mentor meeting, Nov 26): a Wi-Fi password typed at the shell by mistake, and the
+    # other ways a Wi-Fi key shows up. Letters and digits only: a bare `!` or `#` means something to bash.
+    r = rng_for("wifi")
+    pw_nmcli, pw_prompt, pw_bare, pw_sudo = (_r(r, B62, 12) for _ in range(4))
+    b = CastBuilder()
+    b.cmd("dana", "thinkpad", "~", f"nmcli dev wifi connect CafeNet password {pw_nmcli}")
+    b.line("Device 'wlp2s0' successfully activated with '6c1f0a2e-9b4d-4f7e-8a3c-2d5e7f9a1b3c'.")
+    b.cmd("dana", "thinkpad", "~", "nmcli --ask dev wifi connect HomeNet")
+    b.out("Wi-Fi key for HomeNet: ").typed(pw_prompt)
+    b.cmd("dana", "thinkpad", "~", pw_bare)
+    b.line(f"bash: {pw_bare}: command not found")
+    b.cmd("dana", "thinkpad", "~", "sudo cat /etc/NetworkManager/system-connections/CafeNet.nmconnection")
+    b.out("[sudo] password for dana: ").secret_entry(pw_sudo)
+    b.line("[wifi-security]").line("key-mgmt=wpa-psk").line(f"psk={pw_nmcli}")
+    b.cmd("dana", "thinkpad", "~", "gti status")
+    b.line("bash: gti: command not found")
+    b.cmd("dana", "thinkpad", "~", "pyhton")
+    b.line("bash: pyhton: command not found")
+    b.prompt("dana", "thinkpad")
+    cases.append(Case("wifi_keys", "Wi-Fi keys: nmcli password, a key prompt, psk=, and a password typed at the shell (KAN-157)",
+                      b.build(),
+                      [Planted(pw_nmcli, "PASSWORD"), Planted(pw_prompt, "PASSWORD"), Planted(pw_bare, "PASSWORD"),
+                       Planted(pw_sudo, "PASSWORD"), Planted("dana", "USER"), Planted("thinkpad", "HOST")],
+                      keep=["nmcli dev wifi connect CafeNet password ", "Wi-Fi key for HomeNet: ", "key-mgmt=wpa-psk",
+                            ": command not found", "bash: gti: command not found", "bash: pyhton: command not found",
+                            "6c1f0a2e-9b4d-4f7e-8a3c-2d5e7f9a1b3c"]))
+
+    # 15 --------------------------------------------------------------
     r = rng_for("negatives")
     sha = _r(r, "0123456789abcdef", 40)
     digest = _r(r, "0123456789abcdef", 64)
