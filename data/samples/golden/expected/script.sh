@@ -2,6 +2,7 @@
 # Golden: nginx port fix
 # Generated from recorded terminal sessions (python -m artifacts.generate script). Review before running.
 # Every step cites the events it came from. Run with DRY_RUN=1 to print the steps without running them.
+# 4 of 4 steps were recorded without an exit status, so whether they worked was read from their output (2 had no output to read). Check those steps.
 set -euo pipefail
 
 # sh_run CMD: CMD is the step as recorded, still unexpanded. The log shows it
@@ -25,17 +26,17 @@ apply_patch() {
   else printf '%s\n' "$diff" | patch --forward --fuzz=0 -p"$2" -d "$1"; fi
 }
 
-# Step 1: Ran `sudo sed -i 's/listen 8080 default_server$/listen 8080 default_server;/' default`.  [imp-61f28cd04a26#c3]
+# Step 1: Ran `sudo sed -i 's/listen 8080 default_server$/listen 8080 default_server;/' default`.  [imp-61f28cd04a26#c3]  (result unknown: no exit status or output)
 sh_run 'cd '\''/etc/nginx/sites-available'\'''
 sh_run 'sudo sed -i '\''s/listen 8080 default_server$/listen 8080 default_server;/'\'' default'
 
-# Step 2: Ran `sudo nginx -t`.  [imp-61f28cd04a26#c4]
+# Step 2: Ran `sudo nginx -t`.  [imp-61f28cd04a26#c4]  (result read from its output)
 sh_run 'sudo nginx -t'
 
-# Step 3: Ran `sudo systemctl reload nginx`.  [imp-61f28cd04a26#c5]
+# Step 3: Ran `sudo systemctl reload nginx`.  [imp-61f28cd04a26#c5]  (result unknown: no exit status or output)
 sh_run 'sudo systemctl reload nginx'
 
-# Step 4: Ran `curl -sI http://localhost:8080 | head -1`.  [imp-61f28cd04a26#c6]
+# Step 4: Ran `curl -sI http://localhost:8080 | head -1`.  [imp-61f28cd04a26#c6]  (result read from its output)
 sh_run 'curl -sI http://localhost:8080 | head -1'
 
 echo "done" >&2

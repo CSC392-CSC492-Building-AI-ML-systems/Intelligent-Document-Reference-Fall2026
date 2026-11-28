@@ -182,10 +182,24 @@ def canonical_procedure(runs: Sequence[Run], min_support: float = 0.5) -> list[d
         support = len(slot["runs"]) / len(runs)
         if not _good(s) or support < min_support:
             continue
+        cwd = s.ev.get("cwd") if s.kind == "command" else _cwd_of_edit(s, slot.get("from", ref))
+        prev = out[-1] if out else None
+        norm = normalize_command(s.ev["command"]) if s.kind == "command" else None
+        if (norm and ">" not in norm and prev is not None and "command" in prev and prev["cwd"] == cwd
+                and normalize_command(prev["command"]) == norm):
+            # the same command again with nothing kept in between (only looking around, or a failure): once
+            # is the procedure, and every run stays cited (KAN-158). Not a command that writes a file: two
+            # `echo ... >> ~/.bashrc` are two lines in it.
+            prev["evidence"] = prev["evidence"] + [e for e in slot["evidence"] if e not in prev["evidence"]]
+            continue
         item = {"n": len(out) + 1, "action": s.label(), "support": round(support, 2), "evidence": slot["evidence"]}
-        item["cwd"] = s.ev.get("cwd") if s.kind == "command" else _cwd_of_edit(s, slot.get("from", ref))
+        item["cwd"] = cwd
         if s.kind == "command":
             item["command"] = s.ev["command"]
+            if s.ev.get("exit_code") is None:
+                # no exit status was recorded (an imported recording): the step is in because nothing in its
+                # output read as an error, or ("nothing") because there was no output to read (KAN-158)
+                item["result_from"] = "output" if (s.ev.get("output") or "").strip() else "nothing"
         else:
             item["path"], item["diff"] = s.ev["path"], s.ev.get("diff")
         if s.ann and s.ann.get("summary"):
