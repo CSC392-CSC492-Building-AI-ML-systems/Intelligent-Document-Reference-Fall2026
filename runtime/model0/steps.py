@@ -201,7 +201,9 @@ def typed_line(chunks: list[Chunk]) -> list[int]:
 
 
 def importer_commands(session: Session) -> list[dict] | None:
-    """The command events ``capture.live.importer.segment`` finds; None when it cannot be imported."""
+    """The command events ``capture.live.importer.segment`` finds with its prompt rule; None when it cannot be
+    imported. By default the importer now takes its commands from ``model0.lines``, which is built on the step
+    finder scored here, so the comparison asks for the prompt rule by name."""
     try:
         root = str(Path(__file__).resolve().parents[2])
         if root not in sys.path:
@@ -210,7 +212,8 @@ def importer_commands(session: Session) -> list[dict] | None:
     except Exception:  # capture's own requirements are not installed here
         return None
     header = session.header
-    return [s for s in segment(session.events, initial_term={"cols": header.get("width"), "rows": header.get("height")})
+    return [s for s in segment(session.events, initial_term={"cols": header.get("width"), "rows": header.get("height")},
+                               finder="prompts")
             if s.get("type") == "command"]
 
 
