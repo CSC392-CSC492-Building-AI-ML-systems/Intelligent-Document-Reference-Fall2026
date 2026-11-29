@@ -45,7 +45,7 @@ from understanding.review.core import load
 
 from . import router_policy
 from . import settings as settings_mod
-from .ask import EMBEDDERS, Asker, AskUnavailable
+from .ask import EMBEDDERS, Asker, AskUnavailable, parse_sort
 from .graphs import render_graphs
 from .generator import KINDS, NotGenerated, generate, render_generator, session_files, session_name
 from .pages import THEMES, apply_theme, cloud_from_form, page, render_appearance, render_ask, render_privacy, settings_from_form
@@ -227,7 +227,7 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             if u.path == "/explore":
                 one_record = self._explore(q)
                 if one_record is None:  # the old Records list: Search lists everything now
-                    kept = {k: v[0] for k, v in q.items() if k in ("kind", "session", "mistakes", "offset") and v}
+                    kept = {k: v[0] for k, v in q.items() if k in ("kind", "session", "mistakes", "offset", "sort") and v}
                     if q.get("q"):
                         kept["contains"] = q["q"][0]
                     return self._send(303, "", {"Location": "/ask" + ("?" + urlencode(kept) if kept else "")})
@@ -283,8 +283,9 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 kind = one("kind") if one("kind") in explore.KINDS else ""
                 filters = {"kind": kind, "session": one("session")[:200], "mistakes": bool(one("mistakes")),
                            "contains": " ".join(one("contains").split())[:200]}
-                listing = asker.browse(offset=offset, limit=explore.PAGE, **filters)
-                return 200, explore.render_records(listing, offset=offset, has_docs=bool(asker.docs), **filters)
+                sort = parse_sort(one("sort"))
+                listing = asker.browse(offset=offset, limit=explore.PAGE, sort=sort, **filters)
+                return 200, explore.render_records(listing, offset=offset, has_docs=bool(asker.docs), sort=sort, **filters)
             except AskUnavailable as e:
                 return 200, render_ask(problem=str(e), has_docs=bool(asker.docs))
 

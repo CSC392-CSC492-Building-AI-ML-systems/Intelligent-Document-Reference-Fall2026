@@ -22,13 +22,31 @@ import re
 from html import escape
 from urllib.parse import quote, urlencode
 
-from .ask import KINDS, Detail, Document, Listing
+from .ask import KINDS, SORTS, Detail, Document, Listing
 from .pages import crumbs, inline_code, page, plural, search_form
 
 PAGE = 50
 LABEL = {"terminal_event": "Command", "file_edit": "File edit", "document": "Document"}
 PLURAL = {"terminal_event": "Commands", "file_edit": "File edits", "document": "Documents"}
 
+
+
+COLUMNS = (("kind", "Kind"), ("record", "Record"), ("from", "From"), ("outcome", "Outcome"))
+DIRECTION = {"kind": ("A to Z", "Z to A"), "record": ("A to Z", "Z to A"), "from": ("A to Z", "Z to A"),
+             "outcome": ("problems first", "problems last")}
+
+
+def sort_text(sort: list[tuple[str, bool]]) -> str:
+    return ",".join(("-" if desc else "") + key for key, desc in sort)
+
+
+def _clicked(sort: list[tuple[str, bool]], key: str) -> list[tuple[str, bool]]:
+    """A header click: the sorted column flips; a new one sorts first if nothing is sorted, else becomes
+    "then by" (two levels at most)."""
+    for i, (k, desc) in enumerate(sort):
+        if k == key:
+            return [(kk, (not d) if j == i else d) for j, (kk, d) in enumerate(sort)]
+    return [(key, False)] if not sort else [sort[0], (key, False)]
 
 
 def _query(kind: str, session: str, mistakes: bool, contains: str, **extra) -> str:
@@ -49,18 +67,22 @@ def _outcome(row) -> str:
 
 
 def render_records(listing: Listing, kind: str = "", session: str = "", mistakes: bool = False, contains: str = "",
-                   offset: int = 0, has_docs: bool = False) -> str:
+                   offset: int = 0, has_docs: bool = False, sort: list[tuple[str, bool]] | None = None) -> str:
+    sort = [(k, d) for k, d in (sort or []) if k in SORTS]
+    order = sort_text(sort)
+    q = lambda **kw: _query(kind, session, mistakes, contains, **{"sort": order, **kw})  # noqa: E731
     total_all = sum(listing.counts.values())
     kinds = [("", "All", total_all)] + [(k, PLURAL[k], listing.counts.get(k, 0)) for k in KINDS]
     tabs = "".join(
-        f'<a href="{escape(_query(k, session, mistakes, contains), quote=True)}" class="{"on" if k == kind else ""}"'
+        f'<a href="{escape(_query(k, session, mistakes, contains, sort=order), quote=True)}" class="{"on" if k == kind else ""}"'
         f'{" aria-current=true" if k == kind else ""}>{label}<span>{count}</span></a>' for k, label, count in kinds)
     tabs += (f'<a class="only{" on" if mistakes else ""}"{" aria-current=true" if mistakes else ""} '
-             f'href="{escape(_query(kind, session, not mistakes, contains), quote=True)}">Only mistakes</a>')
+             f'href="{escape(_query(kind, session, not mistakes, contains, sort=order), quote=True)}">Only mistakes</a>')
     options = "".join(f'<option value="{escape(s, quote=True)}"{" selected" if s == session else ""}>{escape(s)}</option>'
                       for s in listing.sessions)
     keep = ((f'<input type=hidden name=kind value="{escape(kind, quote=True)}">' if kind else "")
             + ('<input type=hidden name=mistakes value=1>' if mistakes else "")
+            + (f'<input type=hidden name=sort value="{escape(order, quote=True)}">' if order else "")
             + (f'<input type=hidden name=contains value="{escape(contains, quote=True)}">' if contains else ""))
     picker = f'<select name=session aria-label=Session><option value="">Any session</option>{options}</select>'
     body = ("<h1>Search</h1>" + search_form(extra=picker + keep)
@@ -87,10 +109,27 @@ def render_records(listing: Listing, kind: str = "", session: str = "", mistakes
     last = offset + len(listing.rows)
     pager = [f"{offset + 1} to {last} of {listing.total}"]
     if offset > 0:
-        pager.append(f'<a href="{escape(_query(kind, session, mistakes, contains, offset=max(0, offset - PAGE)), quote=True)}">Previous</a>')
+        pager.append(f'<a href="{escape(q(offset=max(0, offset - PAGE)), quote=True)}">Previous</a>')
     if last < listing.total:
-        pager.append(f'<a href="{escape(_query(kind, session, mistakes, contains, offset=last), quote=True)}">Next</a>')
-    body += ("<div class=wrap><table class='records stack'><tr class=head><th>Kind</th><th>Record</th><th>From</th><th>Outcome</th></tr>"
+        pager.append(f'<a href="{escape(q(offset=last), quote=True)}">Next</a>')
+    names = dict(COLUMNS)
+    parts = [f'<span class=pill>{"then " if i else ""}<b>{names[k]}</b> {DIRECTION[k][d]}'
+             f'<a href="{escape(q(sort=sort_text([s for s in sort if s[0] != k])), quote=True)}" '
+             f'aria-label="Stop sorting by {names[k]}">×</a></span>' for i, (k, d) in enumerate(sort)]
+    line = ("<p class=sorted>Sorted by " + " ".join(parts)
+            + f' <a href="{escape(q(sort=""), quote=True)}">Reset to default</a></p>' if sort
+            else "<p class=sorted>Sorted by default</p>")
+
+    def th(key: str, label: str) -> str:
+        now = dict(sort).get(key)
+        arrow = "" if now is None else (" ↓" if now else " ↑")
+        level = "" if now is None or len(sort) < 2 else f"<sup>{[k for k, _ in sort].index(key) + 1}</sup>"
+        state = "" if now is None else f' aria-sort="{"descending" if now else "ascending"}"'
+        return (f'<th{state}><a class=sort href="{escape(q(sort=sort_text(_clicked(sort, key))), quote=True)}">'
+                f"{label}{arrow}{level}</a></th>")
+
+    body += (line + "<div class=wrap><table class='records stack'><tr class=head>"
+             + "".join(th(k, label) for k, label in COLUMNS) + "</tr>"
              + "".join(trs) + "</table></div><p class=pager>" + "".join(f"<span>{p}</span>" for p in pager) + "</p>")
     return page("Search", "ask", body)
 

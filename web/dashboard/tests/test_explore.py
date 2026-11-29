@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import threading
 import urllib.error
@@ -121,3 +122,24 @@ def test_the_server_lists_filters_and_opens_a_record(server):
 def test_a_record_with_no_outcome_shows_a_dash_not_a_blank_cell(asker):
     html = render_records(asker.browse())
     assert "<td></td>" not in html and '<td class="muted none">—</td>' in html
+
+
+def test_every_column_sorts_and_the_pills_say_how(asker, server):
+    """Phin's list kit: a header click sorts, a second click flips, another header adds "then by"; the pills
+    say the order, each with a × to drop it, and Reset to default. All links, so the order is in the address."""
+    from web.dashboard.ask import parse_sort
+
+    assert parse_sort("from,-outcome,kind") == [("from", False), ("outcome", True)]  # two levels at most
+    assert parse_sort("bogus,record,record") == [("record", False)]  # unknown and repeated columns are dropped
+    status, html = _get(server + "/ask")
+    assert "Sorted by default" in html and all(f'href="/ask?sort={k}"' in html for k in ("kind", "record", "from", "outcome"))
+    status, html = _get(server + "/ask?sort=outcome")
+    rows = re.findall(r"<tr><td>.*?</tr>", html)
+    assert 'aria-sort="ascending"' in html and "problems first" in html and "exit 1" in rows[0]  # problems first
+    assert 'href="/ask?sort=-outcome"' in html and 'href="/ask?sort=outcome%2Cfrom"' in html  # flip; then by
+    status, html = _get(server + "/ask?sort=outcome,-from&kind=terminal_event")
+    assert "then <b>From</b> Z to A" in html and "Reset to default" in html
+    assert 'href="/ask?kind=terminal_event&amp;sort=-from"' in html  # the × on Outcome keeps the rest
+    one = asker.browse(sort=[("record", False)], limit=500).rows
+    titles = [r.title.lower() for r in one if r.kind == "terminal_event"]
+    assert titles == sorted(titles)

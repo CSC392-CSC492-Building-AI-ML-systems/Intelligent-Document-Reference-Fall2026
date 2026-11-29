@@ -193,6 +193,12 @@ nav.kinds a{color:var(--color-muted);text-decoration:none;padding-block:var(--sp
 nav.kinds a span{margin-left:var(--space-2xs);font-variant-numeric:tabular-nums}
 nav.kinds a.on{color:var(--color-ink);box-shadow:inset 0 -2px 0 var(--color-accent-line)}
 nav.kinds a.only{margin-left:auto}
+p.sorted{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs);margin:0 0 var(--space-sm);font-size:var(--text-sm);color:var(--color-muted)}
+p.sorted .pill{display:inline-flex;align-items:center;gap:var(--space-2xs);padding:var(--space-3xs) var(--space-2xs) var(--space-3xs) var(--space-sm);border:1px solid var(--color-rule-2);border-radius:var(--radius-pill);background:var(--color-paper-2);color:var(--color-ink-2)}
+p.sorted .pill b{color:var(--color-ink);font-weight:600}
+p.sorted .pill a{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-chip);color:var(--color-muted);text-decoration:none}
+p.sorted .pill a:hover{background:var(--color-nav-on);color:var(--color-ink)}
+th a.sort{color:inherit;text-decoration:none}th a.sort:hover{color:var(--color-ink)}th[aria-sort]{color:var(--color-ink)}th sup{font-size:.7em;margin-left:1px}
 @media (max-width:640px){nav.kinds{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}}
 .answer{max-width:72ch;margin-bottom:var(--space-lg);font-size:var(--text-lg);line-height:1.45}.answer p+p{margin-top:var(--space-xs)}
 ol.sources{list-style:none;margin:0;padding:0;max-width:92ch}
