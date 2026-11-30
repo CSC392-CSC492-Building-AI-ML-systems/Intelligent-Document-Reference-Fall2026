@@ -38,7 +38,12 @@ Tests: `artifacts/generate/tests/test_generate.py::test_patch_refuses_near_miss_
 * **Dockerfiles:** not affected in practice, because they install GNU `patch` in the Ubuntu image.
 * **CI:** not affected.
 
-**Suggested fix (owner: Group 5, KAN-75):** detect drift without relying on the output wording. Either:
+**Fixed (30 Nov 2026):** the script's `apply_patch` now uses a GNU patch only (`gpatch` first, then `patch` if
+`patch --version` says GNU) and refuses the edit when there is none, so on a Mac it fails closed instead of landing
+on another line (`brew install gpatch` makes it work). Test: `test_patch_refuses_without_gnu_patch`. The two tests
+above pass on a Mac with `gpatch` installed. Dockerfiles are unchanged: they run in Ubuntu with GNU patch.
+
+**Fix as first suggested (owner: Group 5, KAN-75):** detect drift without relying on the output wording. Either:
 * require GNU `patch`: check that `patch --version` says GNU, or use `gpatch` when it is present;
 * or compare each hunk's recorded line with the line where it applied.
 
