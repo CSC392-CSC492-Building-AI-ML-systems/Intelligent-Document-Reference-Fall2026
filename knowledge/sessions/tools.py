@@ -313,6 +313,36 @@ def describe(event: Event) -> str:
     return event.command if event.kind == "command" else f"edit {event.path}"
 
 
+PREVIEW_LINES = 3
+PREVIEW_WIDTH = 100
+
+
+def clip(line: str, width: int = PREVIEW_WIDTH) -> str:
+    line = line.expandtabs(4)
+    return line if len(line) <= width else line[:width - 3] + "..."
+
+
+def preview(event: Event) -> list[str]:
+    """A few lines that show what the step did: the end of a command's output, or the changed lines of an edit."""
+    if event.kind == "command":
+        lines = [line.rstrip() for line in event.output_tail.splitlines() if line.strip()][-PREVIEW_LINES:]
+    else:
+        lines = [line.rstrip() for line in (event.diff or "").splitlines()
+                 if line[:1] in "+-" and not line.startswith(("+++", "---"))][:PREVIEW_LINES]
+    return [clip(line) for line in lines]
+
+
+def format_hit(n: int, hit: Hit, event: Event) -> str:
+    """One search result: where it is from, the command or edited file on its own line, then a short preview."""
+    marks = []
+    if event.is_mistake:
+        marks.append("FAILED" + (f" (exit {event.exit_code})" if event.exit_code not in (None, 0) else ""))
+    marks += [tag for tag in hit.metadata.get("tags", []) if tag != "mistake"]
+    head = f"{n}. {hit.citation}" + (f"  [{', '.join(marks)}]" if marks else "")
+    step = f"$ {one_line(event.command)}" if event.kind == "command" else f"edit {event.path}"
+    return "\n".join([head, f"   {clip(step, PREVIEW_WIDTH + 3)}", *(f"   | {line}" for line in preview(event))])
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m sessions.tools", description=__doc__.split("\n")[0])
     parser.add_argument("--sessions", type=Path, help="folder of session files (default: the session store, $AUTODOCS_SESSIONS or ~/.autodocs/sessions, else the mock sessions)")
@@ -350,9 +380,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
     if args.tool == "search":
         hits = tools.search_events(args.query, k=args.k, session_id=args.session, tags=args.tags)
-        for n, hit in enumerate(hits, 1):
-            tags = f"  [{', '.join(hit.metadata['tags'])}]" if hit.metadata.get("tags") else ""
-            print(f"{n}. {hit.citation}{tags}\n   {' '.join(hit.excerpt.split())}")
+        print("\n\n".join(format_hit(n, hit, tools.by_id[hit.record_id]) for n, hit in enumerate(hits, 1)))
         if not hits:
             print("No matching events.")
         return 0
