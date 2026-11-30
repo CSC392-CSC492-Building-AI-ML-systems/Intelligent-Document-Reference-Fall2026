@@ -1,4 +1,4 @@
-"""python -m capture.live <start|hook|stop|record|import|validate|purge> ...
+"""python -m capture.live <start|hook|stop|record|import|list|validate|purge> ...
 
   eval "$(python -m capture.live start --source laptop --consent recorded-by-owner --license CC-BY-SA-4.0)"
   ... work in this shell ...
@@ -19,6 +19,7 @@ raw capture data if a capture can't be stopped.
 
   python -m capture.live record --dir runs/s1 --source ... --consent ... --license ...   # asciinema + hooks, then stop
   python -m capture.live import old.cast -o old.events.jsonl --source ... --consent ... --license ... [--cast-out old.clean.cast]
+  python -m capture.live list [--json]          # the sessions in the store, and captures not stopped yet
 
 Hooks never print secrets and never fail the user's shell: errors are
 reported by exception type only, and the exit status is always 0.
@@ -39,6 +40,7 @@ from contracts import dumps_session, loads_session, validate_session
 from contracts import store as session_store
 
 from .importer import import_cast
+from .listing import cmd_list
 from .session import Session
 
 HOOKS = Path(__file__).resolve().parent / "hooks"
@@ -493,6 +495,11 @@ def main(argv: list[str] | None = None) -> int:
     pg.add_argument("--force", action="store_true",
                     help="also when a daemon took the connection but doesn't answer: stop that process first")
     pg.set_defaults(fn=cmd_purge)
+
+    ls = sub.add_parser("list", help="the sessions in the store, newest first, and captures not stopped yet")
+    ls.add_argument("--store", type=Path, help="session store (default: $AUTODOCS_SESSIONS, else ~/.autodocs/sessions)")
+    ls.add_argument("--json", action="store_true", help="print the list as JSON")
+    ls.set_defaults(fn=cmd_list)
 
     va = sub.add_parser("validate", help="check session files against schema v1")
     va.add_argument("files", nargs="+")

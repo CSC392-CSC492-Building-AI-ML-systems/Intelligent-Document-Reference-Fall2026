@@ -19,6 +19,7 @@ pip install -r capture/requirements.txt && python -m pytest capture
 python -m capture.live import old.cast -o old.events.jsonl --source S --consent C --license L
 eval "$(python -m capture.live start --dir runs/s1 --source S --consent C --license L)"   # ... work ...
 python -m capture.live stop --dir runs/s1
+python -m capture.live list [--json]   # sessions in the store (newest first, with their stage) and captures not stopped yet (KAN-166)
 python -m capture.scrubbing in.cast -o out.cast --source S --consent C --license L
 ```
 
