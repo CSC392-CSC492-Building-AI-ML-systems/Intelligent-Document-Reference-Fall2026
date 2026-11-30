@@ -1,0 +1,75 @@
+{
+  "ticket": "KAN-153",
+  "what": "the kind of every typed line against the scripted sessions' truth; counts only",
+  "synthetic": true,
+  "counts_as_result": false,
+  "set": "SYNTHETIC_steps_v1/tuned_on",
+  "rows_with_no_line": 60,
+  "lines": 716,
+  "right": 716,
+  "accuracy": 1.0,
+  "by_kind": {
+    "command": {
+      "lines": 616,
+      "said": 616,
+      "right": 616,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "empty": {
+      "lines": 20,
+      "said": 20,
+      "right": 20,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "secret": {
+      "lines": 4,
+      "said": 4,
+      "right": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "answer": {
+      "lines": 24,
+      "said": 24,
+      "right": 24,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "program": {
+      "lines": 40,
+      "said": 40,
+      "right": 40,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "full_screen": {
+      "lines": 12,
+      "said": 12,
+      "right": 12,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  },
+  "truth_by_said": {
+    "answer": {
+      "answer": 24
+    },
+    "command": {
+      "command": 616
+    },
+    "empty": {
+      "empty": 20
+    },
+    "full_screen": {
+      "full_screen": 12
+    },
+    "program": {
+      "program": 40
+    },
+    "secret": {
+      "secret": 4
+    }
+  }
+}

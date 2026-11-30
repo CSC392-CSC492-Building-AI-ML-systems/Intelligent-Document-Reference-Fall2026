@@ -1,0 +1,23 @@
+{"id": "vim_edits-bash5.2-plain", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "vim_edits", "shell": "bash5.2", "theme": "plain", "chunks": 274, "steps": 6, "files": [{"path": ".viminfo", "change": "created"}, {"path": "proj/todo.txt", "change": "created"}, {"path": "proj/app.py", "change": "modified"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.6207, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 19, "end_chunk": 43, "t": 3.8979, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim todo.txt", "exit_code": 0},
+  {"chunk": 45, "end_chunk": 45, "t": 5.7429, "where": "program"},
+  {"chunk": 47, "end_chunk": 63, "t": 6.2789, "where": "program"},
+  {"chunk": 67, "end_chunk": 67, "t": 7.2179, "where": "program"},
+  {"chunk": 72, "end_chunk": 72, "t": 7.413, "where": "terminal reply"},
+  {"chunk": 83, "end_chunk": 83, "t": 8.1871, "where": "program"},
+  {"chunk": 87, "end_chunk": 94, "t": 8.8063, "where": "program", "does": [["save", "todo.txt"]]},
+  {"chunk": 102, "end_chunk": 126, "t": 11.0175, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat todo.txt", "exit_code": 0},
+  {"chunk": 130, "end_chunk": 150, "t": 13.2098, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim app.py", "exit_code": 0},
+  {"chunk": 156, "end_chunk": 156, "t": 14.37, "where": "terminal reply"},
+  {"chunk": 159, "end_chunk": 176, "t": 14.7562, "where": "program", "does": [["search", "total"]]},
+  {"chunk": 180, "end_chunk": 180, "t": 15.6151, "where": "program"},
+  {"chunk": 185, "end_chunk": 185, "t": 16.1795, "where": "program"},
+  {"chunk": 191, "end_chunk": 191, "t": 16.8248, "where": "program"},
+  {"chunk": 195, "end_chunk": 200, "t": 17.4874, "where": "program", "does": [["save", "app.py"]]},
+  {"chunk": 205, "end_chunk": 205, "t": 18.0562, "where": "program"},
+  {"chunk": 208, "end_chunk": 208, "t": 18.5584, "where": "program"},
+  {"chunk": 213, "end_chunk": 219, "t": 19.1797, "where": "program", "does": [["discard"]]},
+  {"chunk": 223, "end_chunk": 259, "t": 21.1597, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -c sum app.py", "exit_code": 0},
+  {"chunk": 263, "end_chunk": 271, "t": 24.2438, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

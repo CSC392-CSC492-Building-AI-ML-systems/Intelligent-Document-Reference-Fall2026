@@ -4,4 +4,6 @@ httpx>=0.27
 pydantic>=2.6
 pydantic-settings>=2.2
 typesafe-sdk>=0.7.5,<0.8
+# model0.screens replays full-screen programs to read what was done in them (KAN-153); the same pin as capture/
+pyte==0.8.2
 pytest>=8

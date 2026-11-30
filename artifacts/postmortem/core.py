@@ -17,6 +17,8 @@ from contracts.annotation_v1 import goal_tree, root_of
 from contracts.events import is_mistake
 
 INTERRUPTED = 130  # Ctrl-C: the user stopped it, not a failure
+# A command that is nothing but scrubbed values ("<PASSWORD_1>"): a password typed at the shell.
+HIDDEN_ONLY = re.compile(r"\s*(?:<[A-Z]+(?:_[A-Z]+)*_\d+>\s*)+")
 _WRAPPERS = {"sudo", "env", "time", "nohup", "command", "doas"}
 _ERROR_LINE = re.compile(
     r"(?i)\b(error|errno|failed|failure|fatal|emerg|denied|not found|no such|conflict|traceback|"
@@ -97,6 +99,8 @@ def build_steps(session_id: str, events: Sequence[dict]) -> list[Step]:
     edit_cmds = {e.get("command_id") for e in events if e.get("type") == "file_edit"}
     steps = []
     for e in events:
+        if e.get("type") == "command" and HIDDEN_ONLY.fullmatch(e.get("command") or ""):
+            continue  # a scrubbed value typed at the shell (KAN-157): not a step of any procedure or incident
         if e.get("type") == "file_edit" or (e.get("type") == "command" and e["id"] not in edit_cmds):
             steps.append(Step(e, anns.get(e["id"]), evidence_id(session_id, e["id"])))
     steps.sort(key=lambda s: (s.t, 0 if s.kind == "command" else 1, s.ev["id"]))
@@ -348,6 +352,9 @@ def _cite(ev: Sequence[str]) -> str:
     return " " + " ".join(f"[{e}]" for e in ev)
 
 
+NO_FIX = "- No fix recorded in this session."
+
+
 def render_markdown(r: dict) -> str:
     out = [f"## {r['title']}", "", f"**Status:** {r['status']} · **Duration:** {r['duration']:.0f}s", "",
            r["summary"]["text"] + _cite(r["summary"]["evidence"]), "", "### Timeline", ""]
@@ -360,7 +367,7 @@ def render_markdown(r: dict) -> str:
         out += ["", "```diff", rc["diff"].rstrip("\n"), "```"]
     out += ["", "### Fix", ""]
     if not r["fix"]:
-        out.append("- No fix recorded in this session.")
+        out.append(NO_FIX)
     for f in r["fix"]:
         out.append(f"- {f['text']}{_cite(f['evidence'])}")
         if f.get("diff"):
@@ -393,8 +400,8 @@ def check_wording(text: str, report: dict) -> str | None:
         if line.startswith("```"):
             in_code = not in_code
             continue
-        if in_code or not line or line.startswith("#") or line.startswith("**Status"):
-            continue
+        if in_code or not line or line.startswith("#") or line.startswith("**Status") or line == NO_FIX:
+            continue  # NO_FIX says what is missing: there is nothing to cite
         if not _CITATION.search(line):
             return f"uncited statement: {line[:60]!r}"
     return None

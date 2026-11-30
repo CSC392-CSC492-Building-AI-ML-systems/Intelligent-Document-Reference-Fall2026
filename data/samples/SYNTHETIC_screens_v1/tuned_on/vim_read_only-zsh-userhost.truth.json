@@ -1,0 +1,16 @@
+{"id": "vim_read_only-zsh-userhost", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "vim_read_only", "shell": "zsh", "theme": "userhost", "chunks": 212, "steps": 5, "files": [{"path": ".viminfo", "change": "created"}, {"path": "proj/list.txt", "change": "created"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.2989, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 52, "t": 3.8071, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim -R notes.txt", "exit_code": 0},
+  {"chunk": 58, "end_chunk": 58, "t": 5.0765, "where": "terminal reply"},
+  {"chunk": 60, "end_chunk": 60, "t": 5.6117, "where": "program", "does": [["end"]]},
+  {"chunk": 63, "end_chunk": 86, "t": 6.169, "where": "program", "does": [["search", "item 40"]]},
+  {"chunk": 90, "end_chunk": 94, "t": 7.0494, "where": "program"},
+  {"chunk": 100, "end_chunk": 138, "t": 8.4328, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "busybox vi list.txt", "exit_code": 0},
+  {"chunk": 141, "end_chunk": 141, "t": 10.5661, "where": "program"},
+  {"chunk": 143, "end_chunk": 149, "t": 11.1115, "where": "program"},
+  {"chunk": 151, "end_chunk": 151, "t": 11.7369, "where": "program"},
+  {"chunk": 157, "end_chunk": 157, "t": 12.3692, "where": "program"},
+  {"chunk": 159, "end_chunk": 165, "t": 12.9852, "where": "program", "does": [["save", "list.txt"]]},
+  {"chunk": 169, "end_chunk": 197, "t": 15.0015, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "wc -l list.txt", "exit_code": 0},
+  {"chunk": 202, "end_chunk": 210, "t": 17.9781, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

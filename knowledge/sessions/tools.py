@@ -92,6 +92,17 @@ def only_looks(command: Optional[str]) -> bool:
     return bool(after) and after[0] in LOOKS_ONLY_SUBCOMMANDS.get(name, ())
 
 
+def status_unknown(event: Event) -> bool:
+    """A command nobody tagged whose exit status was not recorded, as in an imported .cast recording."""
+    return (event.kind == "command" and event.exit_code is None
+            and "mistake" not in event.tags and "successResult" not in event.tags)
+
+
+def output_coverage(event: Event, wanted: set[str]) -> float:
+    """Share of the error's words in what a command printed (its command line and goal left out)."""
+    return len(wanted & set(words(event.output_tail))) / len(wanted) if wanted else 0.0
+
+
 def as_hit(event: Event) -> Hit:
     return Hit.from_record(event.to_record())
 
@@ -249,12 +260,33 @@ class SessionTools:
         for hit in self.index.search(error, sources=["terminal_event"], k=50):
             event = self.by_id[hit.record_id]
             coverage = len(wanted & set(words(event.to_record().text))) / len(wanted)
-            if event.is_mistake and coverage >= MIN_COVERAGE:
+            if coverage >= MIN_COVERAGE and (event.is_mistake or (
+                    status_unknown(event) and output_coverage(event, wanted) >= MIN_COVERAGE)):
                 candidates.append((event.command == command, coverage, hit.score, event.id))
         for *_, event_id in sorted(candidates, reverse=True):
-            fix = self.fix_for(self.by_id[event_id])
+            event = self.by_id[event_id]
+            fix = self.fix_for(event) if event.is_mistake else self.rerun_without(event, wanted)
             if fix:
                 return fix
+        return None
+
+    def rerun_without(self, failed: Event, wanted: set[str]) -> Optional[Fix]:
+        """For a command whose exit status was never recorded (an imported recording, KAN-165): it printed the error,
+        so take it as the mistake if the same command was run again later in its subgoal and that run's output no
+        longer has the error. That later run is the success, and the steps in between are the fix."""
+        depth = len(failed.goal_path)
+        again = one_line(failed.command)
+        later = [e for e in self.sessions[failed.session_id] if e.ts > failed.ts
+                 and e.goal_path[:depth] == failed.goal_path]
+        for n, e in enumerate(later):
+            if e.kind != "command" or one_line(e.command) != again or "mistake" in e.tags:
+                continue
+            if e.exit_code not in (0, None) or output_coverage(e, wanted) >= MIN_COVERAGE:
+                return None  # run again and failed the same way: nothing between fixed it
+            if not SECRET_TAGS.isdisjoint(e.tags):
+                return None
+            steps = [s for s in later[:n] if SECRET_TAGS.isdisjoint(s.tags)]
+            return Fix(mistake=as_hit(failed), steps=[as_hit(s) for s in steps], success=as_hit(e))
         return None
 
     def fix_for(self, mistake: Event) -> Optional[Fix]:
@@ -358,8 +390,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         print("No earlier fix found for that error.")
         return 1
     mistake = tools.by_id[result.mistake.record_id]
-    print(f"Same failure in {result.mistake.citation}  ({' > '.join(mistake.goal_path)})")
-    print(f"  FAILED  {mistake.command}   (exit {mistake.exit_code})")
+    goal = f"  ({' > '.join(mistake.goal_path)})" if mistake.goal_path else ""
+    print(f"Same failure in {result.mistake.citation}{goal}")
+    status = f"exit {mistake.exit_code}" if mistake.exit_code is not None else "exit status not recorded; it printed the error"
+    print(f"  FAILED  {mistake.command}   ({status})")
     if mistake.notes.get("mistakeReason"):
         print(f"          why: {mistake.notes['mistakeReason']}")
     for step in result.steps:

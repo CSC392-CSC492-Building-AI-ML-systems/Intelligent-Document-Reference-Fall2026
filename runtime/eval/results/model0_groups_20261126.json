@@ -1,7 +1,8 @@
 {
   "ticket": "KAN-153",
   "what": "does this command start a new group? held-out scores; counts only",
-  "model": "model0-groups-v1",
+  "model": "model0-groups-v2",
+  "label": "group",
   "held_out_by": "recording (the session labelled twice is kept together)",
   "dev": {
     "recordings": 29,
@@ -10,17 +11,17 @@
       "recordings": 29,
       "commands": 538,
       "group_starts": 287,
-      "said_yes": 332,
-      "right": 239,
-      "accuracy": 0.7379,
-      "precision": 0.7199,
-      "recall": 0.8328,
-      "f1": 0.7722,
+      "said_yes": 329,
+      "right": 237,
+      "accuracy": 0.7361,
+      "precision": 0.7204,
+      "recall": 0.8258,
+      "f1": 0.7695,
       "majority_answer_accuracy": 0.5335,
       "every_command_f1": 0.6958,
       "ranking_inside_a_recording": {
         "recordings": 18,
-        "mean_auc": 0.864
+        "mean_auc": 0.8633
       },
       "accuracy_at_the_labellers_count": 0.8513
     },
@@ -50,37 +51,37 @@
       "recordings": 9,
       "commands": 160,
       "group_starts": 73,
-      "said_yes": 105,
+      "said_yes": 104,
       "right": 67,
-      "accuracy": 0.725,
-      "precision": 0.6381,
+      "accuracy": 0.7312,
+      "precision": 0.6442,
       "recall": 0.9178,
-      "f1": 0.7528,
+      "f1": 0.7571,
       "majority_answer_accuracy": 0.5437,
       "every_command_f1": 0.6266,
       "ranking_inside_a_recording": {
         "recordings": 6,
-        "mean_auc": 0.8402
+        "mean_auc": 0.8588
       },
-      "accuracy_at_the_labellers_count": 0.8375
+      "accuracy_at_the_labellers_count": 0.85
     },
     "groups_on_raw": {
       "recordings": 7,
       "commands": 140,
       "group_starts": 58,
-      "said_yes": 90,
+      "said_yes": 89,
       "right": 54,
-      "accuracy": 0.7143,
-      "precision": 0.6,
+      "accuracy": 0.7214,
+      "precision": 0.6067,
       "recall": 0.931,
-      "f1": 0.7297,
+      "f1": 0.7347,
       "majority_answer_accuracy": 0.5857,
       "every_command_f1": 0.5859,
       "ranking_inside_a_recording": {
         "recordings": 4,
-        "mean_auc": 0.8102
+        "mean_auc": 0.8215
       },
-      "accuracy_at_the_labellers_count": 0.8286
+      "accuracy_at_the_labellers_count": 0.8429
     },
     "groups_on_xml": {
       "recordings": 2,
@@ -96,7 +97,7 @@
       "every_command_f1": 0.8571,
       "ranking_inside_a_recording": {
         "recordings": 2,
-        "mean_auc": 0.9
+        "mean_auc": 0.9333
       },
       "accuracy_at_the_labellers_count": 0.9
     },

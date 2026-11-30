@@ -17,12 +17,16 @@ through ``trainrec.response_labels``, so they always have the same fields.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Sequence
 
 from contracts import evidence_id
 from contracts.events import ANNOTATION_STANDARD, MISTAKES
 from artifacts.trainrec.core import ANN_FIELDS, CONTEXT_EVENTS, compact, response_labels
+
+# A command that is nothing but scrubbed values: "<PASSWORD_1>" (the scrubber's placeholder shape).
+HIDDEN_ONLY = re.compile(r"\s*(?:<[A-Z]+(?:_[A-Z]+)*_\d+>\s*)+")
 
 INSTRUCTIONS = (
     "You annotate one terminal event for a learner (AnnotationStandard v1.0). Using only the events shown, "
@@ -150,6 +154,11 @@ class StreamingAnnotator:
         return self._annotate(held) if held is not None else []
 
     def _annotate(self, ev: dict) -> list[dict]:
+        if ev.get("type") == "command" and HIDDEN_ONLY.fullmatch(ev.get("command") or ""):
+            # the whole line was a scrubbed value (a password typed at the shell, KAN-157): there is
+            # nothing to tag, and a tag would make the placeholder a goal ("Use <PASSWORD_1>")
+            self.history.append(ev)
+            return []
         prompt = build_prompt(self.history, self.labels, ev, self.n_context)
         try:
             reply = self.model.complete("annotate", [evidence_id(self.sid, ev["id"])], prompt)

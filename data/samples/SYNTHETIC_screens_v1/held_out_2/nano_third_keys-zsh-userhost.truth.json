@@ -1,0 +1,10 @@
+{"id": "nano_third_keys-zsh-userhost", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "nano_third_keys", "shell": "zsh", "theme": "userhost", "chunks": 127, "steps": 4, "files": [{"path": "proj/notes.txt", "change": "modified"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.45, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 48, "t": 3.9333, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "nano notes.txt", "exit_code": 0},
+  {"chunk": 59, "end_chunk": 59, "t": 5.5483, "where": "program"},
+  {"chunk": 64, "end_chunk": 64, "t": 6.1778, "where": "program"},
+  {"chunk": 67, "end_chunk": 67, "t": 6.8763, "where": "program"},
+  {"chunk": 71, "end_chunk": 71, "t": 7.3763, "where": "program", "does": [["save", "notes.txt"]]},
+  {"chunk": 78, "end_chunk": 112, "t": 8.6572, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "head -1 notes.txt", "exit_code": 0},
+  {"chunk": 117, "end_chunk": 125, "t": 11.4953, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

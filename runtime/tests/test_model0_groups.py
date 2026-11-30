@@ -266,3 +266,133 @@ def test_the_builder_answers_help(capsys):
     with pytest.raises(SystemExit) as stop:
         groups_data.main(["--help"])
     assert stop.value.code == 0 and "census" in capsys.readouterr().out
+
+
+# --- two levels from one labeller: tasks and step groups ----------------------------------------------------------
+
+def test_each_label_has_its_own_weights_file():
+    assert groups.weights_for("group") == groups.WEIGHTS
+    assert groups.weights_for("task").name == "groups_weights_task.json"
+    with pytest.raises(ValueError):
+        groups.weights_for("other")
+    for label in ("task", "step"):
+        data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
+        assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
+        report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
+        assert report["label"] == label and "Claude" in report["labelled_by"]
+        assert data["trained_on"]["commands"] == report["dev"]["commands"] + report["layered"]["commands"]
+        assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"] + report["layered"]["groups"]["group_starts"]
+
+
+def test_a_row_s_answers_are_not_part_of_the_command():
+    row = {"command": "ls", "t": 1.0, "t_end": 1.2, "t_enter": 1.1, "output_lines": 1, "failed": False, "host": None,
+           "group": True, "task": False, "step": True}
+    assert groups.as_command(row) == Command("ls", 1.0, 1.2, 1.1, 1, False, None)
+
+
+def test_agreement_counts_same_answers_and_corrects_for_chance():
+    data = [{"commands": [{"group": g, "task": t} for g, t in ((1, 1), (1, 0), (0, 0), (0, 0))]}]
+    a = groups.agreement(data, "task", "group")
+    assert (a["commands"], a["task_starts"], a["group_starts"], a["same_answer"]) == (4, 1, 2, 0.75)
+    assert a["kappa"] == 0.5
+    same = groups.agreement([{"commands": [{"group": 1, "task": 1}, {"group": 0, "task": 0}]}], "task", "group")
+    assert same["same_answer"] == 1.0 and same["kappa"] == 1.0
+
+
+def test_two_level_labels_are_added_to_the_commands_and_checked(tmp_path):
+    data = [{"n": 0, "commands": [{"command": "a"}, {"command": "b"}, {"command": "c"}]}, {"n": 1, "commands": []}]
+    labels = tmp_path / "labels.json"
+    labels.write_text(json.dumps({"labels": {"0": "Ts.", "1": ""}}), encoding="utf-8")
+    groups_data.add_levels(data, labels)
+    assert [(c["task"], c["step"]) for c in data[0]["commands"]] == [(True, True), (False, True), (False, False)]
+    for bad in ({"0": "Ts", "1": ""}, {"0": "Tsx", "1": ""}, {"1": ""}):
+        labels.write_text(json.dumps({"labels": bad}), encoding="utf-8")
+        with pytest.raises(ValueError):
+            groups_data.add_levels(data, labels)
+
+
+def test_a_label_can_be_trained_scored_and_shown(tmp_path, capsys):
+    rows = groups.read_commands(_data(tmp_path))
+    for row in rows:
+        for k, c in enumerate(row["commands"]):
+            c["step"], c["task"] = c["group"], c["group"] and k % 2 == 0
+    path = tmp_path / "levels.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    assert groups.main(["train", str(path), "--label", "task", "--out", str(tmp_path / "task.json")]) == 0
+    assert json.loads((tmp_path / "task.json").read_text(encoding="utf-8"))["label"] == "task"
+    assert groups.main(["eval", str(path), "--label", "step", "--out", str(tmp_path / "step_report.json")]) == 0
+    report = json.loads((tmp_path / "step_report.json").read_text(encoding="utf-8"))
+    assert report["label"] == "step" and report["agreement_with_the_earlier_teams_marks"]["same_answer"] == 1.0
+    capsys.readouterr()
+    assert groups.main(["show", str(SESSION), "--label", "task"]) == 0
+    assert "group 1" in capsys.readouterr().out
+
+
+def test_the_committed_two_level_reports_say_what_the_write_up_says():
+    task = json.loads((RESULTS / "model0_groups_task_20261126.json").read_text(encoding="utf-8"))
+    step = json.loads((RESULTS / "model0_groups_step_20261126.json").read_text(encoding="utf-8"))
+    marks = json.loads((RESULTS / "model0_groups_20261126.json").read_text(encoding="utf-8"))
+    for report in (task, step):
+        assert report["test"]["commands"] == marks["test"]["commands"] and report["dev"]["commands"] == marks["dev"]["commands"]
+        s = report["test"]["groups"]
+        assert s["accuracy"] > s["majority_answer_accuracy"] and s["f1"] > s["every_command_f1"]
+        assert s["accuracy"] > marks["test"]["groups"]["accuracy"]  # one labeller is easier to learn than many
+    assert task["test"]["groups"]["group_starts"] < step["test"]["groups"]["group_starts"]  # every task start is a step start
+    assert step["agreement_with_the_earlier_teams_marks"]["same_answer"] > task["agreement_with_the_earlier_teams_marks"]["same_answer"]
+
+
+# --- v2: the stage of a job, the fix-and-retry loop, and the mentors' layered sessions ----------------------------
+
+@pytest.mark.parametrize("command, stage", [
+    ("wget https://example.org/x.tar.gz", "obtain"), ("git clone https://example.org/x.git", "obtain"), ("tar -xzf x.tar.gz", "unpack"),
+    ("./configure --prefix=/usr", "configure"), ("make -j", "build"), ("sudo make install", "install"), ("apk add gcc", "fix"),
+    ("x --version", "verify"), ("which x", "verify"), ("ls", None), ("", None)])
+def test_stages_of_a_job(command, stage):
+    assert groups.stage(command) == stage
+    assert stage is None or stage in groups.STAGES
+
+
+def test_the_fix_and_retry_loop_is_seen():
+    a = [Command("./configure", 1.0, 2.0, 1.1, 5, True), Command("apk add gcc", 3.0, 4.0, 3.1, 3, False),
+         Command("./configure", 5.0, 6.0, 5.1, 40, False), Command("make -j", 7.0, 9.0, 7.1, 200, False)]
+    fix, retry, build = groups.facts(a, 1), groups.facts(a, 2), groups.facts(a, 3)
+    assert fix["fix_after_a_failure"] == 1.0 and fix["stage_fix"] == 1.0 and fix["new_stage_of_the_job"] == 0.0
+    assert retry["returns_to_an_earlier_command"] == 1.0 and retry["retry_after_a_fix"] == 1.0 and retry["new_stage_of_the_job"] == 0.0
+    assert build["new_stage_of_the_job"] == 1.0 and build["returns_to_an_earlier_command"] == 0.0
+    assert set(fix) | set(retry) | set(build) <= set(groups.all_names())
+    model = groups.load(groups.weights_for("task"))
+    assert model.starts(a)[:3] == [True, False, False]  # the loop stays inside the task that began with configure
+
+
+def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
+    prompt = "~ # [6n"
+    rows = [("system_output", prompt), ("user_input", "[24;5R")]
+    for word in ("wget x", "make"):
+        rows += [("user_input", ch) for ch in word] + [("system_output", word), ("user_input", "\n"), ("system_output", "\ndone\n" + prompt),
+                                                       ("user_input", "[24;5R")]
+    body = "\n".join(f'<{kind} timestamp="{10 + n}.5">{text}</{kind}>' for n, (kind, text) in enumerate(rows))
+    first_make = 10 + next(n for n, (kind, text) in enumerate(rows) if kind == "user_input" and text == "m")
+    xml = ('<recording><annotations><layer title="Overarching goals"><annotation beginning="12000" end="99000">Goal: all</annotation>'
+           f'<annotation beginning="{first_make * 1000}" end="99000">Goal: build</annotation></layer>'
+           '<layer title="Individual commands"><annotation beginning="12000" end="13000">Goal: one</annotation></layer></annotations>\n'
+           + body + "\n</recording>")
+    path = tmp_path / "demo_session.annotated.xml"
+    path.write_text(xml, encoding="utf-8")
+    commands = groups_data.from_layered(path)
+    assert [c["command"] for c in commands] == ["wget x", "make"]  # the cursor answers are not commands, the prompt is taken off
+    assert [c["mentor_goal"] for c in commands] == [True, True] and not any(c["group"] for c in commands)
+    data = []
+    groups_data.add_layered(data, tmp_path)
+    assert [(d["n"], d["part"], len(d["commands"])) for d in data] == [("demo", "layered", 2)]
+    assert groups.as_command(data[0]["commands"][0]).command == "wget x"
+
+
+def test_the_committed_v2_reports_cover_the_layered_sessions():
+    for label in ("task", "step"):
+        report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
+        assert report["model"] == groups.VERSION == "model0-groups-v2"
+        s = report["layered"]["groups"]
+        assert report["layered"]["recordings"] == 5 and s["commands"] == report["layered"]["commands"]
+        assert s["accuracy"] > s["majority_answer_accuracy"]
+    theirs = json.loads((RESULTS / "model0_groups_task_20261126.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
+    assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])
