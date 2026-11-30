@@ -538,6 +538,20 @@ def segment_how(
     return out, None
 
 
+def scrub_again(events: list[dict[str, Any]], scrubber: Scrubber) -> None:
+    """Scrub each command's text and output once more, with the recording's own scrubber. Changes them in place.
+
+    The scrubber reads the streams as recorded, and a value typed with a correction is split there by the editing
+    (``10.0.7.13``, Backspace, ``8``), so it can be missed. The command text and output are what the screen showed
+    with the editing applied, where the value is whole. Values the scrubber already knows get the same placeholder."""
+    cmds = [e for e in events if e.get("type") == "command"]
+    texts = scrubber.scrub_texts([e["command"] for e in cmds] + [e.get("output") or "" for e in cmds])
+    for e, command, output in zip(cmds, texts, texts[len(cmds):]):
+        e["command"] = command
+        if e.get("output") is not None:
+            e["output"] = output
+
+
 def session_id_for(text: str) -> str:
     return "imp-" + hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:12]
 
@@ -575,6 +589,7 @@ def import_cast(
 
     sid = session_id or session_id_for(text)
     evs, version = segment_how(rec.events, initial_term=term_size(header), prompt_regex=prompt_regex, finder=finder)
+    scrub_again(evs, scrubber)
     sess = {
         "type": "session",
         "schema": SCHEMA_VERSION,
@@ -584,7 +599,7 @@ def import_cast(
         "shell": None,
         "term": term_size(header),
         "provenance": rec.header.get("provenance", {}),
-        "redaction": rec.header["redaction"],
+        "redaction": {**rec.header["redaction"], "replaced": scrubber.map.counts()},
     }
     sess["started"] = started_iso(header)
     if enter_times(rec.events) is None:

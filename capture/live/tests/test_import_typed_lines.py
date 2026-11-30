@@ -112,3 +112,28 @@ def test_a_secret_typed_in_a_command_is_scrubbed_whichever_way_commands_are_foun
         assert [c["command"] for c in cmds] == ["mysql -u root -p<PASSWORD_1>",
                                                 "export AWS_SECRET_ACCESS_KEY=<SECRET_1>"]
         assert "S3cr3t" not in json.dumps([header, cmds]) and "wJalrX" not in json.dumps([header, cmds])
+
+
+def _corrected_address():
+    """ssh to an address typed with a slip: 10.2. is typed, rubbed out with Backspace, then 172.16.0.17."""
+    events = [[0.1, "o", PROMPT], *_keys(0.2, "ssh 10.2.")]
+    events += [[0.3 + i * 0.01, k, "\x7f" if k == "i" else "\x08\x1b[K"] for i in range(5) for k in ("i", "o")]
+    events += [*_keys(0.4, "172.16.0.17"), [0.6, "i", "\r"], [0.61, "o", "\r\n" + OFF + "ssh: timed out\r\n" + PROMPT]]
+    return events
+
+
+def test_a_value_typed_with_a_correction_is_scrubbed_in_the_session():
+    """The scrubber reads the streams as recorded, where Backspace splits the address, and can miss it. The command
+    text is read with the editing applied, where it is whole, so it goes through the scrubber once more."""
+    for finder in importer.FINDERS:
+        header, cmds = _import(_corrected_address(), finder=finder)
+        assert [c["command"] for c in cmds] == ["ssh <IP_1>"]
+        assert header["redaction"]["replaced"]["IP"] == 1 and "172.16.0.17" not in json.dumps([header, cmds])
+
+
+@pytest.mark.xfail(strict=True, reason="the stream scrubber misses a value typed with a correction (Group 1)")
+def test_the_scrubbed_recording_itself_has_no_value_typed_with_a_correction():
+    _, _, clean, _ = import_cast(_cast(_corrected_address()), source="t", consent="synthetic", license="none")
+    rows = [json.loads(line) for line in clean.splitlines()[1:]]
+    for code in ("i", "o"):
+        assert "172.16.0.17" not in "".join(r[2] for r in rows if r[1] == code)

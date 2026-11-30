@@ -274,9 +274,10 @@ def tag(header: dict, events: list[dict], tagger: str = "rules") -> list[dict]:
     return group_goals(events, annotations)
 
 
-def typed_into(cast: str, events: list[dict], annotations: list[dict]) -> list[dict]:
+def typed_into(cast: str, events: list[dict], annotations: list[dict], scrubber=None) -> list[dict]:
     """Say on each tag what was typed into its command while it ran (``model0.lines`` and ``model0.screens``,
-    KAN-153). Changes the tags in place.
+    KAN-153). Changes the tags in place. ``scrubber``: the recording's own, from the import; each note goes through
+    it once more, since a note reads the screen with the editing applied (``importer.scrub_again``).
 
     A command event holds what was printed, not the keys typed into the program it started. Those are only in the
     recording, and the dashboard has the recording (scrubbed) at import and never after. So the summary is made
@@ -299,6 +300,8 @@ def typed_into(cast: str, events: list[dict], annotations: list[dict]) -> list[d
     except Exception:  # noqa: BLE001  (see the docstring: whatever goes wrong here, the session is still imported)
         return annotations
     said = [(t, text) for t, text in said if text]
+    if scrubber is not None and said:
+        said = list(zip([t for t, _ in said], scrubber.scrub_texts([text for _, text in said])))
     tag_of = {a.get("target"): a for a in annotations}
     for e in events:
         a = tag_of.get(e.get("id")) if e.get("type") == "command" else None
@@ -372,8 +375,8 @@ def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str
     step("read")
     try:
         with scrubbing.reporting(heard):
-            header, events, cast, _scrubber = import_cast(text, source=source, consent=consent, license=license,
-                                                          extra_terms=list(extra_terms))
+            header, events, cast, scrubber = import_cast(text, source=source, consent=consent, license=license,
+                                                         extra_terms=list(extra_terms))
     except Exception as e:  # never echo the file's contents: they are not scrubbed yet
         raise PipelineError(f"this file can't be read as a terminal recording ({type(e).__name__})") from None
     if not any(e.get("type") == "command" for e in events):
@@ -384,7 +387,8 @@ def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str
     annotations = []
     if tag_it:
         step("tag")
-        annotations = typed_into(cast, events, tag(header, events, tagger))  # cast is the scrubbed recording
+        annotations = typed_into(cast, events, tag(header, events, tagger), scrubber)  # cast: the scrubbed recording
+        header = {**header, "redaction": {**header["redaction"], "replaced": scrubber.map.counts()}}  # a note may add one
     step("check")
     errors = validate_session(header, events + annotations)
     if errors:
