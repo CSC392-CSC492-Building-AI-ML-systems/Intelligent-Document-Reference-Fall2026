@@ -26,14 +26,21 @@ from capture.scrubbing.cast import write_cast
 
 from .text import absolute_times, parse_resize, render, term_size, trim_output
 
-# Accepted prompt shapes (the prompt group must end with "$ ", "# ", "% " or "> " after ➜):
+# Accepted prompt shapes, for shells that don't mark their prompts (bash before 5.1; see learned_prompt):
 #   user@host:~/dir$      [user@host dir]$     (venv) user@host:~$     $     #     ➜  dir
+#   user@host ~/dir %     [0] dir >     └─▶     ❯     λ
 _PROMPTS = [
     re.compile(r"^(?P<p>(?:\([^)\n]{1,40}\) )?[^\s@]{1,40}@[^\s:]{1,80}:(?P<cwd>[~/][^\n$#%]{0,200}?)[$#%] )"),
     re.compile(r"^(?P<p>(?:\([^)\n]{1,40}\) )?\[[^\s@\]]{1,40}@[^\s\]]{1,80} (?P<cwd>[^\]\n]{1,200})\][$#%] )"),
     re.compile(r"^(?P<p>(?:\([^)\n]{1,40}\) )?(?P<cwd>[~/][^\s$#%]{0,200}) ?[$#%] )"),
     re.compile(r"^(?P<p>➜ {1,2}(?P<cwd>\S{1,200}) (?:git:\([^)]*\) )?(?:✗ )?)"),
     re.compile(r"^(?P<p>(?:\([^)\n]{1,40}\) )?[$#%] )"),
+    # user@host dir %  (zsh themes put a space where bash puts a colon)
+    re.compile(r"^(?P<p>(?:\([^)\n]{1,40}\) )?[^\s@]{1,40}@[^\s:]{1,80} (?P<cwd>[~/][^\s$#%]{0,200}|[^\s$#%/~]{1,80}) [$#%] )"),
+    # the last exit code first:  [0] ~/dir >   [130] proj $
+    re.compile(r"^(?P<p>\[\d{1,3}\] (?P<cwd>[^\s$#%>]{1,200}) [$#%>] )"),
+    # the second line of a two-line prompt, or an arrow prompt:  └─▶   ╰─❯   ❯   λ
+    re.compile(r"^(?P<p>[\u2500-\u257f]{0,6}[\u25b6\u25ba\u276f\u203a\u00bb\u2192\u27a4\u03bb] )"),
 ]
 
 
@@ -136,8 +143,36 @@ def continuation(text: str, nl: int, first: str) -> tuple[str, int]:
     return "\n".join(lines), end
 
 
-def _match_prompt(line: str, custom: re.Pattern | None) -> re.Match | None:
-    for pat in ([custom] if custom else []) + _PROMPTS:
+class _Marked:
+    """A prompt the shell marked (see ``learned_prompt``), shaped like the ``re.Match`` of a pattern."""
+
+    def __init__(self, prompt: str) -> None:
+        self._end = len(prompt)
+        known = next((m for pat in _PROMPTS if (m := pat.match(prompt))), None)
+        self._cwd = known.groupdict().get("cwd") if known is not None else None
+
+    def end(self, group: str = "p") -> int:
+        return self._end
+
+    def groupdict(self) -> dict[str, str | None]:
+        return {"p": None, "cwd": self._cwd}
+
+
+def learned_prompt(line: str, learned: Sequence[str]) -> _Marked | None:
+    """The longest prompt the shell marked that this line starts with. bash from 5.1 and zsh turn
+    bracketed paste on with every prompt, so the prompt is known exactly, whatever its theme:
+    a two-line prompt, a right-hand prompt, one that shows the last exit code."""
+    # a continuation prompt ("> ", "quote> ") is marked too, and its line belongs to the command above
+    best = max((p for p in learned if line.startswith(p) and not _PS2.fullmatch(p.strip() + " ")), key=len, default=None)
+    return _Marked(best) if best is not None else None
+
+
+def _match_prompt(line: str, custom: re.Pattern | None, learned: Sequence[str] = ()) -> re.Match | _Marked | None:
+    if custom and (m := custom.match(line)):
+        return m
+    if learned and (marked := learned_prompt(line, learned)):
+        return marked
+    for pat in _PROMPTS:
         m = pat.match(line)
         if m:
             return m
@@ -371,7 +406,8 @@ def segment_how(
         raise ValueError(f"finder must be one of {FINDERS}, got {finder!r}")
     custom = re.compile(prompt_regex) if prompt_regex else None
     enters = typed_lines(events)
-    text, times = render(events, rows=(initial_term or {}).get("rows"))
+    learned: list[str] = []
+    text, times = render(events, rows=(initial_term or {}).get("rows"), prompts=learned)
     end_time = float(events[-1][0]) if events else 0.0
 
     # terminal size over time
@@ -435,7 +471,7 @@ def segment_how(
     found = []
     pos = 0
     for line in text.split("\n"):
-        m = _match_prompt(line, custom)
+        m = _match_prompt(line, custom, learned)
         if m:
             found.append((pos, pos + len(line), m, line))
         pos += len(line) + 1

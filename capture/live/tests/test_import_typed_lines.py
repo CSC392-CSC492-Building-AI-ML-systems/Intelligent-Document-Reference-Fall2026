@@ -36,7 +36,7 @@ def _import(events, **kw):
 
 
 def test_a_command_behind_a_prompt_no_rule_knows():
-    prompt = ON + "λ proj → "  # a prompt theme the prompt rule has no shape for
+    prompt = ON + "λ proj → "  # a prompt theme no prompt pattern matches as a whole
     events = [[0.1, "o", prompt], *_keys(0.2, "ls"), [0.3, "i", "\r"], [0.31, "o", "\r\n" + OFF + "a.txt  b.txt\r\n"],
               [0.32, "o", prompt], *_keys(0.4, "pwd"), [0.5, "i", "\r"], [0.51, "o", "\r\n" + OFF + "/srv/app\r\n"],
               [0.52, "o", prompt]]
@@ -46,7 +46,8 @@ def test_a_command_behind_a_prompt_no_rule_knows():
     assert cmds[0]["t"] == 0.3 and cmds[0]["t_end"] == 0.32  # Enter, and when the next prompt was drawn
     assert header["import"]["commands"].startswith(importer.FROM_TYPED_LINES + " (model0-lines")
     validate_session(header, [*cmds])
-    assert _import(events, finder="prompts")[1] == []
+    # KAN-155: the prompt rule now learns a prompt the shell marks (bracketed paste on), so it finds them too
+    assert [c["command"] for c in _import(events, finder="prompts")[1]] == ["ls", "pwd"]
 
 
 def test_answers_and_a_password_typed_into_a_program_are_not_commands():
