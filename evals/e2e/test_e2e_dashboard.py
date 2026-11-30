@@ -218,7 +218,8 @@ def test_review_correct_generate_ask_over_http(e2e, planted):
 
         reloaded = web.get(where)
         assert "<div class=note>Saved.</div>" in reloaded and selected_step(reloaded) == first
-        assert re.search(rf"<dt>goal</dt><dd>{re.escape(CORRECTED_GOAL)} <span class=\"tag warn\">corrected</span>",
+        # the tag's field is shown under its plain name since KAN-162 ("goal" is "What you were doing")
+        assert re.search(rf"<dt>What you were doing</dt><dd>{re.escape(CORRECTED_GOAL)} <span class=\"tag warn\">corrected</span>",
                          reloaded), reloaded
         assert parse(reloaded).forms[-1]["fields"]["goal"] == CORRECTED_GOAL
         assert "Correction history" in reloaded and AUTHOR in reloaded
