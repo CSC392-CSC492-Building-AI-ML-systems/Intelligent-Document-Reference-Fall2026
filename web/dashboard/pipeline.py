@@ -57,7 +57,7 @@ from contracts import store as session_store
 
 from . import router_policy
 from .generator import is_inside, session_files, session_name
-from .pages import DOCUMENTS, _date, _dur, current_annotations, page, session_summary, short_path
+from .pages import DOCUMENTS, _date, _dur, current_annotations, page, session_summary, settings_tabs, short_path
 from .pages import plural as _plural
 
 REPO = next(p for p in Path(__file__).resolve().parents if (p / "data" / "samples").is_dir())
@@ -984,21 +984,53 @@ def _provenance_fields(form: dict, model: str = "", samples: bool = True) -> str
                f'<option value=model1{" selected" if form.get("tagger") == "model1" else ""}>'
                f"Local model {escape(model)}, a few seconds per step</option></select></label>") if model else "")
     return (f"<details{' open' if form else ''}><summary>Where it came from: source, consent and license</summary>"
-            "<p class=lead>Stored with the session, so anyone who reads it later knows where it came from."
-            + (" A bundled sample is always stored as <code>synthetic</code>, <code>CC0-1.0</code>." if samples else "")
-            + "</p><div class=fields>"
+            "<div class=fields>"
             f'<label>Source<input type=text name=source maxlength=80 value="{value("source", "laptop")}" autocomplete=off></label>'
             f'<label>Consent<input type=text name=consent maxlength=80 value="{value("consent", "recorded-by-owner")}" autocomplete=off></label>'
             f'<label>License<input type=text name=license maxlength=80 value="{value("license", "CC-BY-SA-4.0")}" autocomplete=off></label>'
             + tagger + "</div></details>")
 
 
+def _record_panel(csrf: str, captures, model: str, form: dict, opened: bool = True, attach: bool = False) -> str:
+    """The left of the top card: start recording this machine's terminal, or, while it records, watch the
+    count and stop and save it. ``opened`` False says no terminal window could be opened; ``attach`` shows the
+    lines that record a terminal that is already open."""
+    if not captures:
+        return ('<form class=stackgap method=post action="/sessions/record">'
+                f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
+                "<h2>Record your terminal</h2>"
+                # Enter in a text field presses a form's first button: Start recording, which is what this form does
+                "<p><button>Start recording</button></p>"
+                + _provenance_fields(form, model, samples=False) + "</form>")
+    c = captures[0]
+    show_lines = attach or not opened
+    since = f" since {_clock(c.started)}" if c.started else ""
+    if c.commands is None:
+        reading = "<p>Commands are counted when the recording stops.</p>"
+    else:
+        words = _plural(c.commands, "command").split(" ", 1)[1]
+        reading = f"<p class=reading>{c.commands} <small>{words} so far</small></p>"
+    stop = ('<form method=post action="/sessions/stop">'
+            f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
+            f'<input type=hidden name=capture value="{escape(c.key, quote=True)}">'
+            "<button>Stop and save</button></form>")
+    if not opened:
+        lines = ("<p>No terminal window could be opened here. Paste these lines into a terminal you have open:</p>"
+                 f"<pre class=term>{escape(c.attach)}</pre>")
+    elif show_lines:
+        lines = (f"<p>Paste these lines into another terminal to record it too:</p><pre class=term>{escape(c.attach)}</pre>"
+                 '<p><a href="/#add">Hide these lines</a></p>')
+    else:
+        lines = '<p><a href="/?attach=1#add">Record another open terminal too</a></p>'
+    return f"<div class=stackgap><h2>Recording{since}</h2>{reading}{stop}{lines}</div>"
+
+
 def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | None = None, model: str = "",
-              captures=()) -> str:
-    """The two ways a session comes in, side by side: add a recording here, or go and capture one live."""
+              captures=(), opened: bool = True, attach: bool = False) -> str:
+    """The top of Sessions: record this terminal (the main action), or add a recording you already have."""
     problem = unwritable(sessions_dir)
     if problem:
-        return (f"<div class='panels adds' id=add><div><h2>Add a recording</h2><p>Not available here: {escape(problem)}.</p>"
+        return (f"<div class='panels adds' id=add><div><h2>Record your terminal</h2><p>Not available here: {escape(problem)}.</p>"
                 "</div></div>")
     form = form or {}
     listed = recordings(folders)
@@ -1009,24 +1041,16 @@ def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | N
     samples = (f'<label>{"Or a bundled sample" if only_samples else "Or one from the list"}'
                f'<div><select name=recording><option value="">No recording chosen</option>'
                f"{options}</select></div></label>" if listed else "")
-    if captures:
-        c = captures[0]
-        count = "" if c.commands is None else f", {_plural(c.commands, 'command')} so far"
-        live_side = (f"<p>Recording now{count}.</p>"
-                     '<p><a class="button secondary" href="/capture">Open Capture to stop and save</a></p>')
-    else:
-        live_side = ("<p>Record a terminal as you work. Each command is scrubbed when it ends.</p>"
-                     '<p><a class="button secondary" href="/capture">Open Capture</a></p>')
     return ("<div class='panels adds' id=add>"
-            '<form class=stackgap method=post action="/sessions/import" enctype="multipart/form-data">'
+            + _record_panel(csrf, captures, model, form if form.get("_from") == "record" else {}, opened, attach)
+            + '<form class=stackgap method=post action="/sessions/import" enctype="multipart/form-data">'
             f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
             "<div><h2>Add a recording</h2>"
-            f"<p>A <code>.cast</code> file, up to {MAX_RECORDING // (1024 * 1024)}&nbsp;MB. It is scrubbed in memory, then "
-            "tagged; only the scrubbed session is written.</p></div>"
+            f"<p>A <code>.cast</code> file, up to {MAX_RECORDING // (1024 * 1024)}&nbsp;MB.</p></div>"
             '<input type=file name=cast accept=".cast" aria-label="A recording to upload, or drop one here">'
             # the button comes last: after the file, the list and where it came from, whichever were used
-            + samples + _provenance_fields(form, model) + "<p><button>Add recording</button></p></form>"
-            f"<div class=stackgap><h2>Capture live</h2>{live_side}</div></div>")
+            + samples + _provenance_fields(form if form.get("_from") != "record" else {}, model)
+            + '<p><button class=secondary>Add recording</button></p></form></div>')
 
 
 def _clock(stamp: float | None, seconds: bool = False) -> str:
@@ -1046,7 +1070,8 @@ def _note(all_rows: list[Row], tagged: str | None) -> str:
 
 def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found: list[dict] | tuple = (), *,
                     csrf: str = "", captures=(), tagged: str | None = None, problem: str | None = None,
-                    form: dict | None = None, new_session: bool = True, adding: dict | None = None) -> str:
+                    form: dict | None = None, new_session: bool = True, opened: bool = True,
+                    attach: bool = False, adding: dict | None = None) -> str:
     """The Sessions page: the two ways a session comes in, then every session with how far it has come
     and the next thing to do with it. ``captures`` are the captures running now (``live.discover``).
     ``adding`` is a recording being added in the background (``Imports.running``), with a link to its page.
@@ -1054,94 +1079,28 @@ def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found:
     all_rows = rows(sessions_dir)
     model = local_model(list(found))
     good = [r for r in all_rows if not r.broken]
-    where = f"<code>{escape(_short(sessions_dir))}</code>"
     if good:
-        sub = f"{_plural(len(good), 'session')} in {where}."
+        sub = ""
     elif new_session:
-        sub = f"No sessions in {where} yet. Add a recording or capture a terminal to make the first one."
+        sub = "No sessions yet. Record your terminal, or add a recording, to make the first one."
     else:
-        sub = f"No sessions in {where} yet."
+        sub = "No sessions yet."
     busy = ""
     if adding:
         busy = (f'<div class="note live">Adding {escape(adding["label"])}: '
                 f'{escape(STAGE_LABEL.get(adding["stage"], adding["stage"]).lower())}. '
                 f'<a href="/sessions/import/{quote(adding["id"])}">See how far it has got</a></div>')
     body = ((f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, tagged)) + busy
-            + f"<h1>Sessions</h1><p class=sub>{sub}</p>"
-            + (_add_part(sessions_dir, list(folders), csrf, form, model, captures) if new_session else "")
+            + "<h1>Sessions</h1>" + (f"<p class=sub>{sub}</p>" if sub else "")
+            + (_add_part(sessions_dir, list(folders), csrf, form, model, captures, opened, attach) if new_session else "")
             + _sessions_part(sessions_dir, all_rows, csrf, model))
-    return page("Sessions", "home", body)
+    # while it records, the page reloads so the count stays current (a meta refresh: the CSP allows no script);
+    # not while the lines to paste are shown, so they can be copied
+    watching = new_session and captures and opened and not attach
+    return page("Sessions", "home", body, refresh=CAPTURE_RELOAD_S if watching else None)
 
 
-# -- the Capture page (KAN-154) --------------------------------------------------------------------
-
-CAPTURE_RELOAD_S = 5
-
-
-def render_capture(sessions_dir: Path, found: list[dict] | tuple = (), *, csrf: str = "", captures=(),
-                   opened: bool = True, attach: bool = False, problem: str | None = None,
-                   form: dict | None = None) -> str:
-    """The Capture page: start a recording, watch it, stop and save it.
-
-    While a capture runs the page reloads itself every few seconds so the command count stays current.
-    ``opened`` False says no terminal window could be opened for the capture that was just started;
-    ``attach`` shows the lines that record a terminal that is already open (and stops the reloading, so
-    they can be copied)."""
-    head = "<h1>Capture</h1>"
-    note = f"<div class=err>{escape(problem)}</div>" if problem else ""
-    blocked = unwritable(sessions_dir)
-    if blocked:
-        return page("Capture", "capture", f"{note}{head}<p class=sub>Not available here: {escape(blocked)}.</p>")
-    if captures:
-        c = captures[0]
-        show_lines = attach or not opened
-        since = f"since {_clock(c.started)}" if c.started else "since earlier"
-        if not opened:
-            sub = ("No terminal window could be opened on this machine. Paste the lines below into a terminal you "
-                   "have open to record it.")
-        else:
-            sub = "Work in the terminal window that opened. Each command is scrubbed when it ends."
-        if c.commands is None:
-            reading = "<p>Commands are counted when the recording stops.</p>"
-        else:
-            words = _plural(c.commands, "command").split(" ", 1)[1]
-            again = ("this page reloads by itself" if not show_lines
-                     else '<a href="/capture?attach=1">Read it again</a>')
-            reading = (f"<p class=reading>{c.commands} <small>{words} so far</small></p>"
-                       f"<p class=sub>Read at <span class=m>{_clock(time.time(), seconds=True)}</span>; {again}.</p>")
-        stop = ('<form method=post action="/sessions/stop">'
-                f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
-                f'<input type=hidden name=capture value="{escape(c.key, quote=True)}">'
-                "<button>Stop and save</button></form>")
-        if show_lines:
-            other = ("<div class=stackgap><h2>A terminal you already have open</h2><p>Paste these lines into it. "
-                     f"Its commands join this recording.</p><pre class=term>{escape(c.attach)}</pre>"
-                     + ('<p><a href="/capture">Hide these lines</a></p>' if opened else "") + "</div>")
-        else:
-            other = ("<div class=stackgap><h2>A terminal you already have open</h2><p>It can join this recording too.</p>"
-                     '<p><a class="button secondary" href="/capture?attach=1">Show the lines to paste</a></p></div>')
-        body = (f"{note}{head}<p class=sub>Recording {since}. {sub}</p>"
-                f"<div class='panels adds'><div class=stackgap>{reading}{stop}"
-                "<p class=sub>Closing the terminal window saves the session too.</p></div>"
-                f"{other}</div>")
-        return page("Capture", "capture", body, refresh=None if show_lines else CAPTURE_RELOAD_S)
-    model = local_model(list(found))
-    body = (f"{note}{head}<p class=sub>Record a terminal as you work. The session is stored in "
-            f"<code>{escape(_short(sessions_dir))}</code> when you stop.</p>"
-            "<div class='panels adds'>"
-            '<form class=stackgap method=post action="/sessions/record">'
-            f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
-            "<div><h2>Record this machine's terminal</h2><p>Nothing is recorded until you start, and only the "
-            "terminal window that opens is recorded.</p></div>"
-            # Enter in a text field presses a form's first button: Start recording, which is what this form does
-            "<p><button>Start recording</button></p>"
-            + _provenance_fields(form or {}, model, samples=False) + "</form>"
-            "<div class=stackgap><h2>What gets recorded</h2><ol class=plain>"
-            "<li>A terminal window opens. Work in it as you usually do.</li>"
-            "<li>Each command and its output is scrubbed when the command ends. Nothing unscrubbed is written.</li>"
-            "<li>Stop and save here, or close the window. The session is tagged and opens so you can read it.</li>"
-            "</ol></div></div>")
-    return page("Capture", "capture", body)
+CAPTURE_RELOAD_S = 5  # Sessions reloads this often while a recording runs
 
 
 # -- the System page -------------------------------------------------------------------------------
@@ -1160,16 +1119,15 @@ def _checks_part(snap: dict, csrf: str) -> str:
         return head + "<p class=lead>The demo checks (<code>evals/demo</code>) are not part of this install.</p>"
     count = {s: sum(x["status"] == s for x in steps) for s in ("passed", "skipped", "failed")}
     if snap["state"] == "never":
-        lead = (f"Runs all {len(steps)} demo steps on synthetic recordings, in their own process, and shows what each one "
-                f"did. It takes under a minute.")
+        lead = ""
     elif snap["state"] == "running":
         lead = (f"Running since {_clock(snap.get('started'))}: {count['passed']} passed so far, "
-                f"{sum(x['status'] in ('running', 'not run') for x in steps)} to go. This page reloads by itself.")
+                f"{sum(x['status'] in ('running', 'not run') for x in steps)} to go.")
     else:
         took = int((snap.get("finished") or 0) - (snap.get("started") or 0))
         lead = (f"Last run finished at {_clock(snap.get('finished'))} and took {took} s: <b>{count['passed']} passed</b>, "
                 f"{count['skipped']} skipped, {count['failed']} failed.")
-    out = head + f"<p class=lead>{lead}</p>" + ("" if snap["state"] == "running" else f"<p class=lead>{button}</p>")
+    out = head + (f"<p class=lead>{lead}</p>" if lead else "") + ("" if snap["state"] == "running" else f"<p class=lead>{button}</p>")
     if snap.get("problem"):
         out += f"<div class=err>{escape(snap['problem'])}</div>"
     trs = []
@@ -1200,17 +1158,14 @@ def _services_part(found: list[dict]) -> str:
         else:
             state = '<span class="chip muted">not running</span>'
             note = f"Start it with <code>{escape(s['start'])}</code>"
-        trs.append(f"<tr><td>{escape(s['name'])}<div class=sub>{escape(s['does'])}</div></td>"
+        trs.append(f"<tr><td title='{escape(s['does'], quote=True)}'>{escape(s['name'])}</td>"
                    + _cell("Address", f"<code>{escape(s['url'])}</code><div class=sub>{escape(s['env'])}</div>")
                    + _cell("State", f"{state}<div class=sub>{note}</div>") + "</tr>")
-    return ("<h2 class=part id=services>Services</h2><p class=lead>Recording, scrubbing, the rule tagger, generating and "
-            "keyword search need none of these: they run inside this dashboard. These add model answers, model tagging "
-            "and live hints.</p><div class=wrap><table class=stack><tr class=head><th>Service</th><th>Address</th>"
+    return ("<h2 class=part id=services>Services</h2><div class=wrap><table class=stack><tr class=head><th>Service</th><th>Address</th>"
             "<th>State</th></tr>" + "".join(trs) + "</table></div>")
 
 
 def render_system(checks: dict, found: list[dict], *, csrf: str = "") -> str:
     """The System page: is this install working (the demo checks), and which optional services answer."""
-    body = ("<h1>System</h1><p class=sub>Whether this install works, and which of the optional "
-            "services are answering on this machine.</p>" + _checks_part(checks, csrf) + _services_part(found))
+    body = ("<h1>Settings</h1>" + settings_tabs("system") + _checks_part(checks, csrf) + _services_part(found))
     return page("System", "system", body, refresh=2 if checks.get("state") == "running" else None)

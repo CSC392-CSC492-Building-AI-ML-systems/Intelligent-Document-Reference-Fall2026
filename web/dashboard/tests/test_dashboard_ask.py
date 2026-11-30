@@ -69,7 +69,7 @@ def test_documents_are_searched_and_shown_by_section(asker):
     assert documents[0].href.startswith("/document?id=")  # its document page, with this section marked (KAN-154)
     assert not documents[0].excerpt.startswith("#")
     html = render_ask(reply, has_docs=True)
-    assert "Document from tls-certificate-rotation.md" in html and "sessions and documents" in html
+    assert "Document from tls-certificate-rotation.md" in html
 
 
 def test_no_model_means_plain_results_and_no_claim_about_one(asker):

@@ -36,7 +36,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from html import escape
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 
 from contracts import store as session_store
 from contracts.events import apply_corrections
@@ -45,12 +45,12 @@ from understanding.review.core import load
 
 from . import router_policy
 from . import settings as settings_mod
-from .ask import EMBEDDERS, Asker, AskUnavailable
+from .ask import EMBEDDERS, Asker, AskUnavailable, parse_sort
 from .graphs import render_graphs
 from .generator import KINDS, NotGenerated, generate, render_generator, session_files, session_name
-from .pages import cloud_from_form, page, render_ask, render_privacy, settings_from_form
+from .pages import THEMES, apply_theme, cloud_from_form, page, render_appearance, render_ask, render_privacy, settings_from_form
 from . import explore, live, pipeline
-from .review import changes_from_form, render_review
+from .review import changes_from_form, next_to_review, render_review
 
 MAX_FORM = 64 * 1024
 IMPORT_ID = re.compile(r"[A-Za-z0-9_-]{8,40}")  # an import's id in its progress address (secrets.token_urlsafe)
@@ -60,6 +60,9 @@ CONTAINER_MARKERS = (Path("/.dockerenv"), Path("/run/.containerenv"))
 
 def in_container() -> bool:
     return any(m.exists() for m in CONTAINER_MARKERS)
+
+
+REVIEWER = re.compile(r"[A-Za-z0-9_.\-]{1,40}")  # the same rule the review form's name field has
 
 
 def bind_host_ok(host: str) -> bool:
@@ -135,7 +138,37 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
         def _name(self, f: Path) -> str:
             return session_name(sessions_dir, f)
 
+        def _reviewer(self) -> str:
+            """The name the person last reviewed under, from the ``reviewer`` cookie, so it is typed once."""
+            for part in self.headers.get("Cookie", "").split(";"):
+                k, _, v = part.strip().partition("=")
+                if k == "reviewer" and REVIEWER.fullmatch(v):
+                    return v
+            return ""
+
+        def _theme(self) -> str | None:
+            """The theme picked in the top bar, from the ``theme`` cookie; None means follow the system."""
+            for part in self.headers.get("Cookie", "").split(";"):
+                k, _, v = part.strip().partition("=")
+                if k == "theme" and v in THEMES:
+                    return v
+            return None
+
+        def _set_theme(self, q: dict) -> None:
+            """GET /theme?set=light|dark|system: remember the choice for a year and go back to the page it was
+            made on. Only a path on this server is followed back; anything else lands on Sessions."""
+            theme = (q.get("set") or [""])[0]
+            back = urlparse(self.headers.get("Referer", ""))
+            to = back.path if back.netloc.lower() in self._allowed_hosts() and back.path.startswith("/")                 and not back.path.startswith("//") else "/"
+            if back.query and to != "/":
+                to += "?" + back.query
+            cookie = (f"theme={theme}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly" if theme in ("light", "dark")
+                      else "theme=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly")
+            self._send(303, "", {"Location": to, "Set-Cookie": cookie})
+
         def _send(self, code: int, html: str, headers: dict | None = None) -> None:
+            if html:
+                html = apply_theme(html, self._theme())
             data = html.encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -155,9 +188,18 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             u = urlparse(self.path)
             q = parse_qs(u.query)
             if u.path == "/":
-                return self._send(200, self._sessions(tagged=(q.get("tagged") or [None])[0]))
-            if u.path == "/capture":
-                return self._send(200, self._capture(opened="noterm" not in q, attach="attach" in q))
+                saved = recorder.take_saved_on_close() if not live.discover(sessions_dir) else None
+                if saved:  # the recorded terminal was closed and its session saved: open it, as Stop and save does
+                    return self._send(303, "", {"Location": f"/session/{quote(saved)}?added=recorded"})
+                return self._send(200, self._sessions(tagged=(q.get("tagged") or [None])[0],
+                                                      opened="noterm" not in q, attach="attach" in q))
+            if u.path == "/theme":
+                return self._set_theme(q)
+            if u.path == "/appearance":
+                return self._send(200, render_appearance())
+            if u.path == "/capture":  # Capture is the top of Sessions now; old links and bookmarks land there
+                kept = "&".join(k for k in ("noterm", "attach") if k in q)
+                return self._send(303, "", {"Location": "/" + (f"?{kept}" if kept else "") + "#add"})
             if u.path == "/pipeline":  # the Pipeline screen is now the Sessions page (KAN-154): old links still land
                 return self._send(303, "", {"Location": "/"})
             if u.path.startswith("/sessions/import/"):  # a recording being added (KAN-160)
@@ -175,6 +217,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             if u.path == "/privacy":
                 return self._send(200, self._privacy("saved" in q, (q.get("router") or [None])[0]))
             if u.path == "/ask":  # read-only, so a plain GET: the question stays in the address bar, never in a log
+                if not " ".join((q.get("q") or [""])[0].split()):
+                    return self._send(*self._records(q))  # an empty box lists everything, with its filters
                 try:
                     reply = asker.ask((q.get("q") or [""])[0])
                 except AskUnavailable as e:
@@ -192,10 +236,17 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                     return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
                 # the handle is never taken from the address: a link or a framing page must not pick it
                 return self._send(200, render_review(f, one("step"), csrf=csrf, saved="saved" in q, name=self._name(f),
+                                                     author=self._reviewer(),
                                                      tagged="tagged" in q, added=one("added"),
                                                      model=pipeline.local_model(pipeline.services())))
             if u.path == "/explore":
-                return self._send(*self._explore(q))
+                one_record = self._explore(q)
+                if one_record is None:  # the old Records list: Search lists everything now
+                    kept = {k: v[0] for k, v in q.items() if k in ("kind", "session", "mistakes", "offset", "sort") and v}
+                    if q.get("q"):
+                        kept["contains"] = q["q"][0]
+                    return self._send(303, "", {"Location": "/ask" + ("?" + urlencode(kept) if kept else "")})
+                return self._send(*one_record)
             if u.path == "/generate":
                 return self._send(200, render_generator(sessions_dir, (q.get("session") or [None])[0],
                                                         (q.get("kind") or [None])[0]))
@@ -223,24 +274,35 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             self.end_headers()
             self.wfile.write(data)
 
-        def _explore(self, q: dict) -> tuple[int, str]:
-            """The Records screen (KAN-23): one record when ``id`` is given, else a filtered page of the list."""
+        def _explore(self, q: dict) -> tuple[int, str] | None:
+            """One record when ``id`` is given. The list that was here (Records) is now Search with an empty box:
+            None tells do_GET to send the old address there, filters kept."""
+            one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
+            if not one("id"):
+                return None
+            try:
+                detail = asker.record(one("id"))
+            except AskUnavailable as e:
+                return 200, page("Search", "ask", f"<h1>Search</h1><p class=bad>{escape(str(e))}</p>")
+            return (200 if detail else 404), explore.render_record(detail)
+
+        def _records(self, q: dict) -> tuple[int, str]:
+            """Search with an empty box (KAN-23's Records list): every record, filtered by kind, session and
+            mistakes, a page at a time."""
             one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
             try:
-                if one("id"):
-                    detail = asker.record(one("id"))
-                    return (200 if detail else 404), explore.render_record(detail)
                 try:
                     offset = max(0, int(one("offset") or 0))
                 except ValueError:
                     offset = 0
                 kind = one("kind") if one("kind") in explore.KINDS else ""
                 filters = {"kind": kind, "session": one("session")[:200], "mistakes": bool(one("mistakes")),
-                           "contains": " ".join(one("q").split())[:200]}
-                listing = asker.browse(offset=offset, limit=explore.PAGE, **filters)
-                return 200, explore.render_records(listing, offset=offset, has_docs=bool(asker.docs), **filters)
+                           "contains": " ".join(one("contains").split())[:200]}
+                sort = parse_sort(one("sort"))
+                listing = asker.browse(offset=offset, limit=explore.PAGE, sort=sort, **filters)
+                return 200, explore.render_records(listing, offset=offset, has_docs=bool(asker.docs), sort=sort, **filters)
             except AskUnavailable as e:
-                return 200, page("Records", "explore", f"<h1>Records</h1><p class=bad>{escape(str(e))}</p>")
+                return 200, render_ask(problem=str(e), has_docs=bool(asker.docs))
 
         def _document(self, record_id: str) -> tuple[int, str]:
             """The document page (KAN-154): the whole document a result's section belongs to."""
@@ -264,10 +326,6 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             # straight to the session: what was done to the recording is on its page, with its steps under it
             added = "existed" if snap["existed"] else "stored"
             self._send(303, "", {"Location": f"/session/{quote(snap['name'])}?added={added}"})
-
-        def _capture(self, **kw) -> str:
-            return pipeline.render_capture(sessions_dir, pipeline.services(), csrf=csrf,
-                                           captures=live.discover(sessions_dir), **kw)
 
         def _sessions_post(self, path: str) -> None:
             """Record, stop, add a recording, tag a session, or start the checks. Host and origin were checked by do_POST."""
@@ -310,13 +368,13 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                                              license=one("license"), tagger=tagger,
                                              extra_terms=settings_mod.load(settings_path)["extra_terms"])
                 except pipeline.PipelineError as e:
-                    return self._send(400, self._capture(problem=f"Not recording: {e}.", form=kept))
-                return self._send(303, "", {"Location": "/capture" + ("" if started.opened else "?noterm=1")})
+                    return self._send(400, self._sessions(problem=f"Not recording: {e}.", form={**kept, "_from": "record"}))
+                return self._send(303, "", {"Location": "/" + ("" if started.opened else "?noterm=1") + "#add"})
             if path == "/sessions/stop":
                 try:
                     name = recorder.stop(sessions_dir, one("capture"))
                 except pipeline.PipelineError as e:
-                    return self._send(400, self._capture(problem=f"Not saved: {e}."))
+                    return self._send(400, self._sessions(problem=f"Not saved: {e}."))
                 return self._send(303, "", {"Location": f"/session/{quote(name)}?added=recorded"})
             try:
                 req = pipeline.import_request(form, files, sessions_dir, folders)
@@ -368,7 +426,13 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 return self._send(400, render_review(f, step, csrf=csrf, author=author, problem=f"Not saved: {e}",
                                                      name=self._name(f)))
             where = f"/session/{quote(self._name(f))}?step={quote(step or '')}&saved=1#detail"
-            self._send(303, "", {"Location": where})
+            if action == "accept":  # on to the next step that still needs a look; none left: its documents
+                nxt = next_to_review(f, step)
+                where = (f"/session/{quote(self._name(f))}?step={quote(nxt)}&saved=1#detail" if nxt
+                         else f"/generate?session={quote(self._name(f))}")
+            cookie = {"Set-Cookie": f"reviewer={author}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly"} \
+                if REVIEWER.fullmatch(author) else {}
+            self._send(303, "", {"Location": where, **cookie})
 
         def do_POST(self) -> None:  # noqa: N802
             path = urlparse(self.path).path

@@ -80,9 +80,10 @@ again.** Follow its choices, and use the guidance above on the screen you are ch
 
 - **Tokens:** every colour, size and space is a token at the top of `CSS` in `web/dashboard/pages.py`. Use those
   tokens. Add a token only when none fits, and don't name a colour below the token block.
-- **Colours that mean something:** amber is a person (a review, a correction, the next thing to do, the one main
-  button on a page), blue is a tool (the scrubber, a tagger, a model), green and red are a result that passed or
-  failed. Don't swap them.
+- **Colours that mean something:** `--color-accent` is a person (a review, a correction, the next thing to do, the
+  one main button on a page), `--color-cool` is a tool (the scrubber, a tagger, a model), green and red are a result
+  that passed or failed. In dark they are amber and blue; in light, blue and teal (KAN-162). Use the tokens, never
+  the colour names, and don't swap them.
 - **No JavaScript and no web fonts:** the CSP forbids scripts and loads no font. Pages are server-drawn HTML and
   SVG. Interaction is links, forms, `<details>`, native tooltips and CSS. Only the standard library, and every
   value from a session file is escaped.

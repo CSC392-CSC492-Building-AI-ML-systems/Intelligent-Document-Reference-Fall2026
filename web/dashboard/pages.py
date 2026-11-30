@@ -16,11 +16,26 @@ from contracts import read_session, validate_session
 from contracts.events import apply_corrections, finite
 
 
+# The light theme (KAN-162): a cool grey page with white cards, near-black text and a blue main button. Used
+# when the system is set to light, or when the person picks Light in the top bar (a ``theme`` cookie, which
+# server.py turns into ``data-theme`` on <html>). Dark stays the default.
+LIGHT = """{color-scheme:light;
+--color-paper:oklch(97% .004 255);--color-paper-2:oklch(100% 0 0);--color-paper-3:oklch(98% .003 255);
+--color-ink:oklch(19% .008 265);--color-ink-2:oklch(32% .012 265);--color-muted:oklch(48% .018 265);
+--color-rule:oklch(91.5% .008 255);--color-rule-2:oklch(85% .012 255);--color-edge:oklch(70% .018 255);
+--color-accent:oklch(54% .23 264);--color-accent-2:oklch(48% .22 264);--color-accent-edge:oklch(54% .23 264);--color-accent-line:oklch(54% .23 264);--color-accent-ink:oklch(100% 0 0);--color-accent-soft:oklch(94.5% .03 264);--color-accent-text:oklch(45% .2 264);--color-focus:oklch(54% .23 264);
+--color-cool:oklch(49% .09 185);--color-cool-soft:oklch(95% .025 185);
+--color-ok:oklch(46% .13 150);--color-ok-soft:oklch(95% .04 150);--color-bad:oklch(50% .19 27);--color-bad-soft:oklch(95.5% .03 25);
+--color-bar:oklch(100% 0 0);--color-bar-rule:oklch(19% .008 265);--color-nav-on:oklch(95% .006 255);--shadow-card:0 1px 2px oklch(19% .008 265 / 6%);
+--radius-card:6px;--radius-pill:5px;--radius-chip:3px}"""
+THEMES = ("system", "light", "dark")
+
 # One stylesheet for every screen (KAN-154). Every colour, face and length is a token in the first
 # block; nothing below it names a colour. The system's own faces are used: the CSP loads no font.
-# Two colours carry meaning and never swap: amber is a person (a review, a correction, the next thing
-# to do, the one main button), blue is a tool (the scrubber, a tagger, a model). Green and red are for
-# a result that passed or failed.
+# Two colour tokens carry meaning and never swap: --color-accent is a person (a review, a correction, the
+# next thing to do, the one main button), --color-cool is a tool (the scrubber, a tagger, a model). In dark
+# the accent is amber and the tool colour blue; in light the accent is blue and the tool colour teal. Green
+# and red are for a result that passed or failed.
 CSS = """/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console (deal 1/3, seed local-developer-tool-dashboard-e3bc·34bf5e93·2026-11-26·r0)
  * nav: top bar, the wordmark, three screens, two settings links at the right · signature: the session trail, five stations from recorded to documents · states: empty, error, stored, recording · console: graphite, paper under a light system theme
  * axes: dark/grotesk-sans/chromatic-amber · posture: restrained · modes: light+dark · contrast: pass · v2.0.0
@@ -42,14 +57,9 @@ CSS = """/* Hallmark · shape: app screen · genre: modern-minimal · theme: Con
 --color-cool:oklch(77% .12 245);--color-cool-soft:oklch(29% .05 245);
 --color-ok:oklch(76% .15 150);--color-ok-soft:oklch(24.5% .03 150);--color-bad:oklch(70% .17 25);--color-bad-soft:oklch(24.5% .035 25);
 --font-body:"Host Grotesk",ui-sans-serif,system-ui,sans-serif;--font-mono:"Atkinson Hyperlegible Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+--color-bar:var(--color-paper);--color-bar-rule:var(--color-rule);--color-nav-on:var(--color-paper-2);--shadow-card:none;
 --radius-card:10px;--radius-pill:6px;--radius-chip:4px}
-@media (prefers-color-scheme:light){:root{color-scheme:light;
---color-paper:oklch(98% .006 85);--color-paper-2:oklch(95.5% .007 85);--color-paper-3:oklch(92.5% .008 85);
---color-ink:oklch(19% .01 60);--color-ink-2:oklch(33% .01 60);--color-muted:oklch(45% .012 60);
---color-rule:oklch(87% .008 85);--color-rule-2:oklch(76% .01 85);--color-edge:oklch(58% .012 85);
---color-accent:oklch(81% .16 80);--color-accent-2:oklch(76% .16 77);--color-accent-edge:oklch(62% .15 72);--color-accent-line:oklch(54% .14 70);--color-accent-ink:oklch(21% .04 75);--color-accent-soft:oklch(91% .06 85);--color-accent-text:oklch(42% .12 70);--color-focus:oklch(54% .14 70);
---color-cool:oklch(45% .14 250);--color-cool-soft:oklch(92% .035 250);
---color-ok:oklch(42% .13 150);--color-ok-soft:oklch(93% .045 150);--color-bad:oklch(48% .19 27);--color-bad-soft:oklch(93.5% .035 25)}}
+""" + "@media (prefers-color-scheme:light){:root:not([data-theme=dark])" + LIGHT + "}\n:root[data-theme=light]" + LIGHT + """
 @media (max-width:640px){:root{--gutter:16px}}
 *,*::before,*::after{box-sizing:border-box}
 html,body{overflow-x:clip}
@@ -65,16 +75,25 @@ code,pre,.m{font-family:var(--font-mono);font-size:var(--text-sm);font-weight:35
 pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}p code{overflow-wrap:anywhere}
 .skip{position:absolute;left:var(--space-md);top:-96px;padding:var(--space-xs) var(--space-md);background:var(--color-ink);color:var(--color-paper)}
 .skip:focus-visible{top:var(--space-md)}
-header.bar{border-bottom:1px solid var(--color-rule)}
+header.bar{background:var(--color-bar);border-bottom:1px solid var(--color-bar-rule)}
 header.bar>div{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2xs) var(--space-lg);max-width:var(--container);min-height:56px;margin-inline:auto;padding:var(--space-xs) var(--gutter)}
 .brand{font-weight:600;letter-spacing:-.02em;text-decoration:none}
 header nav{display:flex;gap:var(--space-2xs)}
 header nav a{display:inline-flex;align-items:center;min-height:var(--control);padding:0 var(--space-sm);border-radius:var(--radius-pill);color:var(--color-muted);text-decoration:none;white-space:nowrap}
-header nav a.on{background:var(--color-paper-2);color:var(--color-ink)}
+header nav a.on{background:var(--color-nav-on);color:var(--color-ink)}
 header nav.aux{margin-left:auto}
 @media (max-width:640px){header nav.main{order:3;flex-basis:100%}header nav.main a{flex:1;justify-content:center}}
+a.flip{display:inline-flex;align-items:center;justify-content:center;width:var(--control);height:var(--control);border-radius:var(--radius-pill);color:var(--color-muted)}
+a.flip svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+a.flip.to-light{display:none}
+:root[data-theme=dark] a.flip.to-dark{display:none}:root[data-theme=dark] a.flip.to-light{display:inline-flex}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) a.flip.to-dark{display:none}:root:not([data-theme=light]) a.flip.to-light{display:inline-flex}}
+nav.choice{display:inline-flex;gap:var(--space-3xs);padding:var(--space-3xs);background:var(--color-paper-3);border:1px solid var(--color-rule);border-radius:var(--radius-pill)}
+nav.choice a{display:inline-flex;align-items:center;min-height:var(--control);padding:0 var(--space-md);border-radius:var(--radius-chip);color:var(--color-muted);text-decoration:none}
+nav.choice a[aria-current]{background:var(--color-paper-2);color:var(--color-ink);box-shadow:var(--shadow-card)}
 main{max-width:var(--container);margin-inline:auto;padding:var(--space-xl) var(--gutter) var(--space-2xl)}
 .crumbs{font-size:var(--text-sm);color:var(--color-muted);margin-bottom:var(--space-xs);overflow-wrap:anywhere}
+main h1{margin-bottom:var(--space-lg)}main h1:has(+ .sub){margin-bottom:0}
 p.sub{color:var(--color-muted);margin-top:var(--space-2xs);margin-bottom:var(--space-lg);max-width:68ch}
 div.sub,span.sub{display:block;color:var(--color-muted);font-size:var(--text-sm);overflow-wrap:anywhere}
 h2.part{margin-top:var(--space-xl);margin-bottom:var(--space-xs)}h2.gap,h3.gap,p.gap{margin-top:var(--space-md)}
@@ -101,7 +120,7 @@ table.stack tr{padding:var(--space-sm) 0;border-bottom:1px solid var(--color-rul
 table.stack td{border:0;padding:var(--space-3xs) 0;text-align:left}
 table.stack td[data-label]{display:grid;grid-template-columns:96px minmax(0,1fr);gap:var(--space-sm)}
 table.stack td[data-label]::before{content:attr(data-label);color:var(--color-muted);font-size:var(--text-sm)}
-table.stack td:empty{display:none}
+table.stack td:empty,table.stack td.none{display:none}
 }
 .chip{display:inline-block;font-size:var(--text-xs);line-height:1.6;padding:0 var(--space-xs);border:1px solid var(--color-rule-2);border-radius:var(--radius-chip);color:var(--color-ink-2);white-space:nowrap}
 .chip.ok{background:var(--color-ok-soft);border-color:var(--color-ok-soft);color:var(--color-ok)}
@@ -110,9 +129,9 @@ table.stack td:empty{display:none}
 .chip.tool{background:var(--color-cool-soft);border-color:var(--color-cool-soft);color:var(--color-cool)}
 .chip.muted{color:var(--color-muted)}
 .ok{color:var(--color-ok)}.bad{color:var(--color-bad)}.warn,.person{color:var(--color-accent-text)}.tool{color:var(--color-cool)}.muted,.later{color:var(--color-muted)}
-section{background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius-card);padding:var(--space-lg);margin-bottom:var(--space-md)}
+section{background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius-card);box-shadow:var(--shadow-card);padding:var(--space-lg);margin-bottom:var(--space-md)}
 section h2{margin-bottom:var(--space-xs)}
-.panels{display:grid;gap:var(--rule-hair);background:var(--color-rule);border:1px solid var(--color-rule);border-radius:var(--radius-card);overflow:hidden}
+.panels{display:grid;gap:var(--rule-hair);background:var(--color-rule);border:1px solid var(--color-rule);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow-card)}
 .panels>*{background:var(--color-paper-2);padding:var(--space-lg);min-width:0}
 label{display:block;font-size:var(--text-sm);color:var(--color-muted)}
 label.check{display:flex;gap:var(--space-xs);align-items:center;font-size:var(--text-md);color:var(--color-ink)}
@@ -134,7 +153,7 @@ button.quiet:active{transform:none}
 form.inline{display:inline;margin:0}
 @media (hover:hover) and (pointer:fine){
 a:hover{color:var(--color-accent-text);text-decoration-color:currentColor}
-header nav a:hover,.tabs a:hover,.steps a:hover{color:var(--color-ink)}
+header nav a:hover,.tabs a:hover,.steps a:hover,a.flip:hover{color:var(--color-ink)}a.flip:hover{background:var(--color-nav-on)}
 button:hover,a.button:hover{background:var(--color-accent-2);color:var(--color-accent-ink)}
 button.secondary:hover,a.button.secondary:hover{background:var(--color-paper-3);border-color:var(--color-edge);color:var(--color-ink)}
 button.quiet:hover{background:none;color:var(--color-accent-text)}
@@ -148,7 +167,7 @@ details>summary{cursor:pointer;color:var(--color-muted);font-size:var(--text-sm)
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--space-sm) var(--space-md)}
 .fields input,.fields select{display:block;width:100%;margin-top:var(--space-2xs)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.trail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--rule-hair);margin:var(--space-lg) 0 0;padding:0;list-style:none;background:var(--color-rule);border:1px solid var(--color-rule);border-radius:var(--radius-card);overflow:hidden}
+.trail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--rule-hair);margin:var(--space-lg) 0 0;padding:0;list-style:none;background:var(--color-rule);border:1px solid var(--color-rule);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow-card)}
 .trail li{display:flex;flex-direction:column;gap:var(--space-2xs);min-width:0;padding:var(--space-md);background:var(--color-paper-2)}
 .trail .st{font-size:var(--text-sm);color:var(--color-muted)}
 .trail .val{font-family:var(--font-mono);font-size:var(--text-2xl);font-weight:400;line-height:1.15;letter-spacing:-.03em;font-variant-numeric:tabular-nums slashed-zero}
@@ -158,15 +177,29 @@ details>summary{cursor:pointer;color:var(--color-muted);font-size:var(--text-sm)
 .trail li.now{box-shadow:inset 0 2px 0 var(--color-accent-line)}
 .trail form{display:inline}a.next,.trail li.now a{color:var(--color-accent-text)}
 @media (max-width:900px){.trail{grid-template-columns:minmax(0,1fr)}.trail li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 var(--space-sm);align-items:baseline;padding:var(--space-sm) var(--space-md)}.trail .sub{grid-column:2}.trail li.now{box-shadow:inset 2px 0 0 var(--color-accent-line)}}
-.adds{grid-template-columns:minmax(0,5fr) minmax(0,3fr);margin-bottom:var(--space-xl)}
+.adds{grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:var(--space-xl)}
 @media (max-width:900px){.adds{grid-template-columns:minmax(0,1fr)}}
 .adds h2{margin-bottom:var(--space-2xs)}.adds p{color:var(--color-muted);max-width:60ch}.adds p.reading{color:var(--color-ink)}
 table.sessions td.name a{font-family:var(--font-mono);font-size:var(--text-sm);font-weight:350;font-variant-numeric:tabular-nums slashed-zero}
 table.checks td:first-child{width:1%;color:var(--color-muted)}table.checks td:last-child{width:1%}
 .reading{font-family:var(--font-mono);font-size:var(--text-2xl);letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums slashed-zero}
 .reading small{font-family:var(--font-body);font-size:var(--text-md);letter-spacing:0;color:var(--color-ink-2)}
-form.ask{display:flex;gap:var(--space-xs);margin-bottom:var(--space-lg);max-width:76ch}
-form.ask input{flex:1;min-height:var(--control-l)}form.ask button{min-height:var(--control-l)}
+form.ask{display:flex;gap:var(--space-xs);margin-bottom:var(--space-lg);max-width:960px}
+form.ask input{flex:1;min-height:var(--control-l)}form.ask button,form.ask select{min-height:var(--control-l)}
+form.ask input{min-width:0}form.ask select{flex:0 0 200px}
+@media (max-width:640px){form.ask{flex-wrap:wrap}form.ask input{flex-basis:100%}form.ask select{flex:1 1 0}}
+nav.kinds{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-xs) var(--space-lg);margin:calc(-1 * var(--space-xs)) 0 var(--space-md);font-size:var(--text-sm)}
+nav.kinds a{color:var(--color-muted);text-decoration:none;padding-block:var(--space-2xs)}nav.kinds a:hover{color:var(--color-ink)}
+nav.kinds a span{margin-left:var(--space-2xs);font-variant-numeric:tabular-nums}
+nav.kinds a.on{color:var(--color-ink);box-shadow:inset 0 -2px 0 var(--color-accent-line)}
+nav.kinds a.only{margin-left:auto}
+p.sorted{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs);margin:0 0 var(--space-sm);font-size:var(--text-sm);color:var(--color-muted)}
+p.sorted .pill{display:inline-flex;align-items:center;gap:var(--space-2xs);padding:var(--space-3xs) var(--space-2xs) var(--space-3xs) var(--space-sm);border:1px solid var(--color-rule-2);border-radius:var(--radius-pill);background:var(--color-paper-2);color:var(--color-ink-2)}
+p.sorted .pill b{color:var(--color-ink);font-weight:600}
+p.sorted .pill a{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-chip);color:var(--color-muted);text-decoration:none}
+p.sorted .pill a:hover{background:var(--color-nav-on);color:var(--color-ink)}
+th a.sort{color:inherit;text-decoration:none}th a.sort:hover{color:var(--color-ink)}th[aria-sort]{color:var(--color-ink)}th sup{font-size:.7em;margin-left:1px}
+@media (max-width:640px){nav.kinds{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}}
 .answer{max-width:72ch;margin-bottom:var(--space-lg);font-size:var(--text-lg);line-height:1.45}.answer p+p{margin-top:var(--space-xs)}
 ol.sources{list-style:none;margin:0;padding:0;max-width:92ch}
 ol.sources li{display:grid;grid-template-columns:var(--space-xl) minmax(0,1fr);padding:var(--space-md) 0;border-top:1px solid var(--color-rule)}
@@ -218,11 +251,12 @@ KIND = {"terminal_event": "Command", "file_edit": "File edit", "document": "Docu
 
 BRAND = "AutoDocs"
 # (key, address, label). The flow is the first three: a session comes in (Sessions adds a recording,
-# Capture records one live), and Search reads every session and document. The last two are settings.
-NAV = (("home", "/", "Sessions"), ("capture", "/capture", "Capture"), ("ask", "/ask", "Search"))
-AUX = (("privacy", "/privacy", "Privacy"), ("system", "/system", "System"))
-# A screen that belongs to one of those: Records and the document page to Search, Generate to a session.
-PARENT = {"explore": "ask", "generate": "home"}
+# Capture records one live), and Search reads every session and document. Settings holds the rest.
+NAV = (("home", "/", "Sessions"), ("ask", "/ask", "Search"))
+AUX = (("settings", "/privacy", "Settings"),)
+# A screen that belongs to one of those: Records and the document page to Search, Generate to a session,
+# Privacy, Appearance and System to Settings.
+PARENT = {"explore": "ask", "generate": "home", "privacy": "settings", "appearance": "settings", "system": "settings"}
 
 
 def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
@@ -241,8 +275,26 @@ def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
             f"{reload}<title>{escape(title)} - {BRAND}</title><style>{CSS}</style></head><body>"
             '<a class=skip href="#main">Skip to content</a>'
             f'<header class=bar><div><a class=brand href="/" aria-label="{BRAND}, home">{BRAND}</a>'
-            f"<nav class=main aria-label=Screens>{links(NAV)}</nav><nav class=aux aria-label=Settings>{links(AUX)}</nav></div></header>"
-            f"<main id=main>{body}</main></body></html>")
+            f"<nav class=main aria-label=Screens>{links(NAV)}</nav><nav class=aux aria-label=Settings>{links(AUX)}</nav>"
+            f"{FLIP}</div></header><main id=main>{body}</main></body></html>")
+
+
+# The sun/moon in the top bar: one click to the other theme. Both links are on every page and CSS shows the
+# one that fits what is on screen (a set theme, else the system's), since no script may read it.
+_MOON = '<svg viewBox="0 0 24 24" aria-hidden=true><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>'
+_SUN = ('<svg viewBox="0 0 24 24" aria-hidden=true><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4'
+        'M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>')
+FLIP = (f'<a class="flip to-dark" href="/theme?set=dark" aria-label="Switch to the dark theme" title="Dark theme">{_MOON}</a>'
+        f'<a class="flip to-light" href="/theme?set=light" aria-label="Switch to the light theme" title="Light theme">{_SUN}</a>')
+
+
+def apply_theme(html: str, theme: str | None) -> str:
+    """Stamp the chosen theme on a page drawn by ``page``: ``data-theme`` on <html> (the tokens follow it)
+    and, on Settings > Appearance, ``aria-current`` on that choice. Anything but light or dark means the system's."""
+    theme = theme if theme in THEMES else "system"
+    if theme != "system":
+        html = html.replace("<html lang=en>", f"<html lang=en data-theme={theme}>", 1)
+    return html.replace(f" data-t={theme}>", f" data-t={theme} aria-current=true>", 1)
 
 
 def crumbs(*parts: tuple[str, str | None]) -> str:
@@ -262,11 +314,28 @@ def session_tabs(file: str, active: str) -> str:
         for key, href, label in tabs) + "</nav>"
 
 
-def search_tabs(active: str) -> str:
-    """Search's two ways in: ask a question, or page through everything that is indexed."""
-    tabs = (("ask", "/ask", "Search"), ("explore", "/explore", "Browse records"))
-    return "<nav class=tabs aria-label=Search>" + "".join(
-        f'<a href="{href}" class="{"on" if key == active else ""}">{label}</a>' for key, href, label in tabs) + "</nav>"
+def settings_tabs(active: str) -> str:
+    """Settings' three parts. Each keeps its own address, so a link or a bookmark to Privacy still works."""
+    tabs = (("privacy", "/privacy", "Privacy"), ("appearance", "/appearance", "Appearance"), ("system", "/system", "System"))
+    return "<nav class=tabs aria-label=Settings>" + "".join(
+        f'<a href="{href}" class="{"on" if key == active else ""}"{" aria-current=page" if key == active else ""}>{label}</a>'
+        for key, href, label in tabs) + "</nav>"
+
+
+def render_appearance() -> str:
+    """Settings > Appearance: the theme. Each choice is a link (the CSP allows no script); server.py marks the
+    current one through ``apply_theme`` and remembers the choice in a cookie."""
+    choices = "".join(f'<a href="/theme?set={t}" data-t={t}>{t.capitalize()}</a>' for t in THEMES)
+    return page("Appearance", "appearance", "<h1>Settings</h1>" + settings_tabs("appearance")
+                + f"<section><h2>Theme</h2><nav class=choice aria-label=Theme>{choices}</nav></section>")
+
+
+def search_form(question: str = "", extra: str = "") -> str:
+    """The one search box. Empty, the Search screen lists every record under it (explore.render_records), and
+    ``extra`` holds that list's session picker and kept filters, so one Search button does both."""
+    return (f'<form class=ask method=get action="/ask"><input name=q value="{escape(question, quote=True)}" maxlength=500 '
+            f'placeholder="An error message, a command, or a question" aria-label="Search"{"" if question else " autofocus"}>'
+            f"{extra}<button>Search</button></form>")
 
 
 def plural(n: int, word: str, many: str | None = None) -> str:
@@ -501,7 +570,7 @@ def render_session(path: Path) -> str:
                         f"<pre>{escape(str(e.get('diff') or '(binary or too large)')[:1500])}</pre></td><td></td></tr>")
     pms = "".join(f"<section><pre>{escape(render_markdown(r))}</pre></section>" for r in postmortems(h, evs))
     body = (f"{crumbs(('Sessions', '/'), (str(h.get('id', path.name)), None))}<h1>{_text(h.get('id', path.name))}</h1>"
-            f"<p class=sub>{_date(h.get('started'))}, read-only view. Tag review and correction belong to the session's Steps screen.</p>"
+            f"<p class=sub>{_date(h.get('started'))}</p>"
             + (f"<h2 class=part>Incidents</h2>{pms}" if pms else "")
             + "<div class=wrap><table><tr><th>Time</th><th>Event</th><th>Exit</th></tr>" + "".join(rows) + "</table></div>")
     return page(str(h.get("id", "Session")), "home", body)
@@ -526,12 +595,9 @@ def _cited(text: str, numbers) -> str:
 def render_ask(reply=None, problem: str | None = None, has_docs: bool = False) -> str:
     """reply is web.dashboard.ask.Reply, or None before a question is asked."""
     question = reply.question if reply else ""
-    what = "your recorded sessions and documents" if has_docs else "your recorded sessions"
-    body = (f"<h1>Search</h1><p class=sub>Search {what}. Every result links back to where it came from.</p>"
-            f"{search_tabs('ask')}"
-            f'<form class=ask method=get action="/ask"><input name=q value="{escape(question, quote=True)}" maxlength=500 '
-            f'placeholder="An error message, a command, or a question" aria-label="Question"{"" if question else " autofocus"}>'
-            "<button>Search</button></form>")
+    body = "<h1>Search</h1>" + search_form(question)
+    if question:
+        body += '<p class=pager><a href="/ask">Clear the search and list everything</a></p>'
     if problem:
         body += f'<p class=bad>{escape(problem)}</p>'
     elif reply and question:
@@ -560,9 +626,6 @@ def render_ask(reply=None, problem: str | None = None, has_docs: bool = False) -
                          f"{excerpt}</div></li>")
         if items:
             body += f"<ol class=sources>{''.join(items)}</ol>"
-    else:
-        body += ("<p class=muted>Type what you remember: the text of an error, the command you ran, or a question "
-                 "such as <q>why did nginx refuse to start</q>.</p>")
     return page("Search", "ask", body)
 
 
@@ -584,16 +647,14 @@ SCRUB_RULES = [
 def _cloud_section(policy: dict | None, problem: str | None) -> str:
     head = "<section><h2>What may leave this machine</h2>"
     if policy is None:
-        return (head + "<p class=muted>The model router decides this (<code>runtime/model_router</code>). "
-                f"It isn’t reachable right now: {escape(problem or 'not running')}. Start it, then reload this page. "
-                "Until then, nothing goes to a cloud model through it.</p></section>")
+        return (head + "<p>The model router isn’t running, so nothing goes to a cloud model. "
+                '<a href="/system#services">Start it from System</a>.</p></section>')
     allowed = bool(policy.get("cloud_allowed"))
     tasks = str(policy.get("cloud_tasks") or "*")
     configured = bool(policy.get("cloud_configured"))
     state = ("Cloud models <b>allowed</b> for tasks <code>" + escape(tasks) + "</code>" if allowed
              else "Cloud models <b>not allowed</b>: everything runs locally")
-    return (head + "<div class=stackgap><p class=muted>Set in the model router, which every model call goes through; "
-            "this page changes it through the router and shows the router’s answer.</p>"
+    return (head + "<div class=stackgap>"
             f"<p>Now: {state}. Local model: <code>{escape(str(policy.get('local_model') or '?'))}</code>"
             + (f", cloud model: <code>{escape(str(policy.get('cloud_model')))}</code>" if configured else ", no cloud model configured")
             + ".</p>"
@@ -607,19 +668,17 @@ def _cloud_section(policy: dict | None, problem: str | None) -> str:
 
 def render_privacy(settings: dict, settings_path: Path, saved: bool = False, *, csrf: str = "",
                    policy: dict | None = None, problem: str | None = None) -> str:
-    from capture.scrubbing import REDACTION_VERSION
-
     rules = "".join(f"<tr><td>{escape(a)}</td><td class=muted>{escape(b)}</td></tr>" for a, b in SCRUB_RULES)
     body = (
         ("<div class=note>Saved.</div>" if saved else "")
-        + f"<h1>Privacy</h1><p class=sub>Stored only on this machine in <code>{escape(short_path(settings_path))}</code>.</p>"
+        + "<h1>Settings</h1>" + settings_tabs("privacy")
         + (f"<div class=note>Model router: {escape(problem)}</div>" if saved and problem else "")
         + "<form method=post action=/privacy>"
         + f"<input type=hidden name=csrf value=\"{escape(csrf)}\">"
-        + f"<section><h2>Scrubbing</h2><p class=muted>Runs at capture time, before anything is stored or sent to a model. Version <code>{escape(REDACTION_VERSION)}</code>.</p>"
+        + "<section><h2>Scrubbing</h2>"
         + f"<div class=wrap><table>{rules}</table></div>"
-        + "<h2 class=gap>Extra terms to always scrub</h2><p class=lead>Customer or project names, one per line. They’re replaced with &lt;NAME_n&gt; in every new recording.</p>"
-        + f"<textarea name=extra_terms autocomplete=off spellcheck=false aria-label=\"Extra terms, one per line\">{escape(chr(10).join(settings['extra_terms']))}</textarea>"
+        + "<h2 class=gap>Extra terms to always scrub</h2>"
+        + f"<textarea name=extra_terms autocomplete=off spellcheck=false placeholder=\"Customer or project names, one per line\" aria-label=\"Extra terms, one per line\">{escape(chr(10).join(settings['extra_terms']))}</textarea>"
         + "</section>"
         + _cloud_section(policy, problem)
         + "<button type=submit>Save</button></form>"

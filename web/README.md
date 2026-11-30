@@ -12,14 +12,12 @@ Shared: browser dashboard
 
 | Screen | Address | What you do there |
 |---|---|---|
-| Sessions | `/` | Add a recording; see every session, how far it has come and what to do next |
-| Capture | `/capture` | Record a terminal live: start, watch the count, stop and save |
+| Sessions | `/` | Record your terminal (start, watch the count, stop and save) or add a recording; see every session, how far it has come and what to do next |
 | A session: Steps, Graphs, Documents | `/session/<file>`, `/session/<file>/graphs`, `/generate?session=<file>` | Read what was done to the recording, review its tags, see its graphs, generate documents |
-| Search: Ask, Browse records, a document | `/ask`, `/explore`, `/document?id=<record>` | Ask across sessions and documents; page through what search holds; read a whole document |
-| Privacy | `/privacy` | Scrubbing terms and what may go to a cloud model |
-| System | `/system` | Run the demo checks; see which services answer |
+| Search, a record, a document | `/ask`, `/explore?id=<record>`, `/document?id=<record>` | With an empty box, every record with filters; with a query, the closest matches; open one record or a whole document |
+| Settings: Privacy, Appearance, System | `/privacy`, `/appearance`, `/system` | Scrubbing terms and what may go to a cloud model; the theme; the demo checks and which services answer |
 
-**The look** (KAN-154): dark graphite by default, a light paper version when the system is set to light. Every colour, size and space is a token at the top of `pages.CSS`, and nothing below that block names a colour. Two colours carry a meaning and never swap: amber is a person (a review, a correction, the next thing to do, the one main button on a page), blue is a tool (the scrubber, a tagger, a model). Green and red are for a result that passed or failed. The faces are the system's own, because the CSP loads no font.
+**The look** (KAN-154, KAN-162): dark graphite by default; light is a cool grey page with white cards, near-black text and a blue main button, used when the system is set to light. The System / Light / Dark switch at the right of the top bar overrides the system setting: it is a plain link (`/theme?set=light`) that stores a `theme` cookie for a year and goes back to the same page, so it needs no script. Every colour, size and space is a token at the top of `pages.CSS`, and nothing below that block names a colour. Two colours carry a meaning and never swap: the accent is a person (a review, a correction, the next thing to do, the one main button on a page) and the tool colour is a tool (the scrubber, a tagger, a model). In dark they are amber and blue; in light, blue and teal. Green and red are for a result that passed or failed. The faces are the system's own, because the CSP loads no font.
 
 **Sessions** (KAN-111, KAN-23, KAN-154, `/`): the home page. `/pipeline` (the old Pipeline screen) redirects here.
 
@@ -56,7 +54,7 @@ python -m web.dashboard --recordings ~/casts              # also offer the recor
 - **Checks**: runs `python -m evals.demo` in its own process and shows each step as it finishes, with the commands it ran. The page reloads itself (a meta refresh, no script) only while a run is going.
 - **Services**: whether the model router, the request classifier, the local model server, the Model 0 service and the hints service answer. Only loopback addresses are contacted.
 
-**Records** (KAN-23, `/explore`, the Browse records tab of Search): the search index as a table. Every command, file edit and document section that Ask can return is one record. Filter by kind, session, mistakes only, or text the record contains; 50 per page. A record opens to every stored field and its full indexed text, with a link to the step in its session or, for a document section, to its document. It reads the same index as Ask, so a step marked as showing a secret is never listed, and a document's path is shown inside its `--docs` folder, never as a path on the machine.
+**Records** (KAN-23, now Search with an empty box at `/ask`; the old `/explore` list address redirects there): the search index as a table. Every command, file edit and document section that Ask can return is one record. Filter by kind, session, mistakes only, or text the record contains; 50 per page. A record opens to every stored field and its full indexed text, with a link to the step in its session or, for a document section, to its document. It reads the same index as Ask, so a step marked as showing a secret is never listed, and a document's path is shown inside its `--docs` folder, never as a path on the machine.
 
 **Search** (KAN-114, `/ask`): the Ask tab searches the recorded sessions, and any folder given with `--docs`, through Group 6's search in `knowledge/`. Each result shows the command, whether it failed, what the tagger said about it and what the terminal printed, and links to that exact step: the link (`/session/<file>?step=<id>#detail`) opens the session with that step selected and its terminal output and tags in the detail pane. A session recorded while the dashboard is running is found without a restart. A step marked as showing a secret is never a result.
 

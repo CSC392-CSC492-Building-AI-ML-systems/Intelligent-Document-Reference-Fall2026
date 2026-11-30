@@ -61,6 +61,31 @@ class Row:
     summary: str = ""
 
 
+# The record list's sortable columns: the SQL each one orders by, ascending first. "outcome" puts the steps
+# that failed or were tagged a mistake first when ascending.
+_PROBLEM = ("(COALESCE(json_extract(metadata, '$.exit_code'), 0) != 0 OR json_extract(metadata, '$.notes.mistake') IS NOT NULL"
+            " OR EXISTS (SELECT 1 FROM json_each(records.metadata, '$.tags') WHERE value = 'mistake'))")
+SORTS = {
+    "kind": ["source"],
+    "record": ["lower(COALESCE(json_extract(metadata, '$.command'), json_extract(metadata, '$.heading'), "
+               "json_extract(metadata, '$.path'), id))"],
+    "from": ["lower(COALESCE(json_extract(metadata, '$.session_id'), json_extract(metadata, '$.path')))",
+             "json_extract(metadata, '$.ts')"],
+    "outcome": [f"NOT {_PROBLEM}"],
+}
+
+
+def parse_sort(text: str) -> list[tuple[str, bool]]:
+    """``"from,-outcome"`` -> [("from", False), ("outcome", True)]: at most two known columns, each once;
+    a leading minus flips that column. Anything else is dropped."""
+    out: list[tuple[str, bool]] = []
+    for part in (text or "").split(",")[:2]:
+        desc, key = part.startswith("-"), part.lstrip("-")
+        if key in SORTS and key not in [k for k, _ in out]:
+            out.append((key, desc))
+    return out
+
+
 @dataclass
 class Listing:
     counts: dict[str, int] = field(default_factory=dict)  # records per kind, before any filter
@@ -206,8 +231,9 @@ class Asker:
         return self._knowledge.documents.index.db
 
     def browse(self, kind: str = "", session: str = "", mistakes: bool = False, contains: str = "",
-               offset: int = 0, limit: int = 50) -> Listing:
-        """A page of the index's records, oldest session step first, then documents by path."""
+               offset: int = 0, limit: int = 50, sort: list[tuple[str, bool]] | None = None) -> Listing:
+        """A page of the index's records: in ``sort`` order (see SORTS), then the default order, oldest
+        session step first and documents by path."""
         import json
 
         with self.lock:
@@ -229,8 +255,10 @@ class Asker:
                 params.append(contains[:MAX_QUESTION])
             clause = (" WHERE " + " AND ".join(where)) if where else ""
             total = db.execute("SELECT count(*) FROM records" + clause, params).fetchone()[0]
+            chosen = "".join(f"{expr}{' DESC' if desc else ''}, " for key, desc in (sort or []) if key in SORTS
+                             for expr in SORTS[key])  # fixed SQL from SORTS, never text from the address
             found = db.execute(
-                "SELECT id, source, metadata FROM records" + clause + " ORDER BY source = 'document', "
+                "SELECT id, source, metadata FROM records" + clause + " ORDER BY " + chosen + "source = 'document', "
                 "json_extract(metadata, '$.session_id'), json_extract(metadata, '$.ts'), json_extract(metadata, '$.path'), "
                 "json_extract(metadata, '$.chunk'), rowid LIMIT ? OFFSET ?", [*params, max(1, limit), max(0, offset)]).fetchall()
             rows = [self._row(rid, source, json.loads(meta)) for rid, source, meta in found]
