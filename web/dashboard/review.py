@@ -387,8 +387,41 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
               f"<span class=ok>{plural(len(fixes), 'fix', 'fixes')}</span>")
     body = (f"{head}{_retag(file, evs, csrf, model) if scrubbed else ''}"
             f"<div class=review><div id=steps><p class=lead>{counts}</p>{render_tree(file, steps, step, mistakes, fixes)}</div>"
-            f"{detail}</div>{_incidents(file, reports)}")
+            f"{detail}</div>{_incidents(file, reports)}{_file_part(file)}")
     return page(str(h.get("id", "Session")), "home", body)
+
+
+def _file_part(file: str) -> str:
+    """The session file itself (KAN-168): download it, or delete it after a confirmation page."""
+    base = f"/session/{quote(file)}"
+    return ("<h2 class=part>Session file</h2><p class=actions>"
+            f'<a class="button secondary small" href="{escape(base + "/download", quote=True)}" download>Download</a> '
+            f'<a class="button secondary small" href="{escape(base + "/delete", quote=True)}">Delete…</a></p>')
+
+
+def render_delete(path: Path, file: str, *, csrf: str, problem: str | None = None) -> str:
+    """Are you sure? What deleting removes, with the one button that does it and a way back (KAN-168)."""
+    try:
+        h, evs = read_session(path)
+    except (OSError, ValueError):
+        h, evs = {}, []
+    sid = str(h.get("id") or file)
+    commands = sum(e.get("type") == "command" for e in evs)
+    corrections = sum(e.get("type") == "correction" for e in evs)
+    cast = path.with_name(path.name.removesuffix(".events.jsonl") + ".cast")
+    also = " and its scrubbed recording (<code>.cast</code>)" if cast.is_file() else ""
+    lost = f", and the {plural(corrections, 'correction')} people made to its tags" if corrections else ""
+    back = f"/session/{quote(file)}"
+    body = (f"{crumbs(('Sessions', '/'), (sid, back), ('Delete', None))}<h1>Delete {escape(sid)}?</h1>"
+            + (f"<div class=err>{escape(problem)}</div>" if problem else "")
+            + f"<p>This removes the session file{also} from the session folder: "
+            f"{plural(commands, 'command')}, their tags{lost}. It can't be undone. Download it first to keep a copy.</p>"
+            f'<form method=post action="{escape(back + "/delete", quote=True)}" class=actions>'
+            f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
+            f'<button class=danger>Delete session</button> '
+            f'<a class="button secondary" href="{escape(back + "/download", quote=True)}" download>Download</a> '
+            f'<a class="button secondary" href="{escape(back, quote=True)}">Keep it</a></form>')
+    return page(f"Delete {sid}", "home", body)
 
 
 def _incidents(file: str, reports: list[dict]) -> str:

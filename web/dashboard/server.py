@@ -50,7 +50,7 @@ from .graphs import render_graphs
 from .generator import KINDS, NotGenerated, generate, render_generator, session_files, session_name
 from .pages import THEMES, apply_theme, cloud_from_form, page, render_appearance, render_ask, render_privacy, settings_from_form
 from . import explore, live, pipeline
-from .review import changes_from_form, next_to_review, render_review
+from .review import changes_from_form, next_to_review, render_delete, render_review
 
 MAX_FORM = 64 * 1024
 IMPORT_ID = re.compile(r"[A-Za-z0-9_-]{8,40}")  # an import's id in its progress address (secrets.token_urlsafe)
@@ -192,6 +192,7 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 if saved:  # the recorded terminal was closed and its session saved: open it, as Stop and save does
                     return self._send(303, "", {"Location": f"/session/{quote(saved)}?added=recorded"})
                 return self._send(200, self._sessions(tagged=(q.get("tagged") or [None])[0],
+                                                      deleted=(q.get("deleted") or [None])[0],
                                                       opened="noterm" not in q, attach="attach" in q))
             if u.path == "/theme":
                 return self._set_theme(q)
@@ -226,6 +227,15 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 return self._send(200, render_ask(reply, has_docs=bool(asker.docs)))
             if u.path.startswith("/session/"):
                 one = lambda k: (q.get(k) or [None])[0]  # noqa: E731
+                for action in ("/download", "/delete"):  # KAN-168: the session file itself
+                    if u.path.endswith(action):
+                        f = self._session_file(unquote(u.path[len("/session/") : -len(action)]))
+                        if f is None:
+                            return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
+                        if action == "/download":
+                            return self._send_session_file(f)
+                        return self._send(200, render_delete(f, self._name(f), csrf=csrf,
+                                                             problem=pipeline.undeletable(sessions_dir)))
                 if u.path.endswith("/graphs"):  # no session file is named "graphs": they all end in .jsonl
                     f = self._session_file(unquote(u.path[len("/session/") : -len("/graphs")]))
                     if f is None:
@@ -253,6 +263,39 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             if u.path == "/generate/download":
                 return self._download((q.get("session") or [""])[0], (q.get("kind") or [""])[0])
             self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
+
+        def _send_session_file(self, f: Path) -> None:
+            """The session file as it is on disk, as an attachment (KAN-168). Only files in the session list are
+            served, and every one of those went through the scrubber on its way in."""
+            data = f.read_bytes()
+            filename = re.sub(r"[^A-Za-z0-9._-]", "_", f.name)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox; frame-ancestors 'none'")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _delete(self, f: Path) -> None:
+            """POST /session/<name>/delete: remove the session file and its scrubbed .cast beside it (KAN-168)."""
+            form = self._read_form()
+            if form is None:
+                return self._send(413, page("Too large", "home", "<h1>Form too large</h1>"))
+            if not secrets.compare_digest((form.get("csrf") or [""])[0], csrf):
+                return self._send(403, page("Forbidden", "home", "<h1>Forbidden</h1><p>Reload the page and try again.</p>"))
+            problem = pipeline.undeletable(sessions_dir)
+            if problem:
+                return self._send(409, render_delete(f, self._name(f), csrf=csrf, problem=problem))
+            try:
+                with write_lock:  # not while a correction, a tagging or an import writes to the folder
+                    sid = pipeline.delete_session(f)
+            except OSError as e:
+                return self._send(500, render_delete(f, self._name(f), csrf=csrf,
+                                                     problem=f"Not deleted ({type(e).__name__})."))
+            self._send(303, "", {"Location": "/?" + urlencode({"deleted": sid})})
 
         def _download(self, name: str, kind: str) -> None:
             f = self._session_file(name)
@@ -437,13 +480,19 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
         def do_POST(self) -> None:  # noqa: N802
             path = urlparse(self.path).path
             correcting = path.startswith("/session/") and path.endswith("/correct")
+            deleting = path.startswith("/session/") and path.endswith("/delete")
             piping = path in ("/sessions/import", "/sessions/tag", "/sessions/record", "/sessions/stop", "/system/checks")
-            if path != "/privacy" and not correcting and not piping:
+            if path != "/privacy" and not correcting and not deleting and not piping:
                 return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
             if not self._host_ok() or not self._same_origin():  # another site posting to localhost
                 return self._send(403, page("Forbidden", "privacy", "<h1>Forbidden</h1>"))
             if piping:
                 return self._sessions_post(path)
+            if deleting:
+                f = self._session_file(unquote(path[len("/session/") : -len("/delete")]))
+                if f is None:
+                    return self._send(404, page("Not found", "home", "<h1>Not found</h1>"))
+                return self._delete(f)
             if correcting:
                 f = self._session_file(unquote(path[len("/session/") : -len("/correct")]))
                 if f is None:
