@@ -84,7 +84,7 @@ use real recordings use earlier teams' recordings held outside git, with permiss
 
 ## 2. Related work
 
-This section lists only what the repository's documents use or cite. Formal references are still to be added.
+This section lists only what the repository's documents use or cite. Numbers in brackets point to the References.
 
 **Earlier systems on the same data.** AutoDocs starts from three earlier student projects and their models:
 an event boundary classifier on streaming timestamps (Model 0) and its dataset; the Model 1 annotation scripts and
@@ -100,23 +100,23 @@ retrieval scorer and the training-record format (`docs/KAN-11-pass-rules.md` §2
 `evals/flywheel/DECISIONS.md`). [TODO: state the relationship between that repository and this team, and cite it.]
 
 **Methods and tools used.**
-- Terminal recording: asciinema and the asciicast v2/v3 formats (`docs/KAN-2-live-capture.md`). [TODO: cite]
-- Shell hooks: bash `DEBUG` trap and `PROMPT_COMMAND`, zsh `preexec`/`precmd`, bash-preexec. [TODO: cite]
-- Terminal emulation for full-screen programs: pyte (`docs/KAN-4-scrubbing.md` §2). [TODO: cite]
+- Terminal recording: asciinema and the asciicast v2/v3 formats (`docs/KAN-2-live-capture.md`) [1, 2].
+- Shell hooks: bash `DEBUG` trap and `PROMPT_COMMAND`, zsh `preexec`/`precmd`, bash-preexec [3, 4, 5].
+- Terminal emulation for full-screen programs: pyte (`docs/KAN-4-scrubbing.md` §2) [6].
 - Secret detection: known token formats, keyword rules and a Shannon-entropy threshold (`docs/KAN-4-scrubbing.md`
-  §2). [TODO: cite related secret scanners, for example Gitleaks, which CI also runs.]
-- Sequence alignment: Needleman–Wunsch global alignment (`docs/KAN-7-procedures.md`). [TODO: cite]
+  §2) [7]; Gitleaks, which CI also runs, is a related secret scanner [8].
+- Sequence alignment: Needleman–Wunsch global alignment (`docs/KAN-7-procedures.md`) [9].
 - Hybrid retrieval: SQLite FTS5 (BM25), sqlite-vec vectors, reciprocal rank fusion, the bge-small-en-v1.5 embedder,
-  Docling for PDFs and images (`knowledge/README.md`). [TODO: cite each]
-- Model Context Protocol (MCP) for tool access from assistants (`knowledge/README.md`). [TODO: cite]
+  Docling for PDFs and images (`knowledge/README.md`) [10, 11, 12, 13, 14, 15].
+- Model Context Protocol (MCP) for tool access from assistants (`knowledge/README.md`) [16].
 - Constrained decoding with JSON schemas in vLLM and llama.cpp; the `openai/gpt-oss-20b` model
-  (`docs/KAN-5-tagging.md`; `docs/KAN-8-model-deployment.md`). [TODO: cite]
+  (`docs/KAN-5-tagging.md`; `docs/KAN-8-model-deployment.md`) [17, 18, 19].
 - Routing classifiers: TypeSafe Jev and the open Laya model (`docs/KAN-9-llm-router.md`). [TODO: cite]
-- Fine-tuning plans: SFT, DPO, LoRA (`docs/KAN-12-flywheel.md`). [TODO: cite]
+- Fine-tuning plans: SFT, DPO, LoRA (`docs/KAN-12-flywheel.md`) [20, 21, 22].
 - Speech transcription for the interviewer: Whisper (faster-whisper or whisper.cpp, not yet chosen)
-  (`docs/KAN-10-interviewer.md`). [TODO: cite]
+  (`docs/KAN-10-interviewer.md`) [23, 24, 25].
 - Small-sample intervals: the tagging docs cite "Bowyer et al., 2025" for a small-sample correction that is not yet
-  implemented (`docs/KAN-5-tagging.md`). [TODO: full reference]
+  implemented (`docs/KAN-5-tagging.md`) [26].
 - The tagging docs cite sections 3.5 and 4.3 of the ethics System Card
   (`docs/KAN-116-ethics-system-card.md`, KAN-116) for the provisional verdict and per-user slices.
 
@@ -717,4 +717,43 @@ and say how AI tools were used elsewhere in the project.]
 
 ## References
 
-[TODO: formal references for every item in §2. None are listed here yet, so none are invented.]
+Still to add: the earlier student repositories and Hugging Face artefacts, the reference repository
+`phintruong/CSC398`, the routing classifiers (TypeSafe Jev, Laya) and the survey of prior work (all marked `[TODO]`
+in §2). Check each link before submission and add access dates in the course's citation style.
+
+1. asciinema: terminal session recorder. https://asciinema.org
+2. asciinema. *asciicast file format* (v2 and v3). https://docs.asciinema.org/manual/asciicast/v2/
+3. Free Software Foundation. *GNU Bash Reference Manual* (`trap ... DEBUG`, `PROMPT_COMMAND`). https://www.gnu.org/software/bash/manual/
+4. *The Z Shell Manual*, §9.3 Special Functions: hook functions (`preexec`, `precmd`). https://zsh.sourceforge.io/Doc/Release/Functions.html
+5. Caloras, R. *bash-preexec*: preexec and precmd hook functions for Bash. https://github.com/rcaloras/bash-preexec
+6. *pyte*: a Python VTXXX-compatible terminal emulator. https://github.com/selectel/pyte
+7. Shannon, C. E. (1948). A mathematical theory of communication. *Bell System Technical Journal*, 27(3), 379–423.
+8. *Gitleaks*: a tool for detecting secrets in git repositories and files. https://github.com/gitleaks/gitleaks
+9. Needleman, S. B., and Wunsch, C. D. (1970). A general method applicable to the search for similarities in the amino
+   acid sequence of two proteins. *Journal of Molecular Biology*, 48(3), 443–453.
+10. SQLite. *FTS5 extension*. https://www.sqlite.org/fts5.html
+11. Robertson, S., and Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and
+    Trends in Information Retrieval*, 3(4), 333–389.
+12. Garcia, A. *sqlite-vec*: a vector search SQLite extension. https://github.com/asg017/sqlite-vec
+13. Cormack, G. V., Clarke, C. L. A., and Büttcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and
+    individual rank learning methods. *Proceedings of SIGIR 2009*, 758–759.
+14. Xiao, S., Liu, Z., Zhang, P., and Muennighoff, N. (2023). C-Pack: Packaged resources to advance general Chinese
+    embedding. arXiv:2309.07597. Model: `BAAI/bge-small-en-v1.5`, https://huggingface.co/BAAI/bge-small-en-v1.5
+15. Auer, C., et al. (2024). Docling technical report. arXiv:2408.09869.
+16. Anthropic (2024). *Model Context Protocol*. https://modelcontextprotocol.io
+17. Kwon, W., et al. (2023). Efficient memory management for large language model serving with PagedAttention.
+    *Proceedings of SOSP 2023*. (vLLM)
+18. *llama.cpp*. https://github.com/ggml-org/llama.cpp
+19. OpenAI (2025). gpt-oss-120b and gpt-oss-20b model card. arXiv:2508.10925.
+20. Ouyang, L., et al. (2022). Training language models to follow instructions with human feedback. *NeurIPS 2022*.
+    arXiv:2203.02155. (SFT followed by preference tuning)
+21. Rafailov, R., et al. (2023). Direct preference optimization: Your language model is secretly a reward model.
+    *NeurIPS 2023*. arXiv:2305.18290.
+22. Hu, E. J., et al. (2022). LoRA: Low-rank adaptation of large language models. *ICLR 2022*. arXiv:2106.09685.
+23. Radford, A., et al. (2023). Robust speech recognition via large-scale weak supervision. *ICML 2023*.
+    arXiv:2212.04356. (Whisper)
+24. SYSTRAN. *faster-whisper*. https://github.com/SYSTRAN/faster-whisper
+25. *whisper.cpp*. https://github.com/ggml-org/whisper.cpp
+26. Bowyer, S., Aitchison, L., and Ivanova, D. R. (2025). Position: Don't use the central limit theorem in LLM evals
+    with fewer than a few hundred datapoints. *ICML 2025*. [TODO: confirm this is the paper `docs/KAN-5-tagging.md`
+    means by "Bowyer et al., 2025".]

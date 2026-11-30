@@ -18,7 +18,7 @@ from urllib.parse import quote
 from contracts import read_session
 from contracts import store as session_store
 
-from .pages import page
+from .pages import page, session_head
 
 KINDS = {
     "script": ("Bash script", "text/x-shellscript; charset=utf-8", ".sh"),
@@ -26,14 +26,6 @@ KINDS = {
     "postmortem": ("Post-mortem", "text/markdown; charset=utf-8", "-postmortem.md"),
 }
 
-GEN_CSS = """
-form.pick{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
-form.pick select{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);min-width:0;max-width:100%}
-pre.preview{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px;max-height:600px;overflow:auto;white-space:pre}
-pre.preview.prose{white-space:pre-wrap;overflow-wrap:anywhere}
-a.button{display:inline-block;padding:8px 16px;border-radius:6px;background:var(--accent);color:var(--bg);text-decoration:none}
-.err{padding:10px 14px;border-radius:6px;border:1px solid var(--bad);color:var(--bad);margin-bottom:16px}
-"""
 
 
 class NotGenerated(Exception):
@@ -102,7 +94,7 @@ def generate(path: Path, kind: str, name: str | None = None) -> Artifact:
     if "version" not in (h.get("redaction") or {}):
         raise NotGenerated("this session was not scrubbed, so nothing is generated from it")
     if not is_reviewed(evs):
-        raise NotGenerated("nobody has reviewed this session's tags yet: open it in Session review, check the "
+        raise NotGenerated("nobody has reviewed this session's tags yet: open its Steps screen, check the "
                            "tags and correct them or press “Tags are right” first")
     stem = _safe_name((name or path.name).removesuffix(".events.jsonl").replace("/", "-"))
     _, media, suffix = KINDS[kind]
@@ -144,31 +136,39 @@ def _session_options(sessions_dir: Path, selected: str | None) -> tuple[str, dic
 def render_generator(sessions_dir: Path, session: str | None, kind: str | None) -> str:
     options, reviewed = _session_options(sessions_dir, session)
     if not reviewed:
-        body = ("<h1>Generate</h1><p class=sub>No readable sessions in "
+        body = ("<h1>Documents</h1><p class=sub>No readable sessions in "
                 f"<code>{escape(str(sessions_dir))}</code>.</p>")
-        return page("Generate", "generate", f"<style>{GEN_CSS}</style>{body}")
+        return page("Documents", "generate", body)
     kind = kind if kind in KINDS else "script"
     kinds = "".join(f'<option value="{k}"{" selected" if k == kind else ""}>{escape(v[0])}</option>' for k, v in KINDS.items())
-    body = (f"<style>{GEN_CSS}</style><h1>Generate</h1><p class=sub>Turn a reviewed session into an automation script, "
-            "a Dockerfile or an incident post-mortem. Generated from the recorded, scrubbed steps only; nothing runs here.</p>"
-            f'<form class=pick method=get action="/generate"><select name=session aria-label=Session>{options}</select>'
-            f'<select name=kind aria-label="Output type">{kinds}</select><button>Preview</button></form>')
+    intro = ("<p class=lead>Turn a reviewed session into an automation script, a Dockerfile or an incident "
+             "post-mortem. Generated from the recorded, scrubbed steps only; nothing runs here.</p>")
+    picker = (f'<form class=pick method=get action="/generate"><select name=session aria-label=Session>{options}</select>'
+              f'<select name=kind aria-label="Output type">{kinds}</select><button class=secondary>Preview</button></form>')
     if session is None:
-        return page("Generate", "generate", body + "<p class=muted>Pick a session and an output type.</p>")
+        return page("Documents", "generate", f"<h1>Documents</h1>{intro}{picker}"
+                    "<p class=muted>Pick a session and an output type.</p>")
     if session not in reviewed:
-        return page("Generate", "generate", body + "<div class=err>That session is not in this folder.</div>")
+        return page("Documents", "generate", f"<h1>Documents</h1>{intro}{picker}"
+                    "<div class=err>That session is not in this folder.</div>")
     review = f"/session/{quote(session)}"
+    # the session's own top (its trail and tabs), so its other screens are one step away; the session is
+    # chosen already, so only the kind of document is left to pick
+    which = "".join(
+        f'<a href="{escape(f"/generate?session={quote(session)}&kind={k}", quote=True)}" class="{"on" if k == kind else ""}">'
+        f"{escape(v[0])}</a>" for k, v in KINDS.items())
+    body = (session_head(Path(sessions_dir) / session, session, "generate") + intro
+            + f'<nav class=filters aria-label="Kind of document">{which}</nav>')
     try:
         art = generate(Path(sessions_dir) / session, kind, session)
     except NotGenerated as e:
         body += (f"<div class=err>Can't generate: {escape(str(e))}.</div>"
-                 f'<p><a href="{escape(review, quote=True)}">Open it in Session review</a></p>')
-        return page("Generate", "generate", body)
+                 f'<p><a href="{escape(review, quote=True)}">Open its steps to review the tags</a></p>')
+        return page("Documents", "generate", body)
     dl = f"/generate/download?session={quote(session)}&kind={quote(kind)}"
-    body += (f"<section><h2>{escape(KINDS[kind][0])} · <code>{escape(art.filename)}</code></h2>"
+    body += (f"<section><h2>{escape(KINDS[kind][0])} <code>{escape(art.filename)}</code></h2>"
              "<p class=muted>Review it before you run it. Scrubbed values such as <code>&lt;HOST_1&gt;</code> became "
              "required variables; every line cites the recorded step it came from.</p>"
-             f'<p><a class=button href="{escape(dl, quote=True)}">Download</a> '
-             f'<a href="{escape(review, quote=True)}" style="margin-left:12px">Back to review</a></p>'
+             f'<p class=gap><a class=button href="{escape(dl, quote=True)}">Download</a></p>'
              f"<pre class='preview{' prose' if kind == 'postmortem' else ''}'>{escape(art.text)}</pre></section>")
-    return page("Generate", "generate", body)
+    return page("Documents", "generate", body)

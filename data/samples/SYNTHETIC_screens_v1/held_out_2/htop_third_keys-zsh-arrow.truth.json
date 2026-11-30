@@ -1,0 +1,18 @@
+{"id": "htop_third_keys-zsh-arrow", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "htop_third_keys", "shell": "zsh", "theme": "arrow", "chunks": 197, "steps": 7, "files": [{"path": ".config/htop/htop_history", "change": "created"}, {"path": ".config/htop/htoprc", "change": "created"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.4209, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 42, "t": 3.6611, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sleep 250 &", "exit_code": 0},
+  {"chunk": 46, "end_chunk": 54, "t": 6.3107, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "htop", "exit_code": 0},
+  {"chunk": 68, "end_chunk": 68, "t": 8.3663, "where": "program", "does": [["sort", "time"]]},
+  {"chunk": 70, "end_chunk": 70, "t": 8.9077, "where": "program", "does": [["tree"]]},
+  {"chunk": 74, "end_chunk": 74, "t": 9.4184, "where": "program"},
+  {"chunk": 101, "end_chunk": 101, "t": 10.3602, "where": "program", "does": [["search", "sleep"]]},
+  {"chunk": 104, "end_chunk": 104, "t": 10.8111, "where": "program"},
+  {"chunk": 113, "end_chunk": 113, "t": 11.5303, "where": "program", "does": [["kill", "sleep"]]},
+  {"chunk": 120, "end_chunk": 120, "t": 12.9823, "where": "program"},
+  {"chunk": 124, "end_chunk": 144, "t": 14.6475, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "kill -0 %1", "exit_code": 1},
+  {"chunk": 148, "end_chunk": 154, "t": 16.7701, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "top", "exit_code": 0},
+  {"chunk": 158, "end_chunk": 158, "t": 18.7807, "where": "program", "does": [["sort", "time"]]},
+  {"chunk": 161, "end_chunk": 161, "t": 20.2843, "where": "program"},
+  {"chunk": 165, "end_chunk": 183, "t": 21.7849, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo done", "exit_code": 0},
+  {"chunk": 187, "end_chunk": 195, "t": 23.8184, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

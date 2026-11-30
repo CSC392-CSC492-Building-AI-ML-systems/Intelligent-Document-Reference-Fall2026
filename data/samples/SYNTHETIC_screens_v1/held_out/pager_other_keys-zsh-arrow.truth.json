@@ -1,0 +1,13 @@
+{"id": "pager_other_keys-zsh-arrow", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "pager_other_keys", "shell": "zsh", "theme": "arrow", "chunks": 171, "steps": 5, "files": [{"path": ".lesshst", "change": "created"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.7168, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 68, "t": 4.3789, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "less README.md notes.txt", "exit_code": 0},
+  {"chunk": 71, "end_chunk": 71, "t": 6.8979, "where": "program"},
+  {"chunk": 77, "end_chunk": 77, "t": 7.4783, "where": "program", "does": [["end"]]},
+  {"chunk": 81, "end_chunk": 95, "t": 8.0237, "where": "program", "does": [["search", "item 5"]]},
+  {"chunk": 119, "end_chunk": 119, "t": 9.0754, "where": "program"},
+  {"chunk": 123, "end_chunk": 139, "t": 10.3954, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "man nano", "exit_code": 0},
+  {"chunk": 142, "end_chunk": 142, "t": 11.7288, "where": "program", "does": [["end"]]},
+  {"chunk": 147, "end_chunk": 147, "t": 12.2424, "where": "program"},
+  {"chunk": 151, "end_chunk": 157, "t": 13.7271, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "pwd", "exit_code": 0},
+  {"chunk": 161, "end_chunk": 169, "t": 15.6501, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

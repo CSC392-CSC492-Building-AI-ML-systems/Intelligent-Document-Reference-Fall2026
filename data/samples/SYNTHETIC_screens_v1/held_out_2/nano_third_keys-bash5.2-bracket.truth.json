@@ -1,0 +1,10 @@
+{"id": "nano_third_keys-bash5.2-bracket", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "nano_third_keys", "shell": "bash5.2", "theme": "bracket", "chunks": 135, "steps": 4, "files": [{"path": "proj/notes.txt", "change": "modified"}], "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.926, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 19, "end_chunk": 47, "t": 3.7271, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "nano notes.txt", "exit_code": 0},
+  {"chunk": 67, "end_chunk": 67, "t": 5.4677, "where": "program"},
+  {"chunk": 71, "end_chunk": 71, "t": 6.0897, "where": "program"},
+  {"chunk": 74, "end_chunk": 74, "t": 6.7001, "where": "program"},
+  {"chunk": 79, "end_chunk": 79, "t": 7.1837, "where": "program", "does": [["save", "notes.txt"]]},
+  {"chunk": 86, "end_chunk": 120, "t": 8.255, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "head -1 notes.txt", "exit_code": 0},
+  {"chunk": 124, "end_chunk": 132, "t": 11.0366, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

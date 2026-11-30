@@ -483,7 +483,8 @@ def main(argv: list[str] | None = None) -> int:
     im.add_argument("--store", type=Path, help="session store (default: $AUTODOCS_SESSIONS, else ~/.autodocs/sessions)")
     im.add_argument("--force", action="store_true", help="replace a session already in the store with this id")
     im.add_argument("--cast-out", type=Path, help="also write the scrubbed .cast")
-    im.add_argument("--prompt", help="regex for an unusual shell prompt; must define a group named p")
+    im.add_argument("--prompt", help="regex for the shell prompt; must define a group named p. Commands are then "
+                    "found by this prompt alone, not from the typed keys")
     _prov(im)
     im.set_defaults(fn=cmd_import)
 

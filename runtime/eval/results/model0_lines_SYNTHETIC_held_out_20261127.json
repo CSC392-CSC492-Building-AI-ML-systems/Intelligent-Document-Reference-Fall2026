@@ -1,0 +1,45 @@
+{
+  "ticket": "KAN-153",
+  "what": "the kind of every typed line against the scripted sessions' truth; counts only",
+  "synthetic": true,
+  "counts_as_result": false,
+  "set": "SYNTHETIC_steps_v1/held_out",
+  "rows_with_no_line": 32,
+  "lines": 220,
+  "right": 220,
+  "accuracy": 1.0,
+  "by_kind": {
+    "command": {
+      "lines": 212,
+      "said": 212,
+      "right": 212,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "program": {
+      "lines": 4,
+      "said": 4,
+      "right": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "full_screen": {
+      "lines": 4,
+      "said": 4,
+      "right": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  },
+  "truth_by_said": {
+    "command": {
+      "command": 212
+    },
+    "full_screen": {
+      "full_screen": 4
+    },
+    "program": {
+      "program": 4
+    }
+  }
+}

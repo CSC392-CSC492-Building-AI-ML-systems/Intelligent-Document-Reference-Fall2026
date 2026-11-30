@@ -1,0 +1,19 @@
+{"id": "htop_other_keys-zsh-rprompt", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "htop_other_keys", "shell": "zsh", "theme": "rprompt", "chunks": 199, "steps": 7, "files": [{"path": ".config/htop/htop_history", "change": "created"}, {"path": ".config/htop/htoprc", "change": "created"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.3919, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 42, "t": 3.8587, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sleep 200 &", "exit_code": 0},
+  {"chunk": 46, "end_chunk": 54, "t": 6.4996, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "htop", "exit_code": 0},
+  {"chunk": 69, "end_chunk": 69, "t": 8.5657, "where": "program", "does": [["sort", "cpu"]]},
+  {"chunk": 70, "end_chunk": 70, "t": 9.1269, "where": "program", "does": [["tree"]]},
+  {"chunk": 75, "end_chunk": 75, "t": 9.8373, "where": "program"},
+  {"chunk": 79, "end_chunk": 79, "t": 10.457, "where": "program"},
+  {"chunk": 97, "end_chunk": 97, "t": 11.2062, "where": "program", "does": [["search", "sleep"]]},
+  {"chunk": 100, "end_chunk": 100, "t": 11.6571, "where": "program"},
+  {"chunk": 106, "end_chunk": 106, "t": 12.1607, "where": "program", "does": [["kill", "sleep"]]},
+  {"chunk": 123, "end_chunk": 123, "t": 13.6208, "where": "program"},
+  {"chunk": 127, "end_chunk": 147, "t": 14.8711, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "kill -0 %1", "exit_code": 1},
+  {"chunk": 151, "end_chunk": 157, "t": 17.1612, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "top", "exit_code": 0},
+  {"chunk": 161, "end_chunk": 161, "t": 19.2224, "where": "program", "does": [["sort", "memory"]]},
+  {"chunk": 164, "end_chunk": 164, "t": 20.7541, "where": "program"},
+  {"chunk": 168, "end_chunk": 184, "t": 22.8311, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "date +%Y", "exit_code": 0},
+  {"chunk": 189, "end_chunk": 197, "t": 25.2782, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

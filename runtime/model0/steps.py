@@ -50,6 +50,9 @@ _ESCAPES = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@
 _PROMPT_END = re.compile(r"[$#%>] ?$")
 _PS2 = re.compile(r"(?:[a-z]+(?: [a-z]+)*)?> ?")  # bash's "> ", zsh's "heredoc> ", "quote> ", "for> "
 PASTE_ON = "\x1b[?2004h"  # bash from 5.1 and zsh turn bracketed paste on when they print a prompt
+# A full-screen program (an editor, a pager, htop, but also screen and tmux) switches to the terminal's alternate
+# screen and back.
+_FULL_SCREEN = re.compile(r"\x1b\[\?(?:1049|1047|47)([hl])")
 CTRL_C, CTRL_U, DELETE, CR, LF = "\x03", "\x15", "\x7f", "\r", "\n"
 WRONG = ("keys typed into a program", "a line that did not run", "a later key of a command",
          "the terminal answering a program", "somewhere else")
@@ -138,7 +141,13 @@ def typed_line(chunks: list[Chunk]) -> list[int]:
     """First keys of lines that were finished with Enter and had something on them.
 
     It reads the recorded text, control keys included, so it needs a raw recording: Parser 0's XML has
-    the control keys taken out, and Ctrl-C and Ctrl-U cannot be seen there."""
+    the control keys taken out, and Ctrl-C and Ctrl-U cannot be seen there.
+
+    Lines typed inside a full-screen program are not commands: emacs turns bracketed paste on when it starts,
+    which reads like a shell's prompt, and Enter in it reads like the end of a command line. So lines typed
+    while a program has the alternate screen are held back, and dropped when it gives the screen back. The
+    exception is a program that hosts a shell (screen, tmux): it shows a second prompt mark while it has the
+    screen, and from then on its lines count, the held ones included."""
     is_prompt = prompt_test(chunks)
     out: list[int] = []
     armed = False  # a prompt has shown and nothing has been typed since
@@ -147,8 +156,21 @@ def typed_line(chunks: list[Chunk]) -> list[int]:
     more = False  # the line is typed at a continuation prompt: part of the command above
     entered = False  # the last line was ended with Enter (not given up)
     printed = ""  # what a reader saw printed since that line ended
+    full = False  # a program has the alternate screen
+    hosting = False  # ... and it has shown a second prompt mark, so a shell runs inside it
+    held: list[int] = []  # lines typed while a program had the screen and was not known to host a shell
+    marks = 0  # prompt marks seen since it took the screen
     for i, c in enumerate(chunks):
         if c.kind == "system_output":
+            for m in _FULL_SCREEN.finditer(c.text):
+                full = m.group(1) == "h"
+                hosting, held, marks = False, [], 0  # giving the screen back drops what was held
+            if full and not hosting:
+                marks += c.text.count(PASTE_ON)
+                if marks >= 2:
+                    hosting = True
+                    out += held
+                    held = []
             if start is not None:
                 content = content or bool(visible(c.text).strip())
             else:
@@ -170,7 +192,7 @@ def typed_line(chunks: list[Chunk]) -> list[int]:
                 content = False
             elif key == CR or key == LF:
                 if content and not more:
-                    out.append(start)
+                    (held if full and not hosting else out).append(start)
                 start, entered, printed = None, True, ""
                 break
             elif key > " " and key != DELETE:
@@ -179,7 +201,9 @@ def typed_line(chunks: list[Chunk]) -> list[int]:
 
 
 def importer_commands(session: Session) -> list[dict] | None:
-    """The command events ``capture.live.importer.segment`` finds; None when it cannot be imported."""
+    """The command events ``capture.live.importer.segment`` finds with its prompt rule; None when it cannot be
+    imported. By default the importer now takes its commands from ``model0.lines``, which is built on the step
+    finder scored here, so the comparison asks for the prompt rule by name."""
     try:
         root = str(Path(__file__).resolve().parents[2])
         if root not in sys.path:
@@ -188,7 +212,8 @@ def importer_commands(session: Session) -> list[dict] | None:
     except Exception:  # capture's own requirements are not installed here
         return None
     header = session.header
-    return [s for s in segment(session.events, initial_term={"cols": header.get("width"), "rows": header.get("height")})
+    return [s for s in segment(session.events, initial_term={"cols": header.get("width"), "rows": header.get("height")},
+                               finder="prompts")
             if s.get("type") == "command"]
 
 

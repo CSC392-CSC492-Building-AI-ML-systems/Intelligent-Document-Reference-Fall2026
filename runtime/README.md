@@ -189,6 +189,14 @@ splitters that see only the recording:
   `eval/results/model0_steps_SYNTHETIC_*_20261126_KAN-155.json`. The table above is the KAN-153 run.
 - `rule.typed_line` reads control keys (Ctrl-C, Ctrl-U), which Parser 0's XML has stripped, so it runs on raw
   recordings only and was not run on the 39 labelled ones.
+- **One change after the held-out score, for a reason from other data.** On the mentors' 28 raw recordings
+  (517 commands by a hand census of the typed lines, read by Claude; not committed) the rule marked 15 lines
+  typed inside a full-screen program, 14 of them in emacs, which turns bracketed paste on when it starts. The
+  rule now holds back lines typed while a program has the alternate screen and drops them when it gives the
+  screen back, unless the program shows a second prompt mark (screen and tmux host a shell). On those
+  recordings that leaves 2 such marks and the same 506 commands found. Both scripted parts score exactly as
+  before, so the two reports are unchanged; the held-out part is still a check that the rule was not fitted to
+  the 60, but the rule is no longer the one frozen before it was recorded.
 
 Reports: `eval/results/model0_steps_SYNTHETIC_tuned_on_20261126.json` and `..._held_out_20261126.json`, each
 with the same counts by scenario, by shell and by prompt theme.
@@ -204,8 +212,11 @@ command failed or ran long. Nothing after the command is used, so it can answer 
 |---|---|---|---|---|---|
 | Every command starts a group | 0.533 | 0.456 | 0.63 | | |
 | The baseline's facts, on the same commands | 0.647 | 0.600 | 0.64 | 0.77 | 0.76 |
-| The grouper | 0.738 | 0.725 | 0.75 | 0.84 | 0.84 |
+| The grouper | 0.736 | 0.731 | 0.76 | 0.86 | 0.85 |
 
+- **The tables in 4 and 5 show today's models (v2, see 6).** The test part was first scored once, blind, by the v1
+  weights: 0.725 on the earlier marks, then 0.819 for step groups and 0.906 for tasks. It has been scored again
+  since, so it is a check on the fitting and no longer a blind one.
 - **The test column is the check.** `model0.groups_data` puts every fourth recording by size (10 of 39) in a
   test part before any score is made. The facts were chosen on the other 29, leaving one out at a time, and the
   test part was scored once, by the weights that are shipped. The majority answer there is right 54% of the time.
@@ -220,7 +231,7 @@ command failed or ran long. Nothing after the command is used, so it can answer 
   while the weights are fitted, and `--detail` is that offset at use: 0 is the average recording, above 0
   makes more groups, below 0 fewer. "Ranking inside a recording" is the chance that a real start is scored
   above a non-start (0.5 is a coin). "At the labeller's count" marks as many commands in each recording as its
-  labeller did; no model can know that count, so it shows what the level of detail costs: 0.725 becomes 0.84.
+  labeller did; no model can know that count, so it shows what the level of detail costs: 0.731 becomes 0.85.
 - **What it does not show:** that these are the groups a reader of the documentation wants, or how it does
   outside bash sessions on a handful of machines. The test part is 160 commands, so its accuracy is good to
   about 7 points either way.
@@ -230,6 +241,157 @@ the groups they fall into. Rebuild and rescore: `python -m model0.groups_data <f
 --out commands.jsonl`, then `python -m model0.groups eval commands.jsonl`. The census and `commands.jsonl`
 index or hold private recordings, so they stay under `data/private/`. `groups_weights.json` holds fact names
 and numbers only. The report is `eval/results/model0_groups_20261126.json`.
+
+**5. Two levels from one labeller.** In 4 the level of detail was the largest loss: on the dev recordings the
+grouper is right 73.8% of the time at one setting and 89.6% with the best setting for each recording. So all 698
+commands were labelled again by one labeller at two levels, from rules written down first
+([GROUP_LABEL_RULES.md](model0/GROUP_LABEL_RULES.md)): a **task** is a stretch of work with one outcome, and a
+**step group** is one immediate purpose inside it. The labeller is Claude (AI), reading each session's commands
+without the earlier marks or the grouper's scores. The same facts, fitting and split as in 4:
+
+| Answer learnt | Starts among the 698 commands | Dev accuracy | Test accuracy | Majority answer on test | Test F1 | Test ranking inside a recording |
+|---|---|---|---|---|---|---|
+| The earlier teams' marks (4) | 360 | 0.736 | 0.731 | 0.544 | 0.76 | 0.86 |
+| Step groups | 385 | 0.840 | 0.869 | 0.538 | 0.88 | 0.93 |
+| Tasks | 164 | 0.907 | 0.925 | 0.738 | 0.84 | 0.99 |
+
+- **One consistent labeller is much easier to learn.** That is the whole gain: nothing in the model changed.
+- **The new labels and the earlier marks agree on 76% of commands** at the step level (kappa 0.52) and 66% at the
+  task level (kappa 0.33). So a second reader agrees with the earlier labellers about as often as the grouper in 4
+  does, which says 4 was near what those labels allow.
+- **What this does not show:** that a person would draw the same groups. The labeller also chose the grouper's
+  facts, so the labels may lean towards what those facts can see, and no person has checked them. The test part
+  is the same 10 recordings as in 4, so it is no longer unseen by the author, only by the fitting.
+
+`python -m model0.groups show session.jsonl --label task` (or `step`) uses these models. Weights:
+`groups_weights_task.json` and `groups_weights_step.json`, fitted on the dev part. Reports:
+`eval/results/model0_groups_task_20261126.json` and `..._step_20261126.json`. Rebuild with
+`python -m model0.groups_data <files> --census census.json --labels labels.json --out commands.jsonl`, then
+`python -m model0.groups eval commands.jsonl --label task`. The labels file holds one letter per command and
+indexes private recordings, so it stays under `data/private/` with the census.
+
+**6. Stages of a job, and the mentors' layered sessions (v2).** The mentors' repository has five sessions that
+were not used before (building GNU `hello`, `bc`, `m4`, `guile` and `help2man` on Alpine, in busybox `sh`), each
+annotated by them in layers: overarching goals, subgoals, individual commands, and lines typed inside a program.
+
+- **Finding the commands carried over.** All 110 of their individual commands land on a command the line-level
+  first-key finder found, once the terminal's cursor answers are taken out (busybox asks where the cursor is at
+  every prompt, and the answer is recorded as if typed). One step of ours was text typed inside `vi`. Their 5
+  annotations of lines typed inside `bc` and Guile are not found at all: nothing here looks inside a program.
+- **Grouping did not, at first.** The v1 task model, fitted on the older recordings only, said 11 goal starts and
+  6 matched the mentors' 13 overarching goals. It cut on pauses, where their goals are stages of a job, and it
+  split the loop they keep as one subgoal: configure fails, install the missing package, configure again.
+- **v2 adds facts for that**: the stage a command belongs to (fetch, unpack, configure, build, install, check),
+  whether the job moved to a new stage, and the fix-and-retry loop. The five sessions were labelled at the two
+  levels of 5, following the mentors' goals and subgoals where they exist, and join the training data.
+
+| Scored on | Tasks, v1 facts | Tasks, v2 | Step groups, v1 facts | Step groups, v2 |
+|---|---|---|---|---|
+| The five layered sessions, one left out (111 commands) | 0.802 | 0.883 | 0.910 | 0.919 |
+| The older test part (160 commands) | 0.906 | 0.925 | 0.819 | 0.869 |
+| The older dev part (538 commands) | 0.914 | 0.907 | 0.846 | 0.840 |
+
+- The v1 column for the layered sessions is from a run with the layered sessions in training and the v1 facts; it
+  is not in a committed report. Everything else is in the reports named in 4 and 5.
+- **Against the mentors' own goal and subgoal starts** the v2 task model says 19 starts and 9 are theirs (they
+  have 19). Its accuracy there, 0.82, is level with never saying start (0.83), so against their layers it ranks
+  starts well (0.81) but does not yet place them. The labels it was fitted to agree with their starts on 85% of
+  commands.
+- **What this does not show:** a blind test. The stage facts were written after reading these five sessions, and
+  five sessions of one kind of job is a small base. The next check has to be sessions nobody here has read.
+
+`python -m model0.groups_data ... --layered <folder of *_session.annotated.xml>` adds them as a part of their own.
+
+**7. What each typed line is.** A step is one command, but people also type into the programs commands start:
+answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or
+a pager. The mentors annotate the third kind in a layer of its own. `python -m model0.lines show recording.cast`
+gives every typed line one of six kinds (`command`, `empty`, `secret`, `answer`, `program`, `full_screen`) and
+sums up, per command, what was typed into it ("3 answers to its questions, 1 password (not shown)"). It reads the
+screen as a terminal would: the alternate screen a full-screen program switches to (and `screen` or `tmux`, which
+hold it to show a shell), the terminal's answers to an editor, a pager's or editor's status line, a password prompt,
+whether what was typed was echoed, and a shell prompt coming back part way through a line. The text of a line typed
+at a password prompt, or typed and not echoed, is never kept, whatever kind the line gets.
+
+| Scored on | Lines | Right | What the truth is |
+|---|---|---|---|
+| `SYNTHETIC_steps_v1/tuned_on` (60 scripted sessions) | 716 | 716 | shell hooks for commands; the scenario script for what was typed into a program |
+| `SYNTHETIC_steps_v1/held_out` (16) | 220 | 220 | the same; 215 before any rule was tuned, and only 8 of its lines are not commands |
+| The mentors' 28 raw recordings | 889 | 887 | Claude's reading of every typed line (517 commands, 57 passwords, 9 answers, 300 lines of keys in full-screen programs, 3 lines in a program, 3 blank); not committed |
+| The mentors' five layered sessions | 5 of their annotations of lines inside a program | 3 found | their own layer; the 2 missed are the Ctrl-D that leaves the program, which Parser 0's XML does not keep |
+
+- **The rules were written and tuned on the first and third rows**, so those are not checks. The fourth row is
+  the outside one, and it is small: 4 lines we call `program` there, all inside one of the mentors' annotations; all
+  10 answers to `setup-apkrepos`'s question and the keys typed in busybox `vi` are told apart from them.
+- **Some knowledge is put in by hand**: the prompts of common interactive programs, the status lines of common
+  pagers and editors, and which programs read lines from a person. A program outside those lists is judged by the
+  general rules only.
+- **Not done:** marking a program line as its own step in the session file, which needs a change to `contracts/`
+  agreed with Groups 1 and 2; and the Ctrl-D or `exit` that leaves a program, as a step of its own. What was done
+  inside a full-screen program is in 8.
+- **Fixed while building 8**, each found on the screen recordings and checked against their hooks: vim 9's
+  bracketed-paste mark and its ruler ("37%") no longer read as a shell prompt; a command typed straight after
+  quitting a pager starts at its own first key; a Tab-completed command is named as the screen shows it
+  (`Line.command`); keys typed before an editor has drawn its screen go to the editor. The four rows above are
+  unchanged by these fixes.
+- **The importer takes its commands from here** (KAN-153, `capture/live/importer.py`), when the typed keys were
+  recorded. For that, a line completed with Tab, recalled from history, found with Ctrl-R or edited with the arrow
+  keys is read back from the screen (`_typed_line`): moves left and right, a list of completions under the line,
+  zsh's right prompt, a long line the terminal wrapped (`classify(..., width=)`), the echo of the last key arriving
+  after Enter over a slow link. In a scrubbed recording the prompt can be wider than it was, so a move to a column
+  counted from the left edge is placed by the narrowest such move seen at that prompt, and a prompt drawn again is
+  cut where the first one ended. A prompt holding `<PASSWORD_1>` (the scrubber's mark for a name that is also a
+  password) is not a password question. All 80 command lines in `SYNTHETIC_steps_v1` typed with control keys now
+  read as the hooks recorded them, but for a directory's trailing slash. The four rows above are unchanged.
+
+Reports: `eval/results/model0_lines_SYNTHETIC_tuned_on_20261127.json` and `..._held_out_20261127.json`, counts only.
+
+**8. What was done inside a full-screen program.** `python -m model0.screens show recording.cast` says, for each
+command that opened an editor, a pager or a process list, what was done there, for example
+`vim app.py: saved app.py, searched for 'total', left without saving the last changes (23 keys)`. A program like
+that redraws the screen with cursor moves, so its output read as text is a jumble. `model0.screens` replays it
+through a terminal emulator (pyte, the one capture's scrubber uses, now also in `requirements.txt`) and reads the
+screen as the person saw it at each key:
+
+- a prompt the program drew, when Enter ends it: vim's `:` and `/` lines, less's `/`, nano's `Search:` and
+  `Write to File:`, emacs's `Find file:` and `Query replace`, htop's `Search:`;
+- the answer to a question on the screen, such as `n` at nano's `Save modified buffer?`;
+- the program's message after an action (`"todo.txt" [New] 2L, 18B written`, `Wrote /home/dev/notes.txt`). A save
+  asked for by keys waits for that message, and a message drawn again with no key pressed since is not a new save;
+- a single key from the program's own table (`G` in less, `M` in htop, `ZZ` in vim). For htop's kill key, the
+  process is the row it had selected;
+- an emacs search, counted when its `I-search:` prompt goes away;
+- a pager's place when it was left, from its status line ("stopped at line 47").
+
+The per-command summary (`lines.describe`, and `screens.inside` for a whole recording) uses this in place of "N
+lines of keys in a full-screen program".
+
+| Scored on | Visits | Every action right | Actions: real / said / right |
+|---|---|---|---|
+| `SYNTHETIC_screens_v1/tuned_on` (12 scripted sessions) | 24 | 24 | 32 / 32 / 32 |
+| `held_out` (10), scored once by the first draft | 16 | 10 | 28 / 26 / 24 |
+| `held_out_2` (10), written after the fixes it showed, scored once | 16 | 14 | 30 / 28 / 28 |
+| both held-out parts, with the code now | 32 | 32 | 58 / 58 / 58 |
+| the mentors' raw recordings: 27 visits to emacs and man | 27 | 27 | 27 / 27 / 27 |
+
+- **The truth** in the screen set is the script's: what its keys do there (save, discard, search, go to the end,
+  sort, tree, kill). Each save is also checked against the disk: every save said, in every part, is of a file that
+  changed.
+- **The held-out scores are the second and third rows.** After the first, four faults it showed were fixed (vim's
+  `ZZ` counted twice; vim's ruler read as a shell prompt, which cut a `:q!` off its visit; a pager status line that
+  is a `/tmp` path read as a search being typed; less's `:n` read as an open prompt). `held_out_2` was then written
+  and recorded, and scored once: it missed two saves where nano 9 asks `Write to File:` with a capital F, fixed
+  since. Neither part is held out any more.
+- **The mentors' row is not a check.** Claude labelled those visits from their keys and status rows before the
+  reader ran on them, then wrote the emacs rules while reading the same rows, and corrected one label after the
+  reader disagreed (a "Wrote" message emacs erased before the next key). No person has checked the labels. Their
+  recordings have no vim, nano, less or htop visits.
+- **Not covered:** a program inside `screen` or `tmux` (the recording holds their redraws, not the program's own
+  output); Parser 0's XML (its escape characters are gone, so no screen can be replayed); htop's F6 sort menu and
+  top's kill (which asks for a process number); what changed in a file beyond its name; and showing this on the
+  dashboard, which needs the recording at import time or a field in the session format.
+
+Reports: `eval/results/model0_screens_SYNTHETIC_{tuned_on,held_out,held_out_2}_20261127.json` (the code now) and
+`..._held_out_first_score_...` and `..._held_out_2_first_score_...` (the one score each part got while held out).
 
 Retrain after changing a feature: `python -m model0.light train train.jsonl` (about a second). The training
 file is `Jaiccc/model0_boundary_predict_streaming` on Hugging Face (MIT); it is not in git, so keep it under

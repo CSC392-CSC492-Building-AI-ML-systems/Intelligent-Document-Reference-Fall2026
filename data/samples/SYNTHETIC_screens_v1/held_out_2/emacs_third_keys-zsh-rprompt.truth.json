@@ -1,0 +1,14 @@
+{"id": "emacs_third_keys-zsh-rprompt", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "emacs_third_keys", "shell": "zsh", "theme": "rprompt", "chunks": 189, "steps": 4, "files": [{"path": "proj/copy.txt", "change": "created"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.8709, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 58, "t": 3.5039, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "emacs -nw notes.txt", "exit_code": 0},
+  {"chunk": 68, "end_chunk": 68, "t": 7.3115, "where": "program"},
+  {"chunk": 71, "end_chunk": 71, "t": 7.902, "where": "program"},
+  {"chunk": 96, "end_chunk": 96, "t": 8.7817, "where": "program", "does": [["search", "item 7"]]},
+  {"chunk": 99, "end_chunk": 99, "t": 9.2324, "where": "program"},
+  {"chunk": 102, "end_chunk": 102, "t": 9.9282, "where": "program"},
+  {"chunk": 104, "end_chunk": 104, "t": 10.6502, "where": "program"},
+  {"chunk": 106, "end_chunk": 136, "t": 11.2824, "where": "program", "does": [["save", "copy.txt"]]},
+  {"chunk": 141, "end_chunk": 141, "t": 12.7015, "where": "program"},
+  {"chunk": 146, "end_chunk": 174, "t": 14.2852, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "wc -l copy.txt", "exit_code": 0},
+  {"chunk": 179, "end_chunk": 187, "t": 16.6753, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

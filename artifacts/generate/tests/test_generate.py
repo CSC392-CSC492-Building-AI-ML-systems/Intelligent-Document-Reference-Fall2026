@@ -195,6 +195,33 @@ def test_patch_refuses_near_miss_context(tmp_path):
     assert (tmp_path / "app.cfg").read_text() == after
 
 
+def _fake_bsd_patch(bindir: Path) -> dict:
+    """A `patch` that behaves like macOS's BSD patch: applies with an offset and never says so."""
+    real = shutil.which("patch")
+    bindir.mkdir()
+    (bindir / "patch").write_text(
+        "#!/bin/sh\n"
+        "if [ \"$1\" = --version ]; then echo 'patch 2.0-12u11-Apple'; exit 0; fi\n"
+        f"'{real}' \"$@\" | grep -viE 'offset|fuzz'\n", newline="\n")
+    (bindir / "patch").chmod(0o755)
+    return {"PATH": f"{bindir}:/usr/bin:/bin"}
+
+
+@pytest.mark.skipif(not BASH or not shutil.which("patch"), reason="bash or patch not installed")
+def test_patch_refuses_without_gnu_patch(tmp_path):
+    """BSD patch never reports an offset, so the script refuses rather than trust it (KNOWN_MACOS_TEST_FAILURES §1)."""
+    before, after = "first\nport=80\nlast\n", "first\nport=8080\nlast\n"
+    work = tmp_path / "w"
+    work.mkdir()
+    st = {**_STEP, "n": 1, "path": "app.cfg", "cwd": work.as_posix(), "diff": unified_diff("app.cfg", before, after)}
+    env = _fake_bsd_patch(tmp_path / "bin")
+    for text in ("new header\n" + before, before):  # shifted, and even an exact match: no GNU patch, no edit
+        (work / "app.cfg").write_text(text, newline="\n")
+        r = _bash(to_script([st]), work, env)
+        assert r.returncode != 0 and (work / "app.cfg").read_text() == text
+        assert "needs GNU patch" in r.stderr
+
+
 def test_dockerfile_keeps_sudo_user_and_comments_stay_comments():
     steps = [{**_STEP, "n": 1, "command": 'sudo -u postgres createdb app', "cwd": "/srv"},
              {**_STEP, "n": 2, "command": "sudo -E apt-get install -y curl", "cwd": "/srv"},

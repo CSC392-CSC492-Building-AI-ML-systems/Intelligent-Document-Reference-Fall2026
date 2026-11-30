@@ -1,0 +1,11 @@
+{"id": "nano_other_keys-bash5.0-bracket", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "nano_other_keys", "shell": "bash5.0", "theme": "bracket", "chunks": 158, "steps": 4, "files": [{"path": "proj/notes.txt", "change": "modified"}], "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.8651, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 46, "t": 4.1877, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "nano notes.txt", "exit_code": 0},
+  {"chunk": 60, "end_chunk": 60, "t": 5.8899, "where": "program"},
+  {"chunk": 65, "end_chunk": 85, "t": 6.6157, "where": "program", "does": [["search", "item 12"]]},
+  {"chunk": 89, "end_chunk": 89, "t": 7.5259, "where": "program"},
+  {"chunk": 92, "end_chunk": 92, "t": 8.0454, "where": "program", "does": [["save", "notes.txt"]]},
+  {"chunk": 97, "end_chunk": 97, "t": 8.6873, "where": "program"},
+  {"chunk": 101, "end_chunk": 143, "t": 9.8276, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -c '!' notes.txt", "exit_code": 0},
+  {"chunk": 147, "end_chunk": 155, "t": 13.2218, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

@@ -34,7 +34,7 @@ class Source:
     title: str  # the command, the edited file, or the document's section
     where: str  # "session id, time" or the document's path
     excerpt: str
-    href: str | None = None  # the step in Session review; None for a document
+    href: str | None = None  # the step in Session review, or the document's page with this section marked
     last_changed: str | None = None  # documents: the session that last changed the file
     summary: str = ""  # what the tagger or a reviewer said about this step
     exit_code: int | None = None  # commands: shown only when it failed
@@ -55,7 +55,7 @@ class Row:
     kind: str  # document | terminal_event | file_edit
     title: str
     where: str
-    href: str | None = None  # the step in Session review; None for a document
+    href: str | None = None  # the step in Session review, or the document's page with this section marked
     exit_code: int | None = None
     mistake: str = ""  # the kind of mistake the step was tagged with, "" when none
     summary: str = ""
@@ -74,6 +74,21 @@ class Detail:
     row: Row
     text: str  # the indexed text, in full
     metadata: dict
+
+
+@dataclass
+class Document:
+    """One document as the index holds it (KAN-154): every section search can return, in the file's order."""
+    path: str  # inside its --docs folder, never the machine's full path
+    file_type: str
+    sections: list[tuple[int, str, str]] = field(default_factory=list)  # (section number, heading or "", indexed text)
+
+
+def document_href(record_id: str, chunk) -> str:
+    """A document section's place on its document page."""
+    from urllib.parse import quote
+
+    return f"/document?id={quote(record_id)}" + (f"#c{chunk}" if isinstance(chunk, int) else "")
 
 
 def _when(timestamp: str | None) -> str:
@@ -149,7 +164,8 @@ class Asker:
             shown = path.relative_to(base).as_posix() if base else path.name
             # The title is the section heading, so the excerpt starts after it and its Markdown marker.
             excerpt = re.sub(r"^#+\s*", "", c.excerpt).removeprefix(c.heading or "").strip()
-            return Source(c.number, c.source, c.heading or path.name, shown, excerpt, None, c.last_changed)
+            return Source(c.number, c.source, c.heading or path.name, shown, excerpt,
+                          document_href(c.record_id, c.chunk), c.last_changed)
         event = self._knowledge.sessions.by_id.get(c.record_id)
         title = c.command if c.source == "terminal_event" else f"Edit {c.path}"
         # The indexed text is the command, its output and its goal. The title already says the command and the
@@ -174,7 +190,8 @@ class Asker:
     def _row(self, record_id: str, kind: str, metadata: dict) -> Row:
         if kind == "document":
             shown = self._shown_path(metadata.get("path", ""))
-            return Row(record_id, kind, str(metadata.get("heading") or shown), shown)
+            return Row(record_id, kind, str(metadata.get("heading") or shown), shown,
+                       document_href(record_id, metadata.get("chunk")))
         notes = metadata.get("notes") if isinstance(metadata.get("notes"), dict) else {}
         title = str(metadata.get("command") or "") if kind == "terminal_event" else f"Edit {metadata.get('path', '')}"
         code = metadata.get("exit_code")
@@ -233,6 +250,28 @@ class Asker:
         if found[0] == "document":  # never show where the folder is on this machine
             metadata = {**metadata, "path": row.where}
         return Detail(row, found[1], metadata)
+
+    def document(self, record_id: str) -> Document | None:
+        """The whole document one of its sections belongs to, or None when the index has no such section.
+        The text is what was indexed, so the page shows exactly what search read, and no file is opened here."""
+        import json
+
+        with self.lock:
+            db = self._refresh()
+            found = db.execute("SELECT metadata FROM records WHERE id = ? AND source = 'document'", (record_id,)).fetchone()
+            if found is None:
+                return None
+            metadata = json.loads(found[0])
+            path = metadata.get("path", "")
+            rows = db.execute(
+                "SELECT text, metadata FROM records WHERE source = 'document' AND json_extract(metadata, '$.path') = ? "
+                "ORDER BY json_extract(metadata, '$.chunk'), rowid", (path,)).fetchall()
+        sections = []
+        for n, (text, meta) in enumerate(rows):
+            meta = json.loads(meta)
+            chunk = meta.get("chunk")
+            sections.append((chunk if isinstance(chunk, int) else n, str(meta.get("heading") or ""), text))
+        return Document(self._shown_path(path), str(metadata.get("file_type") or ""), sections)
 
     def ask(self, question: str) -> Reply:
         question = " ".join(question.split())[:MAX_QUESTION]

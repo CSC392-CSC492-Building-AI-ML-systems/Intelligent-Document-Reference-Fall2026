@@ -8,13 +8,17 @@ from typing import Iterable, Sequence
 
 from .detect import HOST, IP, NAME, SECRET_KINDS, USER, Finding, detect_all, strip_controls
 
-REDACTION_VERSION = "scrub-0.5.0"
+REDACTION_VERSION = "scrub-0.7.0"
 # 0.2: a shared PlaceholderMap spreads already-learned values
 # 0.3: quoted values with spaces, OSC payloads, every header string, hidden-input
 #      keystrokes collapsed, idempotent re-scrub (placeholders and counts kept)
 # 0.4: inline credentials: SQL PASSWORD/IDENTIFIED BY, curl -u, registry login -p (KAN-145)
 # 0.5: full-screen programs: alternate-screen output rendered and scanned (KAN-146),
 #      at the size the window had at each point (resize events applied)
+# 0.6: Wi-Fi keys (nmcli, wpa_passphrase, wpa_cli, psk=, key prompts, printed keys) and a one-word
+#      line the shell answered with "command not found" (KAN-157)
+# 0.7: cells shifted by insert/delete-character codes keep their raw offsets, so an edited row is
+#      mapped instead of the whole full-screen segment being blanked (KAN-159)
 
 PLACEHOLDER = re.compile(r"<[A-Z]+(?:_[A-Z]+)*_\d+>")
 _ONLY_PLACEHOLDERS = re.compile(r"\s*(?:<[A-Z]+(?:_[A-Z]+)*_\d+>[\s:@/.,;'\"]*)+")

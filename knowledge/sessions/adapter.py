@@ -180,8 +180,10 @@ def adapt(header: dict, events: list[dict]) -> list[Event]:
     if started is not None and started.tzinfo is None:  # no timezone means UTC; a naive time can't be sorted next to an aware one
         started = started.replace(tzinfo=timezone.utc)
     annotations = corrected_annotations(events)
-    paths = goal_paths(annotations)
+    # A session tagged again (dashboard, KAN-154) keeps every earlier tag in its file. The latest tag of a step
+    # is the one in force, and the goal paths are walked over those alone, in the order of the steps' first tags.
     by_target = {a["target"]: a for a in annotations.values() if a.get("target")}
+    paths = goal_paths({a["id"]: a for a in by_target.values()})
     whys: dict[str, list[str]] = {}
     for e in events:
         if e.get("type") == "explanation" and e.get("target"):
