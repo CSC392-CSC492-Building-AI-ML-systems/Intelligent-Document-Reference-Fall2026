@@ -34,27 +34,16 @@ def test_env_assignment_is_hidden():
     _no_value_in_safe_fields(r, FAKE)
 
 
-def test_nmcli_wifi_password_is_reported_as_still_visible():
-    """`nmcli dev wifi connect SSID password VALUE` has no `=`, no `--flag` and no prompt, so scrub-0.5.0 keeps
-    the value (a scrubber gap this tool surfaced). The tool must say so instead of claiming it is hidden."""
-    cmd = f"nmcli dev wifi connect Home password {FAKE}"
-    r = check_command(cmd)
-    assert r["hidden"] == []
-    assert r["verdict"] == "visible"
-    [v] = r["still_visible"]
-    assert (v["field"], v["start"], v["end"]) == ("command", cmd.index(FAKE), len(cmd))
-    assert v["masked"] == "fa******31" and "password" in v["reason"]
-    _no_value_in_safe_fields(r, FAKE)
-
-
-def test_nmcli_psk_is_reported_as_still_visible():
-    """`psk` (the Wi-Fi pre-shared key) is not one of the scrubber's keywords, so even `...psk=VALUE` is kept."""
-    cmd = f"nmcli con modify Home wifi-sec.psk {FAKE} 802-11-wireless-security.psk={FAKE}"
-    r = check_command(cmd)
-    assert r["verdict"] == "visible"
-    assert [(v["start"], v["end"]) for v in r["still_visible"]] == [
-        (cmd.index(FAKE), cmd.index(FAKE) + len(FAKE)), (cmd.rindex(FAKE), len(cmd))]
-    assert all("psk" in v["reason"] for v in r["still_visible"])
+@pytest.mark.parametrize("command, expected", [
+    (f"nmcli dev wifi connect Home password {FAKE}", 1),
+    (f"nmcli con modify Home wifi-sec.psk {FAKE} 802-11-wireless-security.psk={FAKE}", 2),
+])
+def test_nmcli_wifi_credentials_are_hidden(command, expected):
+    result = check_command(command)
+    assert result["verdict"] == "hidden"
+    assert len(result["hidden"]) == expected
+    assert result["still_visible"] == []
+    _no_value_in_safe_fields(result, FAKE)
 
 
 def test_value_wrapped_onto_the_next_line_is_flagged():
@@ -161,7 +150,7 @@ def test_mcp_round_trip_audits_without_arguments(tmp_path):
     assert all(t.annotations.read_only_hint for t in tools.values())
     assert {"will_this_be_hidden", "explain_component"} <= prompts
     assert "check_command" in prompt.messages[0].content.text
-    assert nmcli.structured_content["verdict"] == "visible"
+    assert nmcli.structured_content["verdict"] == "hidden"
     assert env.structured_content["scrubbed_command"] == "DB_PASSWORD=<PASSWORD_1> ./run.sh"
     assert bad.is_error and not ok.is_error
     assert limited.is_error  # the fifth call in a minute, with a limit of 4

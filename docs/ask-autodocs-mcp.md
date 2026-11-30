@@ -71,6 +71,8 @@ Prompts: `how_do_i(task)`, `will_this_be_hidden(command, output="")` and `explai
 
 ## What it showed on first use (scrub-0.5.0)
 
+The Wi-Fi credential cases below describe the original release. The current scrubber hides both forms.
+
 From `check_command` on fake values, and the tests above:
 
 - `nmcli dev wifi connect Home password fakePw7731`: **not hidden**. The value has no `=`, no `--flag` and no prompt. `still_visible` reports it.
