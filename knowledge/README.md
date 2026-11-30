@@ -213,7 +213,7 @@ python -m sessions.tools search "nginx certificate" -k 3
 python -m sessions.tools search "error" --tag mistake --session s_2026-09-14_nginx
 ```
 
-`how_did_i_fix` finds past mistakes containing most of the error's words (`MIN_COVERAGE`), then returns the next `successResult` in the same subgoal and the steps in between. Secret-tagged events are never indexed, so no search can return them.
+`how_did_i_fix` finds past mistakes containing most of the error's words (`MIN_COVERAGE`), then returns the next `successResult` in the same subgoal and the steps in between. An imported `.cast` records no exit statuses, so there a command whose output holds the error counts as the mistake when the same command is run again later in its subgoal and its output no longer has the error; that run is what worked (KAN-165). On the README's nginx sample, `fix "nginx: [emerg]"` now returns the `sed` edit and the second `sudo nginx -t`. Secret-tagged events are never indexed, so no search can return them.
 
 ## Mock sessions (KAN-89)
 
