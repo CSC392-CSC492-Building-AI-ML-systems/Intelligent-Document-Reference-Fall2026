@@ -1,4 +1,7 @@
-"""python -m artifacts.generate script|dockerfile SESSION.events.jsonl [MORE...] [-o FILE] [--base IMAGE]
+"""python -m artifacts.generate script|dockerfile [SESSION ...] [-o FILE] [--base IMAGE]
+
+Each SESSION is a session file or a session id in the session store (``python -m capture.live list`` shows
+them); with none, the newest session in the store (KAN-169).
 
 Merges the sessions into a canonical procedure (procedures.canonical_procedure)
 and renders it. Refuses sessions that weren't scrubbed.
@@ -11,6 +14,7 @@ import sys
 from pathlib import Path
 
 from contracts import loads_session
+from contracts import store as session_store
 from understanding.procedures import canonical_procedure, make_run
 
 from .core import to_dockerfile, to_script
@@ -19,12 +23,17 @@ from .core import to_dockerfile, to_script
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m artifacts.generate")
     p.add_argument("kind", choices=["script", "dockerfile"])
-    p.add_argument("sessions", nargs="+", type=Path)
+    p.add_argument("sessions", nargs="*", help="session files or ids (default: the newest in the session store)")
     p.add_argument("-o", "--output", type=Path)
     p.add_argument("--base", default=None,
                    help="base image (default: from the package manager the steps use, else ubuntu:24.04)")
     p.add_argument("--min-support", type=float, default=0.5)
     a = p.parse_args(argv)
+    try:
+        a.sessions = [session_store.find(ref) for ref in a.sessions or [None]]
+    except FileNotFoundError as e:
+        print(str(e), file=sys.stderr)
+        return 2
     runs = []
     for f in a.sessions:
         h, evs = loads_session(f.read_text(encoding="utf-8"), strict=False)

@@ -36,6 +36,8 @@ python -m capture.live import data/samples/golden/nginx-fix.cast -o runs/nginx-f
 python -m artifacts.generate script runs/nginx-fix.events.jsonl -o runs/nginx-fix.sh
 ```
 
+Without `-o`, the import puts the session in the session store (`~/.autodocs/sessions`). `python -m capture.live list` then shows it with its id, and `artifacts.generate`, `artifacts.postmortem` and `understanding.review` take that id in place of a path, or the newest session when none is given (KAN-166, KAN-169).
+
 Each folder's README covers the rest: live capture, the model router, the MCP server, the dashboard. To keep the router, dashboard and MCP server running as services, use the docker-compose stack in [deploy/](deploy/). `evals/install/clean_install.sh` runs exactly these two blocks in a fresh `python:3.12` container every week (KAN-142), so if a step here stops working, that run fails.
 
 ## Making a change
