@@ -217,3 +217,94 @@ def test_the_cli_shows_and_scores(tmp_path, capsys):
     assert "answer" in out and "correct-horse-demo" not in out and "1 password (not shown)" in out
     assert lines.main(["eval", str(SET / "held_out"), "--out", str(tmp_path / "r.json")]) == 0
     assert json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["lines"] > 0
+
+
+# --- a command line read back from the screen (the importer takes its commands from here) ---------------------------
+
+
+def commands(tape, width=None):
+    return [line.command for line in lines.classify(tape.chunks, width=width) if line.kind == "command"]
+
+
+def test_a_completed_recalled_or_searched_line_is_read_back_from_the_screen():
+    tape = Tape()
+    tape.type("cat req")
+    tape.key("\t")
+    tape.out("uirements.txt ")
+    tape.enter(OFF + "flask\r\n" + ON + tape.prompt)
+    tape.key("\x1b[A")
+    tape.out("cat requirements.txt")
+    tape.key("\x1b[A")
+    tape.out("\x08" * 20 + "make test\x1b[K")
+    tape.enter(OFF + "ok\r\n" + ON + tape.prompt)
+    tape.key("\x12")
+    tape.out("\r(reverse-i-search)`': ")
+    tape.key("m")
+    tape.out("\x08\x08\x08m': make test\x08" * 1)
+    tape.enter(OFF + "ok\r\n" + ON + tape.prompt)
+    assert commands(tape) == ["cat requirements.txt", "make test", "make test"]
+
+
+def test_a_list_of_completions_under_the_line_and_a_right_prompt_are_not_part_of_it():
+    tape = Tape(prompt="dev@box:~% ")
+    tape.out("\x1b[K\x1b[60C[0]\x1b[63D")  # zsh's right prompt, then back to the line
+    tape.type("ls o")
+    tape.key("\t")
+    tape.out("ut")
+    tape.key("\t")
+    tape.out("\x07\r\r\n\x1b[Jout/        output.log\x1b[A\r\x1b[11Cls out\x1b[K\x1b[54C[0]\x1b[57D")
+    tape.type("put.log")
+    tape.enter(OFF + "x\r\n" + ON + tape.prompt)
+    assert commands(tape, width=80) == ["ls output.log"]
+
+
+def test_in_a_scrubbed_recording_a_name_in_the_prompt_is_not_a_password_question():
+    """The scrubber puts <PASSWORD_1> wherever a password typed somewhere also appears, a user name in a prompt
+    included: that is not a prompt asking for a password, and the command typed at it is kept."""
+    tape = Tape(prompt="<USER_1>@<PASSWORD_1>box:~$ ")
+    tape.command("git status")
+    assert [(line.kind, line.command) for line in lines.classify(tape.chunks)] == [("command", "git status")]
+
+
+def test_a_scrubbed_prompt_redrawn_from_the_left_edge_in_its_old_width():
+    """dev@box:~$ was 11 columns wide and is 21 after scrubbing: the shell still moves 11 columns right to redraw."""
+    tape = Tape(prompt="<USER_1>@<HOST_1>:~$ ")
+    tape.key("\x1b[A")
+    tape.out("asciinema rec x.rec")
+    tape.key("\x1b[A")
+    tape.out("\r" + "\x1b[C" * 11 + "screen -dr\x1b[K")
+    tape.enter(OFF + "[detached]\r\n" + ON + tape.prompt)
+    assert commands(tape) == ["screen -dr"]
+
+
+def test_the_echo_of_the_last_key_after_enter_and_a_page_of_output_never_read_as_a_line():
+    tape = Tape()
+    tape.key("\x1b[A")
+    tape.out("zcat data1.bin data2.bin")
+    for _ in range(11):
+        tape.key("\x7f")
+        tape.out("\x08\x1b[K")
+    tape.key("n")
+    tape.key("\r")  # over a slow link the n is drawn after Enter
+    tape.out("n")
+    tape.out("\r\n" + OFF + "data\r\n" + ON + tape.prompt)
+    assert commands(tape) == ["zcat data1.bin"]
+    assert lines._typed_line(["$ "], ["x" * (lines.MAX_LINE + 10)]) == ""
+
+
+def test_lines_typed_with_control_keys_in_the_step_set_read_as_the_hooks_recorded_them():
+    """Every command line in SYNTHETIC_steps_v1 typed with Tab, arrows, Ctrl-R or Ctrl-L reads as the shell's hook
+    recorded it, but for the slash completion adds to a directory: zsh draws it and leaves it out of its history."""
+    from model0 import steps
+
+    seen = 0
+    for cast in sorted(SET.rglob("*.cast")):
+        s = steps.load(cast)
+        want = {r["chunk"]: r["command"].strip() for r in s.truth["lines"] if r.get("ran")}
+        for line in lines.classify(s.chunks, width=s.header.get("width")):
+            keys = "".join(c.text for c in s.chunks[line.first:line.enter + 1] if c.kind == "user_input")
+            hook = next((w for k, w in want.items() if line.first <= k <= line.enter), None)
+            if line.kind == "command" and hook and any(ch < " " and ch not in "\r\n" for ch in keys):
+                seen += 1
+                assert line.command.rstrip("/") == hook.rstrip("/"), (cast.name, keys)
+    assert seen >= 80

@@ -329,6 +329,15 @@ at a password prompt, or typed and not echoed, is never kept, whatever kind the 
   quitting a pager starts at its own first key; a Tab-completed command is named as the screen shows it
   (`Line.command`); keys typed before an editor has drawn its screen go to the editor. The four rows above are
   unchanged by these fixes.
+- **The importer takes its commands from here** (KAN-153, `capture/live/importer.py`), when the typed keys were
+  recorded. For that, a line completed with Tab, recalled from history, found with Ctrl-R or edited with the arrow
+  keys is read back from the screen (`_typed_line`): moves left and right, a list of completions under the line,
+  zsh's right prompt, a long line the terminal wrapped (`classify(..., width=)`), the echo of the last key arriving
+  after Enter over a slow link. In a scrubbed recording the prompt can be wider than it was, so a move to a column
+  counted from the left edge is placed by the narrowest such move seen at that prompt, and a prompt drawn again is
+  cut where the first one ended. A prompt holding `<PASSWORD_1>` (the scrubber's mark for a name that is also a
+  password) is not a password question. All 80 command lines in `SYNTHETIC_steps_v1` typed with control keys now
+  read as the hooks recorded them, but for a directory's trailing slash. The four rows above are unchanged.
 
 Reports: `eval/results/model0_lines_SYNTHETIC_tuned_on_20261127.json` and `..._held_out_20261127.json`, counts only.
 
