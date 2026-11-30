@@ -1,0 +1,64 @@
+{
+  "ticket": "KAN-153",
+  "version": "model0-screens-v1",
+  "what": "what was done inside full-screen programs, against the scripted sessions' truth; counts only",
+  "synthetic": true,
+  "counts_as_result": false,
+  "set": "SYNTHETIC_screens_v1/tuned_on",
+  "visits": 24,
+  "visits_found": 24,
+  "visits_said_right": 24,
+  "actions": 32,
+  "said": 32,
+  "right": 32,
+  "precision": 1.0,
+  "recall": 1.0,
+  "by_kind": {
+    "save": {
+      "actions": 10,
+      "said": 10,
+      "right": 10,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "discard": {
+      "actions": 4,
+      "said": 4,
+      "right": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "search": {
+      "actions": 10,
+      "said": 10,
+      "right": 10,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "end": {
+      "actions": 2,
+      "said": 2,
+      "right": 2,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "sort": {
+      "actions": 4,
+      "said": 4,
+      "right": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "kill": {
+      "actions": 2,
+      "said": 2,
+      "right": 2,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  },
+  "saves_checked_on_disk": {
+    "saves_said": 10,
+    "file_changed_on_disk": 10
+  }
+}

@@ -1,13 +1,16 @@
 """Record the SYNTHETIC step recordings (KAN-153): made-up sessions typed into real shells.
 
-    python3 record.py --part tuned_on --out DIR [--only SCENARIO ...] [--shell NAME ...] [--jobs 4]
+    python3 record.py --part tuned_on --out DIR [--set steps|screens] [--only SCENARIO ...] [--shell NAME ...] [--jobs 4]
 
 Linux only: it needs a pty. Run it inside the image built from the Dockerfile beside this file
-(``data/samples/SYNTHETIC_steps_v1/README.md`` has the commands). For every recording it writes
+(``data/samples/SYNTHETIC_steps_v1/README.md`` has the commands; ``--set screens`` needs ``Dockerfile.screens``,
+see ``data/samples/SYNTHETIC_screens_v1/README.md``). For every recording it writes
 
 * ``<id>.cast``: an asciicast v2 file with the keys typed (``i``) and everything printed (``o``), the
   same shape as the earlier teams' recordings;
-* ``<id>.truth.json``: every typed line, the event its first key is, and whether it ran as a command.
+* ``<id>.truth.json``: every typed line, the event its first key is, and whether it ran as a command. In the
+  screen set, a line typed into a program also says what it does there, and the file lists which files in
+  the home folder changed on disk.
 
 Whether a line ran is not this script's opinion. The shell sources AutoDocs' own capture hooks
 (``capture/live/hooks/capture.bash`` and ``capture.zsh``, unchanged), and a stub stands where
@@ -22,6 +25,7 @@ import argparse
 import codecs
 import fcntl
 import hashlib
+import importlib
 import json
 import os
 import pty
@@ -121,6 +125,7 @@ class Session:
         setup = S.scenarios(self.part)[self.scenario][2]
         if setup:
             subprocess.run(["sh", "-c", setup], cwd=self.home, env=env, check=True, capture_output=True)
+        self.before = self.tree()
         if self.family == "bash":
             rc = self.work / "rc.bash"
             rc.write_text(f"unset HISTFILE\n{S.themes(self.part, 'bash')[self.theme]}\nsource {self.work / 'capture.bash'}\n", encoding="utf-8", newline="\n")
@@ -288,7 +293,8 @@ class Session:
                 self.since = ""
                 last = self.send(act.end) if act.end else None
                 self.lines.append({"chunk": first if first is not None else last, "end_chunk": last,
-                                   "where": "nested shell" if isinstance(act, S.Nested) else "program"})
+                                   "where": "nested shell" if isinstance(act, S.Nested) else "program",
+                                   "does": getattr(act, "does", ())})
                 if act.back:
                     self.settle()
                 elif act.until:
@@ -335,14 +341,31 @@ class Session:
                     row["unhooked"] = True  # it ran; the hooks leave it out on purpose
                 elif act.end == S.ENTER and act.how == "typed":
                     raise Stuck(f"an ordinary typed line did not run: {act.parts!r}")
+            if line.get("does"):
+                row["does"] = [list(d) for d in line["does"]]
             lines.append(row)
         lines += [{"chunk": n, "end_chunk": n, "t": self.events_time(n), "where": "terminal reply"} for n in self.replies]
         lines.sort(key=lambda r: r["chunk"])
         steps = [r for r in lines if r.get("ran")]
         if len(steps) != len(pres):
             raise Stuck(f"{len(pres)} hook calls, {len(steps)} lines matched")
-        return {"format": "steps-truth-v1", "synthetic": True, "part": self.part, "scenario": self.scenario, "shell": self.shell,
-                "theme": self.theme, "chunks": self.chunks, "steps": len(steps), "lines": lines}
+        out = {"format": "steps-truth-v1", "synthetic": True, "part": self.part, "scenario": self.scenario, "shell": self.shell,
+               "theme": self.theme, "chunks": self.chunks, "steps": len(steps)}
+        if getattr(S, "TRACK_FILES", False):
+            after = self.tree()
+            out["files"] = ([{"path": p, "change": "created"} for p in sorted(set(after) - set(self.before))]
+                            + [{"path": p, "change": "modified"} for p in sorted(set(after) & set(self.before)) if after[p] != self.before[p]]
+                            + [{"path": p, "change": "deleted"} for p in sorted(set(self.before) - set(after))])
+        return {**out, "lines": lines}
+
+    def tree(self) -> dict[str, str]:
+        """Every file in the home folder (outside .git) and a hash of what it holds."""
+        out = {}
+        for path in sorted(self.home.rglob("*")):
+            rel = path.relative_to(self.home).as_posix()
+            if path.is_file() and not path.is_symlink() and ".git" not in rel.split("/"):
+                out[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+        return out
 
     def events_time(self, chunk: int) -> float:
         n = -1
@@ -356,7 +379,7 @@ class Session:
     def cast(self) -> str:
         header = {"version": 2, "width": COLS, "height": ROWS, "timestamp": STARTED,
                   "env": {"SHELL": self.path, "TERM": "xterm-256color"},
-                  "title": f"SYNTHETIC steps v1 ({self.part}): {self.scenario}, {self.shell}, {self.theme} prompt"}
+                  "title": f"{getattr(S, 'TITLE', 'SYNTHETIC steps v1')} ({self.part}): {self.scenario}, {self.shell}, {self.theme} prompt"}
         return "\n".join([json.dumps(header)] + [json.dumps(ev, ensure_ascii=False) for ev in self.events]) + "\n"
 
 
@@ -395,14 +418,21 @@ def versions() -> dict[str, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    global S
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--part", choices=S.PARTS, required=True, help="which part of the set to record")
+    parser.add_argument("--set", choices=("steps", "screens"), default="steps",
+                        help="steps: scenarios.py (SYNTHETIC_steps_v1); screens: screen_scenarios.py (SYNTHETIC_screens_v1)")
+    parser.add_argument("--part", required=True, help="which part of the set to record (the set's PARTS)")
     parser.add_argument("--out", type=Path, required=True, help="where its files go (the folder named for the part)")
     parser.add_argument("--only", nargs="+", default=None, help="scenario names (default: all)")
     parser.add_argument("--shell", nargs="+", default=None, help="shell names (default: all)")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--tmp", default="/tmp/stepset")
     args = parser.parse_args(argv)
+    if args.set == "screens":
+        S = importlib.import_module("screen_scenarios")  # the pool's workers are forked, so they see this one too
+    if args.part not in S.PARTS:
+        parser.error(f"--part must be one of {', '.join(S.PARTS)}")
     args.out.mkdir(parents=True, exist_ok=True)
     jobs = [(args.part, s, sh, th, str(args.out), args.tmp) for s, sh, th in S.plan(args.part)
             if (not args.only or s in args.only) and (not args.shell or sh in args.shell)]

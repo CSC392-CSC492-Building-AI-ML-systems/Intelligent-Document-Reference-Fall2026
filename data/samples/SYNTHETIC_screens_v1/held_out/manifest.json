@@ -1,0 +1,106 @@
+{
+ "format": "steps-set-v1",
+ "synthetic": true,
+ "part": "held_out",
+ "shells": {
+  "bash5.0": "5.0.18(1)-release",
+  "bash5.2": "5.2.37(1)-release",
+  "zsh": "5.9"
+ },
+ "hooks_sha256": {
+  "capture.bash": "3686713499fe165a529ea0881293f95533831caa2762034020b2749726078d87",
+  "capture.zsh": "5c5ac5b6227b87e3c5022263d0d4cca87364e05eea5dc8a3e20bff59f4ddf7ae"
+ },
+ "recordings": [
+  {
+   "id": "emacs_other_keys-bash5.0-debian",
+   "scenario": "emacs_other_keys",
+   "shell": "bash5.0",
+   "theme": "debian",
+   "chunks": 167,
+   "lines": 10,
+   "steps": 4
+  },
+  {
+   "id": "emacs_other_keys-zsh-userhost",
+   "scenario": "emacs_other_keys",
+   "shell": "zsh",
+   "theme": "userhost",
+   "chunks": 171,
+   "lines": 10,
+   "steps": 4
+  },
+  {
+   "id": "htop_other_keys-bash5.0-status",
+   "scenario": "htop_other_keys",
+   "shell": "bash5.0",
+   "theme": "status",
+   "chunks": 191,
+   "lines": 17,
+   "steps": 7
+  },
+  {
+   "id": "htop_other_keys-zsh-rprompt",
+   "scenario": "htop_other_keys",
+   "shell": "zsh",
+   "theme": "rprompt",
+   "chunks": 199,
+   "lines": 17,
+   "steps": 7
+  },
+  {
+   "id": "nano_other_keys-bash5.0-bracket",
+   "scenario": "nano_other_keys",
+   "shell": "bash5.0",
+   "theme": "bracket",
+   "chunks": 158,
+   "lines": 9,
+   "steps": 4
+  },
+  {
+   "id": "nano_other_keys-zsh-default",
+   "scenario": "nano_other_keys",
+   "shell": "zsh",
+   "theme": "default",
+   "chunks": 159,
+   "lines": 9,
+   "steps": 4
+  },
+  {
+   "id": "pager_other_keys-bash5.0-twoline",
+   "scenario": "pager_other_keys",
+   "shell": "bash5.0",
+   "theme": "twoline",
+   "chunks": 167,
+   "lines": 11,
+   "steps": 5
+  },
+  {
+   "id": "pager_other_keys-zsh-arrow",
+   "scenario": "pager_other_keys",
+   "shell": "zsh",
+   "theme": "arrow",
+   "chunks": 171,
+   "lines": 11,
+   "steps": 5
+  },
+  {
+   "id": "vim_other_keys-bash5.0-plain",
+   "scenario": "vim_other_keys",
+   "shell": "bash5.0",
+   "theme": "plain",
+   "chunks": 168,
+   "lines": 13,
+   "steps": 5
+  },
+  {
+   "id": "vim_other_keys-zsh-userhost",
+   "scenario": "vim_other_keys",
+   "shell": "zsh",
+   "theme": "userhost",
+   "chunks": 170,
+   "lines": 13,
+   "steps": 5
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{"id": "vim_other_keys-bash5.0-plain", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "vim_other_keys", "shell": "bash5.0", "theme": "plain", "chunks": 168, "steps": 5, "files": [{"path": ".viminfo", "change": "created"}, {"path": "proj/shopping.txt", "change": "created"}], "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.7628, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 50, "t": 3.9054, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim shopping.txt", "exit_code": 0},
+  {"chunk": 55, "end_chunk": 55, "t": 5.5643, "where": "terminal reply"},
+  {"chunk": 57, "end_chunk": 57, "t": 5.8729, "where": "program"},
+  {"chunk": 60, "end_chunk": 68, "t": 6.4281, "where": "program"},
+  {"chunk": 70, "end_chunk": 70, "t": 7.2225, "where": "program"},
+  {"chunk": 80, "end_chunk": 80, "t": 8.0081, "where": "program"},
+  {"chunk": 84, "end_chunk": 84, "t": 8.6303, "where": "program", "does": [["save", "shopping.txt"]]},
+  {"chunk": 92, "end_chunk": 118, "t": 9.9895, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim notes.txt", "exit_code": 0},
+  {"chunk": 124, "end_chunk": 124, "t": 10.9827, "where": "terminal reply"},
+  {"chunk": 126, "end_chunk": 132, "t": 11.578, "where": "program"},
+  {"chunk": 135, "end_chunk": 135, "t": 12.2159, "where": "program"},
+  {"chunk": 138, "end_chunk": 144, "t": 12.7742, "where": "program", "does": [["discard"]]},
+  {"chunk": 149, "end_chunk": 153, "t": 14.7546, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 157, "end_chunk": 165, "t": 16.4084, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

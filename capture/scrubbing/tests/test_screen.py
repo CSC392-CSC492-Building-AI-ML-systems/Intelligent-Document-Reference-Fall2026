@@ -49,9 +49,61 @@ def test_plain_text_on_the_alternate_screen_is_untouched():
     assert read_cast(scrub_cast_text(cast)).events == read_cast(cast).events
 
 
-def test_shifted_cells_fall_back_to_blanking_the_screen():
-    # ESC[2P deletes two characters, so the cells left of the cursor no longer
-    # sit where their raw bytes drew them: the mapping can't be trusted
+@pytest.fixture
+def unfollowed_shifts(monkeypatch):
+    """Cells shifted by ICH/DCH without their raw offsets, as before KAN-159: the mapping can't be
+    trusted, so these tests reach the blanking fallback the way a real unmappable screen does."""
+    monkeypatch.setattr(screen_mod._TrackingScreen, "insert_characters", screen_mod.pyte.Screen.insert_characters)
+    monkeypatch.setattr(screen_mod._TrackingScreen, "delete_characters", screen_mod.pyte.Screen.delete_characters)
+    screen_mod._scan_segment_cached.cache_clear()  # a segment rendered by another test is cached
+    yield
+    screen_mod._scan_segment_cached.cache_clear()
+
+
+def test_cells_shifted_by_delete_characters_keep_their_raw_offsets():
+    # KAN-159: ESC[2P deletes two characters and the rest of the row moves left with its
+    # raw offsets, so the token is mapped exactly: replaced, and the screen is not blanked
+    tok = _token(2)
+    cast = _cast(ALT_ON, "\x1b[1;1HXX" + tok[:15], "\x1b[1;1H\x1b[2P", f"\x1b[1;16H{tok[15:]}", ALT_OFF)
+    text = _output(scrub_cast_text(cast))
+    assert "<SCREEN_" not in text and text.count("<TOKEN_1>") == 1
+    for i in range(len(tok) - 7):
+        assert tok[i : i + 8] not in text
+
+
+def test_cells_shifted_by_insert_characters_keep_their_raw_offsets():
+    # KAN-159: a letter inserted mid-value with ICH (readline and screen edit a typed line this way)
+    # shifts the rest of the row right with its raw offsets: one placeholder, nothing blanked
+    outs = _typed_in_vim("hunt3rPssw0rd", "\x1b[1;20H\x1b[@a") + [ALT_OFF]
+    learned, scan = _learned(outs)
+    assert learned == [("PASSWORD", _TYPED)]
+    assert not any(c.kind == "SCREEN" for c in scan.covers)
+    text = _output(scrub_cast_text(_cast(*outs, width=60, height=10)))
+    assert text.count("<PASSWORD_1>") == 1 and "<PASSWORD_2>" not in text and "<SCREEN_" not in text
+    assert all(_TYPED[i:i + 5] not in text for i in range(len(_TYPED) - 4))
+
+
+def test_insert_mode_while_drawing_keeps_raw_offsets():
+    # insert mode (ESC[4h) makes every drawn character an ICH first
+    tok = _token(7)
+    cast = _cast(ALT_ON, "\x1b[2;1H" + tok[:10] + tok[12:], "\x1b[2;11H\x1b[4h" + tok[10:12] + "\x1b[4l", ALT_OFF)
+    text = _output(scrub_cast_text(cast))
+    assert "<SCREEN_" not in text and "<TOKEN_1>" in text
+    assert all(tok[i : i + 8] not in text for i in range(len(tok) - 7))
+
+
+def test_a_cell_erased_under_a_value_still_falls_back_to_blanking():
+    # ECH (ESC[X) blanks the X inside the quoted value: the cell shows a space its raw offset
+    # did not draw, so the mapping can't be trusted and the segment is blanked
+    cast = _cast(ALT_ON, '\x1b[1;1HDB_PASSWORD="correctXhorse battery"', "\x1b[1;21H\x1b[X", ALT_OFF, "$ ")
+    text = _output(scrub_cast_text(cast))
+    assert "<SCREEN_1>" in text
+    assert "horse" not in text and "battery" not in text
+
+
+def test_shifted_cells_fall_back_to_blanking_the_screen(unfollowed_shifts):
+    # the same as above with the shift not followed: the cells left of the cursor no longer
+    # sit where their raw bytes drew them, so the whole segment is blanked
     tok = _token(2)
     cast = _cast(ALT_ON, "\x1b[1;1HXX" + tok[:15], "\x1b[1;1H\x1b[2P", f"\x1b[1;16H{tok[15:]}", ALT_OFF)
     text = _output(scrub_cast_text(cast))
@@ -168,16 +220,16 @@ def test_screen_pass_learns_only_the_finished_value():
     assert not any(c.kind == "SCREEN" for c in scan.covers)
 
 
-def test_blanking_fallback_learns_one_value_per_secret():
-    # N10 (review G5): a missed letter inserted mid-line with ICH (CSI @) makes the cell
-    # mapping unsafe, so the segment is blanked. Still learn the value, once, in full.
+def test_blanking_fallback_learns_one_value_per_secret(unfollowed_shifts):
+    # N10 (review G5): a missed letter inserted mid-line with ICH (CSI @), the shift not followed,
+    # makes the cell mapping unsafe, so the segment is blanked. Still learn the value, once, in full.
     outs = _typed_in_vim("hunt3rPssw0rd", "\x1b[1;20H\x1b[@a") + [ALT_OFF]
     learned, scan = _learned(outs)
     assert learned == [("PASSWORD", _TYPED)]
     assert any(c.kind == "SCREEN" for c in scan.covers)
 
 
-def test_unrelated_text_sharing_a_prefix_survives_the_fallback():
+def test_unrelated_text_sharing_a_prefix_survives_the_fallback(unfollowed_shifts):
     after = "\r\n$ echo hunting season; ls hunt3r-notes/\r\nhunting season\r\n$ echo hunt3rPassw0rd\r\n"
     text = _output(scrub_cast_text(_cast(*_typed_in_vim("hunt3rPssw0rd", "\x1b[1;20H\x1b[@a"), ALT_OFF, after, width=60, height=10)))
     assert "<SCREEN_1>" in text
@@ -307,9 +359,10 @@ def test_full_row_followed_by_another_line_is_not_joined():
     assert "fakeVal9xyz" not in text
 
 
-def test_two_secrets_on_the_same_cells_are_both_learned_on_the_fallback():
-    # R6-scrub-11 W5: one secret cleared and another drawn on the same cells, then an ICH forces
-    # the blanking fallback. Both values are learned, so the first one echoed later is replaced.
+def test_two_secrets_on_the_same_cells_are_both_learned_on_the_fallback(unfollowed_shifts):
+    # R6-scrub-11 W5: one secret cleared and another drawn on the same cells, then an ICH (the shift
+    # not followed) forces the blanking fallback. Both values are learned, so the first one echoed
+    # later is replaced.
     a, b = "fakeAlpha1x", "fakeBravoLonger22zz"
     text = _output(scrub_cast_text(_cast(
         ALT_ON, _cup(1, 13) + a + _cup(1, 1) + "DB_PASSWORD=", _cup(1, 1) + "\x1b[2K",

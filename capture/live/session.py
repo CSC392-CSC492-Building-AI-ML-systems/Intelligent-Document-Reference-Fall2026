@@ -329,6 +329,8 @@ class Session:
 
         # commands and cwds: scrub together so values learned in one spread to all
         cmds = [e for e in events if e["type"] == "command"]
+        if cast is None:  # with a .cast, its scrub already decided from the shell's own answer and the prompt
+            _hide_unknown_commands(cmds, scrubber)
         texts = [e["command"] for e in cmds] + [e["cwd"] or "" for e in cmds]
         clean_texts = scrubber.scrub_texts(texts) if texts else []
         for e, c, w in zip(cmds, clean_texts[: len(cmds)], clean_texts[len(cmds) :]):
@@ -395,6 +397,29 @@ class Session:
         except OSError:
             pass
         return left
+
+
+COMMAND_NOT_FOUND = 127  # what bash, zsh and sh exit with for a line they couldn't run
+
+
+def _hide_unknown_commands(cmds: list[dict], scrubber: Scrubber) -> None:
+    """A one-word command the shell couldn't run is likely a password typed at the wrong moment
+    (KAN-157). The recording's output already names it when a .cast was recorded; this covers the
+    hooks alone. The value goes into the shared map, so the scrub that follows replaces it in every
+    command and directory, the same as a password learned from the recording."""
+    from capture.scrubbing.detect import PASSWORD
+    from capture.scrubbing.typed import hide_unknown_command
+
+    lines = [(e, (e.get("command") or "").strip()) for e in cmds]
+    dirs = {e.get("cwd") or "" for e in cmds}
+    for e, word in lines:
+        if e.get("exit_code") != COMMAND_NOT_FOUND or not word or any(ch.isspace() for ch in word):
+            continue
+        elsewhere = any(word in c for other, c in lines if c != word) or any(word in d for d in dirs)
+        as_command = any(c.split()[:1] == [word] and len(c.split()) > 1 or f"install {word}" in c for _, c in lines)
+        if scrubber.map.lookup(word) is None and hide_unknown_command(word, used_elsewhere=elsewhere,
+                                                                      used_as_command=as_command):
+            scrubber.map.get(PASSWORD, word)
 
 
 def _version() -> str:

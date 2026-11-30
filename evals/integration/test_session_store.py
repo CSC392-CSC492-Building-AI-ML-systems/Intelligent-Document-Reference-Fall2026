@@ -131,8 +131,10 @@ def test_a_stopped_live_session_is_one_file_every_reader_sees_once(tmp_path, sto
     try:
         base = f"http://127.0.0.1:{srv.server_address[1]}"
         home = urllib.request.urlopen(base + "/", timeout=10).read().decode()
-        links = [part.split('"', 1)[0] for part in home.split('href="/session/')[1:]]
-        assert len(links) == 2 and len(set(links)) == 2
+        # a row links to its session from its name and from its next step (KAN-154): each session is one row
+        assert home.count('<tr id="s-') == 2
+        links = list(dict.fromkeys(part.split('"', 1)[0] for part in home.split('href="/session/')[1:]))
+        assert len(links) == 2
         shown = 0
         for link in links:
             page = urllib.request.urlopen(f"{base}/session/{link}", timeout=10).read().decode()

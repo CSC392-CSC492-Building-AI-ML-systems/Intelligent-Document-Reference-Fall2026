@@ -12,6 +12,7 @@ identifiers, then the high-randomness guess, which is the noisiest.
 
 from __future__ import annotations
 
+import functools
 import ipaddress
 import math
 import re
@@ -158,9 +159,17 @@ _AUTH_HEADER = re.compile(
 )
 
 
+def _token_findings(pattern: re.Pattern, text: str) -> list[Finding]:
+    return [Finding(m.start(), m.end(), TOKEN, m.group(), 0) for m in pattern.finditer(text)]
+
+
+def _auth_findings(text: str) -> list[Finding]:
+    return [_f(m, 1, TOKEN, 0) for m in _AUTH_HEADER.finditer(text)]
+
+
 def detect_known_tokens(text: str) -> list[Finding]:
-    out = [Finding(m.start(), m.end(), TOKEN, m.group(), 0) for r in _TOKEN_RES for m in r.finditer(text)]
-    out += [_f(m, 1, TOKEN, 0) for m in _AUTH_HEADER.finditer(text)]
+    out = [f for r in _TOKEN_RES for f in _token_findings(r, text)]
+    out += _auth_findings(text)
     return out
 
 
@@ -197,13 +206,19 @@ def detect_private_keys(text: str) -> list[Finding]:
 
 _KEYWORD = (
     r"(?:pass(?:word|wd|phrase)?|pwd|secret|token|api[_-]?key|apikey|access[_-]?key"
-    r"|private[_-]?key|client[_-]?secret|credentials?)"
+    r"|private[_-]?key|client[_-]?secret|credentials?"
+    # Wi-Fi keys (KAN-157): psk= in wpa_supplicant.conf and .nmconnection files, nmcli's
+    # 802-11-wireless-security.psk, WIFI_PSK=, wep-key0=, WIFI_KEY=, network_key=. Only as a name
+    # of its own, at the start or after _ . - and with nothing after it: "psk" inside random base64
+    # (...apskD9...) is not a key, nor are wpa_key_mgmt, wpa_psk_file or tls-psk-identity.
+    r"|(?<![A-Za-z0-9])(?:psk|wep[_-]?key\d?|(?:wi-?fi|wlan|wpa2?|wireless|network|pre[_-]?shared|shared)[_-]?key)"
+    r"(?![A-Za-z0-9_-]))"
 )
 _KEY_VALUE = re.compile(
     r"(?i)(?<![A-Za-z0-9])([A-Za-z0-9_.-]*" + _KEYWORD + r"[A-Za-z0-9_.-]*)[\"']?[ \t]*[=:][ \t]*[\"']?([^\s\"'&]{4,})"
 )
 _FLAG_VALUE = re.compile(
-    r"(?i)(?<![\w-])--?([a-z-]*(?:password|passwd|passphrase|token|secret|api-key))[= ]([^\s\"'-][^\s\"']{3,})"
+    r"(?i)(?<![\w-])--?([a-z-]*(?:password|passwd|passphrase|token|secret|api-key|psk))[= ]([^\s\"'-][^\s\"']{3,})"
 )
 # Quoted values may contain spaces and line breaks: DB_PASSWORD="correct horse
 # battery staple" is replaced whole (bounded, so an unclosed quote can't swallow a page).
@@ -212,27 +227,48 @@ _KEY_QUOTED = re.compile(
     r"(?i)(?<![A-Za-z0-9])([A-Za-z0-9_.-]*" + _KEYWORD + r"""[A-Za-z0-9_.-]*)["']?[ \t]*[=:][ \t]*""" + _QUOTED
 )
 _FLAG_QUOTED = re.compile(
-    r"(?i)(?<![\w-])--?([a-z-]*(?:password|passwd|passphrase|token|secret|api-key))[= ][ \t]*" + _QUOTED
+    r"(?i)(?<![\w-])--?([a-z-]*(?:password|passwd|passphrase|token|secret|api-key|psk))[= ][ \t]*" + _QUOTED
 )
 _MYSQL_P = re.compile(r"(?<=\s)-p([^\s]{4,})")
 _MYSQL_LINE = re.compile(r"\b(?:mysql|mariadb|mysqldump|mysqladmin)\b")
-_NOT_A_VALUE = re.compile(r"(?i)^(?:true|false|null|none|yes|no|required|optional|\*+|x+)$")
+_NOT_A_VALUE = re.compile(r"(?i)^(?:true|false|null|none|yes|no|required|optional|\*+|x+"
+                          r"|present|absent|wpa2?-psk|wpa-eap|sae|ft-psk)$")  # Wi-Fi settings, not keys (KAN-157)
+
+
+_WIFI_KEY_NAME = re.compile(r"psk|wep[_-]?key|(?:wi-?fi|wlan|wpa2?|wireless|network)[_-]?key")
 
 
 def _value_kind(key: str) -> str:
     k = key.lower()
-    return PASSWORD if ("pass" in k or "pwd" in k) else SECRET
+    return PASSWORD if ("pass" in k or "pwd" in k or _WIFI_KEY_NAME.search(k)) else SECRET
 
 
 def _real_value(v: str) -> bool:
     return not (v[0] in "$<{%*(" or _NOT_A_VALUE.match(v))
 
 
-def detect_assignments(text: str) -> list[Finding]:
+def _value_findings(pattern: re.Pattern, text: str) -> list[Finding]:
+    """Unquoted key=value and --flag values; detect_assignments then drops those inside a quoted value."""
+    return [_f(m, 2, _value_kind(m.group(1)), 1) for m in pattern.finditer(text) if _real_value(m.group(2))]
+
+
+def _mysql_findings(text: str) -> list[Finding]:
+    out = []
+    for line in re.finditer(r"[^\r\n]+", text):
+        if _MYSQL_LINE.search(line.group()):
+            for m in _MYSQL_P.finditer(line.group()):
+                s = line.start() + m.start(1)
+                out.append(Finding(s, s + len(m.group(1)), PASSWORD, m.group(1), 1))
+    return out
+
+
+def detect_assignments(text: str, lines: "_Lines | None" = None) -> list[Finding]:
+    """``lines`` is the same text split into lines, with what the line passes found in each
+    (``detect_lines``): the unquoted values are then taken from there instead of searched for again."""
     out = []
     quoted: list[tuple[int, int]] = []
-    for r in (_KEY_QUOTED, _FLAG_QUOTED):
-        for m in r.finditer(text):
+    for r, which in ((_KEY_QUOTED, _KEYQ), (_FLAG_QUOTED, _FLAGQ)):
+        for m in (lines.quoted(r, which) if lines is not None else r.finditer(text)):
             quoted.append((m.start(3), m.end(3)))
             v = m.group(3)
             if len(v.strip()) >= 4 and _real_value(v.strip()):
@@ -244,14 +280,9 @@ def detect_assignments(text: str) -> list[Finding]:
         return any(a <= pos < b for a, b in quoted)
 
     for r in (_KEY_VALUE, _FLAG_VALUE):
-        for m in r.finditer(text):
-            if _real_value(m.group(2)) and not in_quotes(m.start(2)):
-                out.append(_f(m, 2, _value_kind(m.group(1)), 1))
-    for line in re.finditer(r"[^\r\n]+", text):
-        if _MYSQL_LINE.search(line.group()):
-            for m in _MYSQL_P.finditer(line.group()):
-                s = line.start() + m.start(1)
-                out.append(Finding(s, s + len(m.group(1)), PASSWORD, m.group(1), 1))
+        found = lines.gather(_value_pass(r)) if lines is not None else _value_findings(r, text)
+        out += [f for f in found if not in_quotes(f.start)]
+    out += lines.gather(_mysql_findings) if lines is not None else _mysql_findings(text)
     return out
 
 
@@ -306,7 +337,18 @@ _REGISTRY_TOOLS = frozenset({"docker", "podman", "nerdctl", "buildah", "skopeo",
 # A line is parsed only if it has one of these words. Each alternative is a plain
 # word, so the search is linear (a "tool ... login" pattern is quadratic on a
 # long line with many tool words and no login: review R6-scrub-5).
-_COMMAND_HINT = re.compile(r"\b(?:curl|https?|xh|sshpass|mysqladmin|htpasswd|login)\b")
+_COMMAND_HINT = re.compile(r"\b(?:curl|https?|xh|sshpass|mysqladmin|htpasswd|login|nmcli|wpa_passphrase|wpa_cli|set_network)\b")
+# Wi-Fi tools that take the key as a plain word (KAN-157). nmcli: `... password VALUE`,
+# `wifi-sec.psk VALUE`, `802-1x.password VALUE`, `wifi-sec.wep-key0 VALUE`; a property named
+# after -g/-f is a field to print, not a value to set. wpa_cli (and its own prompt):
+# `set_network 0 psk '"VALUE"'`, `password 0 VALUE`. wpa_passphrase SSID VALUE.
+_NMCLI_SECRET = re.compile(r"(?:^|\.)(?:password|psk|wep-key[0-3]|leap-password|private-key-password|pin)$")
+_NMCLI_FIELD_OPTIONS = frozenset({"-g", "--get-values", "-f", "--fields"})
+# nmcli's own words: never a password, so `nmcli -s con show ... password` can't learn them
+_NMCLI_WORDS = frozenset({"connection", "con", "c", "device", "dev", "d", "wifi", "connect", "show", "up", "down",
+                          "modify", "mod", "add", "ifname", "name", "type", "ssid", "hidden", "yes", "no", "bssid",
+                          "hotspot", "rescan", "list", "general", "radio", "networking", "--ask", "--show-secrets"})
+_WPA_CLI_SECRET = frozenset({"psk", "password", "sae_password", "wep_key0", "wep_key1", "wep_key2", "wep_key3"})
 # A quoted value may run over at most this many characters of following lines.
 _MULTILINE_QUOTE_LIMIT = 8192
 # (short options that take a value, the ones whose value is user:password, long ones)
@@ -341,6 +383,7 @@ _ASSIGNMENT_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 PLACEHOLDER_PASSWORDS = frozenset({
     "password", "passwd", "pass", "passphrase", "secret", "changeme", "token", "mypassword",
     "yourpassword", "your_password", "your-password", "my_password", "my-password", "pass123",
+    "caffeine",  # the nmcli man pages' example Wi-Fi password
 })
 
 
@@ -622,6 +665,50 @@ def _command_credentials(text: str, words: list[_Word]) -> list[Finding]:
             if login is not None:
                 out += _dash_p_options(text, words, login, ("-u", "--username"))
                 done.add(name)
+        elif name == "nmcli":
+            out += _nmcli_secrets(text, words, k)
+            done.add(name)
+        elif name in ("wpa_cli", "set_network"):
+            out += _wpa_cli_secrets(text, words, k)
+            done.add(name)
+        elif name == "wpa_passphrase":
+            args = [w for w in words[k + 1 :] if not w.text.startswith("-")]
+            if len(args) >= 2:  # wpa_passphrase SSID PASSPHRASE (without it, it reads the key from stdin)
+                out += _password_value(text, args[1])
+            done.add(name)
+    return out
+
+
+def _unquoted_value(text: str, w: _Word) -> list[Finding]:
+    """A value word, without the double quotes wpa_cli wants inside it ('"secret"')."""
+    s = w.text
+    if len(s) > 2 and s[0] == s[-1] == '"':
+        return [_part(text, w, 1, len(s) - 1, PASSWORD, 1)] if _inline_value(s[1:-1]) else []
+    return _password_value(text, w)
+
+
+def _nmcli_secrets(text: str, words: list[_Word], k: int) -> list[Finding]:
+    out: list[Finding] = []
+    for j in range(k + 1, len(words) - 1):
+        name, value = words[j].text, words[j + 1]
+        if not (words[j].bare and _NMCLI_SECRET.search(name.lower().lstrip("+-"))):
+            continue
+        if words[j - 1].text in _NMCLI_FIELD_OPTIONS or "," in name:  # -g 802-11-wireless-security.psk: a field to print
+            continue
+        if value.text.startswith("-") or value.text.lower() in _NMCLI_WORDS:
+            continue
+        out += _password_value(text, value)
+    return out
+
+
+def _wpa_cli_secrets(text: str, words: list[_Word], k: int) -> list[Finding]:
+    out: list[Finding] = []
+    for j in range(k, len(words)):
+        t = words[j].text
+        if t == "set_network" and j + 3 < len(words) and words[j + 2].text in _WPA_CLI_SECRET:
+            out += _unquoted_value(text, words[j + 3])  # set_network ID FIELD VALUE
+        elif t in ("password", "passphrase", "new_password") and j + 2 < len(words) and words[j + 1].text.isdigit():
+            out += _unquoted_value(text, words[j + 2])  # password ID VALUE
     return out
 
 
@@ -636,32 +723,55 @@ def _sshpass_options(words: list[_Word], k: int):
         j += 1
 
 
-def detect_inline_credentials(text: str) -> list[Finding]:
+def detect_inline_credentials(text: str, commands: dict | None = None, lines: "_Lines | None" = None) -> list[Finding]:
+    """``commands`` remembers what each command line held (``_line_credentials``) and ``lines`` says where
+    each pass can start (``_Lines``), for a caller that checks many texts with the same lines in them
+    (``detect_lines``). Neither changes what is found."""
     out = []
-    for r in (*_SQL_PASSWORD, _SQL_SET_PASSWORD):
-        for m in r.finditer(text):
+    for r, which in ((_SQL_PASSWORD[0], _SQL), (_SQL_PASSWORD[1], _SQL), (_SQL_SET_PASSWORD, _SET)):
+        for m in (lines.started(r, which) if lines is not None else r.finditer(text)):
             v = m.group("v")
             if len(v.strip()) >= 4 and _real_value(v.strip()) and (
                     r is _SQL_SET_PASSWORD or _sql_statement_context(text, m.start())):
                 out.append(Finding(m.start("v"), m.end("v"), PASSWORD, v, 1))
+    if lines is not None and lines.plain:
+        logical = lines.hinted()  # every logical line is a line, and the line says whether it has a command word
+    else:
+        logical = [(m.start(), m.group()) for m in _LOGICAL_LINE.finditer(text) if _COMMAND_HINT.search(m.group())]
     scanned_to = 0  # multi-line scans never overlap, so their total cost is linear
-    for line in _LOGICAL_LINE.finditer(text):
-        ln = line.group()
-        if not _COMMAND_HINT.search(ln):
-            continue
-        cmds, _, unclosed = _commands(ln, line.start())
-        for words in cmds:
-            out += _command_credentials(text, words)
-        if unclosed and line.start() >= scanned_to:
+    for at, ln in logical:
+        if commands is None:
+            cmds, _, unclosed = _commands(ln, at)
+            for words in cmds:
+                out += _command_credentials(text, words)
+        else:
+            found, unclosed = _line_credentials(ln, commands)
+            out += [_shifted(f, at) for f in found]
+        if unclosed and at >= scanned_to:
             # a quoted value that goes on over the next lines: curl -d '{ ... }' -u ...
-            start = line.start()
-            window = text[start : line.end() + _MULTILINE_QUOTE_LIMIT]
+            start = at
+            window = text[start : at + len(ln) + _MULTILINE_QUOTE_LIMIT]
             cmds, end, unclosed = _commands(window, start, multiline=True)
             scanned_to = start + end
             if not unclosed:
                 for words in cmds:
                     out += _command_credentials(text, words)
     return out
+
+
+def _line_credentials(line: str, memo: dict) -> tuple[tuple[Finding, ...], bool]:
+    """What ``detect_inline_credentials`` finds in one logical line on its own (offsets from the line's
+    start), and whether a quote is still open at its end; remembered per line text in ``memo``. A
+    command's words and values all lie inside its line, so the findings are those of the whole text,
+    moved by where the line starts."""
+    hit = memo.get(line)
+    if hit is None:
+        cmds, _, unclosed = _commands(line, 0)
+        hit = (tuple(f for words in cmds for f in _command_credentials(line, words)), unclosed)
+        if len(memo) >= LINE_MEMO_MAX:
+            memo.clear()
+        memo[line] = hit
+    return hit
 
 
 _CONN = re.compile(
@@ -705,11 +815,20 @@ _IPV6 = re.compile(r"(?<![\w:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%[\w
 
 
 def detect_ips(text: str) -> list[Finding]:
+    return _ipv4_findings(text) + _ipv6_findings(text)
+
+
+def _ipv4_findings(text: str) -> list[Finding]:
     out = []
     for m in _IPV4.finditer(text):
         ip = _parse_ip(m.group())
         if ip is not None and not ip_allowed(ip):
             out.append(Finding(m.start(), m.end(), IP, m.group(), 2))
+    return out
+
+
+def _ipv6_findings(text: str) -> list[Finding]:
+    out = []
     for m in _IPV6.finditer(text):
         s = m.group()
         if "::" not in s and s.count(":") != 7:
@@ -793,12 +912,161 @@ def detect_high_entropy(text: str) -> list[Finding]:
     return [Finding(m.start(), m.end(), SECRET, m.group(), 4) for m in _CANDIDATE.finditer(text) if looks_random(m.group())]
 
 
+# ---------------------------------------------------------------------------
+# 5. Values shown without a key in front (KAN-157)
+# ---------------------------------------------------------------------------
+
+# The shell's answer to a line it couldn't run, one per shell: bash (and -bash at login),
+# zsh, sh/dash ("sh: 1: x: not found"), busybox ash, ksh, fish, tcsh, and Debian/Ubuntu's
+# command-not-found handler. Only the forms an interactive shell prints: "./run.sh: line 3:
+# x: command not found" comes from a script, not from something typed.
+_NOT_FOUND = re.compile(
+    r"(?m)^[ \t\r]*(?:"  # bash's "\x1b[?2004l\r" (bracketed paste off) leaves a carriage return first
+    r"-?(?:ba|z|k|da|a|mk|tc|c)?sh: (?:\d+: )?(?P<a>\S+?): (?:command )?not found[ \t\r]*$"  # \S+?: a : may be in it
+    r"|(?P<b>\S+?): (?:command not found|Command not found\.)[ \t\r]*$"
+    r"|zsh: command not found: (?P<c>\S+)[ \t\r]*$"
+    r"|fish: Unknown command:? '?(?P<d>[^\s']+)'?[ \t\r]*$"
+    r"|Command '(?P<e>[^'\s]+)' not found\b"
+    r")"
+)
+
+
+@dataclass(frozen=True)
+class NotFound:
+    """The shell's answer to a line it couldn't run, in clean text."""
+
+    word: str
+    start: int  # the word inside the answer
+    end: int
+    echo: int | None  # where the word starts in the line before, when that line ends with it
+    block: tuple[int, int]  # the line before and the answer: the word is "used elsewhere" outside these
+
+
+def not_found_answers(text: str) -> list[NotFound]:
+    """Every "command not found" answer, with the echoed line before it when that line ends with
+    the word: a line with arguments (``terraform plan``) names a program, not a password."""
+    if "not found" not in text and "Unknown command" not in text:
+        return []
+    out = []
+    for m in _NOT_FOUND.finditer(text):
+        g = next(x for x in "abcde" if m.group(x) is not None)
+        word = m.group(g)
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        prev_start = text.rfind("\n", 0, max(line_start - 1, 0)) + 1 if line_start else 0
+        prev = text[prev_start : max(line_start - 1, prev_start)]
+        echo = re.search(r"(?:^|(?<=[\s$#%>❯»:]))" + re.escape(word) + r"[ \t\r]*$", prev) if line_start else None
+        out.append(NotFound(word, m.start(g), m.end(g), prev_start + echo.start() if echo else None, (prev_start, m.end())))
+    return out
+
+
+def used_elsewhere(text: str, word: str, answers: list[NotFound]) -> bool:
+    """Does ``word`` appear in ``text`` anywhere but where it was typed and where the shell answered it? The
+    rest of the echoed line counts: a prompt showing ~/rails-app makes `rails` a name the session uses."""
+    own = sum(1 + (a.echo is not None) for a in answers if a.word == word)
+    return text.count(word) > own
+
+
+def used_as_command(text: str, word: str) -> bool:
+    """Does ``word`` start a command with arguments somewhere (after a prompt sign, or at a line start), or is it
+    installed? Then it is a program that wasn't installed yet (`s3cmd`, `Rscript`), whatever its letters."""
+    w = re.escape(word)
+    return bool(re.search(r"(?m)(?:^|[$#%>❯»][ \t]?)[ \t]*" + w + r"[ \t]+[^\s:]", text)
+                or re.search(r"\b(?:install|add|-S|-Sy)\b[^\r\n]{0,200}?(?<![\w.@/-])" + w + r"(?![\w.@/-])", text))
+
+
+def detect_unknown_commands(text: str) -> list[Finding]:
+    """A one-word line the shell answered with "command not found": the word in the echoed
+    line and in the shell's answer, unless it is a command name (``typed.hide_unknown_command``).
+    When the echo was edited (a backspace on the way), only the keystrokes show the line was the
+    word alone: ``cast.scrub_recording`` checks those."""
+    from .typed import hide_unknown_command
+
+    answers = not_found_answers(text)
+    out = []
+    decided: dict[str, bool] = {}  # once per word: a session can answer the same word many times
+    for a in answers:
+        if a.echo is None:
+            continue
+        if a.word not in decided:
+            decided[a.word] = hide_unknown_command(a.word, used_elsewhere=used_elsewhere(text, a.word, answers),
+                                                   used_as_command=used_as_command(text, a.word))
+        if decided[a.word]:
+            out.append(Finding(a.echo, a.echo + len(a.word), PASSWORD, a.word, 1))
+            out.append(Finding(a.start, a.end, PASSWORD, a.word, 1))
+    return out
+
+
+# Commands that print a stored Wi-Fi or keychain password on its own line: macOS
+# `security find-generic-password -w`, `nmcli -s -g 802-11-wireless-security.psk con show X`. Each part is
+# checked on its own on one line (a pattern that spans the line backtracks badly on hostile output), and the
+# value is the next line that shows anything: after Enter, bash 5.1+ prints ESC[?2004l and a carriage
+# return, zsh an empty line too.
+_SECURITY_W = re.compile(r"\bsecurity\s+find-(?:generic|internet)-password\b")
+_W_FLAG = re.compile(r"(?:^|\s)-[A-Za-z]*w[A-Za-z]*(?=\s|$)")
+_NMCLI = re.compile(r"\bnmcli\b")
+_NMCLI_GET_KEY = re.compile(r"(?:^|\s)(?:-g|--get-values)\s+\S*(?:psk|password|wep-key)")
+# Windows `netsh wlan show profile X key=clear` prints the key as "Key Content : VALUE".
+_KEY_CONTENT = re.compile(r"(?mi)^[ \t\r]*Key Content[ \t]*:[ \t]*(?P<v>[^\r\n]*?\S)[ \t\r]*$")
+# A Wi-Fi tool's prompt with the key echoed after it ("Wi-Fi key for HomeNet: VALUE"). The keystrokes
+# show it too, but text without them (a model prompt built from the screen, the router) has only this.
+# Only these four names: netsh's own "Security key : Present" and "Shared key rotation: docs/x" are
+# settings and prose, not keys.
+_KEY_PROMPT_ECHO = re.compile(
+    r"(?mi)^[^\r\n:]{0,40}?\b(?:network|wi-?fi|wireless|wlan)[ _-]?key\b[^\r\n:=]{0,60}:[ \t]+"
+    r"(?P<v>\S[^\r\n]{3,127}?)[ \t\r]*$")
+_ERRORISH = re.compile(r"(?i)error|not found|could not|couldn't|no such|usage|denied|unknown|invalid|[$#%>] ?$")
+# What a key line says when it shows no key
+_NOT_A_KEY = re.compile(r"(?i)^(?:present|absent|none|open|hidden|enabled|disabled|on|off|yes|no|required|"
+                        r"not set|not present|wpa2?-psk|wpa-eap|sae|\(hidden\)|\*+|-+)$")
+_LINES_AFTER = 3  # the key is the first line after the command that shows anything, within this many
+
+
+def _printed_after(text: str) -> list[Finding]:
+    """The line a key-printing command printed: the part after its last carriage return, as shown."""
+    out = []
+    lines = text.split("\n")
+    starts, pos = [], 0
+    for ln in lines:
+        starts.append(pos)
+        pos += len(ln) + 1
+    for i, ln in enumerate(lines):
+        if not ((_SECURITY_W.search(ln) and _W_FLAG.search(ln)) or (_NMCLI.search(ln) and _NMCLI_GET_KEY.search(ln))):
+            continue
+        for j in range(i + 1, min(i + 1 + _LINES_AFTER, len(lines))):
+            body = lines[j].rstrip("\r")
+            cut = body.rfind("\r") + 1  # a carriage return inside the line: what follows it is what shows
+            shown = body[cut:]
+            if not shown.strip():
+                continue
+            lead = len(shown) - len(shown.lstrip())
+            v = shown.strip()
+            if 4 <= len(v) <= 128:
+                at = starts[j] + cut + lead
+                out.append(Finding(at, at + len(v), PASSWORD, v, 1))
+            break
+    return out
+
+
+def detect_printed_keys(text: str) -> list[Finding]:
+    found = []
+    if ("security" in text or "nmcli" in text) and "\n" in text:
+        found += _printed_after(text)
+    lower = text.lower() if "ey" in text or "EY" in text else ""
+    for r, hint in ((_KEY_CONTENT, "key content"), (_KEY_PROMPT_ECHO, "key")):
+        if hint in lower:
+            found += [Finding(m.start("v"), m.end("v"), PASSWORD, m.group("v"), 1) for m in r.finditer(text)]
+    return [f for f in found if len(f.value) >= 4 and not _ERRORISH.search(f.value) and _real_value(f.value)
+            and not _NOT_A_KEY.match(f.value)]
+
+
 DETECTORS = (
     detect_private_keys,
     detect_known_tokens,
     detect_connection_strings,
     detect_assignments,
     detect_inline_credentials,
+    detect_unknown_commands,
+    detect_printed_keys,
     detect_user_at_host,
     detect_home_dirs,
     detect_ips,
@@ -811,4 +1079,161 @@ def detect_all(clean: str) -> list[Finding]:
     found: list[Finding] = []
     for d in DETECTORS:
         found.extend(d(clean))
+    return found
+
+
+# ---------------------------------------------------------------------------
+# 5. The same findings, line by line (KAN-160)
+# ---------------------------------------------------------------------------
+#
+# A full-screen program's screen is checked after every event that changed it (screen.py), and from one
+# screen to the next most rows hold the same text: the screen scrolled. The passes below never match
+# across a line break, and what they check around a match (\b, a lookbehind or lookahead, ^ and $ under
+# re.M) comes out the same at a line break as at the start or end of a text. So each line is checked on
+# its own and what it held is remembered: detect_lines(text, memo) is detect_all(text), every finding in
+# the same order (tests/test_detect_lines.py compares the two). The other passes still read the whole
+# text: a private key's body, a quoted value, an SQL statement and a quote that runs over several lines
+# can all cross a line break.
+
+LINE_MEMO_MAX = 50_000  # lines remembered at most; past that the memo starts again
+
+_TOKEN_PASSES = tuple(functools.partial(_token_findings, r) for r in _TOKEN_RES)
+_KEY_VALUE_PASS = functools.partial(_value_findings, _KEY_VALUE)
+_FLAG_VALUE_PASS = functools.partial(_value_findings, _FLAG_VALUE)
+_LINE_PASSES = (
+    *_TOKEN_PASSES, _auth_findings,  # detect_known_tokens
+    detect_connection_strings,
+    _KEY_VALUE_PASS, _FLAG_VALUE_PASS, _mysql_findings,  # the unquoted part of detect_assignments
+    detect_user_at_host,
+    detect_home_dirs,
+    _ipv4_findings, _ipv6_findings,  # detect_ips
+    detect_hostnames,
+    detect_high_entropy,
+)
+_PASS_INDEX = {id(p): i for i, p in enumerate(_LINE_PASSES)}
+
+# The passes that can cross a line break still run on the whole text, but only from where a match can
+# start, and each line says where that is. A quoted value's key, its = or : and its opening quote are on
+# one line, and the value runs on for at most _QUOTED_REACH characters past that line's end: searching a
+# line with the text cut that far after it finds the same match as searching the whole text. An SQL
+# PASSWORD / IDENTIFIED BY / SET PASSWORD match starts on its first keyword, so the pattern is tried there.
+_KEY_QUOTED_HEAD = re.compile(
+    r"(?i)(?<![A-Za-z0-9])[A-Za-z0-9_.-]*" + _KEYWORD + r"""[A-Za-z0-9_.-]*["']?[ \t]*[=:][ \t]*["']""")
+_FLAG_QUOTED_HEAD = re.compile(
+    r"""(?i)(?<![\w-])--?[a-z-]*(?:password|passwd|passphrase|token|secret|api-key|psk)[= ][ \t]*["']""")
+_QUOTED_REACH = 2 * 512 + 64  # a value of 512 escaped characters, both quotes, and room to spare
+_SQL_START = re.compile(r"(?i)(?<![\w$])(?:PASSWORD|IDENTIFIED)")
+_SQL_SET_START = re.compile(r"(?i)(?<![\w$])SET")
+_FEW = 0  # a line no pass found anything in and no whole-text pass can start in: one shared answer
+
+
+def _value_pass(pattern: re.Pattern):
+    return _KEY_VALUE_PASS if pattern is _KEY_VALUE else _FLAG_VALUE_PASS
+
+
+def _shifted(f: Finding, by: int) -> Finding:
+    return f if by == 0 else Finding(f.start + by, f.end + by, f.kind, f.value, f.priority)
+
+
+class LineMemo:
+    """What ``detect_lines`` found in each line, kept from one call to the next. It holds unscrubbed text,
+    so it lives in memory only, for one scan, like the placeholder map."""
+
+    def __init__(self) -> None:
+        self.lines: dict[str, tuple] = {}
+        self.commands: dict[str, tuple] = {}  # logical command lines, for detect_inline_credentials
+
+
+def _line_entry(line: str):
+    """What one line holds: each line pass's findings, then where the whole-text passes may start in it."""
+    hits = tuple(tuple(p(line)) for p in _LINE_PASSES)
+    starts = (bool(_COMMAND_HINT.search(line)), bool(_KEY_QUOTED_HEAD.search(line)),
+              bool(_FLAG_QUOTED_HEAD.search(line)), tuple(m.start() for m in _SQL_START.finditer(line)),
+              tuple(m.start() for m in _SQL_SET_START.finditer(line)))
+    if not any(hits) and not any(starts):
+        return _FEW
+    return hits, starts
+
+
+_HINT, _KEYQ, _FLAGQ, _SQL, _SET = range(5)
+
+
+class _Lines:
+    """A text cut at its line breaks, with what each line pass found in each line."""
+
+    def __init__(self, text: str, memo: dict[str, tuple]) -> None:
+        self.text = text
+        # (where the line starts, the line, what it holds) for every line that holds anything
+        self.parts: list[tuple[int, str, tuple]] = []
+        pos = 0
+        for line in text.split("\n"):
+            entry = memo.get(line)
+            if entry is None:
+                entry = _line_entry(line)
+                if len(memo) >= LINE_MEMO_MAX:
+                    memo.clear()
+                memo[line] = entry
+            if entry is not _FEW:
+                self.parts.append((pos, line, entry))
+            pos += len(line) + 1
+        # logical lines are the lines themselves: no carriage return, no backslash at the end of a line
+        self.plain = "\r" not in text and "\\\n" not in text
+
+    def gather(self, line_pass) -> list[Finding]:
+        """What one pass found, over the whole text, in text order."""
+        i = _PASS_INDEX[id(line_pass)]
+        return [_shifted(f, start) for start, _, (hits, _) in self.parts for f in hits[i]]
+
+    def quoted(self, pattern: re.Pattern, which: int):
+        """``pattern.finditer(text)`` for a quoted-value pattern whose head is on one line (_KEY_QUOTED,
+        _FLAG_QUOTED): only lines that have the head are searched, each with the text cut _QUOTED_REACH
+        past its end."""
+        text, pos = self.text, 0
+        for start, line, (_, starts) in self.parts:
+            end = start + len(line)
+            if not starts[which] or end < pos:
+                continue
+            s = max(start, pos)
+            while s <= end:
+                m = pattern.search(text, s, min(len(text), end + 1 + _QUOTED_REACH))
+                if m is None or m.start() > end:
+                    break
+                yield m
+                pos = s = m.end()
+
+    def started(self, pattern: re.Pattern, which: int):
+        """``pattern.finditer(text)`` for a pattern whose matches start where the line says (an SQL keyword)."""
+        text, pos = self.text, 0
+        for start, _, (_, starts) in self.parts:
+            for off in starts[which]:
+                if start + off < pos:
+                    continue
+                m = pattern.match(text, start + off)
+                if m is not None:
+                    yield m
+                    pos = m.end()
+
+    def hinted(self):
+        """(start, line) for each line with a command word in it, when lines are the logical lines."""
+        return [(start, line) for start, line, (_, starts) in self.parts if starts[_HINT]]
+
+
+def detect_lines(clean: str, memo: LineMemo) -> list[Finding]:
+    """``detect_all(clean)``, finding for finding and in the same order, for many texts that share lines."""
+    lines = _Lines(clean, memo.lines)
+    found = detect_private_keys(clean)
+    for p in _TOKEN_PASSES:
+        found += lines.gather(p)
+    found += lines.gather(_auth_findings)
+    found += lines.gather(detect_connection_strings)
+    found += detect_assignments(clean, lines)
+    found += detect_inline_credentials(clean, memo.commands, lines)
+    # these read the line before or after a match (KAN-157), and return at once when their words are absent
+    found += detect_unknown_commands(clean)
+    found += detect_printed_keys(clean)
+    found += lines.gather(detect_user_at_host)
+    found += lines.gather(detect_home_dirs)
+    found += lines.gather(_ipv4_findings) + lines.gather(_ipv6_findings)
+    found += lines.gather(detect_hostnames)
+    found += lines.gather(detect_high_entropy)
     return found

@@ -1,0 +1,73 @@
+{
+  "ticket": "KAN-153",
+  "version": "model0-screens-v1",
+  "scored_once": true,
+  "note": "The second held-out score: held_out_2/ was written and recorded after the fixes that held_out/ showed, and scored once by that code. After it, one fault it showed was fixed (nano 9 asks Write to File:, with a capital F), so held_out_2/ is no longer held out either. The current code does not reproduce this file; model0_screens_SYNTHETIC_held_out_2_20261127.json is the current code on the same part.",
+  "what": "what was done inside full-screen programs, against the scripted sessions' truth; counts only",
+  "synthetic": true,
+  "counts_as_result": false,
+  "set": "SYNTHETIC_screens_v1/held_out_2",
+  "visits": 16,
+  "visits_found": 16,
+  "visits_said_right": 14,
+  "actions": 30,
+  "said": 28,
+  "right": 28,
+  "precision": 1.0,
+  "recall": 0.9333,
+  "by_kind": {
+    "save": {
+      "actions": 8,
+      "said": 6,
+      "right": 6,
+      "precision": 1.0,
+      "recall": 0.75
+    },
+    "discard": {
+      "actions": 2,
+      "said": 2,
+      "right": 2,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "search": {
+      "actions": 8,
+      "said": 8,
+      "right": 8,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "end": {
+      "actions": 4,
+      "said": 4,
+      "right": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "sort": {
+      "actions": 4,
+      "said": 4,
+      "right": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "tree": {
+      "actions": 2,
+      "said": 2,
+      "right": 2,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "kill": {
+      "actions": 2,
+      "said": 2,
+      "right": 2,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  },
+  "saves_checked_on_disk": {
+    "saves_said": 6,
+    "file_changed_on_disk": 6
+  }
+}
