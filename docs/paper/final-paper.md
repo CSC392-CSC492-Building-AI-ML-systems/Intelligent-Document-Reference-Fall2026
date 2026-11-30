@@ -711,9 +711,13 @@ draft does not.]
 | 6 · Knowledge & Assistance | `knowledge/` | KAN-17–KAN-20 | [TODO] |
 | Shared | `web/`, CI | KAN-22, KAN-23 | [TODO] |
 
-**AI-use statement:** [TODO: the course's required statement on AI assistance, per the course policy. This first
-draft was assembled by an AI assistant from the repository's documents and results files; the team must check it
-and say how AI tools were used elsewhere in the project.]
+**AI-use statement:** The team used AI coding assistants (Claude Code and Cursor) throughout the project to draft
+and review code, tests, documentation and commit messages; team members directed that work and merged it into the
+repository. Claude also labelled the Model 0 grouping data from rules the team wrote first
+(`runtime/model0/GROUP_LABEL_RULES.md`). The System Card's AI use acknowledgement
+(`docs/KAN-116-ethics-system-card.md`, §5) covers the documents. This first draft of the paper was assembled by an
+AI assistant from the repository's documents and results files. [TODO: the team checks this wording against the
+course policy.]
 
 ## References
 

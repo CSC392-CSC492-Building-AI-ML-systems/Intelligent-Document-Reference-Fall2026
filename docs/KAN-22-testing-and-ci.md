@@ -178,8 +178,8 @@ on which system, and what was skipped.
 1. **Whoever opens a pull request runs the script and pastes its closing block** into the pull request, FAILED
    and SKIPPED lines included. The pull request template (`.github/pull_request_template.md`) has the section.
    `--fast` is enough only when nothing but `.md` files changed.
-2. **Coding agents do the same.** [`AGENTS.md`](../AGENTS.md) at the repo root says so (`CLAUDE.md` points Claude
-   Code at it; Cursor and others read `AGENTS.md` directly).
+2. **Coding agents do the same.** [`AGENTS.md`](../AGENTS.md) at the repo root says so (coding agents read
+   `AGENTS.md` directly).
 3. **Whoever merges runs it again on the merge result.** A pasted block is a claim, not a record: it can be from
    an older commit, another machine, or an agent's summary of a run. For several pull requests, merge them into
    one scratch branch, run once, and merge each pinned to the commit that was tested

@@ -72,7 +72,6 @@ def test_the_rule_is_written_where_people_and_agents_will_see_it():
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "evals/install/ci_local.sh" in template and "## Local CI" in template
     assert "bash evals/install/ci_local.sh" in agents and "FAILED and SKIPPED" in agents
-    assert (ROOT / "CLAUDE.md").read_text(encoding="utf-8").strip() == "@AGENTS.md"  # Claude Code reads CLAUDE.md
     assert "evals/install/ci_local.sh" in (ROOT / "README.md").read_text(encoding="utf-8")
     for link in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", agents):  # every file AGENTS.md points at exists
         assert link.startswith("http") or (ROOT / link).exists(), link
