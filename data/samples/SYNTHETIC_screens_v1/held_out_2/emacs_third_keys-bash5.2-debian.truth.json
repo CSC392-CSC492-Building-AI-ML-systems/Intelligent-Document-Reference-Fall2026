@@ -1,0 +1,14 @@
+{"id": "emacs_third_keys-bash5.2-debian", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "emacs_third_keys", "shell": "bash5.2", "theme": "debian", "chunks": 190, "steps": 4, "files": [{"path": "proj/copy.txt", "change": "created"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.2813, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 58, "t": 3.6241, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "emacs -nw notes.txt", "exit_code": 0},
+  {"chunk": 68, "end_chunk": 68, "t": 7.5679, "where": "program"},
+  {"chunk": 71, "end_chunk": 71, "t": 8.1609, "where": "program"},
+  {"chunk": 97, "end_chunk": 97, "t": 9.0582, "where": "program", "does": [["search", "item 7"]]},
+  {"chunk": 100, "end_chunk": 100, "t": 9.5095, "where": "program"},
+  {"chunk": 103, "end_chunk": 103, "t": 10.235, "where": "program"},
+  {"chunk": 105, "end_chunk": 105, "t": 10.8119, "where": "program"},
+  {"chunk": 107, "end_chunk": 137, "t": 11.3911, "where": "program", "does": [["save", "copy.txt"]]},
+  {"chunk": 142, "end_chunk": 142, "t": 12.8567, "where": "program"},
+  {"chunk": 146, "end_chunk": 174, "t": 14.6176, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "wc -l copy.txt", "exit_code": 0},
+  {"chunk": 179, "end_chunk": 187, "t": 17.718, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

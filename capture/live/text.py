@@ -25,6 +25,9 @@ MAIN_REPAINT_S = 0.1
 # Absolute cursor moves (CUP / HVP): full-screen programs place rows with these instead of newlines.
 _CUP = re.compile(r"\x1b\[(\d*)(?:;(\d*))?[Hf]")
 _MAIN_KEEP = 500  # main-screen lines kept for comparison: more than any window is tall
+# Bracketed paste turned on: bash from 5.1 and zsh print this with every prompt (bash before it, zsh after),
+# and the line editor of some other programs (a Python REPL) does too.
+PASTE_ON = "\x1b[?2004h"
 
 
 def _norm(text: str) -> str:
@@ -120,7 +123,7 @@ class _Terminal:
     def text(self, data: str, t: float) -> None:
         out, times = self.out, self.times
         for ch in data:
-            if self.pending_cr and ch != "\n":
+            if self.pending_cr and ch not in "\r\n":  # "\r\r\n" (zsh after Enter) still ends the line
                 del out[self.line_start :]
                 del times[self.line_start :]
             self.pending_cr = False
@@ -176,7 +179,8 @@ class _Terminal:
             self._drop_line_if_repainted(self.times[-1])
 
 
-def render(events: Sequence[Sequence[Any]], code: str = "o", rows: int | None = None) -> tuple[str, list[float]]:
+def render(events: Sequence[Sequence[Any]], code: str = "o", rows: int | None = None,
+           prompts: list[str] | None = None) -> tuple[str, list[float]]:
     """A light terminal: drop escape sequences, apply backspace and carriage
     return (overwrite back to the start of the line). Returns (text, times)
     where times[i] is the time of the event that produced text[i].
@@ -189,9 +193,14 @@ def render(events: Sequence[Sequence[Any]], code: str = "o", rows: int | None = 
     same holds for a pager on the main screen (git's default pager, less -X),
     when the window height is known: ``rows`` at the start, then each resize.
     On the alternate screen an absolute cursor move to another row ends the
-    line, so rows vim places one by one are separate lines."""
+    line, so rows vim places one by one are separate lines.
+
+    ``prompts``, when given, collects the prompts a shell marked: after output that turns bracketed
+    paste on, the text of the cursor's line when the next key is typed (``i`` events) is a prompt,
+    whatever its shape. Nothing is collected from a recording without input or without that mark."""
     term = _Terminal()
     term.rows = rows
+    armed = False  # bracketed paste was turned on and no key has been typed since
     for ev in events:
         if len(ev) < 3 or not isinstance(ev[2], str):
             continue
@@ -199,9 +208,16 @@ def render(events: Sequence[Sequence[Any]], code: str = "o", rows: int | None = 
         if ev[1] == "r":
             term.resize(t, parse_resize(ev[2]))
             continue
+        if ev[1] == "i" and armed and prompts is not None:
+            armed = False
+            line = "" if term.pending_cr else "".join(term.out[term.line_start:])
+            if line.strip() and line not in prompts:
+                prompts.append(line)
         if ev[1] != code:
             continue
         data, pos = ev[2], 0
+        if PASTE_ON in data:
+            armed = True
         term.output(t, data)
         for m in _ESC.finditer(data):
             term.text(data[pos : m.start()], t)

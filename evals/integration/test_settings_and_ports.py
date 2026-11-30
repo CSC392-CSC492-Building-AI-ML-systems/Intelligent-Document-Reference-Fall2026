@@ -20,7 +20,8 @@ ROUTER_CONFIG = ROOT / "runtime" / "model_router" / "config.py"
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "data", "docs"}
 # Provided by the OS or the shell, not AutoDocs settings.
 NOT_SETTINGS = {"HOME", "USERPROFILE", "PATH", "PYTHONPATH", "SHELL", "COLUMNS", "LINES", "COMP_LINE",
-                "HTTP_PROXY", "__CAPTURE_LOADED"}
+                "HTTP_PROXY", "__CAPTURE_LOADED",
+                "DISPLAY", "WAYLAND_DISPLAY"}  # set by a Linux desktop: the dashboard reads them to see if a terminal window can open
 # Read by third-party libraries rather than our code, but still part of the setup.
 THIRD_PARTY = {"HF_TOKEN"}
 

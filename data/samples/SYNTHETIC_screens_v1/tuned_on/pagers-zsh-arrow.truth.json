@@ -1,0 +1,18 @@
+{"id": "pagers-zsh-arrow", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "pagers", "shell": "zsh", "theme": "arrow", "chunks": 262, "steps": 6, "files": [{"path": ".lesshst", "change": "created"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.3539, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 48, "t": 3.3126, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "less notes.txt", "exit_code": 0},
+  {"chunk": 51, "end_chunk": 51, "t": 5.178, "where": "program"},
+  {"chunk": 54, "end_chunk": 70, "t": 5.6901, "where": "program", "does": [["search", "line 60"]]},
+  {"chunk": 109, "end_chunk": 109, "t": 6.7346, "where": "program"},
+  {"chunk": 112, "end_chunk": 112, "t": 7.2899, "where": "program", "does": [["end"]]},
+  {"chunk": 116, "end_chunk": 116, "t": 7.8004, "where": "program"},
+  {"chunk": 120, "end_chunk": 136, "t": 9.0209, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "man less", "exit_code": 0},
+  {"chunk": 139, "end_chunk": 153, "t": 10.2649, "where": "program", "does": [["search", "search"]]},
+  {"chunk": 181, "end_chunk": 181, "t": 11.1898, "where": "program"},
+  {"chunk": 198, "end_chunk": 198, "t": 11.6761, "where": "program"},
+  {"chunk": 202, "end_chunk": 216, "t": 13.0944, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git log", "exit_code": 0},
+  {"chunk": 219, "end_chunk": 219, "t": 14.3725, "where": "program"},
+  {"chunk": 222, "end_chunk": 222, "t": 14.8812, "where": "program"},
+  {"chunk": 226, "end_chunk": 246, "t": 16.869, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status", "exit_code": 0},
+  {"chunk": 252, "end_chunk": 260, "t": 18.9667, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

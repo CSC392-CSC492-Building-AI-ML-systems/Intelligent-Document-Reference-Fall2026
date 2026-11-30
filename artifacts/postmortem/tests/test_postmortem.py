@@ -218,3 +218,18 @@ def test_f22_only_a_successful_recheck_is_a_direct_resolution():
     (r,) = postmortems(HDR, evs)
     assert r["status"] == "resolved"
     assert r["fix"][-1]["evidence"][0].endswith("#c4")
+
+
+def test_a_hidden_value_typed_at_the_shell_is_not_an_incident_or_a_step():
+    """"<PASSWORD_1>" (exit 127) is a password typed at the shell (KAN-157): not a failure to report,
+    and never a script step."""
+    from understanding.procedures import canonical_procedure, make_run
+
+    header = {"type": "session", "id": "t-hidden"}
+    events = [
+        {"type": "command", "id": "c1", "t": 1.0, "command": "<PASSWORD_1>", "cwd": "~", "exit_code": 127,
+         "output": "bash: <PASSWORD_1>: command not found"},
+        {"type": "command", "id": "c2", "t": 2.0, "command": "make", "cwd": "~", "exit_code": 0, "output": ""},
+    ]
+    assert postmortems(header, events) == []
+    assert [s["command"] for s in canonical_procedure([make_run(header, events)])] == ["make"]

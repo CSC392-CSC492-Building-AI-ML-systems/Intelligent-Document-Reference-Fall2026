@@ -37,7 +37,18 @@ from typing import Sequence
 
 _PLACEHOLDER = re.compile(r"<([A-Z]+(?:_[A-Z]+)*)_(\d+)>")
 INTERACTIVE = frozenset({"vim", "vi", "nvim", "nano", "emacs", "less", "more", "top", "htop", "man", "ssh", "tmux",
-                         "screen", "watch", "python3 -i", "mysql", "psql"})
+                         "screen", "watch", "python3 -i", "mysql", "psql",
+                         # they ask the person something whatever their arguments (KAN-158: passwd and
+                         # Alpine's setup-apkrepos sat in the mentors' sessions' scripts, waiting)
+                         "passwd", "su", "visudo", "vipw", "telnet", "ftp", "sftp", "info", "lynx", "w3m", "links",
+                         "mutt", "nmtui", "alsamixer", "dialog", "whiptail", "mosh", "pinentry", "btop", "iftop",
+                         "crontab -e", "git rebase -i", "git add -p", "git add -i", "git add --patch",
+                         "git add --interactive", "systemctl edit"})
+# Read-eval-print programs: started with no script or code to run, they wait at their own prompt (bc, guile).
+REPLS = frozenset({"python", "python2", "python3", "ipython", "node", "irb", "bc", "dc", "guile", "ghci", "lua", "R",
+                   "sqlite3", "redis-cli", "mongo", "mongosh", "julia", "scala", "sbcl", "ocaml", "erl", "iex",
+                   "gdb", "lldb", "php", "perl", "tclsh", "wish", "clojure", "racket", "swipl"})
+_SETUP_SCRIPT = re.compile(r"^setup-[a-z]+$")  # Alpine's setup-alpine, setup-apkrepos, setup-disk...
 NOT_IN_CONTAINERS = frozenset({"systemctl", "service", "reboot", "shutdown", "journalctl", "docker", "podman"})
 SAFE_HEREDOC = "CSC398_PATCH_EOF"
 _WRAPPERS = ("sudo", "doas", "env", "time", "nohup")
@@ -179,21 +190,34 @@ _PRELUDE = r"""# sh_run CMD: CMD is the step as recorded, still unexpanded. The 
 # that way (scrubbed values stay ${NAME}); eval expands each value once, as data.
 # eval, not a subshell: `source`, `export` and `cd` in a step must affect the steps after it.
 sh_run() { printf '+ %s\n' "$1" >&2; if [ "${DRY_RUN:-0}" != 1 ]; then eval "$1"; fi; }
+# gnu_patch: the path of a GNU patch. Only GNU patch reports a hunk that lands on another
+# line ("offset"); BSD patch (macOS) applies it there silently, so it is never used.
+gnu_patch() {
+  local p
+  for p in gpatch patch; do
+    p=$(command -v "$p" 2>/dev/null) || continue
+    if "$p" --version 2>/dev/null | grep -q 'GNU patch'; then printf '%s\n' "$p"; return 0; fi
+  done
+  return 1
+}
 # apply_patch DIR LEVEL NAME SUDO [base64] < diff: refuse unless every hunk applies exactly as recorded.
 apply_patch() {
-  local diff out
+  local diff out patch
   diff=$(cat)
   if [ "${5:-}" = base64 ]; then diff=$(printf '%s\n' "$diff" | base64 -d); fi
   printf '+ patch %s\n' "$3" >&2
   if [ "${DRY_RUN:-0}" = 1 ]; then return 0; fi
-  if ! out=$(printf '%s\n' "$diff" | patch --dry-run --forward --fuzz=0 -p"$2" -d "$1" 2>&1); then
+  if ! patch=$(gnu_patch); then
+    echo "patch for $3 needs GNU patch to check it lands where recorded (macOS: brew install gpatch): refusing" >&2; return 1
+  fi
+  if ! out=$(printf '%s\n' "$diff" | "$patch" --dry-run --forward --fuzz=0 -p"$2" -d "$1" 2>&1); then
     printf '%s\n' "$out" >&2; echo "patch for $3 does not apply: the file differs from the recording" >&2; return 1
   fi
   if printf '%s\n' "$out" | grep -qiE 'offset|fuzz'; then
     printf '%s\n' "$out" >&2; echo "patch for $3 would land somewhere else than recorded: refusing" >&2; return 1
   fi
-  if [ "$4" = 1 ]; then printf '%s\n' "$diff" | sudo patch --forward --fuzz=0 -p"$2" -d "$1"
-  else printf '%s\n' "$diff" | patch --forward --fuzz=0 -p"$2" -d "$1"; fi
+  if [ "$4" = 1 ]; then printf '%s\n' "$diff" | sudo "$patch" --forward --fuzz=0 -p"$2" -d "$1"
+  else printf '%s\n' "$diff" | "$patch" --forward --fuzz=0 -p"$2" -d "$1"; fi
 }"""
 
 
@@ -270,7 +294,51 @@ def reparse_risk(cmd: str) -> bool:
 
 def _interactive(cmd: str) -> bool:
     words = _words_after_wrappers(cmd)
-    return bool(words) and (words[0] in INTERACTIVE or " ".join(words[:2]) in INTERACTIVE)
+    if not words:
+        return False
+    head = words[0].rsplit("/", 1)[-1]
+    if head in INTERACTIVE or " ".join([head, *words[1:2]]) in INTERACTIVE or " ".join([head, *words[1:3]]) in INTERACTIVE:
+        return True
+    git = _git_subcommand(words) if head == "git" else None
+    if _SETUP_SCRIPT.match(head) or (git and git[0] == "commit" and not _commit_message(git[1])):
+        return True  # `git commit` (also `git -C repo commit`) with no message opens an editor
+    # a REPL with only options (`bc -l`, `python3 -q`); `python3 app.py` and `bc < calc` run on their own
+    if (head in REPLS or re.sub(r"[\d.]+$", "", head) in REPLS) and "<" not in cmd and "|" not in cmd:
+        if any(w in ("-V", "--version", "-h", "--help", "-version") for w in words[1:]):
+            return False  # asks the program about itself and exits
+        if head == "sqlite3":  # sqlite3 app.db opens its prompt; sqlite3 app.db 'select 1' runs and exits
+            return sum(1 for w in words[1:] if not w.startswith("-")) < 2
+        return all(w.startswith("-") and w not in ("-c", "-e", "-m", "-f", "--eval", "--command") for w in words[1:])
+    return False
+
+
+def _git_subcommand(words: list[str]) -> tuple[str, list[str]] | None:
+    """(subcommand, its arguments) past git's own options (`git -C repo -c k=v commit ...`)."""
+    j = 1
+    while j < len(words) and words[j].startswith("-"):
+        j += 2 if words[j] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
+    return (words[j], words[j + 1 :]) if j < len(words) else None
+
+
+def _commit_message(args: list[str]) -> bool:
+    """Does `git commit` get its message without an editor?"""
+    return any(w in ("-m", "-F", "--file", "-C", "--reuse-message", "--no-edit", "--fixup")
+               or w.startswith(("-m", "--message", "-F", "--file=", "--fixup=", "--reuse-message=", "-C"))
+               or (w.startswith("-") and not w.startswith("--") and "m" in w[1:]) for w in args)
+
+
+# A step whose recording had no exit status (an imported recording, KAN-158): say how its result was known.
+_RESULT_FROM = {"output": "  (result read from its output)", "nothing": "  (result unknown: no exit status or output)"}
+
+
+def unchecked_note(procedure: Sequence[dict]) -> list[str]:
+    """Header lines when some steps' results were read from their output rather than an exit status."""
+    n = sum(1 for st in procedure if st.get("result_from"))
+    if not n:
+        return []
+    unknown = sum(1 for st in procedure if st.get("result_from") == "nothing")
+    return [f"# {n} of {len(procedure)} steps were recorded without an exit status, so whether they worked was read "
+            "from their output" + (f" ({unknown} had no output to read)" if unknown else "") + ". Check those steps."]
 
 
 def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> str:
@@ -278,7 +346,7 @@ def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> s
     out = ["#!/usr/bin/env bash", *comment(title),
            "# Generated from recorded terminal sessions (python -m artifacts.generate script). Review before running.",
            "# Every step cites the events it came from. Run with DRY_RUN=1 to print the steps without running them.",
-           "set -euo pipefail", ""]
+           *unchecked_note(procedure), "set -euo pipefail", ""]
     if vs:
         out.append("# Values that were scrubbed from the recording: you must provide them.")
         out += [f': "${{{v}:?set {v} (scrubbed from the recording)}}"' for v in vs]
@@ -287,7 +355,8 @@ def to_script(procedure: Sequence[dict], title: str = "Recorded procedure") -> s
     out += [_PRELUDE, ""]
     cwd = None
     for st in procedure:
-        out += comment(f"Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]")
+        out += comment(f"Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]"
+                       + _RESULT_FROM.get(st.get("result_from"), ""))
         if _hidden_controls(st):
             out += comment(_control_note(st))
             out.append("")
@@ -373,12 +442,57 @@ def _privilege(cmd: str) -> tuple[str | None, str | None]:
     return user, rest.strip()
 
 
-def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: str = "Recorded procedure") -> str:
+DEFAULT_BASE = "ubuntu:24.04"
+# The system a session ran on, read from the package manager it used (KAN-158: the mentors' Alpine sessions
+# got `FROM ubuntu:24.04`, where `apk` does not exist): (commands, image, how to install patch there).
+_SYSTEMS = (
+    (("apk",), "alpine:3.20", "apk add --no-cache patch"),
+    (("apt", "apt-get", "dpkg", "add-apt-repository"), DEFAULT_BASE,
+     "apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*"),
+    (("dnf", "yum", "microdnf"), "fedora:40", "dnf install -y patch && dnf clean all"),
+    (("pacman",), "archlinux:latest", "pacman -Sy --noconfirm patch"),
+    (("zypper",), "opensuse/leap:15.6", "zypper --non-interactive install patch"),
+)
+
+
+def base_image(procedure: Sequence[dict]) -> str:
+    """The image matching the first package manager the steps use; Ubuntu when they use none."""
+    for st in procedure:
+        head = _head(st.get("command") or "")
+        for heads, image, _ in _SYSTEMS:
+            if head in heads:
+                return image
+    return DEFAULT_BASE
+
+
+# The system inside an image named by hand, from its name and tag: python:3.12-alpine, node:20-alpine and
+# registry:5000/alpine:3.20 are Alpine; most others (python:3.12-slim) are Debian-based.
+_FAMILY = (("alpine", 0), ("fedora", 2), ("centos", 2), ("rockylinux", 2), ("almalinux", 2), ("ubi", 2),
+           ("archlinux", 3), ("opensuse", 4), ("suse", 4))
+
+
+def _family(base: str) -> int:
+    """Index into _SYSTEMS of the system an image runs."""
+    name = base.lower().rsplit("/", 1)[-1]
+    return next((i for word, i in _FAMILY if re.search(rf"(?<![a-z]){word}(?![a-z])", name)), 1)
+
+
+def _install_patch(base: str) -> str:
+    return _SYSTEMS[_family(base)][2]
+
+
+def to_dockerfile(procedure: Sequence[dict], base: str | None = None, title: str = "Recorded procedure") -> str:
+    """``base`` None: the image the recorded system looks like (``base_image``)."""
     vs = variables(procedure)
+    base = base or base_image(procedure)
+    alpine = _family(base) == 0
     out = [
         "# syntax=docker/dockerfile:1",
         *comment(f"{title}: generated from recorded terminal sessions (python -m artifacts.generate dockerfile). Review before building."),
+        *unchecked_note(procedure),
         f"FROM {_one_line(base)}",
+        # Alpine has no bash: install it with the image's own sh before the steps switch to it
+        *(["RUN apk add --no-cache bash"] if alpine else []),
         "SHELL [\"/bin/bash\", \"-euo\", \"pipefail\", \"-c\"]",
     ]
     out += [f"ARG {v}" for v in vs]
@@ -387,7 +501,7 @@ def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: 
         # the RUN steps, so one shaped like a[$(cmd)] is refused before any step
         out.append("RUN " + "; ".join([_one_line_function(_VALUE_GUARD), *(f"check_value {v}" for v in vs)]))
     if any(st.get("diff") for st in procedure):
-        out.append("RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*")
+        out.append("RUN " + _install_patch(base))
     cwd = next((st["cwd"] for st in procedure if st.get("cwd") and not _hidden_controls(st)), None)
     if cwd:
         # the recorded steps ran inside a project directory: build with that project as the context,
@@ -395,7 +509,8 @@ def to_dockerfile(procedure: Sequence[dict], base: str = "ubuntu:24.04", title: 
         out.append(f"WORKDIR {_one_line(_docker_value(cwd))}")
         out.append("COPY . .")
     for st in procedure:
-        out += comment(f"Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]")
+        out += comment(f"Step {st['n']}" + (f": {st['why']}" if st.get("why") else "") + f"  [{_cite(st)}]"
+                       + _RESULT_FROM.get(st.get("result_from"), ""))
         if _hidden_controls(st):
             out += comment(_control_note(st))
             continue

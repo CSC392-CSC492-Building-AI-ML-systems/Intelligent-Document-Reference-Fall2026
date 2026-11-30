@@ -1,0 +1,12 @@
+{"id": "emacs_other_keys-bash5.0-debian", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "emacs_other_keys", "shell": "bash5.0", "theme": "debian", "chunks": 167, "steps": 4, "files": [{"path": "proj/#todo.txt#", "change": "created"}, {"path": "proj/todo.txt", "change": "created"}], "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 0.7095, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 18, "end_chunk": 54, "t": 3.4118, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "emacs -nw todo.txt", "exit_code": 0},
+  {"chunk": 65, "end_chunk": 65, "t": 8.9493, "where": "program"},
+  {"chunk": 97, "end_chunk": 97, "t": 10.4193, "where": "program", "does": [["save", "todo.txt"]]},
+  {"chunk": 101, "end_chunk": 101, "t": 11.0081, "where": "program"},
+  {"chunk": 113, "end_chunk": 113, "t": 11.8433, "where": "program"},
+  {"chunk": 115, "end_chunk": 115, "t": 13.0938, "where": "program"},
+  {"chunk": 119, "end_chunk": 125, "t": 14.2352, "where": "program", "does": [["discard"]]},
+  {"chunk": 128, "end_chunk": 152, "t": 16.0262, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat todo.txt", "exit_code": 0},
+  {"chunk": 156, "end_chunk": 164, "t": 18.5175, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

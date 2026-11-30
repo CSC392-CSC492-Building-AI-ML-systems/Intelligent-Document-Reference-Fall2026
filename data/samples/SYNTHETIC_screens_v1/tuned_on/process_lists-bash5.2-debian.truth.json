@@ -1,0 +1,17 @@
+{"id": "process_lists-bash5.2-debian", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "process_lists", "shell": "bash5.2", "theme": "debian", "chunks": 223, "steps": 7, "files": [{"path": ".config/htop/htop_history", "change": "created"}, {"path": ".config/htop/htoprc", "change": "created"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.29, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 42, "t": 3.2768, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sleep 300 &", "exit_code": 0},
+  {"chunk": 47, "end_chunk": 55, "t": 5.565, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "htop", "exit_code": 0},
+  {"chunk": 76, "end_chunk": 76, "t": 7.6956, "where": "program", "does": [["sort", "memory"]]},
+  {"chunk": 78, "end_chunk": 78, "t": 8.1818, "where": "program"},
+  {"chunk": 104, "end_chunk": 104, "t": 9.0373, "where": "program", "does": [["search", "sleep"]]},
+  {"chunk": 107, "end_chunk": 107, "t": 9.4882, "where": "program"},
+  {"chunk": 115, "end_chunk": 115, "t": 10.2289, "where": "program", "does": [["kill", "sleep"]]},
+  {"chunk": 135, "end_chunk": 135, "t": 11.681, "where": "program"},
+  {"chunk": 144, "end_chunk": 164, "t": 12.852, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "kill -0 %1", "exit_code": 1},
+  {"chunk": 169, "end_chunk": 175, "t": 15.0594, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "top", "exit_code": 0},
+  {"chunk": 181, "end_chunk": 181, "t": 16.955, "where": "program", "does": [["sort", "cpu"]]},
+  {"chunk": 185, "end_chunk": 185, "t": 18.4597, "where": "program"},
+  {"chunk": 189, "end_chunk": 207, "t": 20.0286, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo done", "exit_code": 0},
+  {"chunk": 212, "end_chunk": 220, "t": 22.578, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

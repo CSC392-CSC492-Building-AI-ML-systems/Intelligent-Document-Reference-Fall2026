@@ -15,14 +15,21 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import progress
 from .core import PLACEHOLDER, REDACTION_VERSION, PlaceholderMap, Scrubber, only_placeholders
-from .detect import _KEYWORD, PASSWORD, SECRET, SECRET_KINDS, USER, Finding, strip_controls
+from .detect import _KEYWORD, PASSWORD, SECRET, SECRET_KINDS, USER, Finding, not_found_answers, strip_controls, used_as_command, used_elsewhere
+from .typed import hide_unknown_command
 from .screen import Cover, scan_alt_screens
 
 # Output that ends with one of these means the next line typed is secret.
 PASSWORD_PROMPT = re.compile(
-    r"(?i)(?:pass ?(?:word|phrase|code)|passwd|\bpin\b|secret|token|one-time|\botp\b|verification code)"
+    r"(?i)(?:(?:pass ?(?:word|phrase|code)|passwd|\bpin\b|secret|token|one-time|\botp\b|verification code)"
     r"[^\n\r]{0,80}?[:?][ \t]*$"
+    # Wi-Fi tools ask for a key (KAN-157): "Network key:", "Wi-Fi key for HomeNet:", "Security key:". A colon
+    # only: "Use a network key? " asks yes or no, and a learned "yes" would hide "yesterday"
+    r"|(?:network|wi-?fi|wireless|wlan|wpa2?|wep|security|pre-?shared)[ _-]?key\b[^\n\r:?]{0,80}?:[ \t]*$"
+    # wpa_passphrase SSID with no key argument reads the key from stdin, echoed
+    r"|(?:^|\n)# reading passphrase from stdin[ \t\r\n]*$)"  # no (?m): $ is the end of the output so far
 )
 USER_PROMPT = re.compile(r"(?i)(?:\busername|\blogin)[^\n\r]{0,80}?:[ \t]*$")
 
@@ -58,11 +65,19 @@ def write_cast(rec: Recording) -> str:
 
 
 def typed_value(raw: str) -> str:
-    """What the user actually entered, after applying backspaces."""
+    """What the user actually entered, after applying backspaces, Ctrl-U (erase the line) and Ctrl-W
+    (erase the word before the cursor). Arrow keys and history can't be followed from keystrokes."""
     out: list[str] = []
     for ch in _ESCAPE.sub("", raw):  # drop arrow keys etc., keep backspaces
         if ch in _ERASE:
             if out:
+                out.pop()
+        elif ch == "\x15":  # Ctrl-U
+            out.clear()
+        elif ch == "\x17":  # Ctrl-W
+            while out and out[-1] == " ":
+                out.pop()
+            while out and out[-1] != " ":
                 out.pop()
         elif ch >= " ":
             out.append(ch)
@@ -115,6 +130,75 @@ def prompted_input(events: list[list[Any]], input_offsets: dict[int, int], input
     return found
 
 
+def hidden_typed_words(out_text: str, in_text: str) -> set[str]:
+    """One-word lines the shell couldn't run and the scrubber hides (KAN-157), from the joined output
+    and input. A line counts as the word alone when its echo ends with the word, or when the keystrokes
+    of some line, backspaces applied, are exactly the word (the echo of an edited line is in pieces)."""
+    if "not found" not in out_text and "Unknown command" not in out_text:
+        return set()
+    clean = strip_controls(out_text)[0]
+    answers = not_found_answers(clean)
+    if not answers:
+        return set()
+    lines = {typed_value(ln).strip() for ln in re.split(r"[\r\n\x03\x04]", in_text)} if in_text else set()
+    return {a.word for a in answers if (a.echo is not None or a.word in lines)
+            and hide_unknown_command(a.word, used_elsewhere=used_elsewhere(clean, a.word, answers),
+                                     used_as_command=used_as_command(clean, a.word))}
+
+
+ECHO_SLACK = 0.05  # a keystroke's echo can be logged a moment before the keystroke
+
+
+def _echo_covers(events: list[list[Any]], typed: list[Finding], in_text: str, in_idx: list[int],
+                 in_bounds: list[tuple[int, int]], out_text: str, out_idx: list[int],
+                 out_bounds: list[tuple[int, int]]) -> list[Cover]:
+    """The echo of a hidden line that was edited as it was typed ("maple", "x", "\\b \\b", "kitten42"):
+    no detector sees the word in it, so everything the shell drew from the line's first keystroke to
+    its Enter goes, escape codes and line breaks kept, and the placeholder takes its place."""
+    covers = []
+    for f in typed:
+        if typed_value(in_text[f.start : f.end]) == in_text[f.start : f.end]:
+            continue  # typed straight: the echo holds the word and the usual pass replaces it
+        keys = [i for i, (a, b) in zip(in_idx, in_bounds) if a < f.end and b > f.start]
+        enter = next((i for i, (a, b) in zip(in_idx, in_bounds) if a <= f.end < b), None)
+        if not keys:
+            continue
+        t0, t1 = float(events[keys[0]][0]) - ECHO_SLACK, float(events[enter if enter is not None else keys[-1]][0])
+        positions: list[int] = []
+        for i, (a, b) in zip(out_idx, out_bounds):
+            t = float(events[i][0])
+            if not t0 <= t <= t1:
+                continue
+            stop = b
+            if t >= t1:  # drawn with the Enter: only what comes before the line break
+                cut = [k for k in (out_text.find("\r", a, b), out_text.find("\n", a, b)) if k != -1]
+                stop = min(cut) if cut else b
+            pos = a
+            for m in _ESCAPE.finditer(out_text, a, stop):
+                positions.extend(p for p in range(pos, m.start()) if out_text[p] not in "\r\n")
+                pos = m.end()
+            positions.extend(p for p in range(pos, stop) if out_text[p] not in "\r\n")
+        if positions:
+            covers.append(Cover(positions, positions[0], PASSWORD, f.value))
+    return covers
+
+
+def typed_lines_of(in_text: str, words: set[str]) -> list[Finding]:
+    """The keystrokes of every line typed as one of ``words``, Enter excluded. The output side
+    (echo and error) is found by the detector; the keystrokes may hold backspaces and arrow
+    keys, so they are matched by what they type, not by the text."""
+    if not words:
+        return []
+    found, start = [], 0
+    for i, ch in enumerate(in_text):
+        if ch in _ENTER or ch in _ABORT:
+            value = typed_value(in_text[start:i]).strip()
+            if value in words and start < i:
+                found.append(Finding(start, i, PASSWORD, value, 0))
+            start = i + 1
+    return found
+
+
 def _join(events: list[list[Any]], code: str) -> tuple[str, list[int], list[tuple[int, int]], dict[int, int]]:
     parts, idx, bounds, offsets = [], [], [], {}
     pos = 0
@@ -142,6 +226,7 @@ def scrub_recording(
     The returned scrubber's ``map`` holds the originals; keep it in memory
     only (tests use it to check consistency).
     """
+    progress.report("scrubbing")
     header = json.loads(json.dumps(rec.header))
     previous = header.pop("redaction", None)
     prev_counts = previous.get("replaced") if isinstance(previous, dict) else None
@@ -157,6 +242,9 @@ def scrub_recording(
     out_text, out_idx, out_bounds, _ = _join(events, "o")
     in_text, in_idx, in_bounds, in_offsets = _join(events, "i")
     typed = prompted_input(events, in_offsets, in_text)
+    # a password typed at the shell itself, answered "command not found" (KAN-157)
+    bare = typed_lines_of(in_text, hidden_typed_words(out_text, in_text))
+    typed += bare
 
     provenance = {k: v for k, v in (("source", source), ("consent", consent), ("license", license)) if v}
     if provenance:
@@ -179,8 +267,9 @@ def scrub_recording(
         whole = isinstance(key, str) and _SECRET_KEY.search(key) and v.strip() and not only_placeholders(v)
         extra.append([Finding(0, len(v), PASSWORD if _PASS_KEY.search(key) else SECRET, v, 0)] if whole else [])
     spans = scrubber.find_spans(texts, extra=extra)
-    if screen.covers:
-        spans[0] = _merge_covers(spans[0], screen.covers, scrubber.map, out_text)
+    covers = screen.covers + _echo_covers(events, bare, in_text, in_idx, in_bounds, out_text, out_idx, out_bounds)
+    if covers:
+        spans[0] = _merge_covers(spans[0], covers, scrubber.map, out_text)
 
     for idx, bounds, text, sp in ((out_idx, out_bounds, out_text, spans[0]), (in_idx, in_bounds, in_text, spans[1])):
         for i, new in zip(idx, scrubber.rewrite(text, bounds, sp)):
@@ -193,7 +282,7 @@ def scrub_recording(
 
     events = _collapse_hidden_input(events, in_idx, in_bounds, typed, relative=header.get("version") == 3)
     header["redaction"] = {"version": REDACTION_VERSION, "replaced": scrubber.map.counts()}
-
+    progress.report("scrubbed")
     return Recording(header, events), scrubber
 
 

@@ -35,7 +35,10 @@ def test_home_lists_fixtures_with_status():
     html = render_home(FIX)
     for sid in ("mock-nginx-port", "mock-docker-build", "mock-resize-htop"):
         assert sid in html
-    assert "1 incident" in html and "1 reviewed" in html and "scrubbed synthetic" in html
+    # one row per session, saying how far it has come: the reviewed one has its correction, the others their tagger
+    assert "1 correction" in html and "kind=postmortem" in html and "mock-model-1</span>" in html
+    assert html.count('<tr id="s-') == 6 and "Review the tags" in html
+    assert "Add a recording" not in html and "<input type=text" not in html  # the list alone: no form on this one
 
 
 def test_home_flags_unscrubbed_and_broken(tmp_path):
@@ -43,7 +46,7 @@ def test_home_flags_unscrubbed_and_broken(tmp_path):
         '{"type":"session","schema":"events-v1","id":"<b>raw</b>","origin":"live","provenance":{},"redaction":{}}\n')
     (tmp_path / "junk.events.jsonl").write_text("not json\n")
     html = render_home(tmp_path)
-    assert "not scrubbed" in html and "unreadable" in html
+    assert "Not scrubbed" in html and "unreadable" in html
     assert "<b>raw</b>" not in html and "&lt;b&gt;raw&lt;/b&gt;" in html  # escaped
 
 

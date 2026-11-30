@@ -17,6 +17,8 @@ How it decides. A ridge logistic regression over about 100 facts about a command
   ``emacs`` edits, ``git commit`` changes history, ``ssh`` goes elsewhere), and which kind came before;
 * how like the previous commands it is: nearly the same line again (a retry, often with ``sudo`` added),
   the same program, the same file names;
+* the stage of a job it belongs to (fetch, unpack, configure, build, install, check), whether the job moved on to a
+  new stage, and the loop of a failed command, a package installed to fix it, and the command again;
 * whether the previous command failed or ran long, and whether the host in the prompt changed.
 
 Nothing after the command is used, so the same answer can be given live. Standard library only.
@@ -49,8 +51,12 @@ from pathlib import Path
 
 from model0.grouper import fit
 
-VERSION = "model0-groups-v1"
+VERSION = "model0-groups-v2"
 WEIGHTS = Path(__file__).with_name("groups_weights.json")
+# Which answer a model was fitted to. ``group``: the earlier teams' marks, one labeller per recording, each with
+# their own level of detail. ``task`` and ``step``: one labeller's two levels over the same recordings (Claude,
+# from GROUP_LABEL_RULES.md): a task is a stretch of work with one outcome, a step group one immediate purpose in it.
+LABELS = ("group", "task", "step")
 L2 = 1.0
 L2_OFFSET = 0.3  # the per-recording offsets are held less tightly than the facts
 
@@ -68,6 +74,14 @@ RUN = {"make", "cmake", "ninja", "go", "cargo", "python", "python3", "node", "ja
 GIT_LOOK = {"status", "diff", "log", "show", "branch", "blame", "remote"}
 WITH_SUBCOMMAND = {"git", "apt", "apt-get", "docker", "systemctl", "npm", "yarn", "go", "cargo", "pip", "pip3", "kubectl"}
 KINDS = ("nav", "look", "edit", "vcs", "pkg", "remote", "fileop", "run", "other")
+# The stage of a job a command belongs to, for jobs that go fetch, unpack, configure, build, install, check (v2).
+# ``fix`` is installing a package the job turned out to need: it sits inside whatever stage failed.
+OBTAIN = {"wget", "curl", "scp", "rsync"}
+UNPACK = {"tar", "unzip", "gunzip", "bunzip2", "xz", "unxz"}
+CONFIGURE = {"configure", "bootstrap", "cmake", "autoreconf", "autogen.sh", "meson", "setup-apkrepos"}
+BUILD = {"make", "ninja", "gcc", "cc", "g++", "go", "cargo", "javac"}
+INSTALLERS = {"apk", "apt", "apt-get", "pip", "pip3", "yarn", "npm", "dnf", "yum", "pacman", "brew"}
+STAGES = ("obtain", "unpack", "configure", "build", "install", "fix", "verify")
 PREFIXES = {"sudo", "time", "nohup", "command", "env", "exec"}
 BAD = ("error", "denied", "not found", "no such", "fatal", "cannot", "can't", "failed", "invalid", "usage:", "unknown")
 NOISE = ("unable to resolve host",)  # sudo prints this on a host with no name entry; the command still runs
@@ -163,6 +177,30 @@ def kind(command: str) -> str:
     return "other"
 
 
+def stage(command: str) -> str | None:
+    """One of ``STAGES``, or None for a command that belongs to no stage of a job."""
+    w = words(command)
+    if not w:
+        return None
+    prog, sub = program(command)
+    prog = prog.removeprefix("./")
+    if prog in OBTAIN or (prog == "git" and sub == "clone"):
+        return "obtain"
+    if prog in UNPACK:
+        return "unpack"
+    if prog in CONFIGURE:
+        return "configure"
+    if prog == "make":
+        return "install" if "install" in w[1:] else "build"
+    if prog in BUILD:
+        return "build"
+    if prog in INSTALLERS:
+        return "fix"
+    if prog == "which" or any(x in ("--version", "-V", "--help") for x in w[1:]):
+        return "verify"
+    return None
+
+
 def subjects(command: str) -> set[str]:
     """What the command is about: its argument words, with paths split into their parts."""
     out = set()
@@ -220,6 +258,20 @@ def facts(commands: list[Command], k: int) -> dict[str, float]:
     seen = set().union(*(subjects(q.command) for q in commands[:k])) if k else set()
     f["new_words"] = len(what - seen) / len(what) if what else 0.0
     f["no_arguments"] = float(not what)
+    at = stage(c.command)
+    if at:
+        f["stage_" + at] = 1.0
+    if p is not None:
+        was = stage(p.command)
+        # the same line as one of the three commands before the previous one: configure, install what it lacked, configure again
+        back = max((alike(c.command, q.command) for q in commands[max(0, k - 4):k - 1]), default=0.0)
+        job = next((x for x in (stage(q.command) for q in reversed(commands[:k])) if x not in (None, "fix")), None)
+        f.update({"stage_changed": float(at is not None and was is not None and at != was),
+                  "same_stage_as_previous": float(at is not None and at == was),
+                  "fix_after_a_failure": float(at == "fix" and p.failed),
+                  "returns_to_an_earlier_command": float(back >= 0.8),
+                  "retry_after_a_fix": float(back >= 0.8 and was == "fix"),
+                  "new_stage_of_the_job": float(at not in (None, "fix") and job is not None and at != job)})
     return f
 
 
@@ -230,7 +282,9 @@ def all_names() -> list[str]:
               "similar_to_recent", "shares_words_with_previous", "shares_words_with_recent", "previous_failed",
               "previous_output_lines_log", "previous_ran_long", "previous_was_nav", "look_after_nav", "nav_after_nav", "nav_after_work",
               "commit_after_add", "previous_was_edit", "previous_was_look", "host_changed", "new_words", "no_arguments"]
-    return scalar + ["class_" + a for a in KINDS] + ["pair_" + a + ">" + b for a in KINDS for b in KINDS]
+    job = ["stage_changed", "same_stage_as_previous", "fix_after_a_failure", "returns_to_an_earlier_command", "retry_after_a_fix",
+           "new_stage_of_the_job"] + ["stage_" + a for a in STAGES]
+    return scalar + ["class_" + a for a in KINDS] + ["pair_" + a + ">" + b for a in KINDS for b in KINDS] + job
 
 
 @dataclass(frozen=True)
@@ -247,6 +301,18 @@ class Model:
         if out:
             out[0] = True  # the first command always starts the first group
         return out
+
+
+def weights_for(label: str) -> Path:
+    """The weights file for one of ``LABELS``."""
+    if label not in LABELS:
+        raise ValueError(f"label must be one of {LABELS}, got {label!r}")
+    return WEIGHTS if label == "group" else WEIGHTS.with_name(f"groups_weights_{label}.json")
+
+
+def as_command(row: dict) -> Command:
+    """A ``Command`` from one row of ``commands.jsonl``; the answers in the row are left out."""
+    return Command(**{k: v for k, v in row.items() if k not in LABELS and k != "mentor_goal"})
 
 
 def load(path: Path = WEIGHTS) -> Model:
@@ -309,26 +375,47 @@ def summary(results: list[tuple[list[float], list[bool]]]) -> dict:
     }
 
 
-def evaluate(data: list[dict]) -> dict:
+def agreement(data: list[dict], a: str, b: str) -> dict:
+    """How often two label fields give the same answer for a command, and Cohen's kappa (0 is chance, 1 is the same)."""
+    pairs = [(bool(c[a]), bool(c[b])) for d in data for c in d["commands"]]
+    n = max(len(pairs), 1)
+    same = sum(x == y for x, y in pairs) / n
+    pa, pb = sum(x for x, _ in pairs) / n, sum(y for _, y in pairs) / n
+    chance = pa * pb + (1 - pa) * (1 - pb)
+    return {"commands": len(pairs), a + "_starts": sum(x for x, _ in pairs), b + "_starts": sum(y for _, y in pairs),
+            "same_answer": round(same, 4), "kappa": round((same - chance) / max(1 - chance, 1e-9), 4)}
+
+
+def evaluate(data: list[dict], label: str = "group") -> dict:
     """``data``: one dict per recording with ``part`` (dev or test), ``session``, ``source`` and ``commands`` (each a
-    ``Command``'s fields and ``group``). Dev is scored leaving one session out at a time; test is scored once by the
-    model fitted on all of dev."""
-    recs = [[Command(**{k: v for k, v in c.items() if k != "group"}) for c in d["commands"]] for d in data]
-    gold = [[bool(c["group"]) for c in d["commands"]] for d in data]
+    ``Command``'s fields and the answers: ``group``, and ``task`` and ``step`` when they were labelled). ``label``
+    picks the answer to learn. Dev is scored leaving one session out at a time; test is scored once by the model
+    fitted on all of dev."""
+    recs = [[as_command(c) for c in d["commands"]] for d in data]
+    gold = [[bool(c.get(label)) for c in d["commands"]] for d in data]
     dev = [r for r, d in enumerate(data) if d["part"] == "dev"]
     test = [r for r, d in enumerate(data) if d["part"] == "test"]
+    # the mentors' layered sessions carry tasks and step groups but none of the earlier teams' marks
+    layered = [r for r, d in enumerate(data) if d["part"] == "layered"] if label != "group" else []
     out: dict = {"dev": {"recordings": len(dev), "commands": sum(len(recs[r]) for r in dev)},
                  "test": {"recordings": len(test), "commands": sum(len(recs[r]) for r in test)}}
+    if layered:
+        out["layered"] = {"recordings": len(layered), "commands": sum(len(recs[r]) for r in layered)}
     for name, use, own in (("groups", None, True), ("first_baselines_facts", BASELINE, False)):
         held = {}
-        for session in dict.fromkeys(data[r]["session"] for r in dev):
-            rest = [r for r in dev if data[r]["session"] != session]
+        for session in dict.fromkeys(data[r]["session"] for r in dev + layered):
+            rest = [r for r in dev + layered if data[r]["session"] != session]
             model = train([recs[r] for r in rest], [gold[r] for r in rest], use, own)
-            for r in dev:
+            for r in dev + layered:
                 if data[r]["session"] == session:
                     held[r] = (model.scores(recs[r]), gold[r])
         out["dev"][name] = summary([held[r] for r in dev if recs[r]])
-        model = train([recs[r] for r in dev], [gold[r] for r in dev], use, own)
+        if layered:
+            out["layered"][name] = summary([held[r] for r in layered if recs[r]])
+            if name == "groups":  # the same scores against the mentors' own goal and subgoal starts
+                theirs = [[bool(c.get("mentor_goal")) for c in data[r]["commands"]] for r in layered]
+                out["layered"]["groups_against_the_mentors_goals"] = summary([(held[r][0], g) for r, g in zip(layered, theirs)])
+        model = train([recs[r] for r in dev + layered], [gold[r] for r in dev + layered], use, own)
         scored = {r: (model.scores(recs[r]), gold[r]) for r in test}
         out["test"][name] = summary([scored[r] for r in test if recs[r]])
         if name == "groups":
@@ -352,7 +439,7 @@ def _show(args: argparse.Namespace) -> int:
     if not commands:
         print(f"no command events in {args.session}", file=sys.stderr)
         return 2
-    model = load(args.weights)
+    model = load(args.weights or weights_for(args.label))
     group = 0
     for c, start, z in zip(commands, model.starts(commands, args.detail), model.scores(commands, args.detail)):
         group += start
@@ -366,10 +453,12 @@ def main(argv: list[str] | None = None) -> int:
     show = sub.add_parser("show", help="print a session's commands with the groups they fall into")
     show.add_argument("session", type=Path, help="a session file (contracts/events.py), e.g. from python -m capture.live import")
     show.add_argument("--detail", type=float, default=0.0, help="0 is the average labeller; above 0 makes more groups, below 0 fewer")
-    show.add_argument("--weights", type=Path, default=WEIGHTS)
+    show.add_argument("--label", choices=LABELS, default="group", help="which model: the earlier teams' marks, or tasks or step groups")
+    show.add_argument("--weights", type=Path, default=None, help="a weights file to use in place of the label's own")
     for name, text in (("eval", "held-out scores on labelled recordings"), ("train", "fit on the dev recordings and write the weights")):
         p = sub.add_parser(name, help=text)
         p.add_argument("commands", type=Path, help="commands.jsonl from python -m model0.groups_data (private: it holds command text)")
+        p.add_argument("--label", choices=LABELS, default="group", help="which answer to learn (task and step need --labels in groups_data)")
         p.add_argument("--out", type=Path, default=None, help="where to write the report (eval) or the weights (train)")
     args = parser.parse_args(argv)
     if args.mode == "show":
@@ -377,8 +466,14 @@ def main(argv: list[str] | None = None) -> int:
     data = read_commands(args.commands)
     if args.mode == "eval":
         report = {"ticket": "KAN-153", "what": "does this command start a new group? held-out scores; counts only", "model": VERSION,
-                  "held_out_by": "recording (the session labelled twice is kept together)", **evaluate(data)}
-        for part in ("dev", "test"):
+                  "label": args.label, "held_out_by": "recording (the session labelled twice is kept together)",
+                  **evaluate(data, args.label)}
+        if args.label != "group":
+            report["labelled_by"] = "Claude (AI), one labeller, two levels, from runtime/model0/GROUP_LABEL_RULES.md"
+            report["agreement_with_the_earlier_teams_marks"] = agreement([d for d in data if d["part"] != "layered"], args.label, "group")
+            a = report["agreement_with_the_earlier_teams_marks"]
+            print(f"{args.label} against the earlier teams' marks: same answer {a['same_answer']:.3f}, kappa {a['kappa']:.2f}")
+        for part in [x for x in ("dev", "layered", "test") if x in report]:
             for name in ("first_baselines_facts", "groups"):
                 s = report[part][name]
                 print(f"{part:4s} {name:22s} {s['commands']:4d} commands | accuracy {s['accuracy']:.3f} (majority {s['majority_answer_accuracy']:.3f}) "
@@ -387,15 +482,15 @@ def main(argv: list[str] | None = None) -> int:
         if args.out:
             args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
         return 0
-    dev = [d for d in data if d["part"] == "dev"]
-    model = train([[Command(**{k: v for k, v in c.items() if k != "group"}) for c in d["commands"]] for d in dev],
-                  [[bool(c["group"]) for c in d["commands"]] for d in dev])
-    out = args.out or WEIGHTS
+    dev = [d for d in data if d["part"] == "dev" or (d["part"] == "layered" and args.label != "group")]
+    model = train([[as_command(c) for c in d["commands"]] for d in dev], [[bool(c[args.label]) for c in d["commands"]] for d in dev])
+    out = args.out or weights_for(args.label)
     out.write_text(json.dumps({
         "version": VERSION, "what": "the grouper: ridge logistic regression over facts about a command and the ones before it",
+        "label": args.label,
         "trained_on": {"recordings": len(dev), "commands": sum(len(d["commands"]) for d in dev),
-                       "group_starts": sum(c["group"] for d in dev for c in d["commands"]),
-                       "note": "the dev part only, so these are the weights the test part was scored with"},
+                       "group_starts": sum(bool(c[args.label]) for d in dev for c in d["commands"]),
+                       "note": "the dev part, and the mentors' layered sessions for tasks and step groups; never the test part"},
         "l2": L2, "l2_offset": L2_OFFSET,
         "weights": {n: round(v, 6) for n, v in model.weights.items()},
     }, indent=2) + "\n", encoding="utf-8", newline="\n")
