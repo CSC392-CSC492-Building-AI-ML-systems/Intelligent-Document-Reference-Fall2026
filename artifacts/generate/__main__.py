@@ -21,7 +21,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("kind", choices=["script", "dockerfile"])
     p.add_argument("sessions", nargs="+", type=Path)
     p.add_argument("-o", "--output", type=Path)
-    p.add_argument("--base", default="ubuntu:24.04")
+    p.add_argument("--base", default=None,
+                   help="base image (default: from the package manager the steps use, else ubuntu:24.04)")
     p.add_argument("--min-support", type=float, default=0.5)
     a = p.parse_args(argv)
     runs = []

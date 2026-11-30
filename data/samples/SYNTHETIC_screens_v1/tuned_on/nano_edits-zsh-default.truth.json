@@ -1,0 +1,15 @@
+{"id": "nano_edits-zsh-default", "format": "steps-truth-v1", "synthetic": true, "part": "tuned_on", "scenario": "nano_edits", "shell": "zsh", "theme": "default", "chunks": 234, "steps": 5, "files": [{"path": "proj/todo.txt", "change": "created"}], "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.0211, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0},
+  {"chunk": 20, "end_chunk": 46, "t": 3.2069, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "nano todo.txt", "exit_code": 0},
+  {"chunk": 56, "end_chunk": 73, "t": 5.0002, "where": "program"},
+  {"chunk": 76, "end_chunk": 76, "t": 6.0354, "where": "program"},
+  {"chunk": 93, "end_chunk": 93, "t": 7.1234, "where": "program"},
+  {"chunk": 96, "end_chunk": 96, "t": 7.7859, "where": "program", "does": [["save", "todo.txt"]]},
+  {"chunk": 102, "end_chunk": 102, "t": 8.2368, "where": "program"},
+  {"chunk": 108, "end_chunk": 136, "t": 9.7173, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "nano notes.txt", "exit_code": 0},
+  {"chunk": 152, "end_chunk": 152, "t": 11.5221, "where": "program"},
+  {"chunk": 177, "end_chunk": 177, "t": 12.768, "where": "program"},
+  {"chunk": 180, "end_chunk": 180, "t": 13.4114, "where": "program", "does": [["discard"]]},
+  {"chunk": 185, "end_chunk": 219, "t": 14.6705, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tail -1 notes.txt", "exit_code": 0},
+  {"chunk": 224, "end_chunk": 232, "t": 17.3132, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

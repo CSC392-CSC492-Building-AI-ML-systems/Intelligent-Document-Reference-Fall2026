@@ -141,3 +141,30 @@ def test_each_prompt_gets_a_block_name_recorded_text_cannot_guess():
         tools().generate_runbook("Configure TLS", complete=lambda p: prompts.append(p) or "1. x")
     tags = [re.search(r"<(recorded-[0-9a-f]{8})>\n", p).group(1) for p in prompts]
     assert tags[0] != tags[1]
+
+
+def test_search_cli_puts_the_command_on_its_own_line_and_marks_failures(capsys):
+    """KAN-167: the command, then a short preview of its output, not both run together on one line."""
+    from sessions.tools import main
+    assert main(["search", "nginx certificate", "-k", "1"]) == 0
+    head, step, *preview = capsys.readouterr().out.splitlines()
+    assert head.startswith("1. session s_2026-09-14_nginx") and head.endswith("[FAILED (exit 1)]")
+    assert step == "   $ sudo nginx -t"
+    assert preview and all(line.startswith("   | ") for line in preview)
+    assert any("cannot load certificate" in line for line in preview)
+    assert all(len(line) <= len("   | ") + 100 for line in preview)
+
+
+def test_search_cli_shows_an_edit_by_its_changed_lines(capsys):
+    from sessions.tools import main
+    main(["search", "ssl_certificate example.crt", "-k", "5"])
+    blocks = capsys.readouterr().out.split("\n\n")
+    edit = next(b for b in blocks if "\n   edit " in b).splitlines()
+    assert edit[2:] and all(line.startswith(("   | +", "   | -")) for line in edit[2:])
+    assert "\t" not in "\n".join(edit)
+
+
+def test_search_cli_says_when_nothing_matches(capsys):
+    from sessions.tools import main
+    assert main(["search", "zzqx-nothing-like-this"]) == 0
+    assert capsys.readouterr().out.strip() == "No matching events."

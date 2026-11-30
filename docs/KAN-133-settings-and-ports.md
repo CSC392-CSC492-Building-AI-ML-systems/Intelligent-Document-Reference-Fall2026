@@ -21,6 +21,7 @@ All of them listen on 127.0.0.1 unless a flag says otherwise.
 | 8766 | router demo page | `python -m model_router.demo_web` or `scripts/start-demo.ps1` (from `runtime/`) | `runtime/model_router/demo_web.py`, `runtime/scripts/start-demo.ps1` | browser |
 | 8767 | sessions MCP over HTTP | `python -m sessions.server --sessions runs/ --http` (from `knowledge/`) | `knowledge/sessions/server.py` | MCP client config |
 | 8768 | hint API | `python -m copilot --sessions runs/ serve` (from `knowledge/`) | `knowledge/copilot/api.py`, `knowledge/copilot/hooks/autodocs-hints.bash`, `knowledge/copilot/hooks/autodocs-hints.zsh` | `AUTODOCS_HINTS_URL` |
+| 8769 | Ask AutoDocs MCP over HTTP (loopback only) | `python -m capture.ask_autodocs --http` | `capture/ask_autodocs/server.py` | MCP client config |
 | 11434 | Ollama, an alternative local model server (its own default) | `ollama serve` | Ollama | `LOCAL_BASE_URL=http://localhost:11434/v1` |
 | 11436 | Jev-compatible classifier (Laya) | `LAYA_PORT=11436 ... laya-serve` or `scripts/start-demo.ps1` | `runtime/model_router/config.py`, `runtime/scripts/start-demo.ps1`, `runtime/scripts/start-local.ps1` | `JEV_BASE_URL` |
 | any free | capture daemon | `python -m capture.live start` | `capture/live/daemon.py` binds port 0 and writes the port and a token to its spool folder | the shell hooks read that file |
