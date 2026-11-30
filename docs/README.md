@@ -7,3 +7,5 @@ Group 6 design docs: [KAN-17-idr.md](KAN-17-idr.md) (documents), [KAN-19-unified
 Decisions made outside a single Jira item are in dated files: [decisions-2026-11-16.md](decisions-2026-11-16.md) (D1–D11, KAN-24).
 
 The course ethics System Card (KAN-116) is [KAN-116-ethics-system-card.md](KAN-116-ethics-system-card.md).
+
+To ask Claude whether the scrubber hides a command's secrets, or how a part of autodocs works, connect it to the MCP server in [ask-autodocs-mcp.md](ask-autodocs-mcp.md).
