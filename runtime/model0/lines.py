@@ -177,12 +177,17 @@ class _Rows:
     line wrap as the terminal wrapped it; without it a line is taken to fit on one row.
 
     A move to a row of the screen by its number (apt's progress bar, a pager) goes to a row of its own here, the
-    same one each time that number comes again, since where the screen's rows are among these is not known."""
+    same one each time that number comes again, since where the screen's rows are among these is not known.
 
-    def __init__(self, width: int | None = None) -> None:
+    ``cells``: for a scrubbed recording, how many columns the value behind each placeholder took (``<IP_1>`` for an
+    address of 12 characters takes 12). The shell counted its moves in those columns, so a placeholder is put in
+    one cell and the rest of its columns are left empty, and the moves land where they did."""
+
+    def __init__(self, width: int | None = None, cells: dict[str, int] | None = None) -> None:
         self.rows: dict[int, list[str]] = {}
         self.row = self.col = 0
         self.width = width if width and width > 1 else None
+        self.cells = cells or {}
         self.place = None  # where a move to a column counted from the left edge lands, when that is not the column itself
         self.wrapped: set[int] = set()  # rows the terminal started because the one above was full
         self.at: dict[int, int] = {}  # a screen row number, and the row here a move to it went to
@@ -192,13 +197,30 @@ class _Rows:
         self.rows.pop(row, None)
         self.wrapped.discard(row)
 
-    def text(self, row: int) -> str:
-        return "".join(self.rows.get(row, []))
+    def text(self, row: int, start: int = 0, end: int | None = None) -> str:
+        """The row's text from column ``start`` to ``end``."""
+        return "".join(self.rows.get(row, [])[start:end])
+
+    def _put(self, text: str, columns: int = 1) -> None:
+        """Write ``text`` at the cursor, taking ``columns`` columns: the first holds it and the rest are empty."""
+        for k in range(columns):
+            if self.width and self.col >= self.width:  # the terminal wraps when the next character comes
+                self._new_row(self.row + 1)
+                self.col = 0
+                self.wrapped.add(self.row)
+            cells = self.rows.setdefault(self.row, [])
+            cells.extend(" " * (self.col - len(cells)))
+            cells[self.col:self.col + 1] = [text if k == 0 else ""]
+            self.col += 1
 
     def feed(self, data: str) -> None:
         i = 0
         while i < len(data):
             ch = data[i]
+            if ch == "<" and self.cells and (m := _SCRUBBED.match(data, i)) and m.group() in self.cells:
+                self._put(m.group(), max(self.cells[m.group()], 1))
+                i = m.end()
+                continue
             if ch == CR and self.place and (m := _FROM_LEFT.match(data, i)):
                 # back to the left edge and so many columns right: a column counted from the edge
                 self.col = self.place(sum(int(n) if n else 1 for n in _RIGHT.findall(m.group())))
@@ -220,14 +242,7 @@ class _Rows:
             elif ch == BS:
                 self.col = max(self.col - 1, 0)
             elif ch >= " " and ch != DEL:
-                if self.width and self.col >= self.width:  # the terminal wraps when the next character comes
-                    self._new_row(self.row + 1)
-                    self.col = 0
-                    self.wrapped.add(self.row)
-                cells = self.rows.setdefault(self.row, [])
-                cells.extend(" " * (self.col - len(cells)))
-                cells[self.col:self.col + 1] = [ch]
-                self.col += 1
+                self._put(ch)
             i += 1
 
     def _csi(self, args: str, op: str) -> None:
@@ -294,23 +309,23 @@ def _late_echo(chunks: list[Chunk], enter: int) -> list[str]:
 
 
 def _typed_line(before: list[str], echo: list[str], xml: bool = False, width: int | None = None,
-                widths: dict[str, int] | None = None, searched: bool = False) -> str:
+                widths: dict[str, int] | None = None, searched: bool = False, cells: dict[str, int] | None = None) -> str:
     """The command on the shell's line when Enter was pressed, read from the screen. ``before`` is what was printed up
     to the line's first key (it ends with the prompt) and ``echo`` what was printed from then to Enter. ``searched``:
     the line was found with Ctrl-R (or Ctrl-S), so the shell drew its search prompt in front of it.
 
-    In a scrubbed recording the prompt can be wider or narrower than it was (``dev@box`` is now ``<USER_1>@<HOST_1>``),
-    and a shell that redraws its line by going to a column counted from the left edge still counts in the old
-    widths. The old width of a prompt is not in the recording. It is taken to be the leftmost column such a move went
-    to at that prompt so far (``widths`` keeps it between lines): a redraw of the whole line goes to the prompt's end.
-    A first redraw that keeps the start of the line is read wrong by the length of what it keeps."""
-    screen = _Rows()  # the prompt is read on one row: zsh's right prompt sits at the edge, and in a scrubbed
-    screen.feed(_drawn("".join(before), xml))  # recording the edge is somewhere else
+    In a scrubbed recording a value the scrubber replaced is wider or narrower than its placeholder (``dev@box`` is
+    now ``<USER_1>@<HOST_1>``), and the shell counted its moves in the old widths. With ``cells`` (each placeholder's
+    old width, see ``_Rows``) the moves land where they did. Without it, a prompt's old width is taken to be the
+    leftmost column a move counted from the left edge went to at that prompt so far (``widths`` keeps it between
+    lines): a redraw of the whole line goes to the prompt's end. A first redraw that keeps the start of the line is
+    then read wrong by the length of what it keeps."""
+    screen = _Rows(cells=cells)  # the prompt is read on one row: zsh's right prompt sits at the edge, and in a
+    screen.feed(_drawn("".join(before), xml))  # scrubbed recording the edge can be somewhere else
     row0, col0 = screen.row, screen.col
-    prompt_row = screen.text(row0)
-    prompt, right = prompt_row[:col0], prompt_row[col0:].strip()  # zsh can keep a second prompt at the right edge
-    if not _SCRUBBED.search(prompt):
-        screen.width = _Rows(width).width  # where the terminal wraps a long line is known
+    prompt, right = screen.text(row0, 0, col0), screen.text(row0, col0).strip()  # zsh can keep a right prompt
+    if all(p in (cells or {}) for p in _SCRUBBED.findall(prompt)):
+        screen.width = _Rows(width).width  # every column of the prompt is known: so is where the terminal wraps
     elif not searched:  # the prompt's width changed, so where the terminal wrapped is not known: the line stays on one
         # row. (A search prompt is drawn from the left edge in place of the shell's, so its columns are right as they are.)
         widths = {} if widths is None else widths
@@ -367,10 +382,12 @@ def program_name(command: str) -> str:
     return words[0].rsplit("/", 1)[-1]
 
 
-def classify(chunks: list[Chunk], commands: set[int] | None = None, width: int | None = None) -> list[Line]:
+def classify(chunks: list[Chunk], commands: set[int] | None = None, width: int | None = None,
+             cells: dict[str, int] | None = None) -> list[Line]:
     """Every typed line that ended with Enter, with its kind. ``commands``: the first keys of the command lines, when
     a step finder already knows them (from hooks or from first-key marks); otherwise ``steps.typed_line`` finds them.
-    ``width``: the terminal's columns, when known, so a command longer than a row is read back whole."""
+    ``width``: the terminal's columns, when known, so a command longer than a row is read back whole. ``cells``: in a
+    scrubbed recording, how many columns the value behind each placeholder took (see ``_Rows``)."""
     commands = set(steps.typed_line(chunks)) if commands is None else set(commands)
     is_prompt = steps.prompt_test(chunks)
     xml = bool(chunks) and chunks[0].xml
@@ -488,7 +505,7 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None, width: int |
             else:  # rebuilt from the screen: a recalled or completed line is only there
                 late = [] if _ENDED.search("".join(drawn_after)) else _late_echo(chunks, i)  # the line not ended yet
                 running = (_typed_line(drawn_before, drawn_after + late, xml, width, prompt_widths,
-                                       "\x12" in keys or "\x13" in keys)
+                                       "\x12" in keys or "\x13" in keys, cells)
                            or _SEARCH.sub("", (now[len(shown):] if now.startswith(shown) else now).strip()) or line_text)
             if not echoed and running:
                 line_text = running

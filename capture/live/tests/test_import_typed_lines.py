@@ -137,3 +137,21 @@ def test_the_scrubbed_recording_itself_has_no_value_typed_with_a_correction():
     rows = [json.loads(line) for line in clean.splitlines()[1:]]
     for code in ("i", "o"):
         assert "172.16.0.17" not in "".join(r[2] for r in rows if r[1] == code)
+
+
+def _recalled_and_edited():
+    """ssh to an address, recalled with the Up arrow, then Home and sudo typed in front of it. bash steps back over
+    the line one column at a time, 15 for ssh 172.16.0.17, and that count stays as it was in the scrubbed recording."""
+    line = "ssh 172.16.0.17"
+    events = [[0.1, "o", PROMPT], *_keys(0.2, line), [0.4, "i", "\r"], [0.41, "o", "\r\n" + OFF + "ok\r\n" + PROMPT],
+              [0.5, "i", "\x1b[A"], [0.51, "o", line], [0.6, "i", "\x1b[H"], [0.61, "o", "\x08" * len(line)]]
+    for i, ch in enumerate("sudo "):
+        events += [[0.7 + i * 0.01, "i", ch], [0.702 + i * 0.01, "o", ch + line + "\x08" * len(line)]]
+    return events + [[0.8, "i", "\r"], [0.81, "o", "\r\n" + OFF + "ok\r\n" + PROMPT]]
+
+
+def test_a_line_redrawn_by_counting_columns_reads_right_where_the_scrubber_changed_a_width(monkeypatch):
+    _, cmds = _import(_recalled_and_edited())
+    assert [c["command"] for c in cmds] == ["ssh <IP_1>", "sudo ssh <IP_1>"]
+    monkeypatch.setattr(importer, "placeholder_widths", lambda scrubber: {})  # without the widths, as before
+    assert _import(_recalled_and_edited())[1][1]["command"] != "sudo ssh <IP_1>"

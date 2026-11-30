@@ -222,8 +222,8 @@ def test_the_cli_shows_and_scores(tmp_path, capsys):
 # --- a command line read back from the screen (the importer takes its commands from here) ---------------------------
 
 
-def commands(tape, width=None):
-    return [line.command for line in lines.classify(tape.chunks, width=width) if line.kind == "command"]
+def commands(tape, width=None, cells=None):
+    return [line.command for line in lines.classify(tape.chunks, width=width, cells=cells) if line.kind == "command"]
 
 
 def test_a_completed_recalled_or_searched_line_is_read_back_from_the_screen():
@@ -275,6 +275,32 @@ def test_a_scrubbed_prompt_redrawn_from_the_left_edge_in_its_old_width():
     tape.out("\r" + "\x1b[C" * 11 + "screen -dr\x1b[K")
     tape.enter(OFF + "[detached]\r\n" + ON + tape.prompt)
     assert commands(tape) == ["screen -dr"]
+
+
+def test_with_the_old_widths_a_redraw_that_keeps_the_start_of_the_line_reads_right():
+    """The case the guess above gets wrong: the first move from the left edge goes past the prompt, to the end of
+    what the shell keeps (``git ``). With each placeholder's old width the prompt is 11 columns again."""
+    tape = Tape(prompt="<USER_1>@<HOST_1>:~$ ")
+    tape.key("\x1b[A")
+    tape.out("git log")
+    tape.key("\x1b[A")
+    tape.out("\r\x1b[15Cstatus\x1b[K")
+    tape.enter(OFF + "clean\r\n" + ON + tape.prompt)
+    assert commands(tape, cells={"<USER_1>": 3, "<HOST_1>": 3}) == ["git status"]
+
+
+def test_with_the_old_widths_a_placeholder_in_the_line_takes_the_columns_its_value_took():
+    """ssh 172.16.0.17 was 15 columns and is ssh <IP_1> now: the shell still steps back 15 to the start of the line."""
+    tape = Tape(prompt="<USER_1>@<HOST_1>:~$ ")
+    tape.key("\x1b[A")
+    tape.out("ssh <IP_1>")
+    tape.key("\x1b[H")  # Home
+    tape.out("\x08" * 15)
+    for ch in "sudo ":  # each key goes in front of the line, and the shell redraws the rest and steps back over it
+        tape.key(ch)
+        tape.out(ch + "ssh <IP_1>" + "\x08" * 15)
+    tape.enter(OFF + "ok\r\n" + ON + tape.prompt)
+    assert commands(tape, cells={"<USER_1>": 3, "<HOST_1>": 3, "<IP_1>": 11}) == ["sudo ssh <IP_1>"]
 
 
 def test_the_echo_of_the_last_key_after_enter_and_a_page_of_output_never_read_as_a_line():
