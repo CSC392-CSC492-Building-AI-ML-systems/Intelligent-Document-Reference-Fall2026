@@ -213,6 +213,15 @@ python -m sessions.tools search "nginx certificate" -k 3
 python -m sessions.tools search "error" --tag mistake --session s_2026-09-14_nginx
 ```
 
+`search` prints each result as its session and time, `[FAILED]` when it was a mistake, the command (or `edit <path>`) on its own line, and up to three lines of its output's end (or the edit's changed lines), each cut at 100 characters (KAN-167):
+
+```
+1. session s_2026-09-14_nginx @ 13:11:02Z  [FAILED (exit 1)]
+   $ sudo nginx -t
+   | nginx: [emerg] cannot load certificate "/etc/ssl/certs/exmaple.crt": BIO_new_file() failed (SSL: ...
+   | nginx: configuration file /etc/nginx/nginx.conf test failed
+```
+
 `how_did_i_fix` finds past mistakes containing most of the error's words (`MIN_COVERAGE`), then returns the next `successResult` in the same subgoal and the steps in between. Secret-tagged events are never indexed, so no search can return them.
 
 ## Mock sessions (KAN-89)
