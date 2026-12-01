@@ -278,7 +278,7 @@ def test_each_label_has_its_own_weights_file():
     for label in ("task", "step"):
         data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
         assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
-        report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
+        report = json.loads((RESULTS / f"model0_groups_{label}_20261130.json").read_text(encoding="utf-8"))
         assert report["label"] == label and "Claude" in report["labelled_by"]
         assert data["trained_on"]["commands"] == report["dev"]["commands"] + report["layered"]["commands"]
         assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"] + report["layered"]["groups"]["group_starts"]
@@ -387,14 +387,14 @@ def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
     assert groups.as_command(data[0]["commands"][0]).command == "wget x"
 
 
-def test_the_committed_v2_reports_cover_the_layered_sessions():
+def test_the_committed_v3_reports_cover_the_layered_sessions():
     for label in ("task", "step"):
-        report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
-        assert report["model"] == groups.VERSION == "model0-groups-v2"
+        report = json.loads((RESULTS / f"model0_groups_{label}_20261130.json").read_text(encoding="utf-8"))
+        assert report["model"] == groups.VERSION == "model0-groups-v3"
         s = report["layered"]["groups"]
         assert report["layered"]["recordings"] == 5 and s["commands"] == report["layered"]["commands"]
         assert s["accuracy"] > s["majority_answer_accuracy"]
-    theirs = json.loads((RESULTS / "model0_groups_task_20261126.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
+    theirs = json.loads((RESULTS / "model0_groups_task_20261130.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
     assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])
 
 

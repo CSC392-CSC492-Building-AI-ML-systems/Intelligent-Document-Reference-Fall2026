@@ -51,7 +51,7 @@ from pathlib import Path
 
 from model0.grouper import fit
 
-VERSION = "model0-groups-v2"
+VERSION = "model0-groups-v3"
 WEIGHTS = Path(__file__).with_name("groups_weights.json")
 # Which answer a model was fitted to. ``group``: the earlier teams' marks, one labeller per recording, each with
 # their own level of detail. ``task`` and ``step``: one labeller's two levels over the same recordings (Claude,
@@ -82,6 +82,7 @@ CONFIGURE = {"configure", "bootstrap", "cmake", "autoreconf", "autogen.sh", "mes
 BUILD = {"make", "ninja", "gcc", "cc", "g++", "go", "cargo", "javac"}
 INSTALLERS = {"apk", "apt", "apt-get", "pip", "pip3", "yarn", "npm", "dnf", "yum", "pacman", "brew"}
 STAGES = ("obtain", "unpack", "configure", "build", "install", "fix", "verify")
+GOES_TO = {"ssh", "slogin", "mosh", "telnet", "rsh"}  # commands that open a shell on another host (v3)
 PREFIXES = {"sudo", "time", "nohup", "command", "env", "exec"}
 BAD = ("error", "denied", "not found", "no such", "fatal", "cannot", "can't", "failed", "invalid", "usage:", "unknown")
 NOISE = ("unable to resolve host",)  # sudo prints this on a host with no name entry; the command still runs
@@ -166,15 +167,15 @@ def from_chunks(chunks: list) -> list[tuple[int, Command]]:
             found[-1] = (first, ln.enter, joined + "\n" + text, shown, typed + [text])
             continue
         found.append((ln.first, ln.enter, text, ln.shown, [text]))
-    found += [(i, i, "exit", "", []) for i in line_reader.leaves(chunks)]
+    found += [(i, i, "exit", None, []) for i in line_reader.leaves(chunks)]  # no prompt line: typed where the step before was
     found.sort(key=lambda f: f[0])
     out = []
     for k, (first, enter, text, shown, _) in enumerate(found):
         until = found[k + 1][0] if k + 1 < len(found) else len(chunks)
         lines_out, failed = output_facts(visible("".join(c.text for c in chunks[enter + 1:until] if c.kind == "system_output")))
         times = _times(chunks, first, enter, until)
-        out.append((first, Command(" ".join(text.split()), times["t"], times["t_end"], times["t_enter"], lines_out, failed,
-                                   host_of(shown + " "))))
+        host = host_of(shown + " ") if shown is not None else (out[-1][1].host if out else None)
+        out.append((first, Command(" ".join(text.split()), times["t"], times["t_end"], times["t_enter"], lines_out, failed, host)))
     return out
 
 
@@ -284,6 +285,8 @@ def facts(commands: list[Command], k: int) -> dict[str, float]:
     if p is not None:
         before = kind(p.command)
         same = alike(c.command, p.command)
+        moved = c.host is not None and p.host is not None and c.host != p.host
+        went = program(p.command)[0] in GOES_TO
         recent = commands[max(0, k - 3):k]
         f.update({
             "similar_to_previous": same, "near_repeat_of_previous": float(same >= 0.8),
@@ -299,7 +302,9 @@ def facts(commands: list[Command], k: int) -> dict[str, float]:
             "nav_after_nav": float(before == "nav" and mine == "nav"), "nav_after_work": float(mine == "nav" and before != "nav"),
             "commit_after_add": float(program(c.command) == ("git", "commit") and program(p.command)[0] == "git"),
             "previous_was_edit": float(before == "edit"), "previous_was_look": float(before == "look"),
-            "host_changed": float(c.host is not None and p.host is not None and c.host != p.host),
+            # the host in the prompt changed: after a command that goes there (ssh), that command already started
+            # the work there; any other way (a shell left, a screen window switched) it is news (v3)
+            "host_changed": float(moved and not went), "host_changed_by_previous": float(moved and went),
             "pair_" + before + ">" + mine: 1.0,
         })
     seen = set().union(*(subjects(q.command) for q in commands[:k])) if k else set()
@@ -328,7 +333,8 @@ def all_names() -> list[str]:
               "similar_to_previous", "near_repeat_of_previous", "same_program_as_previous", "same_class_as_previous", "sudo_added",
               "similar_to_recent", "shares_words_with_previous", "shares_words_with_recent", "previous_failed",
               "previous_output_lines_log", "previous_ran_long", "previous_was_nav", "look_after_nav", "nav_after_nav", "nav_after_work",
-              "commit_after_add", "previous_was_edit", "previous_was_look", "host_changed", "new_words", "no_arguments"]
+              "commit_after_add", "previous_was_edit", "previous_was_look", "host_changed", "host_changed_by_previous", "new_words",
+              "no_arguments"]
     job = ["stage_changed", "same_stage_as_previous", "fix_after_a_failure", "returns_to_an_earlier_command", "retry_after_a_fix",
            "new_stage_of_the_job"] + ["stage_" + a for a in STAGES]
     return scalar + ["class_" + a for a in KINDS] + ["pair_" + a + ">" + b for a in KINDS for b in KINDS] + job

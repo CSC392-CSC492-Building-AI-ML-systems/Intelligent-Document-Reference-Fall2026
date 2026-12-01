@@ -66,7 +66,7 @@ HOST` prints a login banner, runs busybox `sh` with the host's prompt in the hos
 | Step-group starts: grouper with the `step` weights | 0.823 | 0.839 |
 | Step-group starts: `model0.steps+groups` (the `group` weights) | 0.714 | 0.740 |
 | Step-group starts: rule, the first key after a prompt | 0.610 | 0.610 |
-| Task starts: grouper with the `task` weights | 0.455 | 0.403 |
+| Task starts: grouper with the `task` weights | 0.455 | 0.403 (0.450 with the v3 weights, 6a in `runtime/README.md`) |
 
 The 9 missed steps were all Ctrl-D leaving a shell on another host: `lines.leaves` knew only the prompt of the
 recording's own shell. It now also takes a screen line that ends the way a shell's prompt does, as `classify` does.
