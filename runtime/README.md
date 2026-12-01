@@ -91,7 +91,7 @@ counts the boundaries. Run on the 39 labelled recordings in the mentors' public 
 | `light`, threshold 0.5 | 4,814 | 0.09 / 0.90 / 0.16 | 0.21 / 0.89 / 0.34 |
 | `light`, threshold 0.9 | 1,893 | 0.21 / 0.83 / 0.34 | 0.40 / 0.90 / 0.56 |
 | `model0.steps`: every step the line reader finds | 725 | 0.24 / 0.36 / 0.29 | 0.53 / 0.80 / 0.64 |
-| `model0.steps+groups`: the steps the grouper calls a start | 473 | 0.32 / 0.31 / 0.32 | 0.72 / 0.70 / 0.71 |
+| `model0.steps+groups`: the steps the grouper calls a start | 474 | 0.32 / 0.31 / 0.32 | 0.72 / 0.70 / 0.71 |
 
 The last two rows (30 Nov 2026, report `eval/results/model0_whole_20261130.json`) are Model 0 as it is now, from
 the recording to the marks: the line reader's command lines and the shells left with Ctrl-D, then the grouper
@@ -324,6 +324,23 @@ annotated by them in layers: overarching goals, subgoals, individual commands, a
   five sessions of one kind of job is a small base. The next check has to be sessions nobody here has read.
 
 `python -m model0.groups_data ... --layered <folder of *_session.annotated.xml>` adds them as a part of their own.
+
+**6a. Where a host change counts (v3, 30 Nov).** `host_changed` fired on the first command at a new host's prompt,
+also right after the `ssh` that went there, so the scripted sessions in
+[SYNTHETIC_sessions_v1](../data/samples/SYNTHETIC_sessions_v1/README.md) got a second task start one step after
+each ssh. v3 splits it: `host_changed_by_previous` when the step before opens a shell elsewhere (`ssh`, `mosh`,
+`telnet`, `slogin`, `rsh`), `host_changed` for any other way (a shell left, a `screen` window switched). A shell
+left with Ctrl-D (`lines.leaves`) now carries the host it was left on, so the command after it shows the move back.
+Refitted on the same data, the per-command scores of 4 and 5 move by at most one command: the earlier teams' marks
+test F1 0.750 (0.757 in v2), tasks on the layered sessions 0.708 (0.723), the rest equal (reports
+`eval/results/model0_groups_20261130.json`, `model0_groups_step_20261130.json`, `model0_groups_task_20261130.json`).
+End to end on the 39 recordings, 0.699 within 1 chunk (0.698); on the scripted sessions, task starts 0.45 (0.40).
+
+- **The two label sets disagree about ssh.** On the mentors' recordings both the `ssh` and the first command on
+  the new host are task starts in 16 of 18 cases ("get onto the host" was a task of its own); in the scripted
+  sessions only the `ssh` is, since each script says what the visit is for. One labeller, days apart. So task
+  scores across the two sets compare labelling habits as much as models, and fitting one set's habit would only
+  move the error to the other.
 
 **7. What each typed line is.** A step is one command, but people also type into the programs commands start:
 answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or
