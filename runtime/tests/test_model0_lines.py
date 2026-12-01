@@ -165,6 +165,36 @@ def test_parser_0_xml_without_escape_characters():
     assert [line.kind for line in found] == ["command", "full_screen", "command"]
 
 
+def test_in_parser_0_xml_a_control_key_it_took_out_starts_the_line():
+    """Ctrl-R is an empty chunk in Parser 0's XML: the line found with it starts there, as in the raw recording.
+    An empty key that a prompt follows (Ctrl-D ended a shell, Ctrl-L cleared the screen) starts nothing."""
+    tape = Tape(prompt="dev@box:~$ ", marker=False, xml=True)
+    tape.key("")  # Ctrl-R
+    tape.out("(reverse-i-search)`': ")
+    tape.key("m")
+    tape.out("\x08\x08\x08m': make test")
+    tape.enter("ok\r\ndev@box:~$ ")
+    tape.key("")  # Ctrl-D
+    tape.out("exit\r\n")
+    tape.out("dev@laptop:~$ ")
+    tape.command("ls", output="a\r\n")
+    assert [line.first for line in lines.classify(tape.chunks)] == [1, 10]
+    assert lines.leaves(tape.chunks) == [7]
+
+
+def test_a_shell_left_with_ctrl_d_at_an_empty_prompt_is_a_step_of_its_own():
+    tape = Tape()
+    tape.command("ssh build", output="Welcome\r\n")
+    left = len(tape.chunks)
+    tape.key("\x04")
+    tape.out("logout\r\nConnection to build closed.\r\n" + ON + tape.prompt)
+    tape.type("cat a")
+    tape.key("\x04")  # in a line it deletes a character: not leaving
+    tape.out("\x1b[K")
+    tape.enter(OFF + "x\r\n" + ON + tape.prompt)
+    assert lines.leaves(tape.chunks) == [left]
+
+
 def test_a_status_line_ending_in_percent_is_not_a_prompt_but_a_prompt_after_one_is():
     assert lines._status("- config.log 1/302 0%")
     assert not lines._status("- config.log 111/302 36%~/bc-1.08.1 #")

@@ -131,6 +131,26 @@ def from_events(events: list[dict]) -> list[Command]:
     return out
 
 
+def from_chunks(chunks: list) -> list[tuple[int, Command]]:
+    """The steps of a recording (``model0.prompt.Chunk``s, raw or Parser 0 XML) as Model 0 finds them, each with the
+    chunk its first key is in: every command line (``lines.classify``) and every shell left with Ctrl-D
+    (``lines.leaves``, as ``exit``). A step's output runs to the next step's first key."""
+    from model0 import lines as line_reader  # imported here: the line reader and groups_data import this module
+    from model0.groups_data import _times, host_of, visible
+
+    found = [(ln.first, ln.enter, ln.command or ln.text, ln.shown) for ln in line_reader.classify(chunks) if ln.kind == "command"]
+    found += [(i, i, "exit", "") for i in line_reader.leaves(chunks)]
+    found.sort()
+    out = []
+    for k, (first, enter, text, shown) in enumerate(found):
+        until = found[k + 1][0] if k + 1 < len(found) else len(chunks)
+        lines_out, failed = output_facts(visible("".join(c.text for c in chunks[enter + 1:until] if c.kind == "system_output")))
+        times = _times(chunks, first, enter, until)
+        out.append((first, Command(" ".join(text.split()), times["t"], times["t_end"], times["t_enter"], lines_out, failed,
+                                   host_of(shown + " "))))
+    return out
+
+
 def tidy(command: str) -> str:
     return " ".join(_SEARCH.sub("", command).split())
 
