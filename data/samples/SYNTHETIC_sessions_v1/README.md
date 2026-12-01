@@ -35,8 +35,10 @@ two more fields on a row:
 | `ended_with` | `enter`, `ctrl-c`, `ctrl-d` or `other` (a key with no Enter, such as `q` in a pager) |
 
 The marks follow [`runtime/model0/GROUP_LABEL_RULES.md`](../../../runtime/model0/GROUP_LABEL_RULES.md), with one rule
-added for what the mentors' recordings showed: leaving a host with Ctrl-D is a step group of its own. One person's
-reading (Claude's), not the mentors': the same caveat as the two-level labels.
+added for what the mentors' recordings showed: leaving a host with Ctrl-D is a step group of its own. Since 1 Dec
+that rule and the rest of how these sessions mark a move to another host are written into the rules' section
+"Moving between hosts", and the labels on the mentors' recordings follow them too. One person's reading (Claude's),
+not the mentors': the same caveat as the two-level labels.
 
 ## Sessions
 
@@ -129,6 +131,14 @@ What it shows:
 Reports: `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_2_first_score_v3_20261201.json` and
 `..._first_score_v4_20261201.json`. A change made because of what this part shows makes it no longer held out; keep
 these two first scores and say so.
+
+**No longer held out (1 Dec 2026).** The v5 grouper (section 6c of `runtime/README.md`) widened rule 8 to any failed
+step because of `report_needs_a_module`, so this part has now been used to change Model 0. The two first scores above
+stay as they are. With v5: steps 255 of 255; step groups 0.804 (125 right, 36 wrong, 25 missed); tasks 0.615 (24,
+24, 6). The failed script, both installs and the rerun are one group in all three `report_needs_a_module` recordings.
+Report: `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_2_v5_20261201.json`. No mark in this part changed:
+it was written to the conventions that `GROUP_LABEL_RULES.md` now states, and
+`test_the_scripted_marks_follow_the_label_rules` checks both parts against them.
 
 ## Recording it again
 

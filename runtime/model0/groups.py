@@ -21,6 +21,9 @@ How it decides. A ridge logistic regression over about 100 facts about a command
   new stage, and the loop of a failed command, a package installed to fix it, and the command again;
 * whether the previous command failed or ran long, and whether the host in the prompt changed.
 
+The task and step models also apply one rule (v5): a package installed to fix the step before it, and that step run
+again, never start a group (rule 8 of ``GROUP_LABEL_RULES.md``; see ``RULE_8``).
+
 Nothing after the command is used, so the same answer can be given live. Standard library only.
 
 Level of detail. The people who labelled the training recordings did not agree on how fine a group is: one
@@ -51,7 +54,7 @@ from pathlib import Path
 
 from model0.grouper import fit
 
-VERSION = "model0-groups-v4"
+VERSION = "model0-groups-v5"
 WEIGHTS = Path(__file__).with_name("groups_weights.json")
 # Which answer a model was fitted to. ``group``: the earlier teams' marks, one labeller per recording, each with
 # their own level of detail. ``task`` and ``step``: one labeller's two levels over the same recordings (Claude,
@@ -59,6 +62,11 @@ WEIGHTS = Path(__file__).with_name("groups_weights.json")
 LABELS = ("group", "task", "step")
 L2 = 1.0
 L2_OFFSET = 0.3  # the per-recording offsets are held less tightly than the facts
+# Rule 8 of GROUP_LABEL_RULES.md as a rule, for the task and step models (v5): a fix inside the step it fixes, and that
+# step run again, never start a group. Every such command in the labels continues one (33 of 33), but the facts that
+# find them fire together with older retry facts on the few training cases, so a fitted weight alone left the script
+# case split. The earlier teams' marks follow their own convention and get no rule.
+RULE_8 = -10.0
 
 NAV = {"cd", "pushd", "popd"}
 LOOK = {"ls", "l", "ll", "la", "dir", "cat", "less", "more", "head", "tail", "grep", "egrep", "rg", "find", "pwd", "file", "stat",
@@ -250,17 +258,29 @@ def stage(command: str) -> str | None:
     return None
 
 
-def fixes_a_job(texts: list[str], k: int) -> bool:
+def fixes_a_job(texts: list[str], k: int, failed: list[bool] | None = None) -> bool:
     """Command ``k`` (of these command lines) installs something straight after a configure, build or install step, or
-    after a run of such installs: what the job turned out to need. Rule 8 of ``GROUP_LABEL_RULES.md`` keeps it in the
-    job's step group (v4)."""
+    after a run of such installs: what the job turned out to need (v4). With ``failed`` (one flag per line), an install
+    straight after any command that failed counts too, such as a script that wants a module (v5). Rule 8 of
+    ``GROUP_LABEL_RULES.md`` keeps it in the failed step's group."""
     if stage(texts[k]) != "fix":
         return False
     j = k - 1
     while j >= 0 and stage(texts[j]) == "fix":
         j -= 1
-    return j >= 0 and stage(texts[j]) in JOB_STEPS
+    return j >= 0 and (stage(texts[j]) in JOB_STEPS or (failed is not None and failed[j]))
 
+
+def retries_the_fixed_step(texts: list[str], k: int, failed: list[bool] | None = None) -> bool:
+    """Command ``k`` runs again the step a run of fixes just before it was for: configure, install what it lacked,
+    configure again; or run a script, install the module it wanted, run the script again. Rule 8 of
+    ``GROUP_LABEL_RULES.md`` keeps it in that step's group (v5)."""
+    if k < 2 or not fixes_a_job(texts, k - 1, failed):
+        return False
+    j = k - 1
+    while j >= 0 and stage(texts[j]) == "fix":
+        j -= 1
+    return alike(texts[k], texts[j]) >= 0.8
 
 def subjects(command: str) -> set[str]:
     """What the command is about: its argument words, with paths split into their parts."""
@@ -331,13 +351,15 @@ def facts(commands: list[Command], k: int) -> dict[str, float]:
         # the same line as one of the three commands before the previous one: configure, install what it lacked, configure again
         back = max((alike(c.command, q.command) for q in commands[max(0, k - 4):k - 1]), default=0.0)
         job = next((x for x in (stage(q.command) for q in reversed(commands[:k])) if x not in (None, "fix")), None)
+        texts, failed = [q.command for q in commands[:k + 1]], [q.failed for q in commands[:k + 1]]
         f.update({"stage_changed": float(at is not None and was is not None and at != was),
                   "same_stage_as_previous": float(at is not None and at == was),
                   "fix_after_a_failure": float(at == "fix" and p.failed),
                   "returns_to_an_earlier_command": float(back >= 0.8),
                   "retry_after_a_fix": float(back >= 0.8 and was == "fix"),
                   "new_stage_of_the_job": float(at not in (None, "fix") and job is not None and at != job),
-                  "fix_inside_a_job": float(at == "fix" and fixes_a_job([q.command for q in commands[:k + 1]], k))})
+                  "fix_inside_a_job": float(at == "fix" and fixes_a_job(texts, k, failed)),
+                  "retry_of_the_fixed_step": float(retries_the_fixed_step(texts, k, failed))})
     return f
 
 
@@ -350,18 +372,25 @@ def all_names() -> list[str]:
               "commit_after_add", "previous_was_edit", "previous_was_look", "host_changed", "host_changed_by_previous", "new_words",
               "no_arguments"]
     job = ["stage_changed", "same_stage_as_previous", "fix_after_a_failure", "returns_to_an_earlier_command", "retry_after_a_fix",
-           "new_stage_of_the_job", "fix_inside_a_job"] + ["stage_" + a for a in STAGES]
+           "new_stage_of_the_job", "fix_inside_a_job", "retry_of_the_fixed_step"] + ["stage_" + a for a in STAGES]
     return scalar + ["class_" + a for a in KINDS] + ["pair_" + a + ">" + b for a in KINDS for b in KINDS] + job
 
 
 @dataclass(frozen=True)
 class Model:
     weights: dict[str, float]
+    rule_8: bool = False  # see RULE_8
 
     def scores(self, commands: list[Command], detail: float = 0.0) -> list[float]:
         """Log-odds that each command starts a group. Above 0 is a start."""
-        return [sum(self.weights.get(n, 0.0) * v for n, v in facts(commands, k).items()) + detail
-                for k in range(len(commands))]
+        out = []
+        for k in range(len(commands)):
+            f = facts(commands, k)
+            z = sum(self.weights.get(n, 0.0) * v for n, v in f.items()) + detail
+            if self.rule_8 and (f.get("fix_inside_a_job") or f.get("retry_of_the_fixed_step")):
+                z = min(z, RULE_8)
+            out.append(z)
+        return out
 
     def starts(self, commands: list[Command], detail: float = 0.0) -> list[bool]:
         out = [z >= 0 for z in self.scores(commands, detail)]
@@ -384,13 +413,14 @@ def as_command(row: dict) -> Command:
 
 def load(path: Path = WEIGHTS) -> Model:
     data = json.loads(path.read_text(encoding="utf-8"))
-    return Model({str(n): float(v) for n, v in data["weights"].items()})
+    return Model({str(n): float(v) for n, v in data["weights"].items()}, data.get("label") in ("task", "step"))
 
 
-def train(recordings: list[list[Command]], labels: list[list[bool]], use: frozenset[str] | None = None, own_offsets: bool = True) -> Model:
+def train(recordings: list[list[Command]], labels: list[list[bool]], use: frozenset[str] | None = None, own_offsets: bool = True,
+          rule_8: bool = False) -> Model:
     """Fit on labelled recordings. ``use`` keeps only those facts (the baseline's); ``own_offsets`` gives each
     recording its own offset while fitting. The offsets sum to zero at the best fit (the bias is not penalised), so
-    the bias that is kept is the average recording's level of detail."""
+    the bias that is kept is the average recording's level of detail. ``rule_8``: see ``RULE_8``."""
     keep = lambda f: {n: v for n, v in f.items() if use is None or n in use or n == "bias"}  # noqa: E731
     table = [[keep(facts(rec, k)) for k in range(len(rec))] for rec in recordings]
     names = [n for n in all_names() if any(n in f for rows in table for f in rows)]
@@ -405,7 +435,7 @@ def train(recordings: list[list[Command]], labels: list[list[bool]], use: frozen
             rows.append(row)
         gold += labels[r]
     w = fit(rows, gold, len(names) + (len(recordings) if own_offsets else 0), L2)
-    return Model(dict(zip(names, w[:len(names)])))
+    return Model(dict(zip(names, w[:len(names)])), rule_8)
 
 
 def auc(scores: list[float], gold: list[bool]) -> float | None:
@@ -469,10 +499,11 @@ def evaluate(data: list[dict], label: str = "group") -> dict:
     if layered:
         out["layered"] = {"recordings": len(layered), "commands": sum(len(recs[r]) for r in layered)}
     for name, use, own in (("groups", None, True), ("first_baselines_facts", BASELINE, False)):
+        rule = name == "groups" and label != "group"
         held = {}
         for session in dict.fromkeys(data[r]["session"] for r in dev + layered):
             rest = [r for r in dev + layered if data[r]["session"] != session]
-            model = train([recs[r] for r in rest], [gold[r] for r in rest], use, own)
+            model = train([recs[r] for r in rest], [gold[r] for r in rest], use, own, rule)
             for r in dev + layered:
                 if data[r]["session"] == session:
                     held[r] = (model.scores(recs[r]), gold[r])
@@ -482,7 +513,7 @@ def evaluate(data: list[dict], label: str = "group") -> dict:
             if name == "groups":  # the same scores against the mentors' own goal and subgoal starts
                 theirs = [[bool(c.get("mentor_goal")) for c in data[r]["commands"]] for r in layered]
                 out["layered"]["groups_against_the_mentors_goals"] = summary([(held[r][0], g) for r, g in zip(layered, theirs)])
-        model = train([recs[r] for r in dev + layered], [gold[r] for r in dev + layered], use, own)
+        model = train([recs[r] for r in dev + layered], [gold[r] for r in dev + layered], use, own, rule)
         scored = {r: (model.scores(recs[r]), gold[r]) for r in test}
         out["test"][name] = summary([scored[r] for r in test if recs[r]])
         if name == "groups":
