@@ -131,18 +131,45 @@ def from_events(events: list[dict]) -> list[Command]:
     return out
 
 
+def _importers_more_of():
+    """The importer's test for a line typed at a continuation prompt (``capture.live.importer.more_of``), or None where
+    ``capture/`` is not next to ``runtime/``. The mirror of the importer's ``_model0``."""
+    try:
+        root = str(Path(__file__).resolve().parents[2])
+        if root not in sys.path:
+            sys.path.append(root)
+        from capture.live.importer import more_of
+    except Exception:  # noqa: BLE001  (runtime/ on its own: every command line is a step)
+        return None
+    return more_of
+
+
 def from_chunks(chunks: list) -> list[tuple[int, Command]]:
     """The steps of a recording (``model0.prompt.Chunk``s, raw or Parser 0 XML) as Model 0 finds them, each with the
     chunk its first key is in: every command line (``lines.classify``) and every shell left with Ctrl-D
-    (``lines.leaves``, as ``exit``). A step's output runs to the next step's first key."""
+    (``lines.leaves``, as ``exit``). A step's output runs to the next step's first key.
+
+    A line typed at a continuation prompt (a loop, a heredoc, a ``\\`` at the end) is more of the command above, not a
+    step of its own: the same reading as the importer's (``capture.live.importer.more_of``), when ``capture/`` is next
+    to ``runtime/``."""
     from model0 import lines as line_reader  # imported here: the line reader and groups_data import this module
     from model0.groups_data import _times, host_of, visible
 
-    found = [(ln.first, ln.enter, ln.command or ln.text, ln.shown) for ln in line_reader.classify(chunks) if ln.kind == "command"]
-    found += [(i, i, "exit", "") for i in line_reader.leaves(chunks)]
-    found.sort()
+    more_of = _importers_more_of()
+    found: list[tuple] = []  # (first key, Enter, text, prompt, the lines typed so far)
+    for ln in line_reader.classify(chunks):
+        if ln.kind != "command":
+            continue
+        text = ln.command or ln.text
+        if more_of is not None and found and more_of(found[-1][4], found[-1][3], ln.shown):
+            first, _, joined, shown, typed = found[-1]
+            found[-1] = (first, ln.enter, joined + "\n" + text, shown, typed + [text])
+            continue
+        found.append((ln.first, ln.enter, text, ln.shown, [text]))
+    found += [(i, i, "exit", "", []) for i in line_reader.leaves(chunks)]
+    found.sort(key=lambda f: f[0])
     out = []
-    for k, (first, enter, text, shown) in enumerate(found):
+    for k, (first, enter, text, shown, _) in enumerate(found):
         until = found[k + 1][0] if k + 1 < len(found) else len(chunks)
         lines_out, failed = output_facts(visible("".join(c.text for c in chunks[enter + 1:until] if c.kind == "system_output")))
         times = _times(chunks, first, enter, until)
