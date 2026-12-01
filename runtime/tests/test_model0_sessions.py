@@ -11,7 +11,7 @@ RESULTS = RUNTIME / "eval" / "results"
 
 
 def test_the_committed_report_equals_a_fresh_score():
-    report = json.loads((RESULTS / "model0_sessions_SYNTHETIC_held_out_20261130.json").read_text(encoding="utf-8"))
+    report = json.loads((RESULTS / "model0_sessions_SYNTHETIC_held_out_20261201.json").read_text(encoding="utf-8"))
     fresh = sessions.score(SET)
     assert {k: report[k] for k in fresh} == json.loads(json.dumps(fresh))
     assert report["synthetic"] is True and report["counts_as_result"] is False
@@ -19,7 +19,7 @@ def test_the_committed_report_equals_a_fresh_score():
 
 def test_the_first_score_is_kept_and_was_made_on_the_same_recordings():
     first = json.loads((RESULTS / "model0_sessions_SYNTHETIC_held_out_first_score_20261130.json").read_text(encoding="utf-8"))
-    now = json.loads((RESULTS / "model0_sessions_SYNTHETIC_held_out_20261130.json").read_text(encoding="utf-8"))
+    now = json.loads((RESULTS / "model0_sessions_SYNTHETIC_held_out_20261201.json").read_text(encoding="utf-8"))
     assert first["inputs_sha256"] == now["inputs_sha256"] and first["steps"] == now["steps"] == 309
     assert first["steps_found"]["exact"]["missed"] == 9 and now["steps_found"]["exact"] == {"right": 309, "wrong": 0, "missed": 0}
 
