@@ -1,0 +1,13 @@
+{"id": "report_needs_a_module-bash5.2-arrow", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "report_needs_a_module", "shell": "bash5.2", "theme": "arrow", "chunks": 443, "steps": 11, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.6455, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 22, "t": 4.5074, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 58, "t": 6.5289, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "head -3 data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 62, "end_chunk": 96, "t": 9.1769, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 1, "mark": "s"},
+  {"chunk": 100, "end_chunk": 140, "t": 12.4241, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "pip install tabulate", "exit_code": 1},
+  {"chunk": 144, "end_chunk": 198, "t": 15.6194, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "pip install --user tabulate", "exit_code": 0},
+  {"chunk": 204, "end_chunk": 238, "t": 19.2635, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 0},
+  {"chunk": 242, "end_chunk": 308, "t": 22.6494, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo tabulate >> requirements.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 311, "end_chunk": 341, "t": 26.8519, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 345, "end_chunk": 429, "t": 29.5954, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'report.py needs tabulate'", "exit_code": 0},
+  {"chunk": 432, "end_chunk": 440, "t": 34.1921, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

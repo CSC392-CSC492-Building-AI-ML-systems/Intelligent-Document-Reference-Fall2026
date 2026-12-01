@@ -22,6 +22,12 @@ shows them as it would show the real ones; that is all Model 0 reads.
 
 Written on 2026-11-30, before any recording of it and before any reader was run on it. Its prompt themes are ones
 no reader was shaped on. Do not change a reader to fit this set and then quote it as held out.
+
+``held_out_2`` (8 more sessions, other jobs, other prompt themes, two more stand-ins: ``pip`` and a ``make`` for the
+``tally`` package) was written on 2026-12-01, after ``held_out`` had been scored and used to change Model 0, and
+before any recording of it or any reader was run on it. Its marks follow the same rules, rule 8 included, and Use
+Case 1 where the rules are silent: the step that failed, the fix and the retry are one step group whatever the job
+(rule 8 names only configure, build and install steps; ``report_needs_a_module`` fixes a script run).
 """
 
 from __future__ import annotations
@@ -382,14 +388,278 @@ HELD_OUT: dict[str, tuple] = {
     "nested_shells_left": ("shells started inside the session, left with Ctrl-D and with exit", nested_shells_left, SETUP),
 }
 
-PARTS = ("held_out",)
+# -- held_out_2: written on 2026-12-01, before recording; see the module's docstring --------------------------
+
+BASH_THEMES_2: dict[str, str] = {
+    "clock": r"PS1='[\A] \u@\h \W\$ '",  # the time in the prompt: its text changes from minute to minute
+    "arrow": "PS1='\\W ➜ '",
+}
+ZSH_THEMES_2: dict[str, str] = {
+    "robby": "PROMPT='➜  %1~ '",
+    "fedora": "PROMPT='[%n@%m %1~]%# '",
+}
+
+_FAKES_2 = r"""#!/bin/sh
+# held_out_2: the first part's stand-ins, then pip and a make for the tally package, and their files.
+set -e
+here="$(cd "$(dirname "$0")" && pwd)"
+sh "$here/fakes.sh"
+bin="${PATH%%:*}"
+cp "$here/fake-pip" "$bin/pip"
+cp "$here/fake-make2" "$bin/make"
+chmod 755 "$bin/pip" "$bin/make" "$here/part2/tally-2.0/configure"
+tar czf "$HOME/dl/tally-2.0.tar.gz" -C "$here/part2" tally-2.0
+cp -R "$here/part2/hosts/." "$HOME/hosts/"
+cp "$here/part2/report.py" "$HOME/proj/report.py"
+mkdir -p "$HOME/usb"
+"""
+
+_PIP = r"""#!/bin/sh
+# pip, as a recording shows it: Alpine's Python refuses a system-wide install; --user (or a venv) is let through.
+case "$1" in
+  install)
+    shift
+    user=""; pkgs=""
+    for a in "$@"; do
+      case "$a" in --user) user=1;; -*) ;; *) pkgs="$pkgs $a";; esac
+    done
+    if [ -z "$user" ] && [ -z "$VIRTUAL_ENV" ]; then
+      echo "error: externally-managed-environment"
+      echo
+      echo "x This environment is externally managed"
+      echo "  To install Python packages system-wide, try 'apk add py3-xyz', where xyz is the package"
+      echo "  you are trying to install."
+      exit 1
+    fi
+    for p in $pkgs; do
+      echo "Collecting $p"
+      echo "  Downloading $p-0.9.0-py3-none-any.whl (35 kB)"
+      sleep 0.2
+      mkdir -p "$HOME/.pkgs" && touch "$HOME/.pkgs/py-$p"
+    done
+    echo "Installing collected packages:$pkgs"
+    echo "Successfully installed$(for p in $pkgs; do printf ' %s-0.9.0' "$p"; done)";;
+  *) echo "Usage: pip <command> [options]" >&2; exit 1;;
+esac
+"""
+
+_MAKE_2 = r"""#!/bin/sh
+# make for the tally package: the build needs zlib's header, which zlib-dev brings.
+if [ ! -f Makefile ]; then
+  echo "make: *** No targets specified and no makefile found.  Stop." >&2
+  exit 2
+fi
+case "${1:-all}" in
+  all)
+    for f in main count io; do
+      echo "cc -O2 -Wall -c -o src/$f.o src/$f.c"
+      sleep 0.2
+      if [ "$f" = io ] && [ ! -f "$HOME/.pkgs/zlib-dev" ]; then
+        echo "src/io.c:4:10: fatal error: zlib.h: No such file or directory"
+        echo "    4 | #include <zlib.h>"
+        echo "      |          ^~~~~~~~"
+        echo "compilation terminated."
+        echo "make: *** [Makefile:9: src/io.o] Error 1"
+        exit 2
+      fi
+    done
+    echo "cc -o tally src/main.o src/count.o src/io.o -lz"
+    printf '#!/bin/sh\necho "tally 2.0"\n' > tally
+    chmod 755 tally;;
+  check)
+    if [ ! -x tally ]; then echo "make: *** [Makefile:14: check] Error 1"; exit 2; fi
+    for t in words lines bytes; do echo "PASS: t/$t.sh"; sleep 0.15; done
+    echo "# TOTAL: 3"
+    echo "# PASS:  3"
+    echo "# FAIL:  0";;
+  *) echo "make: *** No rule to make target '$1'.  Stop." >&2; exit 2;;
+esac
+"""
+
+_CONFIGURE_2 = r"""#!/bin/sh
+echo "checking for gcc... gcc"
+echo "checking whether the C compiler works... yes"
+echo "checking for gcc option to enable C11 features... none needed"
+sleep 0.3
+echo "checking for a working make... yes"
+echo "configure: creating Makefile"
+printf 'all:\n\tcc -o tally src/main.c src/count.c src/io.c -lz\n' > Makefile
+"""
+
+_REPORT = '''import os
+import sys
+
+if not os.path.exists(os.path.expanduser("~/.pkgs/py-tabulate")):
+    print("Traceback (most recent call last):")
+    print('  File "/home/dev/proj/report.py", line 1, in <module>')
+    print("    from tabulate import tabulate")
+    print("ModuleNotFoundError: No module named 'tabulate'")
+    sys.exit(1)
+rows = [line.strip().split(",") for line in open("data.csv")][1:]
+print("id  name    size")
+print("--  ------  ----")
+for r in rows:
+    print(f"{r[0]:<3} {r[1]:<7} {r[2]:>4}")
+'''
+
+_QUERIES = "".join(f"2026-10-{d:02d} {h:02d}:00:00 query id={d * 100 + h} rows={(d * h) % 97} took {(d + h) % 40} ms\n"
+                   for d in range(1, 29) for h in range(24))
+
+FILES.update({
+    "tools/fakes2.sh": _FAKES_2,
+    "tools/fake-pip": _PIP,
+    "tools/fake-make2": _MAKE_2,
+    "tools/part2/tally-2.0/configure": _CONFIGURE_2,
+    "tools/part2/tally-2.0/README": "tally 2.0: count words, lines and bytes\n\nBuild:\n  ./configure && make && make check\n\nNeeds zlib.\n",
+    "tools/part2/tally-2.0/src/io.c": '#include <stdio.h>\n#include <string.h>\n#include <errno.h>\n#include <zlib.h>\n',
+    "tools/part2/report.py": _REPORT,
+    "tools/part2/hosts/db1/logs/query-2026-10-01.log": _QUERIES,
+    "tools/part2/hosts/db1/logs/query-2026-10-08.log": _QUERIES,
+    "tools/part2/hosts/db1/logs/query-2026-10-15.log": _QUERIES,
+    "tools/part2/hosts/db1/logs/query-2026-11-30.log": _QUERIES[:4000],
+    "tools/part2/hosts/web2/app/config.ini": "[server]\nport = 9090\nworkers = 2\n",
+    "tools/part2/hosts/web2/app/logs/app.log": _LOG_LINES + "Nov 02 09:58:40 app[701]: error: worker 2 stopped responding\n"
+                                               "Nov 02 09:58:41 app[701]: error: worker 2 stopped responding\n",
+})
+
+SETUP_2 = "sh tools/fakes2.sh && " + GIT_SETUP
+
+
+def report_needs_a_module(family: str) -> list:
+    """A script fails for want of a Python module; pip refuses, then installs it with --user; the script runs;
+    note the need in requirements.txt and commit it."""
+    return [
+        sh("cd proj", mark="T"), sh("ls"),
+        sh("head -3 data.csv", mark="s"),
+        sh("python3 report.py", mark="s"),  # fails: No module named 'tabulate'
+        sh("pip install tabulate"),  # the fix belongs with what failed (Use Case 1); refused
+        sh("pip install --user tabulate"),  # the same with a flag changed (rule 5)
+        sh("python3 report.py"),  # the retry
+        sh("echo tabulate >> requirements.txt", mark="s"),
+        sh("git diff --stat", mark="s"), sh("git commit -qam 'report.py needs tabulate'"),
+    ]
+
+
+def tally_build(family: str) -> list:
+    """Unpack and configure a source package; the build fails for want of a header; install it with sudo; build
+    again, test, run it."""
+    return [
+        sh("cd ~/dl", mark="T"), sh("ls"),
+        sh("tar xzf tally-2.0.tar.gz", mark="s"),
+        sh("cd tally-2.0", mark="s"), sh("ls"),
+        sh("./configure", mark="s"),
+        sh("make", mark="s"),  # fails: zlib.h missing
+        sh("sudo apk add zlib-dev", until="password for dev: "), _sudo_password(),  # the fix (rule 8)
+        sh("make"),  # the retry
+        sh("make check", mark="s"),
+        sh("./tally --version", mark="s"),
+    ]
+
+
+def db_logs_compress(family: str) -> list:
+    """On a database host: how full is the disk, what fills it; compress three old logs; check; leave with exit;
+    note it at home."""
+    return [
+        sh("ssh db1", until="@db1:", mark="T"),
+        nested("df -h .", mark="s"), nested("du -sh logs"),
+        nested("cd logs", mark="s"), nested("ls -lh"),
+        nested("gzip query-2026-10-01.log", mark="s"), nested("gzip query-2026-10-08.log"),
+        nested("gzip query-2026-10-15.log"),
+        nested("ls -lh", mark="s"), nested("du -sh ."),
+        nested("exit", back=True, mark="s"),
+        sh("echo 'db1: October query logs compressed' >> notes.txt", mark="T"),
+        sh("tail -1 notes.txt", mark="s"),
+    ]
+
+
+def search_and_replace(family: str) -> list:
+    """Find a phrase, narrow the search, replace it in place, check, review and commit."""
+    return [
+        sh("cd proj", mark="T"),
+        sh("grep -n 'item 7' notes.txt", mark="s"),
+        sh("grep -n 'item 7,' notes.txt"),  # the same search narrowed (rule 5)
+        sh("sed -i 's/item 7,/item seven,/' notes.txt", mark="s"),
+        sh("grep -n 'item seven' notes.txt", mark="s"),
+        sh("git diff --stat", mark="s"), sh("git commit -qam 'Spell out item seven'"),
+    ]
+
+
+def disk_cleanup(family: str) -> list:
+    """What takes the space at home; find the project's logs; delete them; review, commit; check the size."""
+    return [
+        sh("du -sh *", mark="T"),
+        sh("cd proj", mark="s"), sh("ls -a"),
+        sh("find . -name '*.log' -not -path './.git/*'", mark="s"),
+        sh("rm output.log", mark="s"), sh("rm logs/run-1.log"), sh("rm logs/run-3.log"),
+        sh("git status -s", mark="s"), sh("git commit -qam 'Remove old run logs'"),
+        sh("du -sh .", mark="s"),
+    ]
+
+
+def remote_restart_with_sudo(family: str) -> list:
+    """On a web host: the service's state, its errors; a restart refused, then with sudo; check; leave with Ctrl-D;
+    then other work at home."""
+    return [
+        sh("ssh web2", until="@web2:", mark="T"),
+        nested("systemctl status app", mark="s"),
+        nested("grep -c error app/logs/app.log", mark="s"),
+        nested("systemctl restart app", mark="s"),  # Access denied
+        nested("sudo systemctl restart app", until="password for dev: "), _sudo_password("web2"),  # retry with sudo
+        nested("systemctl status app", mark="s"), nested("tail -2 app/logs/app.log"),
+        nested(end=CTRL_D, back=True, mark="s"),
+        sh("cd proj", mark="T"), sh("python3 app.py", mark="s"),
+    ]
+
+
+def typos_and_retries(family: str) -> list:
+    """Commands mistyped and typed again, one recalled with the Up arrow and changed."""
+    return [
+        sh("cd proj", mark="T"),
+        sh("gti status", mark="s"), sh("git status"),
+        sh("sl", mark="s"), sh("ls"),
+        sh("cat notse.txt", mark="s"), sh("cat notes.txt | head -3"),
+        sh(Raw(UP), BS, "5", expect="cat notes.txt | head -5", how="history, edited"),
+        sh("python3 ap.py", mark="s"), sh("python3 app.py"),
+    ]
+
+
+def archive_and_copy(family: str) -> list:
+    """Pack the project, check the archive, copy it to a stick, compare the two, remove the local copy."""
+    return [
+        sh("cd proj", mark="T"),
+        sh("tar czf ../proj-backup.tar.gz .", mark="s"),
+        sh("ls -lh ../proj-backup.tar.gz", mark="s"),
+        sh("cp ../proj-backup.tar.gz ~/usb/", mark="s"),
+        sh("sha256sum ../proj-backup.tar.gz ~/usb/proj-backup.tar.gz", mark="s"),
+        sh("rm ../proj-backup.tar.gz", mark="s"),
+    ]
+
+
+HELD_OUT_2: dict[str, tuple] = {
+    "report_needs_a_module": ("a script fails for want of a module: pip refused, then --user, the script again, commit",
+                              report_needs_a_module, SETUP_2),
+    "tally_build": ("a source package: the build fails for want of a header, sudo apk add, build, test, run",
+                    tally_build, SETUP_2),
+    "db_logs_compress": ("on another host: disk use, a batch of gzip, check, leave with exit; a note at home",
+                         db_logs_compress, SETUP_2),
+    "search_and_replace": ("grep, a narrowed grep, sed -i, a check, a commit", search_and_replace, SETUP_2),
+    "disk_cleanup": ("du, find, a batch of rm, git status and commit, du again", disk_cleanup, SETUP_2),
+    "remote_restart_with_sudo": ("on another host: a restart refused, then with sudo; leave with Ctrl-D",
+                                 remote_restart_with_sudo, SETUP_2),
+    "typos_and_retries": ("mistyped commands typed again, one recalled and changed", typos_and_retries, SETUP_2),
+    "archive_and_copy": ("tar, a check, a copy, sha256sum of both, a removal", archive_and_copy, SETUP_2),
+}
+
+PARTS = ("held_out", "held_out_2")
 
 
 def scenarios(part: str) -> dict[str, tuple]:
-    return {"held_out": HELD_OUT}[part]
+    return {"held_out": HELD_OUT, "held_out_2": HELD_OUT_2}[part]
 
 
 def themes(part: str, family: str) -> dict[str, str]:
+    if part == "held_out_2":
+        return BASH_THEMES_2 if family == "bash" else ZSH_THEMES_2
     return BASH_THEMES if family == "bash" else ZSH_THEMES
 
 

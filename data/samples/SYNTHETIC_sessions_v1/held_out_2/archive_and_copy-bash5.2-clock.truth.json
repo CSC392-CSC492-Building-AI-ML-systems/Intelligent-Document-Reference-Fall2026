@@ -1,0 +1,9 @@
+{"id": "archive_and_copy-bash5.2-clock", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "archive_and_copy", "shell": "bash5.2", "theme": "clock", "chunks": 391, "steps": 7, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.4055, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 19, "end_chunk": 81, "t": 3.3102, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar czf ../proj-backup.tar.gz .", "exit_code": 0, "mark": "s"},
+  {"chunk": 84, "end_chunk": 140, "t": 7.107, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls -lh ../proj-backup.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 145, "end_chunk": 207, "t": 10.7124, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cp ../proj-backup.tar.gz ~/usb/", "exit_code": 0, "mark": "s"},
+  {"chunk": 211, "end_chunk": 323, "t": 14.4007, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sha256sum ../proj-backup.tar.gz ~/usb/proj-backup.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 329, "end_chunk": 377, "t": 20.2305, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm ../proj-backup.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 380, "end_chunk": 388, "t": 23.7187, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

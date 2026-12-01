@@ -1,0 +1,13 @@
+{"id": "typos_and_retries-bash5.2-arrow", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "typos_and_retries", "shell": "bash5.2", "theme": "arrow", "chunks": 246, "steps": 11, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.1823, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 38, "t": 3.7292, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "gti status", "exit_code": 127, "mark": "s"},
+  {"chunk": 42, "end_chunk": 62, "t": 6.2847, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status", "exit_code": 0},
+  {"chunk": 67, "end_chunk": 71, "t": 8.2314, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sl", "exit_code": 127, "mark": "s"},
+  {"chunk": 75, "end_chunk": 79, "t": 10.585, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 83, "end_chunk": 109, "t": 12.1322, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat notse.txt", "exit_code": 1, "mark": "s"},
+  {"chunk": 113, "end_chunk": 159, "t": 15.0171, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat notes.txt | head -3", "exit_code": 0},
+  {"chunk": 163, "end_chunk": 169, "t": 18.5832, "where": "shell", "how": "history, edited", "ended_with": "enter", "ran": true, "command": "cat notes.txt | head -5", "exit_code": 0},
+  {"chunk": 173, "end_chunk": 199, "t": 20.3481, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 ap.py", "exit_code": 2, "mark": "s"},
+  {"chunk": 203, "end_chunk": 231, "t": 22.8557, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0},
+  {"chunk": 235, "end_chunk": 243, "t": 25.7873, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
