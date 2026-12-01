@@ -110,7 +110,8 @@ against the 210 step-group starts, F1 within 1 chunk 0.82 for the grouper with i
 `model0.steps+groups`, 0.61 for the first-key rule; against the 54 task starts, 0.46 at best. The 9 missed steps
 were all Ctrl-D leaving a shell on another host, so `lines.leaves` now also takes a prompt that host's shell draws;
 after that, 309 of 309 and 0.84 (reports: `eval/results/model0_sessions_SYNTHETIC_held_out_first_score_20261130.json`
-and `model0_sessions_SYNTHETIC_held_out_20261130.json`). What it shows: steps are found almost perfectly on new sessions, and step groups
+and `model0_sessions_SYNTHETIC_held_out_20261130.json`; 0.85 with the v4 grouper of section 6b,
+`model0_sessions_SYNTHETIC_held_out_20261201.json`). What it shows: steps are found almost perfectly on new sessions, and step groups
 transfer when the labels follow the same rules; tasks do not yet.
 
 "Within 2 chunks" joins marks at most two chunks apart into one boundary and counts it right when a label is
@@ -341,6 +342,29 @@ End to end on the 39 recordings, 0.699 within 1 chunk (0.698); on the scripted s
   sessions only the `ssh` is, since each script says what the visit is for. One labeller, days apart. So task
   scores across the two sets compare labelling habits as much as models, and fitting one set's habit would only
   move the error to the other.
+
+**6b. A fix stays with the job it fixes (v4, 1 Dec).** Use Case 1 asks that a learner see what was tried, what failed
+and how it was fixed as one piece of work. The `step` weights split it: "configure fails, install what it lacked,
+configure again" became two step groups, starting again at the install, because Claude's step labels on the mentors'
+layered sessions marked 16 of the 20 such installs as a start. The mentors keep the whole loop as one subgoal, and
+so do the scripted sessions. Rule 8 in [GROUP_LABEL_RULES.md](model0/GROUP_LABEL_RULES.md) now says so: an install
+straight after a configure, build or install step, or after a run of such installs, continues that step's group.
+`groups.fixes_a_job` is that test. The 16 labels were changed by script with it, and the grouper reads it as a new
+fact, `fix_inside_a_job`. Refitted:
+
+| | v3 | v4 |
+|---|---|---|
+| step groups, test part (160 commands, accuracy) | 0.869 | 0.875 |
+| step groups against the mentors' own goal and subgoal starts (layered, 111 commands) | 17 of 19 found, 72 said, accuracy 0.486 | 17 of 19 found, 56 said, accuracy 0.631 |
+| scripted sessions, step-group starts (F1 within 1 chunk) | 0.839 | 0.849 |
+| the 39 recordings end to end (`model0.steps+groups`, within 1 chunk) | 0.699 | 0.699 |
+
+Task scores and the earlier teams' marks score the same as in v3: no task label changed, and the earlier teams' marks
+hold no fix inside a job, so that model's weight for the new fact is 0. In the three `build_from_source` sessions the failed
+`./configure` now starts the group, and the install, the `sudo` install and the second `./configure` continue it.
+Not blind: the rule was written after this case was seen, and the layered sessions are in the training data. Reports:
+`eval/results/model0_groups_20261201.json`, `model0_groups_step_20261201.json`, `model0_groups_task_20261201.json`,
+`model0_sessions_SYNTHETIC_held_out_20261201.json`.
 
 **7. What each typed line is.** A step is one command, but people also type into the programs commands start:
 answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or

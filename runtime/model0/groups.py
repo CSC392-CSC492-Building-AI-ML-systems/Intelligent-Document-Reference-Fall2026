@@ -51,7 +51,7 @@ from pathlib import Path
 
 from model0.grouper import fit
 
-VERSION = "model0-groups-v3"
+VERSION = "model0-groups-v4"
 WEIGHTS = Path(__file__).with_name("groups_weights.json")
 # Which answer a model was fitted to. ``group``: the earlier teams' marks, one labeller per recording, each with
 # their own level of detail. ``task`` and ``step``: one labeller's two levels over the same recordings (Claude,
@@ -83,6 +83,7 @@ BUILD = {"make", "ninja", "gcc", "cc", "g++", "go", "cargo", "javac"}
 INSTALLERS = {"apk", "apt", "apt-get", "pip", "pip3", "yarn", "npm", "dnf", "yum", "pacman", "brew"}
 STAGES = ("obtain", "unpack", "configure", "build", "install", "fix", "verify")
 GOES_TO = {"ssh", "slogin", "mosh", "telnet", "rsh"}  # commands that open a shell on another host (v3)
+JOB_STEPS = ("configure", "build", "install")  # the steps of a job a missing package makes fail (v4)
 PREFIXES = {"sudo", "time", "nohup", "command", "env", "exec"}
 BAD = ("error", "denied", "not found", "no such", "fatal", "cannot", "can't", "failed", "invalid", "usage:", "unknown")
 NOISE = ("unable to resolve host",)  # sudo prints this on a host with no name entry; the command still runs
@@ -249,6 +250,18 @@ def stage(command: str) -> str | None:
     return None
 
 
+def fixes_a_job(texts: list[str], k: int) -> bool:
+    """Command ``k`` (of these command lines) installs something straight after a configure, build or install step, or
+    after a run of such installs: what the job turned out to need. Rule 8 of ``GROUP_LABEL_RULES.md`` keeps it in the
+    job's step group (v4)."""
+    if stage(texts[k]) != "fix":
+        return False
+    j = k - 1
+    while j >= 0 and stage(texts[j]) == "fix":
+        j -= 1
+    return j >= 0 and stage(texts[j]) in JOB_STEPS
+
+
 def subjects(command: str) -> set[str]:
     """What the command is about: its argument words, with paths split into their parts."""
     out = set()
@@ -323,7 +336,8 @@ def facts(commands: list[Command], k: int) -> dict[str, float]:
                   "fix_after_a_failure": float(at == "fix" and p.failed),
                   "returns_to_an_earlier_command": float(back >= 0.8),
                   "retry_after_a_fix": float(back >= 0.8 and was == "fix"),
-                  "new_stage_of_the_job": float(at not in (None, "fix") and job is not None and at != job)})
+                  "new_stage_of_the_job": float(at not in (None, "fix") and job is not None and at != job),
+                  "fix_inside_a_job": float(at == "fix" and fixes_a_job([q.command for q in commands[:k + 1]], k))})
     return f
 
 
@@ -336,7 +350,7 @@ def all_names() -> list[str]:
               "commit_after_add", "previous_was_edit", "previous_was_look", "host_changed", "host_changed_by_previous", "new_words",
               "no_arguments"]
     job = ["stage_changed", "same_stage_as_previous", "fix_after_a_failure", "returns_to_an_earlier_command", "retry_after_a_fix",
-           "new_stage_of_the_job"] + ["stage_" + a for a in STAGES]
+           "new_stage_of_the_job", "fix_inside_a_job"] + ["stage_" + a for a in STAGES]
     return scalar + ["class_" + a for a in KINDS] + ["pair_" + a + ">" + b for a in KINDS for b in KINDS] + job
 
 
