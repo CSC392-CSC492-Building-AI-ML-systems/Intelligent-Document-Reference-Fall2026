@@ -1,0 +1,16 @@
+{"id": "logs_and_manuals-bash5.0-branchy", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "logs_and_manuals", "shell": "bash5.0", "theme": "branchy", "chunks": 430, "steps": 10, "lines": [
+  {"chunk": 1, "end_chunk": 25, "t": 1.9374, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj/logs", "exit_code": 0, "mark": "T"},
+  {"chunk": 28, "end_chunk": 38, "t": 4.4782, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls -l", "exit_code": 0},
+  {"chunk": 43, "end_chunk": 81, "t": 6.7807, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -l error *.log", "exit_code": 0, "mark": "s"},
+  {"chunk": 85, "end_chunk": 113, "t": 9.5273, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "less run-2.log", "exit_code": 0, "mark": "s"},
+  {"chunk": 116, "end_chunk": 124, "t": 11.2893, "where": "program", "ended_with": "enter"},
+  {"chunk": 129, "end_chunk": 129, "t": 12.0173, "where": "program", "ended_with": "other"},
+  {"chunk": 132, "end_chunk": 148, "t": 13.7778, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "man nano", "exit_code": 0, "mark": "s"},
+  {"chunk": 151, "end_chunk": 165, "t": 15.0526, "where": "program", "ended_with": "enter"},
+  {"chunk": 205, "end_chunk": 205, "t": 16.0392, "where": "program", "ended_with": "other"},
+  {"chunk": 208, "end_chunk": 250, "t": 17.2108, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -c started *.log", "exit_code": 0, "mark": "s"},
+  {"chunk": 256, "end_chunk": 266, "t": 20.4658, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ..", "exit_code": 0, "mark": "T"},
+  {"chunk": 269, "end_chunk": 305, "t": 22.1666, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -n 3p data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 309, "end_chunk": 415, "t": 25.2273, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "awk -F, 'NR > 1 { s += $3 } END { print s }' data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 419, "end_chunk": 427, "t": 30.5958, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

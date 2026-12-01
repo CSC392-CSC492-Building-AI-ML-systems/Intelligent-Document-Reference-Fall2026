@@ -1,0 +1,20 @@
+{"id": "build_from_source-zsh-guillemet", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "build_from_source", "shell": "zsh", "theme": "guillemet", "chunks": 504, "steps": 17, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.8272, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ~/dl", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 30, "t": 4.2574, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls -l", "exit_code": 0},
+  {"chunk": 35, "end_chunk": 83, "t": 5.9659, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar xzf greet-1.4.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 87, "end_chunk": 111, "t": 9.9118, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd greet-1.4", "exit_code": 0, "mark": "s"},
+  {"chunk": 115, "end_chunk": 119, "t": 12.7259, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 124, "end_chunk": 144, "t": 14.3284, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat README", "exit_code": 0, "mark": "s"},
+  {"chunk": 149, "end_chunk": 171, "t": 16.5582, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./configure", "exit_code": 1, "mark": "s"},
+  {"chunk": 177, "end_chunk": 217, "t": 19.0572, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "apk add libgreet-dev", "exit_code": 99},
+  {"chunk": 222, "end_chunk": 272, "t": 21.8697, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sudo apk add libgreet-dev", "exit_code": 0},
+  {"chunk": 275, "end_chunk": 287, "t": 24.0723, "where": "program", "ended_with": "enter"},
+  {"chunk": 293, "end_chunk": 315, "t": 26.9464, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./configure", "exit_code": 0},
+  {"chunk": 321, "end_chunk": 329, "t": 29.245, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make", "exit_code": 0, "mark": "s"},
+  {"chunk": 337, "end_chunk": 357, "t": 31.5903, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make check", "exit_code": 0, "mark": "s"},
+  {"chunk": 366, "end_chunk": 390, "t": 34.985, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make install", "exit_code": 2, "mark": "s"},
+  {"chunk": 395, "end_chunk": 429, "t": 37.484, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sudo make install", "exit_code": 0},
+  {"chunk": 434, "end_chunk": 464, "t": 40.5925, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "greet --version", "exit_code": 0, "mark": "s"},
+  {"chunk": 469, "end_chunk": 489, "t": 43.128, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "greet team", "exit_code": 0},
+  {"chunk": 494, "end_chunk": 502, "t": 45.9648, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

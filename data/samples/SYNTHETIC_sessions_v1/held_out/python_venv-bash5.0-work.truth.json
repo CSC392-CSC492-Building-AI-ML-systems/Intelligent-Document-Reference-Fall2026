@@ -1,0 +1,19 @@
+{"id": "python_venv-bash5.0-work", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "python_venv", "shell": "bash5.0", "theme": "work", "chunks": 384, "steps": 9, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.1427, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 60, "t": 3.108, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 -m venv .venv", "exit_code": 0, "mark": "s"},
+  {"chunk": 63, "end_chunk": 103, "t": 15.2638, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": ". .venv/bin/activate", "exit_code": 0},
+  {"chunk": 106, "end_chunk": 126, "t": 18.8406, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 -q", "exit_code": 0, "mark": "s"},
+  {"chunk": 129, "end_chunk": 141, "t": 20.2164, "where": "program", "ended_with": "enter"},
+  {"chunk": 144, "end_chunk": 174, "t": 20.9902, "where": "program", "ended_with": "enter"},
+  {"chunk": 178, "end_chunk": 190, "t": 22.4189, "where": "program", "ended_with": "enter"},
+  {"chunk": 193, "end_chunk": 215, "t": 24.3023, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "nano app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 226, "end_chunk": 226, "t": 25.6834, "where": "program", "ended_with": "other"},
+  {"chunk": 229, "end_chunk": 278, "t": 26.3346, "where": "program", "ended_with": "enter"},
+  {"chunk": 281, "end_chunk": 281, "t": 28.3798, "where": "program", "ended_with": "other"},
+  {"chunk": 284, "end_chunk": 284, "t": 28.9607, "where": "program", "ended_with": "enter"},
+  {"chunk": 289, "end_chunk": 289, "t": 29.4117, "where": "program", "ended_with": "other"},
+  {"chunk": 293, "end_chunk": 321, "t": 31.4425, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 325, "end_chunk": 345, "t": 33.6678, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "deactivate", "exit_code": 0, "mark": "s"},
+  {"chunk": 348, "end_chunk": 370, "t": 36.616, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm -r .venv", "exit_code": 0},
+  {"chunk": 373, "end_chunk": 381, "t": 39.0457, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
