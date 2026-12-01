@@ -399,6 +399,9 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None, width: int |
     app = False  # a program answered by the terminal as a full-screen one (an editor) has the screen
     marks = 0
     first: int | None = None
+    # In Parser 0's XML a control key typed first at an empty line (Ctrl-R to search the history, for one) is an
+    # empty chunk: Parser 0 took the character out. The line starts there, as it does in the raw recording.
+    dropped: int | None = None
     keys, reply, echo = "", False, []
     back_at: tuple[int, int] | None = None
     back_key: int | None = None  # the first key typed after the prompt came back part way through a line
@@ -420,6 +423,8 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None, width: int |
             if first is None:
                 since_enter.append(text)
                 since_enter = since_enter[-40:]
+                if dropped is not None and (is_prompt(text) or _PASTE_ON.search(text)):
+                    dropped = None  # a prompt drawn again (after Ctrl-L, or Ctrl-D ended a shell): the key began nothing
             else:
                 echo.append(text)
                 if is_prompt(text) or _PASTE_ON.search(text):
@@ -430,9 +435,12 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None, width: int |
         if _FULL_SCREEN_REPLY.search(text):
             reply = True
         if not bare:
-            continue  # only the terminal answering: not a key
+            if xml and not c.text and first is None and dropped is None:
+                dropped = i
+            continue  # only the terminal answering, or a key Parser 0 took out: nothing to read
         if first is None:
-            first, keys, echo, back_at, back_key = i, "", [], None, None
+            first, keys, echo, back_at, back_key = (i if dropped is None else dropped), "", [], None, None
+            dropped = None
         elif back_at is not None and back_key is None:
             back_key = i
         keys += bare
@@ -516,6 +524,36 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None, width: int |
                         "" if hidden else line_text, reply, running if kind == "command" and not hidden else ""))
         last_kind = kind
         first, keys, reply, echo, since_enter, back_at = None, "", False, [], [], None
+    return out
+
+
+_LEFT_SHELL = re.compile(r"^\s*(?:exit|logout)\b")
+
+
+def leaves(chunks: list[Chunk]) -> list[int]:
+    """Where a shell was left with Ctrl-D at an empty prompt (an ssh session, ``su``, a shell started inside another).
+    No line is typed, so ``classify`` has nothing for it, but the shell ended: a step of its own. In Parser 0's XML the
+    key was taken out, so there it is an empty key at a prompt that the shell answers with ``exit`` or ``logout``."""
+    is_prompt = steps.prompt_test(chunks)
+    out: list[int] = []
+    at_prompt = False  # a prompt was drawn and nothing has been typed at it yet
+    for i, c in enumerate(chunks):
+        if c.kind == "system_output":
+            at_prompt = at_prompt or is_prompt(_text(c))
+            continue
+        if c.xml and not c.text:
+            shown = [_XML_LEFTOVER.sub("", steps.visible(_text(x))) for x in chunks[i + 1:i + 3] if x.kind == "system_output"]
+            after = next((s for s in shown if s.strip()), "")
+            if at_prompt and _LEFT_SHELL.match(after):
+                out.append(i)
+                at_prompt = False
+            continue
+        bare = _REPLY.sub("", _text(c))
+        if not bare:
+            continue
+        if at_prompt and bare == CTRL_D:
+            out.append(i)
+        at_prompt = False
     return out
 
 

@@ -90,6 +90,17 @@ counts the boundaries. Run on the 39 labelled recordings in the mentors' public 
 | Rule: every output that shows a prompt | 1,630 | 0.14 / 0.46 / 0.21 | 0.44 / 0.88 / 0.59 |
 | `light`, threshold 0.5 | 4,814 | 0.09 / 0.90 / 0.16 | 0.21 / 0.89 / 0.34 |
 | `light`, threshold 0.9 | 1,893 | 0.21 / 0.83 / 0.34 | 0.40 / 0.90 / 0.56 |
+| `model0.steps`: every step the line reader finds | 725 | 0.24 / 0.36 / 0.29 | 0.53 / 0.80 / 0.64 |
+| `model0.steps+groups`: the steps the grouper calls a start | 473 | 0.32 / 0.31 / 0.32 | 0.72 / 0.70 / 0.71 |
+
+The last two rows (30 Nov 2026, report `eval/results/model0_whole_20261130.json`) are Model 0 as it is now, from
+the recording to the marks: the line reader's command lines and the shells left with Ctrl-D, then the grouper
+(section "Steps, groups and phases" below). They read the same XML as the other rows. Two changes made that day
+count here: in the XML, a control key Parser 0 took out (Ctrl-R, an empty chunk) now starts its line, as it does
+in the raw recording; and Ctrl-D at an empty shell prompt is a step (`lines.leaves`), which the labellers marked
+20 of the 23 times it happens in the raw recordings. Before them `model0.steps+groups` scored F1 0.60 within 1
+chunk (0.61 within 2). Not held out: the grouper was fitted on 29 of these recordings, and both changes were found by
+reading where all 39 lost marks. On the 10 the grouper did not see, within 1 chunk: 0.63 now, 0.52 before.
 
 "Within 2 chunks" joins marks at most two chunks apart into one boundary and counts it right when a label is
 within two chunks. It is there because the labels sit sometimes on the prompt and sometimes on the first key
@@ -105,7 +116,8 @@ What this shows:
 - The rules stop near precision 0.5 because the labels are coarser than commands: 806 commands, 484 labelled
   events. Deciding which commands start a new event needs what the command says, not the window's shape.
 
-The report is `eval/results/model0_light_whole_20261125.json`: counts only, with a hash of the inputs.
+The reports are `eval/results/model0_light_whole_20261125.json` and `model0_whole_20261130.json`: counts only, with a
+hash of the inputs (the same in both).
 
 ##### Steps, groups and phases (KAN-153)
 
@@ -345,6 +357,13 @@ at a password prompt, or typed and not echoed, is never kept, whatever kind the 
   the first one ended. A prompt holding `<PASSWORD_1>` (the scrubber's mark for a name that is also a
   password) is not a password question. All 80 command lines in `SYNTHETIC_steps_v1` typed with control keys now
   read as the hooks recorded them, but for a directory's trailing slash. The four rows above are unchanged.
+- **Two gaps found by scoring end to end** (30 Nov, `model0.whole`'s `model0.steps+groups` row). In Parser 0's XML a
+  control key typed first at an empty line (Ctrl-R, for one) is an empty chunk, since Parser 0 took the character out;
+  the line now starts there, as in the raw recording, where it started three or more chunks later before. A key
+  that a prompt follows starts nothing. And a shell left with Ctrl-D at an empty prompt (an ssh session, `su`) is
+  a step of its own: `lines.leaves` finds it, the key in a raw recording, an empty key that the shell answers with
+  `exit` or `logout` in the XML. `classify` is unchanged for raw recordings, and leaves are not lines, so the
+  importer and the four rows above are unchanged.
 
 Reports: `eval/results/model0_lines_SYNTHETIC_tuned_on_20261127.json` and `..._held_out_20261127.json`, counts only.
 
