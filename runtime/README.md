@@ -393,6 +393,11 @@ at a password prompt, or typed and not echoed, is never kept, whatever kind the 
   `exit` or `logout` in the XML. `classify` is unchanged for raw recordings, and leaves are not lines, so the
   importer and the four rows above are unchanged. A prompt for `leaves` is the recording's own (`steps.prompt_test`)
   or a screen line that ends like a shell's prompt, as `classify` reads one: a shell on another host draws its own.
+- **A command typed over several lines is one step** (30 Nov). `groups.from_chunks`, which makes the steps for the
+  grouper and `model0.whole`, joined nothing: a heredoc, a loop or a `\` continuation gave a step for every line
+  (19 steps in `SYNTHETIC_steps_v1`'s `multiline` sessions, where the hooks ran 12). It now asks the importer's
+  `more_of` whether a line typed at a continuation prompt is more of the command above, so both read it the same
+  way. The 39 labelled recordings and the scripted sessions score as before: none of their steps was cut this way.
 
 Reports: `eval/results/model0_lines_SYNTHETIC_tuned_on_20261127.json` and `..._held_out_20261127.json`, counts only.
 

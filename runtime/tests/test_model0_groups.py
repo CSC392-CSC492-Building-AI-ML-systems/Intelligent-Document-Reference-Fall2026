@@ -396,3 +396,14 @@ def test_the_committed_v3_reports_cover_the_layered_sessions():
         assert s["accuracy"] > s["majority_answer_accuracy"]
     theirs = json.loads((RESULTS / "model0_groups_task_20261130.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
     assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])
+
+
+def test_a_command_typed_over_several_lines_is_one_step():
+    """A heredoc, a backslash, an open quote, a loop: the lines typed at the continuation prompt are more of the command
+    (the importer's more_of), not steps of their own. Each step starts where the hooks say a command did."""
+    from model0 import steps
+
+    s = steps.load(ROOT / "data" / "samples" / "SYNTHETIC_steps_v1" / "tuned_on" / "multiline-bash5.2-plain.cast")
+    found = groups.from_chunks(s.chunks)
+    assert [i for i, _ in found] == [r["chunk"] for r in s.truth["lines"] if r.get("ran")]
+    assert "cat > hello.txt <<EOF line one line two EOF" in [c.command for _, c in found]
