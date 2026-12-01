@@ -1,0 +1,9 @@
+{"id": "archive_and_copy-zsh-fedora", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "archive_and_copy", "shell": "zsh", "theme": "fedora", "chunks": 393, "steps": 7, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.6212, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 82, "t": 3.9902, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar czf ../proj-backup.tar.gz .", "exit_code": 0, "mark": "s"},
+  {"chunk": 86, "end_chunk": 142, "t": 7.6679, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls -lh ../proj-backup.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 147, "end_chunk": 209, "t": 11.1552, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cp ../proj-backup.tar.gz ~/usb/", "exit_code": 0, "mark": "s"},
+  {"chunk": 213, "end_chunk": 325, "t": 15.2814, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sha256sum ../proj-backup.tar.gz ~/usb/proj-backup.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 331, "end_chunk": 379, "t": 20.9625, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm ../proj-backup.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 383, "end_chunk": 391, "t": 24.8728, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
