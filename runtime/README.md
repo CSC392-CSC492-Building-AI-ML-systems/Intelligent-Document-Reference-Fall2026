@@ -337,9 +337,12 @@ at a password prompt, or typed and not echoed, is never kept, whatever kind the 
   recorded. For that, a line completed with Tab, recalled from history, found with Ctrl-R or edited with the arrow
   keys is read back from the screen (`_typed_line`): moves left and right, a list of completions under the line,
   zsh's right prompt, a long line the terminal wrapped (`classify(..., width=)`), the echo of the last key arriving
-  after Enter over a slow link. In a scrubbed recording the prompt can be wider than it was, so a move to a column
-  counted from the left edge is placed by the narrowest such move seen at that prompt, and a prompt drawn again is
-  cut where the first one ended. A prompt holding `<PASSWORD_1>` (the scrubber's mark for a name that is also a
+  after Enter over a slow link. In a scrubbed recording a placeholder is wider or narrower than the value it
+  replaced, and the shell counted its moves in the old columns. The importer passes each placeholder's old width
+  (`classify(..., cells=)`, lengths only, taken from the scrubber's map and never stored), so a placeholder takes
+  the columns its value took and every move lands where it did. Without them, a move to a column counted from the
+  left edge is placed by the narrowest such move seen at that prompt. Either way a prompt drawn again is cut where
+  the first one ended. A prompt holding `<PASSWORD_1>` (the scrubber's mark for a name that is also a
   password) is not a password question. All 80 command lines in `SYNTHETIC_steps_v1` typed with control keys now
   read as the hooks recorded them, but for a directory's trailing slash. The four rows above are unchanged.
 
