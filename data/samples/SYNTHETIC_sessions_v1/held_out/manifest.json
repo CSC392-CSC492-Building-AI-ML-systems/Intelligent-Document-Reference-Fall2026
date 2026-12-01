@@ -1,0 +1,232 @@
+{
+ "format": "steps-set-v1",
+ "synthetic": true,
+ "part": "held_out",
+ "shells": {
+  "bash5.0": "5.0.18(1)-release",
+  "bash5.2": "5.2.37(1)-release",
+  "zsh": "5.9"
+ },
+ "hooks_sha256": {
+  "capture.bash": "3686713499fe165a529ea0881293f95533831caa2762034020b2749726078d87",
+  "capture.zsh": "5c5ac5b6227b87e3c5022263d0d4cca87364e05eea5dc8a3e20bff59f4ddf7ae"
+ },
+ "recordings": [
+  {
+   "id": "build_from_source-bash5.0-work",
+   "scenario": "build_from_source",
+   "shell": "bash5.0",
+   "theme": "work",
+   "chunks": 491,
+   "lines": 18,
+   "steps": 17
+  },
+  {
+   "id": "build_from_source-bash5.2-branchy",
+   "scenario": "build_from_source",
+   "shell": "bash5.2",
+   "theme": "branchy",
+   "chunks": 494,
+   "lines": 18,
+   "steps": 17
+  },
+  {
+   "id": "build_from_source-zsh-guillemet",
+   "scenario": "build_from_source",
+   "shell": "zsh",
+   "theme": "guillemet",
+   "chunks": 504,
+   "lines": 18,
+   "steps": 17
+  },
+  {
+   "id": "git_branch-bash5.0-work",
+   "scenario": "git_branch",
+   "shell": "bash5.0",
+   "theme": "work",
+   "chunks": 492,
+   "lines": 15,
+   "steps": 13
+  },
+  {
+   "id": "git_branch-bash5.2-branchy",
+   "scenario": "git_branch",
+   "shell": "bash5.2",
+   "theme": "branchy",
+   "chunks": 492,
+   "lines": 15,
+   "steps": 13
+  },
+  {
+   "id": "git_branch-zsh-guillemet",
+   "scenario": "git_branch",
+   "shell": "zsh",
+   "theme": "guillemet",
+   "chunks": 504,
+   "lines": 15,
+   "steps": 13
+  },
+  {
+   "id": "history_day-bash5.0-work",
+   "scenario": "history_day",
+   "shell": "bash5.0",
+   "theme": "work",
+   "chunks": 341,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "history_day-bash5.2-branchy",
+   "scenario": "history_day",
+   "shell": "bash5.2",
+   "theme": "branchy",
+   "chunks": 339,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "history_day-zsh-guillemet",
+   "scenario": "history_day",
+   "shell": "zsh",
+   "theme": "guillemet",
+   "chunks": 336,
+   "lines": 12,
+   "steps": 12
+  },
+  {
+   "id": "logs_and_manuals-bash5.0-branchy",
+   "scenario": "logs_and_manuals",
+   "shell": "bash5.0",
+   "theme": "branchy",
+   "chunks": 430,
+   "lines": 14,
+   "steps": 10
+  },
+  {
+   "id": "logs_and_manuals-bash5.2-work",
+   "scenario": "logs_and_manuals",
+   "shell": "bash5.2",
+   "theme": "work",
+   "chunks": 437,
+   "lines": 14,
+   "steps": 10
+  },
+  {
+   "id": "logs_and_manuals-zsh-fullpath",
+   "scenario": "logs_and_manuals",
+   "shell": "zsh",
+   "theme": "fullpath",
+   "chunks": 431,
+   "lines": 14,
+   "steps": 10
+  },
+  {
+   "id": "nested_shells_left-bash5.0-branchy",
+   "scenario": "nested_shells_left",
+   "shell": "bash5.0",
+   "theme": "branchy",
+   "chunks": 244,
+   "lines": 14,
+   "steps": 7
+  },
+  {
+   "id": "nested_shells_left-bash5.2-work",
+   "scenario": "nested_shells_left",
+   "shell": "bash5.2",
+   "theme": "work",
+   "chunks": 246,
+   "lines": 14,
+   "steps": 7
+  },
+  {
+   "id": "nested_shells_left-zsh-fullpath",
+   "scenario": "nested_shells_left",
+   "shell": "zsh",
+   "theme": "fullpath",
+   "chunks": 251,
+   "lines": 14,
+   "steps": 7
+  },
+  {
+   "id": "python_venv-bash5.0-work",
+   "scenario": "python_venv",
+   "shell": "bash5.0",
+   "theme": "work",
+   "chunks": 384,
+   "lines": 17,
+   "steps": 9
+  },
+  {
+   "id": "python_venv-bash5.2-branchy",
+   "scenario": "python_venv",
+   "shell": "bash5.2",
+   "theme": "branchy",
+   "chunks": 383,
+   "lines": 17,
+   "steps": 9
+  },
+  {
+   "id": "python_venv-zsh-guillemet",
+   "scenario": "python_venv",
+   "shell": "zsh",
+   "theme": "guillemet",
+   "chunks": 394,
+   "lines": 17,
+   "steps": 9
+  },
+  {
+   "id": "remote_config_fix-bash5.0-branchy",
+   "scenario": "remote_config_fix",
+   "shell": "bash5.0",
+   "theme": "branchy",
+   "chunks": 702,
+   "lines": 19,
+   "steps": 7
+  },
+  {
+   "id": "remote_config_fix-bash5.2-work",
+   "scenario": "remote_config_fix",
+   "shell": "bash5.2",
+   "theme": "work",
+   "chunks": 704,
+   "lines": 19,
+   "steps": 7
+  },
+  {
+   "id": "remote_config_fix-zsh-fullpath",
+   "scenario": "remote_config_fix",
+   "shell": "zsh",
+   "theme": "fullpath",
+   "chunks": 708,
+   "lines": 19,
+   "steps": 7
+  },
+  {
+   "id": "two_hosts-bash5.0-branchy",
+   "scenario": "two_hosts",
+   "shell": "bash5.0",
+   "theme": "branchy",
+   "chunks": 433,
+   "lines": 14,
+   "steps": 4
+  },
+  {
+   "id": "two_hosts-bash5.2-work",
+   "scenario": "two_hosts",
+   "shell": "bash5.2",
+   "theme": "work",
+   "chunks": 433,
+   "lines": 14,
+   "steps": 4
+  },
+  {
+   "id": "two_hosts-zsh-fullpath",
+   "scenario": "two_hosts",
+   "shell": "zsh",
+   "theme": "fullpath",
+   "chunks": 436,
+   "lines": 14,
+   "steps": 4
+  }
+ ]
+}

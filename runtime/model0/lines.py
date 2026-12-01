@@ -533,27 +533,39 @@ _LEFT_SHELL = re.compile(r"^\s*(?:exit|logout)\b")
 def leaves(chunks: list[Chunk]) -> list[int]:
     """Where a shell was left with Ctrl-D at an empty prompt (an ssh session, ``su``, a shell started inside another).
     No line is typed, so ``classify`` has nothing for it, but the shell ended: a step of its own. In Parser 0's XML the
-    key was taken out, so there it is an empty key at a prompt that the shell answers with ``exit`` or ``logout``."""
+    key was taken out, so there it is an empty key at a prompt that the shell answers with ``exit`` or ``logout``.
+
+    A prompt is one this recording's shell draws (``steps.prompt_test``), or a screen line that ends the way a shell's
+    prompt does, as ``classify`` reads one: a shell on another host draws a prompt of its own."""
     is_prompt = steps.prompt_test(chunks)
+    xml = bool(chunks) and chunks[0].xml
     out: list[int] = []
-    at_prompt = False  # a prompt was drawn and nothing has been typed at it yet
+    drawn = False  # this recording's prompt was drawn and nothing has been typed at it yet
+    since: list[str] = []  # what was printed since the last key: the screen line the next key is typed at
+
+    def at_prompt() -> bool:
+        line = _screen_line(since, xml) if since and not drawn else ""
+        return drawn or (bool(_SHELL_PROMPT_END.search(line)) and not _status(line))
+
     for i, c in enumerate(chunks):
         if c.kind == "system_output":
-            at_prompt = at_prompt or is_prompt(_text(c))
+            text = _text(c)
+            since = (since + [text])[-40:]
+            drawn = drawn or is_prompt(text)
             continue
         if c.xml and not c.text:
             shown = [_XML_LEFTOVER.sub("", steps.visible(_text(x))) for x in chunks[i + 1:i + 3] if x.kind == "system_output"]
             after = next((s for s in shown if s.strip()), "")
-            if at_prompt and _LEFT_SHELL.match(after):
+            if _LEFT_SHELL.match(after) and at_prompt():
                 out.append(i)
-                at_prompt = False
+                drawn, since = False, []
             continue
         bare = _REPLY.sub("", _text(c))
         if not bare:
-            continue
-        if at_prompt and bare == CTRL_D:
+            continue  # the terminal answering a program (busybox asks where the cursor is at every prompt): not a key
+        if bare == CTRL_D and at_prompt():
             out.append(i)
-        at_prompt = False
+        drawn, since = False, []
     return out
 
 

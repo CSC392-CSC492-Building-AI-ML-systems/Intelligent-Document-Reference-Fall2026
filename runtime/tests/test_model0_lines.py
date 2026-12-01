@@ -195,6 +195,25 @@ def test_a_shell_left_with_ctrl_d_at_an_empty_prompt_is_a_step_of_its_own():
     assert lines.leaves(tape.chunks) == [left]
 
 
+def test_a_shell_on_another_host_is_left_at_its_own_prompt():
+    """The other host's shell draws its own prompt, not the one this recording learnt: a screen line that ends like a
+    shell's prompt counts as one. busybox asks where the cursor is at every prompt; the terminal's answer is no key.
+    Ctrl-D in a program reading lines (cat) is not leaving a shell."""
+    tape = Tape(prompt="dev ~ ± ", marker=False)
+    tape.command("ssh buildhost", output="Linux buildhost\r\n", prompt=False)
+    tape.out("dev@buildhost:~$ \x1b[6n")
+    tape.key("\x1b[24;18R")
+    left = len(tape.chunks)
+    tape.key("\x04")
+    tape.out("\r\nlogout\r\nConnection to buildhost closed.\r\n" + tape.prompt)
+    tape.command("cat > note.txt", output="", prompt=False)
+    tape.type("a line")
+    tape.enter()
+    tape.key("\x04")
+    tape.out(tape.prompt)
+    assert lines.leaves(tape.chunks) == [left]
+
+
 def test_a_status_line_ending_in_percent_is_not_a_prompt_but_a_prompt_after_one_is():
     assert lines._status("- config.log 1/302 0%")
     assert not lines._status("- config.log 111/302 36%~/bc-1.08.1 #")

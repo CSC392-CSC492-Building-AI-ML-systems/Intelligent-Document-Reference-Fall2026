@@ -102,6 +102,17 @@ in the raw recording; and Ctrl-D at an empty shell prompt is a step (`lines.leav
 chunk (0.61 within 2). Not held out: the grouper was fitted on 29 of these recordings, and both changes were found by
 reading where all 39 lost marks. On the 10 the grouper did not see, within 1 chunk: 0.63 now, 0.52 before.
 
+**A blind check on new sessions** (`python -m model0.sessions`, [SYNTHETIC_sessions_v1](../data/samples/SYNTHETIC_sessions_v1/README.md)).
+24 scripted working sessions (a source build with sudo, ssh to other hosts left with Ctrl-D, history search, vim,
+nano, less, man, a Python REPL) in bash 5.0, bash 5.2 and zsh, with every step and every task and step-group start
+written into the script before recording. Scored once, before any change: steps found 300 of 309 with none wrong;
+against the 210 step-group starts, F1 within 1 chunk 0.82 for the grouper with its `step` weights, 0.71 for
+`model0.steps+groups`, 0.61 for the first-key rule; against the 54 task starts, 0.46 at best. The 9 missed steps
+were all Ctrl-D leaving a shell on another host, so `lines.leaves` now also takes a prompt that host's shell draws;
+after that, 309 of 309 and 0.84 (reports: `eval/results/model0_sessions_SYNTHETIC_held_out_first_score_20261130.json`
+and `model0_sessions_SYNTHETIC_held_out_20261130.json`). What it shows: steps are found almost perfectly on new sessions, and step groups
+transfer when the labels follow the same rules; tasks do not yet.
+
 "Within 2 chunks" joins marks at most two chunks apart into one boundary and counts it right when a label is
 within two chunks. It is there because the labels sit sometimes on the prompt and sometimes on the first key
 after it. Which tolerance is the project's metric is not decided (`evals/rules.json`).
@@ -363,7 +374,8 @@ at a password prompt, or typed and not echoed, is never kept, whatever kind the 
   that a prompt follows starts nothing. And a shell left with Ctrl-D at an empty prompt (an ssh session, `su`) is
   a step of its own: `lines.leaves` finds it, the key in a raw recording, an empty key that the shell answers with
   `exit` or `logout` in the XML. `classify` is unchanged for raw recordings, and leaves are not lines, so the
-  importer and the four rows above are unchanged.
+  importer and the four rows above are unchanged. A prompt for `leaves` is the recording's own (`steps.prompt_test`)
+  or a screen line that ends like a shell's prompt, as `classify` reads one: a shell on another host draws its own.
 
 Reports: `eval/results/model0_lines_SYNTHETIC_tuned_on_20261127.json` and `..._held_out_20261127.json`, counts only.
 

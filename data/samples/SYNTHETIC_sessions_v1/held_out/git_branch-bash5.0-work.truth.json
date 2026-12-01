@@ -1,0 +1,18 @@
+{"id": "git_branch-bash5.0-work", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "git_branch", "shell": "bash5.0", "theme": "work", "chunks": 492, "steps": 13, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 0.5873, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 44, "t": 2.8727, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status -s", "exit_code": 0},
+  {"chunk": 47, "end_chunk": 93, "t": 5.252, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git switch -c fix-total", "exit_code": 0, "mark": "s"},
+  {"chunk": 97, "end_chunk": 117, "t": 8.6232, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 123, "end_chunk": 123, "t": 9.522, "where": "terminal reply"},
+  {"chunk": 125, "end_chunk": 163, "t": 10.0722, "where": "program", "ended_with": "enter"},
+  {"chunk": 166, "end_chunk": 172, "t": 11.4725, "where": "program", "ended_with": "enter"},
+  {"chunk": 180, "end_chunk": 208, "t": 12.8959, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 212, "end_chunk": 228, "t": 15.2595, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff", "exit_code": 0, "mark": "s"},
+  {"chunk": 232, "end_chunk": 304, "t": 17.5414, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Return 41 directly'", "exit_code": 0},
+  {"chunk": 307, "end_chunk": 337, "t": 22.0062, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git switch main", "exit_code": 0, "mark": "s"},
+  {"chunk": 341, "end_chunk": 385, "t": 24.2809, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git merge -q fix-total", "exit_code": 0},
+  {"chunk": 388, "end_chunk": 428, "t": 27.3932, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git log --oneline -2", "exit_code": 0, "mark": "s"},
+  {"chunk": 432, "end_chunk": 448, "t": 30.0967, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git push", "exit_code": 128, "mark": "s"},
+  {"chunk": 452, "end_chunk": 478, "t": 32.1744, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git remote -v", "exit_code": 0},
+  {"chunk": 481, "end_chunk": 489, "t": 35.3023, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
