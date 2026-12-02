@@ -1,5 +1,5 @@
 {
-  "version": "model0-groups-v5",
+  "version": "model0-groups-v7",
   "what": "the grouper: ridge logistic regression over facts about a command and the ones before it",
   "label": "group",
   "trained_on": {

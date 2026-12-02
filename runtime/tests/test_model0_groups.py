@@ -278,7 +278,7 @@ def test_each_label_has_its_own_weights_file():
     for label in ("task", "step"):
         data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
         assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
-        report = json.loads((RESULTS / f"model0_groups_{label}_v5_20261201.json").read_text(encoding="utf-8"))
+        report = json.loads((RESULTS / f"model0_groups_{label}_v7_20261202.json").read_text(encoding="utf-8"))
         assert report["label"] == label and "Claude" in report["labelled_by"]
         assert data["trained_on"]["commands"] == report["dev"]["commands"] + report["layered"]["commands"]
         assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"] + report["layered"]["groups"]["group_starts"]
@@ -435,15 +435,35 @@ def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
     assert groups.as_command(data[0]["commands"][0]).command == "wget x"
 
 
-def test_the_committed_v5_reports_cover_the_layered_sessions():
+def test_the_committed_v7_reports_cover_the_layered_sessions():
     for label in ("task", "step"):
-        report = json.loads((RESULTS / f"model0_groups_{label}_v5_20261201.json").read_text(encoding="utf-8"))
-        assert report["model"] == groups.VERSION == "model0-groups-v5"
+        report = json.loads((RESULTS / f"model0_groups_{label}_v7_20261202.json").read_text(encoding="utf-8"))
+        assert report["model"] == groups.VERSION == "model0-groups-v7"
         s = report["layered"]["groups"]
         assert report["layered"]["recordings"] == 5 and s["commands"] == report["layered"]["commands"]
         assert s["accuracy"] > s["majority_answer_accuracy"]
-    theirs = json.loads((RESULTS / "model0_groups_task_v5_20261201.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
+    theirs = json.loads((RESULTS / "model0_groups_task_v7_20261202.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
     assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])
+
+
+def test_the_exit_that_ends_a_recording_continues_its_group():
+    """GROUP_LABEL_RULES.md, moving between hosts, rule 5 (v7): the task and step models never start a group at the exit
+    that ends a recording. Only a caller that knows the recording ended says so (``ended``); an exit that leaves another
+    host, and the earlier teams' model, are scored as before."""
+    a = [Command("cd proj", 0.0, 0.2, 0.1, 0, False), Command("vim notes.txt", 2.0, 20.0, 2.1, 0, False),
+         Command("git commit -qam 'Notes'", 23.0, 23.5, 23.1, 1, False), Command("exit", 26.0, 26.1, 26.0, 0, False)]
+    away = [Command("ssh web2", 0.0, 1.0, 0.1, 2, False, "devbox"), Command("systemctl status app", 2.0, 2.5, 2.1, 9, False, "web2"),
+            Command("exit", 4.0, 4.2, 4.1, 1, False, "web2"), Command("cd proj", 6.0, 6.1, 6.0, 0, False, "devbox")]
+    for label in ("task", "step"):
+        model = groups.load(groups.weights_for(label))
+        assert model.rules
+        assert model.starts(a, ended=True)[-1] is False
+        assert model.scores(a, ended=True)[:-1] == model.scores(a)[:-1] and model.scores(a, ended=True)[-1] <= groups.RULE_5
+        assert model.scores(away, ended=True) == model.scores(away)  # the last command is not an exit
+        assert model.scores(away[:3], ended=True)[:2] == model.scores(away[:3])[:2]
+    earlier = groups.load()
+    assert not earlier.rules and earlier.scores(a, ended=True) == earlier.scores(a)
+    assert groups.load(groups.weights_for("step")).starts(a[-1:], ended=True) == [True]  # a lone exit still starts the recording
 
 
 def test_a_command_typed_over_several_lines_is_one_step():

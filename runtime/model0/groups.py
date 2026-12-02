@@ -21,10 +21,12 @@ How it decides. A ridge logistic regression over about 100 facts about a command
   new stage, and the loop of a failed command, a package installed to fix it, and the command again;
 * whether the previous command failed or ran long, and whether the host in the prompt changed.
 
-The task and step models also apply one rule (v5): a package installed to fix the step before it, and that step run
-again, never start a group (rule 8 of ``GROUP_LABEL_RULES.md``; see ``RULE_8``).
+The task and step models also apply two rules of ``GROUP_LABEL_RULES.md``: a package installed to fix the step before
+it, and that step run again, never start a group (rule 8, v5; see ``RULE_8``); and the exit that ends the recording
+continues the last group (rule 5 of the host moves, v7; see ``RULE_5``).
 
-Nothing after the command is used, so the same answer can be given live. Standard library only.
+Nothing after the command is used, except whether the recording ended with it (``ended``), so the same answer can be
+given live: for the last command, once the shell has closed. Standard library only.
 
 Level of detail. The people who labelled the training recordings did not agree on how fine a group is: one
 marked 41 of 44 commands, another 3 of 18. So each training recording gets its own offset while the
@@ -54,7 +56,7 @@ from pathlib import Path
 
 from model0.grouper import fit
 
-VERSION = "model0-groups-v5"
+VERSION = "model0-groups-v7"  # v6 was a task offset, reverted (runtime/README.md, 6d)
 WEIGHTS = Path(__file__).with_name("groups_weights.json")
 # Which answer a model was fitted to. ``group``: the earlier teams' marks, one labeller per recording, each with
 # their own level of detail. ``task`` and ``step``: one labeller's two levels over the same recordings (Claude,
@@ -67,6 +69,13 @@ L2_OFFSET = 0.3  # the per-recording offsets are held less tightly than the fact
 # find them fire together with older retry facts on the few training cases, so a fitted weight alone left the script
 # case split. The earlier teams' marks follow their own convention and get no rule.
 RULE_8 = -10.0
+# Rule 5 of the host moves, for the same two models (v7): the exit, logout or Ctrl-D (``lines.leaves``, read as
+# ``exit``) that ends the recording continues the last group. Every scripted session ends this way, but only 2 of the
+# mentors' recordings do, so the fitted weights read a final exit like any exit, which shares its class with ssh, and
+# called 63 of the 72 scripted ones a start. Only the caller knows the recording ended there (``ended``); a count of
+# the shells opened is not enough, as a recording can begin on another host.
+RULE_5 = -10.0
+LEAVE = {"exit", "logout"}
 
 NAV = {"cd", "pushd", "popd"}
 LOOK = {"ls", "l", "ll", "la", "dir", "cat", "less", "more", "head", "tail", "grep", "egrep", "rg", "find", "pwd", "file", "stat",
@@ -379,21 +388,24 @@ def all_names() -> list[str]:
 @dataclass(frozen=True)
 class Model:
     weights: dict[str, float]
-    rule_8: bool = False  # see RULE_8
+    rules: bool = False  # apply rules 8 and 5 of the label rules: see RULE_8 and RULE_5
 
-    def scores(self, commands: list[Command], detail: float = 0.0) -> list[float]:
-        """Log-odds that each command starts a group. Above 0 is a start."""
+    def scores(self, commands: list[Command], detail: float = 0.0, ended: bool = False) -> list[float]:
+        """Log-odds that each command starts a group. Above 0 is a start. ``ended``: the recording ended with the
+        last of ``commands`` (a finished recording, or a live one whose shell has closed)."""
         out = []
         for k in range(len(commands)):
             f = facts(commands, k)
             z = sum(self.weights.get(n, 0.0) * v for n, v in f.items()) + detail
-            if self.rule_8 and (f.get("fix_inside_a_job") or f.get("retry_of_the_fixed_step")):
+            if self.rules and (f.get("fix_inside_a_job") or f.get("retry_of_the_fixed_step")):
                 z = min(z, RULE_8)
             out.append(z)
+        if self.rules and ended and len(out) > 1 and program(commands[-1].command)[0] in LEAVE:
+            out[-1] = min(out[-1], RULE_5)
         return out
 
-    def starts(self, commands: list[Command], detail: float = 0.0) -> list[bool]:
-        out = [z >= 0 for z in self.scores(commands, detail)]
+    def starts(self, commands: list[Command], detail: float = 0.0, ended: bool = False) -> list[bool]:
+        out = [z >= 0 for z in self.scores(commands, detail, ended)]
         if out:
             out[0] = True  # the first command always starts the first group
         return out
@@ -417,10 +429,10 @@ def load(path: Path = WEIGHTS) -> Model:
 
 
 def train(recordings: list[list[Command]], labels: list[list[bool]], use: frozenset[str] | None = None, own_offsets: bool = True,
-          rule_8: bool = False) -> Model:
+          rules: bool = False) -> Model:
     """Fit on labelled recordings. ``use`` keeps only those facts (the baseline's); ``own_offsets`` gives each
     recording its own offset while fitting. The offsets sum to zero at the best fit (the bias is not penalised), so
-    the bias that is kept is the average recording's level of detail. ``rule_8``: see ``RULE_8``."""
+    the bias that is kept is the average recording's level of detail. ``rules``: see ``RULE_8`` and ``RULE_5``."""
     keep = lambda f: {n: v for n, v in f.items() if use is None or n in use or n == "bias"}  # noqa: E731
     table = [[keep(facts(rec, k)) for k in range(len(rec))] for rec in recordings]
     names = [n for n in all_names() if any(n in f for rows in table for f in rows)]
@@ -435,7 +447,7 @@ def train(recordings: list[list[Command]], labels: list[list[bool]], use: frozen
             rows.append(row)
         gold += labels[r]
     w = fit(rows, gold, len(names) + (len(recordings) if own_offsets else 0), L2)
-    return Model(dict(zip(names, w[:len(names)])), rule_8)
+    return Model(dict(zip(names, w[:len(names)])), rules)
 
 
 def auc(scores: list[float], gold: list[bool]) -> float | None:
@@ -506,7 +518,7 @@ def evaluate(data: list[dict], label: str = "group") -> dict:
             model = train([recs[r] for r in rest], [gold[r] for r in rest], use, own, rule)
             for r in dev + layered:
                 if data[r]["session"] == session:
-                    held[r] = (model.scores(recs[r]), gold[r])
+                    held[r] = (model.scores(recs[r], ended=True), gold[r])
         out["dev"][name] = summary([held[r] for r in dev if recs[r]])
         if layered:
             out["layered"][name] = summary([held[r] for r in layered if recs[r]])
@@ -514,7 +526,7 @@ def evaluate(data: list[dict], label: str = "group") -> dict:
                 theirs = [[bool(c.get("mentor_goal")) for c in data[r]["commands"]] for r in layered]
                 out["layered"]["groups_against_the_mentors_goals"] = summary([(held[r][0], g) for r, g in zip(layered, theirs)])
         model = train([recs[r] for r in dev + layered], [gold[r] for r in dev + layered], use, own, rule)
-        scored = {r: (model.scores(recs[r]), gold[r]) for r in test}
+        scored = {r: (model.scores(recs[r], ended=True), gold[r]) for r in test}
         out["test"][name] = summary([scored[r] for r in test if recs[r]])
         if name == "groups":
             for source in sorted({d["source"] for d in data}):
@@ -539,7 +551,7 @@ def _show(args: argparse.Namespace) -> int:
         return 2
     model = load(args.weights or weights_for(args.label))
     group = 0
-    for c, start, z in zip(commands, model.starts(commands, args.detail), model.scores(commands, args.detail)):
+    for c, start, z in zip(commands, model.starts(commands, args.detail, ended=True), model.scores(commands, args.detail, ended=True)):
         group += start
         print(f"{'group ' + str(group) if start else '':9s} {z:+5.1f}  {tidy(c.command)[:100]}")
     return 0

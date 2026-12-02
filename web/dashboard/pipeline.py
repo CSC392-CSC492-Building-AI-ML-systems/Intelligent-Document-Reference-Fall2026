@@ -244,7 +244,8 @@ def group_goals(events: list[dict], annotations: list[dict], detail: float = GRO
     commands = [e for e in events if e.get("type") == "command"]
     as_commands = groups.from_events(commands)
     place, task, step = {}, 0, 0
-    for e, new_task, new_step in zip(commands, tasks.starts(as_commands, detail), steps.starts(as_commands, detail)):
+    # a stored session is a finished one, so its last exit ends it (rule 5 of the label rules)
+    for e, new_task, new_step in zip(commands, tasks.starts(as_commands, detail, ended=True), steps.starts(as_commands, detail, ended=True)):
         task += new_task
         step += new_task or new_step  # a task start is a step-group start too
         place[e.get("id")] = (task, step)

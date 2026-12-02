@@ -81,3 +81,7 @@ mentors' recordings), and an `s` keeps that at the step-group level.
   first command back from `.` to `T`. The scripted sessions were already marked this way, so none of their marks
   changed. The task example "get onto the build host and into the project" was replaced, since rule 1 of that section
   puts the move with the work done on the host.
+- 2 Dec 2026, moving between hosts, rule 5 (the exit that ends the recording continues): applied by a script (private,
+  beside the labels). Two of the mentors' recordings end with an exit; one was marked `T` and is now `.` (dev part).
+  The scripted sessions were already marked this way. From v7 the task and step models apply the rule too (`RULE_5`
+  in `groups.py`).

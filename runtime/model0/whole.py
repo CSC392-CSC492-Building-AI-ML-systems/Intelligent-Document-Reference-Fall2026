@@ -149,7 +149,7 @@ def score(recordings: list[Recording], model: LightModel | None = None, threshol
         for t in thresholds:
             marks[f"light@{t:g}"] = [i for i, p in enumerate(probs) if p >= t]
         found = groups.from_chunks(rec.chunks)
-        starts = grouper.scores([c for _, c in found])
+        starts = grouper.scores([c for _, c in found], ended=True)
         marks["model0.steps"] = [i for i, _ in found]
         marks["model0.steps+groups"] = [i for (i, _), z in zip(found, starts) if z >= 0]
         for name in names:
