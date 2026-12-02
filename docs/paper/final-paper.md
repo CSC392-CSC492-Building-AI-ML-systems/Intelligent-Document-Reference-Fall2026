@@ -3,6 +3,7 @@
 **Draft for KAN-121.** Updated from the repository at `0e043fc` (2026-11-16, batch branch `richelle-batch-10-tickets`).
 Sections 3–6 were refreshed against `main` at `78a03da` on 2026-12-02: statements the repository has since answered,
 numbers whose source file changed, and re-runs of the scrubbing and Dockerfile acceptance tests.
+§5.10 (Model 0, KAN-153) and a draft of §8 were added at `7cb5eec` on 2026-12-02; both are for the team to check.
 Every number below cites the file it comes from. `[TODO: …]` marks what the team still has to supply. The full
 list of TODOs and numbers, with sources, is in [`README.md`](README.md) in this folder.
 
@@ -471,6 +472,8 @@ yet, and nothing it generates is executed (`web/README.md`).
 | 19 tag labels on 4 recordings from earlier teams' data | real | labels and split yes; event text no | tagging | `understanding/tagging/data/`; `understanding/README.md` |
 | 26 older recordings imported locally (17 labelled, 9 excluded) | real | labels yes; sessions no | same-task merging | `understanding/procedures/data/same_task_v1.json`; `understanding/procedures/README.md` |
 | 5 synthetic prompts | synthetic | yes | latency floor | `runtime/eval/bench_prompts_synthetic.jsonl` |
+| 39 labelled older recordings (698 commands: dev 29 / 538, test 10 / 160) and the mentors' 5 layered sessions (111 commands), labelled at two levels by one AI labeller | real | labels no (`data/private/`); results files yes | Model 0 task and step-group starts | `runtime/README.md` §4–§6; `runtime/eval/results/model0_groups_*_v8_20261202.json` |
+| Scripted sessions `held_out` to `held_out_4`, 24 recordings each, starts written in the script | synthetic | yes | Model 0 task and step-group starts | `data/samples/SYNTHETIC_sessions_v1/` |
 
 The real recordings come from earlier work, not from AutoDocs' own live capture. Permission for the tagging
 recordings is recorded as "provisional until KAN-101 confirms" (`understanding/tagging/HANDOVER.md` §1;
@@ -652,11 +655,88 @@ Committed integrated runs (114 queries, k = 10, corpus `autodocs-local@v1`, 2026
 | keyword-only | 0.70 | 0.87 | 0.78 | `evals/results/retrieval/2026-11-16-keyword.json` |
 | unified (bge-small-en-v1.5) | 0.71 | 0.88 | 0.75 | `evals/results/retrieval/2026-11-16-unified-bge-small.json` |
 
-### 5.10 What is not measured
+### 5.10 Model 0: where tasks and step groups start (KAN-153) [to be checked by Nathan]
+
+**[TODO: Nathan to check this section against `runtime/README.md` §4–§6f and the results files it cites.]**
+
+Model 0 here is the KAN-153 grouper (`runtime/model0/groups.py`). For each command it answers, from about 100
+facts about that command and the ones before it, whether the command starts a new **task** (a stretch of work with
+one outcome) or a new **step group** (one immediate purpose inside a task). It uses nothing after the command, so
+it can answer live (`runtime/README.md` §4–§5). Two versions are reported: v7 (rule 5, the final `exit` continues
+the last group) and v8 (three more facts, `previous_was_commit`, `previous_left_a_shell` and
+`opens_a_shell_elsewhere`, and host rule 1 applied as a rule: a login to another host starts a task)
+(`runtime/README.md` §6e, §6f).
+
+**Data.** The mentors' 39 labelled older recordings give 698 commands: a dev part of 29 recordings (538 commands)
+and a test part of 10 (160 commands), split by recording before any score was made. The mentors' five layered
+sessions (111 commands) are a third part. All labels at both levels are from one labeller, an AI model working from
+written rules (`runtime/model0/GROUP_LABEL_RULES.md`); no person has checked them (`labelled_by` in
+`runtime/eval/results/model0_groups_step_v8_20261202.json`; `runtime/README.md` §5). The scripted parts
+`held_out`, `held_out_2`, `held_out_3` and `held_out_4` of `data/samples/SYNTHETIC_sessions_v1` are 24 recordings
+each, typed by a script into bash 5.0, bash 5.2 and zsh, with every task and step-group start written into the
+script before recording (`data/samples/SYNTHETIC_sessions_v1/README.md`). Their results files are marked
+`synthetic: true` and `counts_as_result: false`.
+
+**Mentors' recordings.** Dev scores hold out one session at a time; test and layered scores are per command.
+
+| Scored on | v7 | v8 | Source (v7 / v8) |
+|---|---|---|---|
+| Tasks, test part (34 starts): accuracy, F1 | 0.919, 0.780 (25 said, 23 right) | 0.950, 0.871 (28 said, 27 right) | `model0_groups_task_v7_20261202.json` / `_v8_` |
+| Tasks, dev part (95 starts): F1 | 0.674 | 0.723 | same |
+| Tasks, layered sessions (28 starts): F1 | 0.605 (13 right) | 0.571 (12 right) | same |
+| Step groups, test part (86 starts): accuracy, F1 | 0.875, 0.884 | 0.875, 0.885 | `model0_groups_step_v7_20261202.json` / `_v8_` |
+| Step groups, dev part (299 starts): F1 | 0.861 | 0.871 | same |
+| Step groups, layered sessions (55 starts): F1 | 0.901 | 0.891 | same |
+| The earlier teams' marks, test part: F1 | 0.750 | 0.764 | `model0_groups_v7_20261202.json` / `_v8_` |
+
+All files are in `runtime/eval/results/`. On the test part, the baseline's eight facts refitted on the same commands
+give task F1 0.522 and step-group F1 0.773, and always answering "no start" is right on 0.788 of commands for tasks
+(`first_baselines_facts` and `majority_answer_accuracy` in the v8 files).
+
+**Scripted parts (synthetic).** F1 within 1 chunk, with right / wrong / missed starts:
+
+| Part | Task starts | Tasks v7 | Tasks v8 | Step groups v7 | Step groups v8 |
+|---|---|---|---|---|---|
+| `held_out` | 54 | 0.565 (24 / 7 / 30) | 0.600 (27 / 9 / 27) | 0.891 | 0.891 |
+| `held_out_2` | 30 | 0.762 (24 / 9 / 6) | 0.762 (24 / 9 / 6) | 0.874 | 0.866 |
+| `held_out_3` | 63 | 0.563 (27 / 6 / 36) | 0.778 (42 / 3 / 21) | 0.946 | 0.946 |
+| `held_out_4` (first score) | 66 | 0.529 (27 / 9 / 39) | 0.703 (39 / 6 / 27) | 0.934 | 0.934 |
+
+Sources: `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_v7_20261202.json` and `_v8_`, the same for
+`held_out_2_` and `held_out_3_`, and `model0_sessions_SYNTHETIC_held_out_4_first_score_v7_20261202.json` and `_v8_`
+(`against_tasks` and `against_step_groups`, `grouper_weights`, `within_1`).
+
+**What these numbers do and do not show.** An independent review of PR #173, posted on the PR before it was merged,
+checked every number above against the committed files and raised the following; the evidence is given with each.
+
+- **Only `held_out_4` was scored blind, and even it is not a clean check of v8.** The first three scripted parts were
+  read and used to change Model 0 (`runtime/README.md` §6c–§6e). For `held_out_4`, the commit order is as the data
+  README states: script `871ba2c`, recordings `1cfd25c`, v8 frozen `50ca2f5`, scores `df75132`
+  (`data/samples/SYNTHETIC_sessions_v1/README.md`, "held_out_4"). But the scenario script was written knowing the
+  v8 idea (the command after a commit, logins, Ctrl-D exits), so the part tests the kinds of task start v8 was built
+  for (review comment on PR #173).
+- **The test-part task F1 of 0.871 is not a clean held-out number.** The choice between fitting on the scripted
+  parts as well and fitting on the mentors' recordings only was made by comparing task F1 on the mentors' test part:
+  0.871 against 0.793 (`runtime/README.md` §6f; review comment on PR #173). The 0.793 run is not committed. The test
+  part had already been scored many times before v7 and v8, so it was a check on the fitting, not a blind test
+  (`runtime/README.md` §4).
+- **Not every change was a gain.** On the layered sessions, task F1 fell from 0.605 to 0.571 and step-group F1 from
+  0.901 to 0.891; in `held_out_2`, step-group F1 fell from 0.874 to 0.866 (files above).
+- **Numbers left out because no file holds them.** `runtime/README.md` §6f also gives an end-to-end score on the 39
+  recordings (`model0.steps+groups`, within 1 chunk) for v8, 0.706. That run is not committed, so it is not reported
+  as a result here. The committed end-to-end file, `runtime/eval/results/model0_whole_20261130.json` (F1 0.699),
+  predates v7 and v8; that v7 scores the same is stated in §6e from a 2 Dec run that is not committed either. The same holds for the counts "40 of 42" and "19 of 20" in §6f, and for an
+  ablation without host rule 1 that the review ran on `held_out_4`.
+- **Small and narrow data.** The test part is 160 commands; `runtime/README.md` §4 puts its accuracy at about 7 points
+  either way. The labels are one AI labeller's reading, and that labeller also chose the grouper's facts, so the
+  labels may lean towards what the facts can see (`runtime/README.md` §5). Whether these are the groups a reader of
+  the documentation wants is not measured.
+
+### 5.11 What is not measured
 
 | Claim | Status | Blocked on |
 |---|---|---|
-| Model 0 boundary F1 / WindowDiff reproduced | WindowDiff **N/A**; segmentation 1.0 on fixtures only | KAN-61, KAN-101 |
+| Model 0 boundary F1 / WindowDiff reproduced | WindowDiff **N/A**; segmentation 1.0 on fixtures only (the KAN-153 grouper's scores are in §5.10) | KAN-61, KAN-101 |
 | Model 1 rule floor on benchmark fixtures | `baseline_m1_rule_floor.json` (synthetic) | real dev floor: KAN-101 |
 | Tagging beats the rule floor with a final verdict | provisional (2 real test sessions); a synthetic 12-session run with a stand-in model fails (`kan40_SYNTHETIC_v2.json`, does not count) | KAN-105, KAN-101 |
 | Streaming within margin of batch annotation | ReplayModel fixtures only (`evals.bench.streaming_compare`); margin unset | KAN-44, real Model 1 |
@@ -750,19 +830,39 @@ interviewer, the served Model 0 and Model 1, and the docker-compose deployment a
 
 ## 8. Team contributions
 
-[TODO: one line per team member, by GitHub handle or agreed name, listing their group, folders and main Jira
-tickets. The repository maps groups to folders (`README.md`) but does not map people to GitHub handles, so this
-draft does not.]
+[TODO: team to confirm. This is a draft built from the commit history and Jira, not from what each person says
+they did; every member must correct their own row, and the team must agree the final wording.]
 
-| Group | Folder | Epics | Members |
-|---|---|---|---|
-| 1 · Capture & Privacy | `capture/`, `contracts/` | KAN-2, KAN-3, KAN-4, KAN-21 | [TODO] |
-| 2 · Live Understanding | `understanding/`, `contracts/` | KAN-5, KAN-6, KAN-7 | [TODO] |
-| 3 · Model Runtime | `runtime/` | KAN-8, KAN-9, KAN-10, KAN-104 | [TODO] |
-| 4 · Evals & Learning Loop | `evals/` | KAN-11, KAN-12, KAN-13 | [TODO] |
-| 5 · Artifact Generation | `artifacts/` | KAN-14, KAN-15, KAN-16 | [TODO] |
-| 6 · Knowledge & Assistance | `knowledge/` | KAN-17–KAN-20 | [TODO] |
-| Shared | `web/`, CI | KAN-22, KAN-23 | [TODO] |
+**How this draft was made (2 Dec 2026).** Commit counts are `git shortlog -sn` on `origin/main` at `7cb5eec`, with
+each author's spellings combined (the repository has no `.mailmap`; the spellings combined are listed in the table).
+"Folders" are the top-level folders touched by the most of that author's non-merge commits. Tickets are the Jira
+issues in project KAN currently assigned to that person (145 assigned issues). Commit counts measure commits, not
+work: commit size and style differ between people, and pairing, review, labelling, meetings and writing leave no
+commit. A ticket's current assignee is not always the person who did the work. Jira names are as Jira shows them;
+matching them to git authors is part of what the team must confirm. Rows are in alphabetical order by family name.
+
+| Git author (spellings combined) | Commits, non-merge / all | Folders most touched | Jira assignee name | Jira issues assigned |
+|---|---|---|---|---|
+| Alex Gu (`alextgu`, `Alex Gu`, `Alexander Gu`) | 15 / 34 | `docs/`, `capture/`, `evals/` | alex gu | 11: KAN-25, KAN-144–KAN-147, KAN-165–KAN-170 |
+| Danny Helou (`Danny Helou`, three email addresses) | 11 / 15 | `docs/`, `runtime/` | Dannyhelou817 | 10: epics KAN-1, KAN-6, KAN-8, KAN-9; KAN-53–KAN-56, KAN-152, KAN-171 |
+| Richelle Hoang (`richellehoang05`, `hoangha5`, `Richelle Hoang`) | 18 / 21 | `understanding/`, `docs/`, `evals/` | Richelle Hoang | 17: epics KAN-5, KAN-22; KAN-37, KAN-38, KAN-40, KAN-44, KAN-45, KAN-61, KAN-64, KAN-110, KAN-117, KAN-119–KAN-121, KAN-127–KAN-129 |
+| Jack Le (`notjackl3`, `Jack Le`) | 85 / 159 | `docs/`, `evals/`, `runtime/`, `understanding/`, `web/` | Jack Le | 32: KAN-28, KAN-32, KAN-39, KAN-48–KAN-52, KAN-57–KAN-60, KAN-63, KAN-65–KAN-68, KAN-70–KAN-74, KAN-76, KAN-79, KAN-80, KAN-84, KAN-105, KAN-107, KAN-112, KAN-113, KAN-118, KAN-172 |
+| Nathan Nguyen (`pyturtle`, `Nathan Nguyen`) | 93 / 228 | `runtime/`, `web/`, `data/`, `docs/`, `knowledge/`, `capture/` | Nathan Nguyen | 31: epics KAN-17–KAN-20; KAN-85–KAN-101, KAN-114, KAN-116, KAN-125, KAN-132, KAN-153, KAN-154, KAN-157–KAN-160 |
+| Phineas Truong (`phintruong`) | 82 / 86 | `docs/`, `capture/`, `evals/`, `artifacts/`, `knowledge/`, `web/` | Phuc Truong [TODO: confirm this is the same person] | 44: KAN-26, KAN-27, KAN-29–KAN-31, KAN-33–KAN-36, KAN-41–KAN-43, KAN-46, KAN-47, KAN-62, KAN-75, KAN-77, KAN-78, KAN-81–KAN-83, KAN-102, KAN-103, KAN-108, KAN-109, KAN-111, KAN-115, KAN-123, KAN-124, KAN-126, KAN-130, KAN-133–KAN-143, KAN-161, KAN-162 |
+
+A further 11 commits (10 non-merge) carry an AI coding assistant's author identity rather than a person's. All 11
+are in pull requests opened by `alextgu`: #60, #66, #67, #68, #84 and #113 (KAN-73, KAN-107, KAN-131, KAN-145,
+KAN-146, KAN-147, KAN-151). [TODO: team to confirm how these are credited, and say so in the AI-use statement.]
+
+| Group | Folder | Epics | Epic assignee in Jira | Members |
+|---|---|---|---|---|
+| 1 · Capture & Privacy | `capture/`, `contracts/` | KAN-2, KAN-3, KAN-4, KAN-21 | none assigned | [TODO: team to confirm] |
+| 2 · Live Understanding | `understanding/`, `contracts/` | KAN-5, KAN-6, KAN-7 | KAN-5 Richelle Hoang; KAN-6 Dannyhelou817; KAN-7 none | [TODO: team to confirm] |
+| 3 · Model Runtime | `runtime/` | KAN-8, KAN-9, KAN-10, KAN-104 | KAN-8, KAN-9 Dannyhelou817; KAN-10, KAN-104 none | [TODO: team to confirm] |
+| 4 · Evals & Learning Loop | `evals/` | KAN-11, KAN-12, KAN-13 | none assigned | [TODO: team to confirm] |
+| 5 · Artifact Generation | `artifacts/` | KAN-14, KAN-15, KAN-16 | none assigned | [TODO: team to confirm] |
+| 6 · Knowledge & Assistance | `knowledge/` | KAN-17–KAN-20 | Nathan Nguyen | [TODO: team to confirm] |
+| Shared | `web/`, CI | KAN-22, KAN-23 | KAN-22 Richelle Hoang; KAN-23 none | [TODO: team to confirm] |
 
 **AI-use statement:** [TODO: the course's required statement on AI assistance, per the course policy. This first
 draft was assembled by an AI assistant from the repository's documents and results files; the team must check it
