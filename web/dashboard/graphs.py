@@ -54,7 +54,7 @@ svg.graph .glyph{font-size:var(--text-xs);font-weight:600;text-anchor:middle}svg
 .legend svg{display:inline-block;vertical-align:-2px;margin-right:var(--space-2xs)}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-md)}.pair section{margin:0}
 .network-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;align-items:start}
-@media(max-width:1050px){.network-layout{grid-template-columns:1fr}}
+@media(max-width:1050px){.network-layout{grid-template-columns:minmax(0,1fr)}}
 .network .event-node{stroke:var(--color-rule-2);stroke-width:1.5}
 .network a:hover .event-node,.network a:focus-visible .event-node,.network a[aria-current=true] .event-node{stroke:var(--color-ink);stroke-width:3}
 .network .command{fill:#203e68}.network .edit{fill:#4d3268}.network .mistake{fill:#742c42}.network .fix{fill:#155647}
