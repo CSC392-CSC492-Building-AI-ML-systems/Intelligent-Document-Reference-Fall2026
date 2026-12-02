@@ -1,0 +1,17 @@
+{"id": "tidy_then_build-zsh-seconds", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_4", "scenario": "tidy_then_build", "shell": "zsh", "theme": "seconds", "chunks": 621, "steps": 12, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.0582, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 24, "t": 3.0333, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 29, "end_chunk": 59, "t": 4.6051, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "du -sh logs out", "exit_code": 0, "mark": "s"},
+  {"chunk": 64, "end_chunk": 128, "t": 7.4833, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm logs/run-1.log logs/run-3.log", "exit_code": 0, "mark": "s"},
+  {"chunk": 132, "end_chunk": 158, "t": 11.1596, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status -s", "exit_code": 0, "mark": "s"},
+  {"chunk": 163, "end_chunk": 233, "t": 14.3467, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Drop two run logs'", "exit_code": 0},
+  {"chunk": 237, "end_chunk": 259, "t": 19.1341, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "T"},
+  {"chunk": 269, "end_chunk": 281, "t": 23.0804, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls out", "exit_code": 0, "mark": "s"},
+  {"chunk": 286, "end_chunk": 312, "t": 25.5988, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat README.md", "exit_code": 0, "mark": "T"},
+  {"chunk": 317, "end_chunk": 343, "t": 28.3988, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim README.md", "exit_code": 0, "mark": "s"},
+  {"chunk": 349, "end_chunk": 349, "t": 29.5932, "where": "terminal reply"},
+  {"chunk": 351, "end_chunk": 485, "t": 30.1104, "where": "program", "ended_with": "enter"},
+  {"chunk": 488, "end_chunk": 494, "t": 34.2272, "where": "program", "ended_with": "enter"},
+  {"chunk": 501, "end_chunk": 607, "t": 35.7188, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Say that deploy asks for a password'", "exit_code": 0, "mark": "s"},
+  {"chunk": 611, "end_chunk": 619, "t": 40.6355, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
