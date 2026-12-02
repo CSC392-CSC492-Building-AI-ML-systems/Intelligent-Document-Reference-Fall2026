@@ -142,6 +142,8 @@ Jira can treat the *workflow* half of KAN-107 as Done and leave only the admin r
 
 ## When GitHub Actions cannot run: the same checks on your machine
 
+**Update, 2 Dec 2026:** Actions runs again: every pull request and push to `main` since 1 Dec has run and passed. The section below describes the 16–30 Nov outage; `ci_local.sh` is still the way to run the checks before pushing and on a merge result.
+
 Since 16 Nov 2026 every Actions job on this repository fails in about 2 seconds without starting, with the
 annotation "The job was not started because recent account payments have failed or your spending limit needs to
 be increased". The repository is private and owned by a user account, so Actions minutes are billed to that
