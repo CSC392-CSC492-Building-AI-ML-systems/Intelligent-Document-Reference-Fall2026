@@ -1,0 +1,23 @@
+{"id": "logs_on_two_hosts-bash5.2-short", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_4", "scenario": "logs_on_two_hosts", "shell": "bash5.2", "theme": "short", "chunks": 442, "steps": 5, "lines": [
+  {"chunk": 1, "end_chunk": 17, "t": 1.5941, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ssh web1", "exit_code": 0, "mark": "T"},
+  {"chunk": 21, "end_chunk": 21, "t": 2.4867, "where": "terminal reply"},
+  {"chunk": 22, "end_chunk": 36, "t": 2.8067, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 39, "end_chunk": 39, "t": 3.3513, "where": "terminal reply"},
+  {"chunk": 40, "end_chunk": 50, "t": 3.8017, "where": "nested shell", "ended_with": "enter"},
+  {"chunk": 55, "end_chunk": 55, "t": 4.0932, "where": "terminal reply"},
+  {"chunk": 56, "end_chunk": 114, "t": 4.5415, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 118, "end_chunk": 118, "t": 6.9313, "where": "terminal reply"},
+  {"chunk": 119, "end_chunk": 127, "t": 7.3789, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 131, "end_chunk": 145, "t": 9.364, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ssh db1", "exit_code": 0, "mark": "T"},
+  {"chunk": 149, "end_chunk": 149, "t": 9.9703, "where": "terminal reply"},
+  {"chunk": 150, "end_chunk": 164, "t": 10.3112, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 169, "end_chunk": 169, "t": 10.7963, "where": "terminal reply"},
+  {"chunk": 170, "end_chunk": 192, "t": 11.2449, "where": "nested shell", "ended_with": "enter"},
+  {"chunk": 196, "end_chunk": 196, "t": 12.0427, "where": "terminal reply"},
+  {"chunk": 197, "end_chunk": 257, "t": 12.4915, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 260, "end_chunk": 260, "t": 14.8152, "where": "terminal reply"},
+  {"chunk": 261, "end_chunk": 261, "t": 15.2626, "where": "nested shell", "ended_with": "ctrl-d", "mark": "s"},
+  {"chunk": 265, "end_chunk": 279, "t": 16.8062, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 282, "end_chunk": 428, "t": 19.535, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo 'web1: timeouts counted; db1: one query log compressed' >> notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 431, "end_chunk": 439, "t": 26.4096, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

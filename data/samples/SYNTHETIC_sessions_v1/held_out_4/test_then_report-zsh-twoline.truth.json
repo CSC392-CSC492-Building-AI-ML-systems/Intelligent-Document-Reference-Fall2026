@@ -1,0 +1,16 @@
+{"id": "test_then_report-zsh-twoline", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_4", "scenario": "test_then_report", "shell": "zsh", "theme": "twoline", "chunks": 588, "steps": 11, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.4301, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 58, "t": 3.5766, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 test_app.py", "exit_code": 1, "mark": "s"},
+  {"chunk": 65, "end_chunk": 85, "t": 7.1081, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 91, "end_chunk": 91, "t": 8.1881, "where": "terminal reply"},
+  {"chunk": 93, "end_chunk": 144, "t": 8.7339, "where": "program", "ended_with": "enter"},
+  {"chunk": 147, "end_chunk": 153, "t": 10.4926, "where": "program", "ended_with": "enter"},
+  {"chunk": 162, "end_chunk": 200, "t": 12.9272, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 test_app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 205, "end_chunk": 277, "t": 17.0102, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'total() returns 42'", "exit_code": 0, "mark": "s"},
+  {"chunk": 281, "end_chunk": 315, "t": 21.747, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 1, "mark": "T"},
+  {"chunk": 320, "end_chunk": 374, "t": 25.243, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "pip install --user tabulate", "exit_code": 0},
+  {"chunk": 381, "end_chunk": 415, "t": 29.4297, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 0},
+  {"chunk": 420, "end_chunk": 486, "t": 32.8635, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo tabulate >> requirements.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 490, "end_chunk": 574, "t": 37.5262, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'report.py needs tabulate'", "exit_code": 0, "mark": "s"},
+  {"chunk": 578, "end_chunk": 586, "t": 42.6788, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

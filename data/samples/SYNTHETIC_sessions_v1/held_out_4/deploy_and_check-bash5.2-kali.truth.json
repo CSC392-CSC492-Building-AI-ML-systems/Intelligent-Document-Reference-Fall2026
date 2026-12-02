@@ -1,0 +1,23 @@
+{"id": "deploy_and_check-bash5.2-kali", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_4", "scenario": "deploy_and_check", "shell": "bash5.2", "theme": "kali", "chunks": 512, "steps": 8, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.5782, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 58, "t": 3.9342, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git log --oneline -2", "exit_code": 0, "mark": "s"},
+  {"chunk": 62, "end_chunk": 84, "t": 7.019, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./deploy.sh", "exit_code": 0, "mark": "s"},
+  {"chunk": 87, "end_chunk": 107, "t": 8.4339, "where": "program", "ended_with": "enter"},
+  {"chunk": 110, "end_chunk": 122, "t": 9.5065, "where": "program", "ended_with": "enter"},
+  {"chunk": 126, "end_chunk": 128, "t": 11.617, "where": "program", "ended_with": "enter"},
+  {"chunk": 133, "end_chunk": 141, "t": 12.963, "where": "program", "ended_with": "enter"},
+  {"chunk": 145, "end_chunk": 161, "t": 15.1313, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ssh web2", "exit_code": 0, "mark": "T"},
+  {"chunk": 165, "end_chunk": 165, "t": 15.8279, "where": "terminal reply"},
+  {"chunk": 166, "end_chunk": 206, "t": 16.13, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 210, "end_chunk": 210, "t": 17.4522, "where": "terminal reply"},
+  {"chunk": 211, "end_chunk": 259, "t": 17.8982, "where": "nested shell", "ended_with": "enter"},
+  {"chunk": 263, "end_chunk": 263, "t": 19.6371, "where": "terminal reply"},
+  {"chunk": 264, "end_chunk": 264, "t": 20.0853, "where": "nested shell", "ended_with": "ctrl-d", "mark": "s"},
+  {"chunk": 268, "end_chunk": 292, "t": 21.3647, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git tag v1.3", "exit_code": 0, "mark": "s"},
+  {"chunk": 295, "end_chunk": 317, "t": 24.3688, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim CHANGES", "exit_code": 0, "mark": "T"},
+  {"chunk": 323, "end_chunk": 323, "t": 25.4266, "where": "terminal reply"},
+  {"chunk": 326, "end_chunk": 428, "t": 26.0068, "where": "program", "ended_with": "enter"},
+  {"chunk": 431, "end_chunk": 437, "t": 29.0412, "where": "program", "ended_with": "enter"},
+  {"chunk": 444, "end_chunk": 498, "t": 30.7188, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Note v1.3'", "exit_code": 0, "mark": "s"},
+  {"chunk": 501, "end_chunk": 509, "t": 34.3348, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

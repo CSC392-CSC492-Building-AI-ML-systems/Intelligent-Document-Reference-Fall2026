@@ -50,7 +50,7 @@ The `preexec` hook parses the command line with `shlex`. It handles `sudo`, `sud
 
 ## 5. Event format
 
-The events go in a sidecar file next to the recording, `<name>.edits.jsonl`, one JSON object per line. Time uses the same clock as the cast. A sidecar keeps the `.cast` file valid for asciinema players and the existing pipeline. Model 0/1 can merge the two streams by time.
+The events go **inline** in the session's `<name>.events.jsonl` (event schema v1, [`contracts/events.py`](../contracts/events.py)), one JSON object per line, next to the `command` and `resize` events; there is no separate `.edits.jsonl` file. Time uses the same clock as the cast, and the `.cast` file itself is unchanged, so it stays valid for asciinema players. The first draft of this doc proposed a sidecar `<name>.edits.jsonl`; schema v1 (KAN-102) put the events inline instead. The authoritative field list is `file_edit` in `contracts/events.py`: besides the fields below, each event has the schema's `id` and an optional `command_id` linking it to its command.
 
 ```json
 {"type": "file_edit", "t": 12.84, "t_end": 47.10,
@@ -87,7 +87,7 @@ fileedit.Snapshot.diff(after: Snapshot, *, scrubber, t, t_end, command) -> list[
 
 **Part A, command parsing and config flags** (pure; [`capture/fileedit/tests/test_file_edit_acceptance.py`](../capture/fileedit/tests/test_file_edit_acceptance.py)). These tests are written now and are **skipped until the `fileedit` module exists**. Then they become the gate. They cover editors with options, `sudo` and env prefixes, `sed -i` vs plain `sed`, every redirect form including `/dev/null` and heredocs, `tee -a`, compound commands with `cd`, read-only commands that must produce nothing, and the config rules above.
 
-**Part B, end to end** (run through the capture shell in a temp dir, expect these events in `.edits.jsonl`):
+**Part B, end to end** (run through the capture shell in a temp dir, expect these `file_edit` events in the session's `.events.jsonl`):
 
 | # | Session | Expected |
 |---|---|---|
@@ -111,5 +111,5 @@ fileedit.Snapshot.diff(after: Snapshot, *, scrubber, t, t_end, command) -> list[
 
 1. **Remote edits:** do we (a) install the hook on the hosts Julia ssh's into, (b) infer edits from the stream (find `cat file` before and after, or rebuild the vim buffer with a terminal emulator), or (c) leave it out of scope for this term? Proposal: (c) for M1, and look at (b) with the Group 6 people later.
 2. **Size limit:** is 1 MiB right? Generated files and lockfiles can be bigger and aren't interesting.
-3. **Sidecar vs inline:** the sidecar keeps casts playable. Does Model 0/1 ingestion prefer the events inline, as custom asciicast `"x"` events?
+3. ~~**Sidecar vs inline**~~ Settled by event schema v1 (`contracts/events.py`): `file_edit` events are inline in `<name>.events.jsonl`, and the `.cast` is left unchanged (§5).
 4. **cp/mv/rm:** should they be in v1 as file events without diffs?

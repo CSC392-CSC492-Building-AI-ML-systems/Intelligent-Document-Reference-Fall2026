@@ -1,0 +1,232 @@
+{
+ "format": "steps-set-v1",
+ "synthetic": true,
+ "part": "held_out_4",
+ "shells": {
+  "bash5.0": "5.0.18(1)-release",
+  "bash5.2": "5.2.37(1)-release",
+  "zsh": "5.9"
+ },
+ "hooks_sha256": {
+  "capture.bash": "3686713499fe165a529ea0881293f95533831caa2762034020b2749726078d87",
+  "capture.zsh": "5c5ac5b6227b87e3c5022263d0d4cca87364e05eea5dc8a3e20bff59f4ddf7ae"
+ },
+ "recordings": [
+  {
+   "id": "break_then_package-bash5.0-short",
+   "scenario": "break_then_package",
+   "shell": "bash5.0",
+   "theme": "short",
+   "chunks": 447,
+   "lines": 18,
+   "steps": 15
+  },
+  {
+   "id": "break_then_package-bash5.2-kali",
+   "scenario": "break_then_package",
+   "shell": "bash5.2",
+   "theme": "kali",
+   "chunks": 449,
+   "lines": 18,
+   "steps": 15
+  },
+  {
+   "id": "break_then_package-zsh-twoline",
+   "scenario": "break_then_package",
+   "shell": "zsh",
+   "theme": "twoline",
+   "chunks": 462,
+   "lines": 18,
+   "steps": 15
+  },
+  {
+   "id": "copy_off_and_clear-bash5.0-kali",
+   "scenario": "copy_off_and_clear",
+   "shell": "bash5.0",
+   "theme": "kali",
+   "chunks": 413,
+   "lines": 13,
+   "steps": 10
+  },
+  {
+   "id": "copy_off_and_clear-bash5.2-short",
+   "scenario": "copy_off_and_clear",
+   "shell": "bash5.2",
+   "theme": "short",
+   "chunks": 413,
+   "lines": 13,
+   "steps": 10
+  },
+  {
+   "id": "copy_off_and_clear-zsh-seconds",
+   "scenario": "copy_off_and_clear",
+   "shell": "zsh",
+   "theme": "seconds",
+   "chunks": 422,
+   "lines": 13,
+   "steps": 10
+  },
+  {
+   "id": "deploy_and_check-bash5.0-short",
+   "scenario": "deploy_and_check",
+   "shell": "bash5.0",
+   "theme": "short",
+   "chunks": 508,
+   "lines": 17,
+   "steps": 8
+  },
+  {
+   "id": "deploy_and_check-bash5.2-kali",
+   "scenario": "deploy_and_check",
+   "shell": "bash5.2",
+   "theme": "kali",
+   "chunks": 512,
+   "lines": 17,
+   "steps": 8
+  },
+  {
+   "id": "deploy_and_check-zsh-twoline",
+   "scenario": "deploy_and_check",
+   "shell": "zsh",
+   "theme": "twoline",
+   "chunks": 512,
+   "lines": 17,
+   "steps": 8
+  },
+  {
+   "id": "logs_on_two_hosts-bash5.0-kali",
+   "scenario": "logs_on_two_hosts",
+   "shell": "bash5.0",
+   "theme": "kali",
+   "chunks": 442,
+   "lines": 13,
+   "steps": 5
+  },
+  {
+   "id": "logs_on_two_hosts-bash5.2-short",
+   "scenario": "logs_on_two_hosts",
+   "shell": "bash5.2",
+   "theme": "short",
+   "chunks": 442,
+   "lines": 13,
+   "steps": 5
+  },
+  {
+   "id": "logs_on_two_hosts-zsh-seconds",
+   "scenario": "logs_on_two_hosts",
+   "shell": "zsh",
+   "theme": "seconds",
+   "chunks": 446,
+   "lines": 13,
+   "steps": 5
+  },
+  {
+   "id": "one_folder_three_jobs-bash5.0-kali",
+   "scenario": "one_folder_three_jobs",
+   "shell": "bash5.0",
+   "theme": "kali",
+   "chunks": 356,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "one_folder_three_jobs-bash5.2-short",
+   "scenario": "one_folder_three_jobs",
+   "shell": "bash5.2",
+   "theme": "short",
+   "chunks": 356,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "one_folder_three_jobs-zsh-seconds",
+   "scenario": "one_folder_three_jobs",
+   "shell": "zsh",
+   "theme": "seconds",
+   "chunks": 364,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "test_then_report-bash5.0-short",
+   "scenario": "test_then_report",
+   "shell": "bash5.0",
+   "theme": "short",
+   "chunks": 576,
+   "lines": 13,
+   "steps": 11
+  },
+  {
+   "id": "test_then_report-bash5.2-kali",
+   "scenario": "test_then_report",
+   "shell": "bash5.2",
+   "theme": "kali",
+   "chunks": 578,
+   "lines": 13,
+   "steps": 11
+  },
+  {
+   "id": "test_then_report-zsh-twoline",
+   "scenario": "test_then_report",
+   "shell": "zsh",
+   "theme": "twoline",
+   "chunks": 588,
+   "lines": 13,
+   "steps": 11
+  },
+  {
+   "id": "three_small_changes-bash5.0-short",
+   "scenario": "three_small_changes",
+   "shell": "bash5.0",
+   "theme": "short",
+   "chunks": 368,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "three_small_changes-bash5.2-kali",
+   "scenario": "three_small_changes",
+   "shell": "bash5.2",
+   "theme": "kali",
+   "chunks": 368,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "three_small_changes-zsh-twoline",
+   "scenario": "three_small_changes",
+   "shell": "zsh",
+   "theme": "twoline",
+   "chunks": 376,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "tidy_then_build-bash5.0-kali",
+   "scenario": "tidy_then_build",
+   "shell": "bash5.0",
+   "theme": "kali",
+   "chunks": 612,
+   "lines": 14,
+   "steps": 12
+  },
+  {
+   "id": "tidy_then_build-bash5.2-short",
+   "scenario": "tidy_then_build",
+   "shell": "bash5.2",
+   "theme": "short",
+   "chunks": 611,
+   "lines": 14,
+   "steps": 12
+  },
+  {
+   "id": "tidy_then_build-zsh-seconds",
+   "scenario": "tidy_then_build",
+   "shell": "zsh",
+   "theme": "seconds",
+   "chunks": 621,
+   "lines": 14,
+   "steps": 12
+  }
+ ]
+}

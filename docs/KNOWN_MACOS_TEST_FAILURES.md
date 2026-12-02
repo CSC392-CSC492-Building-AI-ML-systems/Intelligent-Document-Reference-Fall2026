@@ -1,12 +1,14 @@
-# Known test failures on macOS (refreshed 14 Nov 2026)
+# Known test failures on macOS (refreshed 2 Dec 2026)
 
-On a Mac, `python -m pytest` from the repo root fails **27 tests** on `main` @ `dad3cf3`. All of them pass in CI,
-which runs on Ubuntu. The same 27 fail on a clean checkout of `main`, so they are pre-existing and not caused by any
-open PR.
+On a Mac, `python -m pytest` from the repo root fails **29 tests** on `main` @ `78a03da` (2 Dec 2026): the 27 listed
+on 14 Nov @ `dad3cf3`, plus two tests that run a generated script with a file edit, which now need GNU `patch` (section 1).
+All of them pass in CI, which runs on Ubuntu. They fail the same way on a clean checkout of `main`, so they are
+pre-existing and not caused by any open PR.
 
 | Run | Result |
 |---|---|
-| Python 3.12, whole suite | 1808 passed, 27 skipped, 1 xfailed, **27 failed** |
+| Python 3.12, whole suite, `78a03da`, 2 Dec | 3031 passed, 24 skipped, 3 xfailed, **29 failed** |
+| Python 3.12, whole suite, `dad3cf3`, 14 Nov | 1808 passed, 27 skipped, 1 xfailed, **27 failed** |
 | Python 3.11, `web artifacts contracts evals/integration` | **18 failed**, all from the same 27 |
 
 Environment where these were reproduced:
@@ -42,6 +44,13 @@ Tests: `artifacts/generate/tests/test_generate.py::test_patch_refuses_near_miss_
 `patch --version` says GNU) and refuses the edit when there is none, so on a Mac it fails closed instead of landing
 on another line (`brew install gpatch` makes it work). Test: `test_patch_refuses_without_gnu_patch`. The two tests
 above pass on a Mac with `gpatch` installed. Dockerfiles are unchanged: they run in Ubuntu with GNU patch.
+
+**Two more tests fail on a Mac without GNU patch since that fix (seen 2 Dec 2026):**
+`artifacts/generate/tests/test_generate.py::test_generated_script_really_runs_in_a_sandbox` and
+`evals/integration/test_hostile_recording.py::test_script_runs_the_recorded_commands_and_nothing_else`. Both run a
+generated script whose steps include a file edit; with only Apple's `patch` the script stops with "patch for ...
+needs GNU patch to check it lands where recorded (macOS: brew install gpatch): refusing". That is the fix working
+(it fails closed), not a new bug. Installing `gpatch` should make both pass; this was not tried on the test Mac.
 
 **Fix as first suggested (owner: Group 5, KAN-75):** detect drift without relying on the output wording. Either:
 * require GNU `patch`: check that `patch --version` says GNU, or use `gpatch` when it is present;
