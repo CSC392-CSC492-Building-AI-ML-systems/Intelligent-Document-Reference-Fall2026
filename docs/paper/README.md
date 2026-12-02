@@ -17,8 +17,8 @@ recordings held outside git.
 
 | Paper § | Number | Data | Source |
 |---|---|---|---|
-| 5.2, abstract | 14 recordings, 78 planted values; recall 78/78; 0 changes to `hard_negatives` | synthetic | `docs/KAN-4-scrubbing.md` §5; the 78 count also checked by `build_cases()` in `capture/scrubbing/planted_set.py` (seed 398) |
-| 5.2 | 300 seeds, 4,200 recordings, 0 leaks, 0 over-scrubbed | synthetic | `docs/KAN-4-scrubbing.md` §5 |
+| 5.2, abstract | 14 recordings, 78 planted values; recall 78/78; 0 changes to `hard_negatives` | synthetic | `docs/KAN-4-scrubbing.md` §5. **Stale in the draft:** on `main` (`78a03da`) `build_cases()` in `capture/scrubbing/planted_set.py` (seed 398) builds 15 recordings (14 with planted values, plus `hard_negatives`) and 84 planted values (KAN-157 added `wifi_keys`, 6 values); KAN-4 §5 says 84/84, and `python -m evals.demo --only B2` printed `84 planted values in 15 recordings, 0 left after scrubbing` on 2026-12-02 |
+| 5.2 | 300 seeds, 4,200 recordings, 0 leaks, 0 over-scrubbed | synthetic | `docs/KAN-4-scrubbing.md` §5, which now says 4,500 recordings (300 × 15); the draft's 4,200 is stale |
 | 5.2 | overdraw fuzzer 300 cases clean; 3 of 2,000 re-scrubs differ | synthetic | `docs/KAN-4-scrubbing.md` §3 |
 | 5.2 | ~1.4 s per 1,000 redraw events (120×32) | synthetic | `docs/KAN-4-scrubbing.md` §6 |
 | 4.2 | entropy ≥ 3.9 bits/char (≥ 4.2 at 32+ chars), 20+ chars | parameter | `docs/KAN-4-scrubbing.md` §2 |
@@ -90,24 +90,41 @@ Team must supply:
 
 These are between repository files, not in the paper. The paper follows the more recent or code-backed source.
 
-1. Planted-secret count: `capture/README.md` and `docs/handover-capture-and-privacy.md` §5 say 52/52;
-   `docs/KAN-4-scrubbing.md` §5 says 78/78, and `planted_set.py` builds 78 values.
-2. `docs/handover-capture-and-privacy.md` §6.5 says full-screen secrets can slip past and asks for a render-then-scan
-   pass; KAN-146 (PR #68) added it (`docs/KAN-4-scrubbing.md` §2).
-3. `artifacts/README.md` "Planned sub-packages" lists `postmortem/` and `trainrec/` as not written and names a
+1. ~~Planted-secret count: `capture/README.md` and `docs/handover-capture-and-privacy.md` §5 say 52/52;
+   `docs/KAN-4-scrubbing.md` §5 says 78/78, and `planted_set.py` builds 78 values.~~ — fixed in this PR:
+   `planted_set.py` builds 84 values in 15 recordings, as KAN-4 §5 already says; `capture/README.md`,
+   `docs/handover-capture-and-privacy.md` §5 and `docs/presentation/demo-script.md` (which said 52 in 10) now say
+   84. The draft's 78 (and 4,200 seed-sweep recordings, now 4,500) still need changing in `final-paper.md`.
+2. ~~`docs/handover-capture-and-privacy.md` §6.5 says full-screen secrets can slip past and asks for a render-then-scan
+   pass; KAN-146 (PR #68) added it (`docs/KAN-4-scrubbing.md` §2).~~ — fixed in this PR: §6.5 now describes the
+   KAN-146 pass and lists only the limits KAN-4 §6 still gives.
+3. ~~`artifacts/README.md` "Planned sub-packages" lists `postmortem/` and `trainrec/` as not written and names a
    `dockerize/` package; the same file's "What's here" and the tree show `generate/`, `postmortem/`, `trainrec/`, and
-   no `dockerize/` exists. `docs/KAN-14-dockerfile.md` also names `artifacts/dockerize/`.
-4. `docs/KAN-14-dockerfile.md` §5 reports 20 pass / 5 skip in fixture mode; `artifacts/acceptance/README.md` says the
-   default on `main` is now module mode (commit `d9af853`), so the count is not current.
-5. `docs/KAN-3-file-edit.md` §5 puts `file_edit` events in a sidecar `<name>.edits.jsonl`; `contracts/events.py` and
-   `docs/KAN-2-live-capture.md` put them inline in `*.events.jsonl`.
+   no `dockerize/` exists. `docs/KAN-14-dockerfile.md` also names `artifacts/dockerize/`.~~ — fixed in this PR:
+   `artifacts/README.md`, `artifacts/acceptance/README.md` and `docs/KAN-14-dockerfile.md` now say `dockerize/` was
+   never written and `generate/` (KAN-75) is the renderer. (`artifacts/acceptance/generators.py` still tries
+   `artifacts.dockerize` as a fallback; that is code and was left alone.)
+4. ~~`docs/KAN-14-dockerfile.md` §5 reports 20 pass / 5 skip in fixture mode; `artifacts/acceptance/README.md` says the
+   default on `main` is now module mode (commit `d9af853`), so the count is not current.~~ — fixed in this PR: re-run
+   on 2026-12-02 on `78a03da` (`cd artifacts && python -m pytest acceptance`) gives `mode=module`, 20 passed,
+   5 skipped; §5 now gives both runs.
+5. ~~`docs/KAN-3-file-edit.md` §5 puts `file_edit` events in a sidecar `<name>.edits.jsonl`; `contracts/events.py` and
+   `docs/KAN-2-live-capture.md` put them inline in `*.events.jsonl`.~~ — fixed in this PR: §5, §8 Part B and §9 Q3
+   now say inline in `<name>.events.jsonl`.
 6. ~~`docs/KAN-17-idr.md` missing~~ — added (with KAN-19 / KAN-20 design docs) on the docs PR.
 7. ~~"System Card" missing~~ — `docs/KAN-116-ethics-system-card.md` on `main` (#100).
 8. ~~Outline said no CI / undecided dashboard~~ — CI on `main`; dashboard Decision D4 (`web/`). Outline still needs a numbers pass.
-9. `docs/KAN-9-llm-router.md` "Open questions" says the router uses a regex placeholder until KAN-34 merges; KAN-131
-   made capture's scrubber the default (`runtime/model_router/scrub.py`).
-10. `docs/KAN-13-retrieval-eval.md` says "35 mock events plus the 119 document chunks, 119 records"; 35 + 119 = 154.
+9. ~~`docs/KAN-9-llm-router.md` "Open questions" says the router uses a regex placeholder until KAN-34 merges; KAN-131
+   made capture's scrubber the default (`runtime/model_router/scrub.py`).~~ — fixed in this PR: the open question and
+   the "still open" bullet now say `build_router` uses `CaptureScrubber` (the demo pages still use `RegexScrubber`).
+10. ~~`docs/KAN-13-retrieval-eval.md` says "35 mock events plus the 119 document chunks, 119 records"; 35 + 119 = 154.~~
+    — already fixed on `main` before this PR: the doc now says 34 non-secret events plus 85 document chunks,
+    119 records.
 11. `docs/KAN-10-interviewer.md` A5 marks the SQL password case as an expected failure until KAN-145; KAN-145 has
-    merged (PR #67), and the test's `xfail` is non-strict, so whether it now passes is unverified.
-12. `docs/KAN-8-model-deployment.md` §3.1 already flags the classifier port mismatch (11435 in `config.py` vs 11436 in
-    the handover).
+    merged (PR #67), and the test's `xfail` is non-strict, so whether it now passes is unverified. Left open on
+    purpose: it belongs to the skip/xfail audit, which decides the marker and the doc together.
+12. ~~`docs/KAN-8-model-deployment.md` §3.1 already flags the classifier port mismatch (11435 in `config.py` vs 11436 in
+    the handover).~~ — checked in this PR: the code is consistent on 11436 (`runtime/model_router/config.py`,
+    `.env.example`, `runtime/.env.example`, the port table in `docs/KAN-133-settings-and-ports.md`), and KAN-8 §3.1
+    already says 11436 since KAN-133. The one stale line left, `docs/KAN-22-testing-and-ci.md` calling 11435 an Ollama
+    port, is fixed.

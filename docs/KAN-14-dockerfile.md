@@ -2,8 +2,11 @@
 
 Epic [KAN-14](https://alexsworkspace-43428909.atlassian.net/browse/KAN-14) · this doc is
 [KAN-73](https://alexsworkspace-43428909.atlassian.net/browse/KAN-73) (assessment, design, acceptance test).
-Implemented by [KAN-74](https://alexsworkspace-43428909.atlassian.net/browse/KAN-74) (`artifacts/dockerize/`) and
-[KAN-76](https://alexsworkspace-43428909.atlassian.net/browse/KAN-76) (`artifacts/tests/`).
+This doc planned the implementation as [KAN-74](https://alexsworkspace-43428909.atlassian.net/browse/KAN-74)
+(`artifacts/dockerize/`) and [KAN-76](https://alexsworkspace-43428909.atlassian.net/browse/KAN-76) (`artifacts/tests/`).
+Neither folder was created: the renderer that shipped is `artifacts/generate/` (KAN-75,
+[KAN-14-automation.md](KAN-14-automation.md)), and the sandbox tests are `artifacts/generate/tests/test_sandbox.py`
+(KAN-76). §5 and §6 below keep the original plan; read `artifacts/dockerize/` there as `artifacts/generate/`.
 Executable half: [`artifacts/acceptance/`](../artifacts/acceptance/README.md) — `cd artifacts && python -m pytest acceptance -q`.
 
 ## The three answers, up front
@@ -222,13 +225,16 @@ machine-readable copy and a test fails if an id loses its coverage.
 | D4 | No mistake-tagged, failed, `secret`-tagged or read-only event becomes a step, and the step set equals `generate_runbook` minus diagnostics | **passes** |
 | D5 | Interactive and host-only commands appear as comments, never as `RUN` | **passes** |
 | D6 | `<HOST_1>` → `ARG HOST_1`; no literal guess anywhere; and the build **fails** when the value is not supplied | **passes** (both halves) |
-| D7 | Bad input (malformed JSON, empty procedure, unscrubbed session, a diff containing the heredoc terminator) exits 1 with a message and no traceback | **skips** — needs KAN-74's CLI |
+| D7 | Bad input (malformed JSON, empty procedure, unscrubbed session, a diff containing the heredoc terminator) exits 1 with a message and no traceback | **skips** — needs KAN-74's CLI (on 2026-12-02 the skip reason names `artifacts/tests/test_bad_input.py`, which does not exist) |
 | D8 | Every emitted step carries at least one well-formed `session#event` id | **passes** |
 | D9 | Model-written output is rejected unless D1–D8 still hold | **skips** — needs KAN-65's GPU and the adapter |
 | D10 | The sandbox flag list is asserted verbatim, so weakening it fails a test | **passes** |
 | D11 | The planted secret and its event never reach a procedure or an artifact | **passes** |
 
-Result on 2026-11-05 in `artifacts/acceptance/`: **20 passed, 5 skipped**, with Docker 29.2.1 present.
+Result on 2026-11-05 in `artifacts/acceptance/`: **20 passed, 5 skipped**, with Docker 29.2.1 present, in
+`mode=fixture` (no renderer existed yet). Re-run on 2026-12-02 on `main` at `78a03da`
+(`cd artifacts && python -m pytest acceptance`): `mode=module (artifacts.generate.core.to_dockerfile)`, `docker=yes`,
+**20 passed, 5 skipped**. The 5 skips are D7, D9 and the three `test_model2.py` checks.
 
 **Skip rules.** D1/D2/D3/D6-negative skip when the Docker daemon is absent, and skip (never fail) when a build fails
 only because there is no network for the base image or `apt` (`conftest.skip_if_offline`). D7 skips until KAN-74's CLI
@@ -238,9 +244,9 @@ adapter-shape check on against a locally provided copy. **Nothing in the suite d
 **Not vacuous.** Injecting the two violations the design is most afraid of — a secret-tagged event as a step, and a
 guessed value for a scrubbed placeholder — fails 5 of the 20 passing tests (D4 ×2, D6 ×2, D11).
 
-**Mode.** The suite reports `mode=fixture` until `artifacts/dockerize` exists, then `mode=module` with no edits. In
-fixture mode a pass means the criteria are executable and satisfiable; it does not mean autodocs has a working
-generator, because it does not yet. KAN-76 should import `spec.SANDBOX_FLAGS`, `spec.HEREDOC` and `spec.CHECKS`
+**Mode.** The suite reports `mode=module` when a renderer is importable (`artifacts.generate.core` on `main`; the
+planned `artifacts/dockerize` was never written), and `mode=fixture` otherwise. In fixture mode a pass means the
+criteria are executable and satisfiable; it does not by itself mean autodocs has a working generator. KAN-76 should import `spec.SANDBOX_FLAGS`, `spec.HEREDOC` and `spec.CHECKS`
 rather than restate them.
 
 ## 6. Plan by sprint
