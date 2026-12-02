@@ -1,5 +1,5 @@
 {
-  "version": "model0-groups-v5",
+  "version": "model0-groups-v6",
   "what": "the grouper: ridge logistic regression over facts about a command and the ones before it",
   "label": "task",
   "trained_on": {
@@ -10,6 +10,8 @@
   },
   "l2": 1.0,
   "l2_offset": 0.3,
+  "offset": 0.6,
+  "offset_note": "added to every score at use; chosen on held-out scores of the recordings trained on (OFFSETS in groups.py)",
   "weights": {
     "bias": -2.159589,
     "pause_log": 0.260318,

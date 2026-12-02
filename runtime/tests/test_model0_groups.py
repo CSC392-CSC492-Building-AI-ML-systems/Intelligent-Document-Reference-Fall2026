@@ -278,7 +278,7 @@ def test_each_label_has_its_own_weights_file():
     for label in ("task", "step"):
         data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
         assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
-        report = json.loads((RESULTS / f"model0_groups_{label}_v5_20261201.json").read_text(encoding="utf-8"))
+        report = json.loads((RESULTS / f"model0_groups_{label}_v6_20261202.json").read_text(encoding="utf-8"))
         assert report["label"] == label and "Claude" in report["labelled_by"]
         assert data["trained_on"]["commands"] == report["dev"]["commands"] + report["layered"]["commands"]
         assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"] + report["layered"]["groups"]["group_starts"]
@@ -435,15 +435,37 @@ def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
     assert groups.as_command(data[0]["commands"][0]).command == "wget x"
 
 
-def test_the_committed_v5_reports_cover_the_layered_sessions():
+def test_the_committed_v6_reports_cover_the_layered_sessions():
     for label in ("task", "step"):
-        report = json.loads((RESULTS / f"model0_groups_{label}_v5_20261201.json").read_text(encoding="utf-8"))
-        assert report["model"] == groups.VERSION == "model0-groups-v5"
+        report = json.loads((RESULTS / f"model0_groups_{label}_v6_20261202.json").read_text(encoding="utf-8"))
+        assert report["model"] == groups.VERSION == "model0-groups-v6"
         s = report["layered"]["groups"]
         assert report["layered"]["recordings"] == 5 and s["commands"] == report["layered"]["commands"]
         assert s["accuracy"] > s["majority_answer_accuracy"]
-    theirs = json.loads((RESULTS / "model0_groups_task_v5_20261201.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
+    theirs = json.loads((RESULTS / "model0_groups_task_v6_20261202.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
     assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])
+
+
+def test_the_task_and_step_models_are_used_at_the_offset_chosen_on_held_out_scores():
+    """v6: the offset is in the weights file, is the one the eval report chose, and is added to every score."""
+    for label, want in (("task", 0.6), ("step", 0.0)):
+        data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
+        report = json.loads((RESULTS / f"model0_groups_{label}_v6_20261202.json").read_text(encoding="utf-8"))
+        assert data["offset"] == report["offset"]["chosen"] == groups.load(groups.weights_for(label)).offset == want
+        assert report["test"]["groups"]["group_starts"] == report["test"]["groups_at_offset_0"]["group_starts"]
+    assert "offset" not in json.loads(groups.WEIGHTS.read_text(encoding="utf-8")) and groups.load().offset == 0.0
+    a = session("cd proj", "ls", "vim app.py", "make")
+    task = groups.load(groups.weights_for("task"))
+    plain = groups.Model(task.weights, task.rule_8)
+    assert [round(x - y, 6) for x, y in zip(task.scores(a), plain.scores(a))] == [0.6] * len(a)
+
+
+def test_the_offset_is_the_best_f1_and_on_a_tie_the_one_nearest_0():
+    late = [([1.0, -2.0, -0.5, -3.0], [True, False, True, False])]  # the second start needs at least +0.6 (the grid)
+    assert groups.choose_offset(late) == 0.6
+    right = [([1.0, -2.0, 0.5, -3.0], [True, False, True, False])]  # every offset from -0.4 to +1.8 is as good
+    assert groups.choose_offset(right) == 0.0
+    assert groups.OFFSETS[0] == -1.0 and groups.OFFSETS[-1] == 2.0
 
 
 def test_a_command_typed_over_several_lines_is_one_step():
