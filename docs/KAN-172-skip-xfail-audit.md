@@ -10,9 +10,12 @@ Line numbers are those on `main` before this change.
 
 ## Result
 
-* **11 removed** (class `stale`): the reason said a file or PR had not landed yet, and it has. Each test was run
-  without the marker and passes; none was weakened. Two `pytest.skip` calls in `test_flywheel_acceptance.py`
-  became checks (an empty results folder now fails instead of skipping).
+* **9 removed** (class `stale`): the reason said a file or PR had not landed yet, and it has. Each test was run
+  without the marker and passes; none was weakened.
+* **2 stale but kept** (class `frozen`): `evals/flywheel/tests/test_flywheel_acceptance.py:225` and `:266` wait for
+  run files and `candidate.json` that now exist, so they never fire, but the file is in the KAN-118 freeze manifest
+  and `evals/flywheel/tests/test_freeze.py` fails if it changes. Removing them needs a new freeze, which is not
+  this ticket's call.
 * **1 kept, reason corrected, made strict**: the A5 SQL password case
   (`understanding/interview/tests/test_interview_acceptance.py:111`). KAN-145 (PR #67) merged, but the test still
   fails when the `xfail` is ignored (`pytest --runxfail -k "a5 and postgres"`: `'swordfish-fake' survived into the
@@ -27,7 +30,7 @@ Classes: `tool` = bash, zsh, patch, curl, git, a pty or POSIX file modes; `dep` 
 in `requirements-dev.txt`; the real-model CI job installs only `pytest httpx`, so its `uvicorn`/`sqlite_vec` skips
 fire there); `model` = weights, GPU, Whisper or an `AUTODOCS_*` variable; `checkout` = another group's folder or
 its dependencies missing (for partial checkouts; does not fire here); `data` = data kept out of git;
-`generator`/`guard` = an earlier step or file missing; `pending` = work not done yet.
+`generator`/`guard` = an earlier step or file missing; `frozen` = stale, but the file is frozen (KAN-118); `pending` = work not done yet.
 
 | # | file:line | marker | class | verdict |
 |---|---|---|---|---|
@@ -120,8 +123,8 @@ its dependencies missing (for partial checkouts; does not fire here); `data` = d
 | 87 | `evals/flywheel/tests/test_flywheel_dpo.py:177` | importorskip | model | Holds. Model weights, GPU or env var |
 | 88 | `evals/flywheel/tests/test_flywheel_dpo.py:189` | skipif | model | Holds. Model weights, GPU or env var |
 | 89 | `evals/flywheel/tests/test_flywheel_train_sft.py:234` | skipif | model | Holds. Model weights, GPU or env var |
-| 90 | `evals/flywheel/tests/test_flywheel_acceptance.py:225` | skip() | stale | **Removed**, now an assert. 8 run files are in `evals/results/flywheel/`; test passes |
-| 91 | `evals/flywheel/tests/test_flywheel_acceptance.py:266` | skip() | stale | **Removed.** `candidate.json` and `freeze.py` are on main (KAN-68, KAN-118); F8 passes |
+| 90 | `evals/flywheel/tests/test_flywheel_acceptance.py:225` | skip() | frozen | Stale (8 run files are in `evals/results/flywheel/`; does not fire), but kept. Frozen file: listed in the KAN-118 freeze manifest (`evals/results/freeze/freeze-2026-11-24.json`), and `evals/flywheel/tests/test_freeze.py` fails if it changes, so the marker stays. |
+| 91 | `evals/flywheel/tests/test_flywheel_acceptance.py:266` | skip() | frozen | Stale (`candidate.json` and `freeze.py` are on main; does not fire; F8 passes), but kept. Frozen file: listed in the KAN-118 freeze manifest (`evals/results/freeze/freeze-2026-11-24.json`), and `evals/flywheel/tests/test_freeze.py` fails if it changes, so the marker stays. |
 | 92 | `evals/flywheel/tests/test_flywheel_acceptance.py:287` | skip() | guard | Holds as a guard; `docs/KAN-12-flywheel.md` exists, does not fire |
 | 93 | `evals/e2e/conftest.py:154` | skip() | tool | Holds. Host tool / OS |
 | 94 | `evals/e2e/conftest.py:157` | skip() | tool | Holds. Host tool / OS |
