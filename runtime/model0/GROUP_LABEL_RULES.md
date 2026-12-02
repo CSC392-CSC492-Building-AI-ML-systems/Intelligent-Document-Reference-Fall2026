@@ -85,3 +85,6 @@ mentors' recordings), and an `s` keeps that at the step-group level.
   beside the labels). Two of the mentors' recordings end with an exit; one was marked `T` and is now `.` (dev part).
   The scripted sessions were already marked this way. From v7 the task and step models apply the rule too (`RULE_5`
   in `groups.py`).
+- 2 Dec 2026, moving between hosts, rule 1 (a login starts the task done there): no label changed. From v8 the task
+  and step models apply it as a rule (`RULE_1` in `groups.py`). One label on the mentors' recordings differs: an `ssh`
+  after two failed `scp` to the same host is marked `s`, kept with the copy. It was left as the labeller judged it.

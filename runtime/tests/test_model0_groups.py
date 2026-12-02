@@ -278,7 +278,7 @@ def test_each_label_has_its_own_weights_file():
     for label in ("task", "step"):
         data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
         assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
-        report = json.loads((RESULTS / f"model0_groups_{label}_v7_20261202.json").read_text(encoding="utf-8"))
+        report = json.loads((RESULTS / f"model0_groups_{label}_v8_20261202.json").read_text(encoding="utf-8"))
         assert report["label"] == label and "Claude" in report["labelled_by"]
         assert data["trained_on"]["commands"] == report["dev"]["commands"] + report["layered"]["commands"]
         assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"] + report["layered"]["groups"]["group_starts"]
@@ -435,14 +435,14 @@ def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
     assert groups.as_command(data[0]["commands"][0]).command == "wget x"
 
 
-def test_the_committed_v7_reports_cover_the_layered_sessions():
+def test_the_committed_v8_reports_cover_the_layered_sessions():
     for label in ("task", "step"):
-        report = json.loads((RESULTS / f"model0_groups_{label}_v7_20261202.json").read_text(encoding="utf-8"))
-        assert report["model"] == groups.VERSION == "model0-groups-v7"
+        report = json.loads((RESULTS / f"model0_groups_{label}_v8_20261202.json").read_text(encoding="utf-8"))
+        assert report["model"] == groups.VERSION == "model0-groups-v8"
         s = report["layered"]["groups"]
         assert report["layered"]["recordings"] == 5 and s["commands"] == report["layered"]["commands"]
         assert s["accuracy"] > s["majority_answer_accuracy"]
-    theirs = json.loads((RESULTS / "model0_groups_task_v7_20261202.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
+    theirs = json.loads((RESULTS / "model0_groups_task_v8_20261202.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
     assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])
 
 
@@ -464,6 +464,39 @@ def test_the_exit_that_ends_a_recording_continues_its_group():
     earlier = groups.load()
     assert not earlier.rules and earlier.scores(a, ended=True) == earlier.scores(a)
     assert groups.load(groups.weights_for("step")).starts(a[-1:], ended=True) == [True]  # a lone exit still starts the recording
+
+
+@pytest.mark.parametrize("lines, failed, k, opens", [
+    (["ssh web1"], [False], 0, True),
+    (["ssh -p 2222 -i key.pem web1"], [False], 0, True),          # the option values are not the host
+    (["sudo ssh dev@web1"], [False], 0, True),
+    (["mosh web1"], [False], 0, True),
+    (["ssh web1 uptime"], [False], 0, False),                      # runs one command there: no shell opened
+    (["scp app.tar.gz web1:"], [False], 0, False),
+    (["ssh web1", "ssh web1"], [True, False], 1, False),           # a retry of a failed login (host rule 2)
+    (["ssh web1", "ssh web1"], [False, False], 1, False),          # the same line again
+    (["ls", "ssh web2"], [False, False], 1, True),
+])
+def test_a_command_that_opens_a_shell_on_another_host(lines, failed, k, opens):
+    cs = [Command(line, float(n), float(n) + 0.5, None, 0, f) for n, (line, f) in enumerate(zip(lines, failed))]
+    assert groups.opens_a_shell_elsewhere(cs, k) is opens
+
+
+def test_a_login_starts_a_task_and_a_commit_or_a_shell_left_often_ends_one():
+    """v8: host rule 1 as a rule for the task and step models, and two facts about the command before."""
+    a = [Command("cd proj", 0.0, 0.2, 0.1, 0, False, "devbox"), Command("git commit -qam 'Notes'", 2.0, 2.5, 2.1, 1, False, "devbox"),
+         Command("ssh web2", 4.0, 5.0, 4.1, 2, False, "devbox"), Command("tail -2 app.log", 6.0, 6.2, 6.1, 2, False, "web2"),
+         Command("exit", 8.0, 8.2, 8.1, 1, False, "web2"), Command("ssh web2 uptime", 10.0, 10.5, 10.1, 1, False, "devbox")]
+    f = [groups.facts(a, k) for k in range(len(a))]
+    assert f[2]["previous_was_commit"] == 1.0 and f[3]["previous_was_commit"] == 0.0
+    assert f[5]["previous_left_a_shell"] == 1.0 and f[4]["previous_left_a_shell"] == 0.0
+    assert [x["opens_a_shell_elsewhere"] for x in f] == [0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+    for label in ("task", "step"):
+        z = groups.load(groups.weights_for(label)).scores(a)
+        assert z[2] >= groups.RULE_1  # the login starts the task done on web2
+    earlier = groups.load()
+    assert not earlier.rules
+    assert set(groups.all_names()) >= {"previous_was_commit", "previous_left_a_shell", "opens_a_shell_elsewhere"}
 
 
 def test_a_command_typed_over_several_lines_is_one_step():

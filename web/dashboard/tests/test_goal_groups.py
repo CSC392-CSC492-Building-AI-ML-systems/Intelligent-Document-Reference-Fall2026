@@ -7,7 +7,7 @@ from contracts.annotation_v1 import goal_tree, root_of
 from web.dashboard import pipeline
 
 SAMPLE = pipeline.SAMPLE_RECORDINGS / "nginx-fix.cast"
-FROM = "model0-groups-v7/task+step"
+FROM = "model0-groups-v8/task+step"
 
 
 def _session(*lines):

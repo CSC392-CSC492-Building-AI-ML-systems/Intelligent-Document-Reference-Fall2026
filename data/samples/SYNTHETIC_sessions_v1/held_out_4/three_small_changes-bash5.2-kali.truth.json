@@ -1,0 +1,11 @@
+{"id": "three_small_changes-bash5.2-kali", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_4", "scenario": "three_small_changes", "shell": "bash5.2", "theme": "kali", "chunks": 368, "steps": 9, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.3151, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 58, "t": 3.1147, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -n total app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 62, "end_chunk": 118, "t": 6.525, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/40 + 1/41/' app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 121, "end_chunk": 149, "t": 10.1831, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 153, "end_chunk": 215, "t": 13.0802, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/beta/bravo/' data.csv", "exit_code": 0, "mark": "T"},
+  {"chunk": 218, "end_chunk": 262, "t": 17.4983, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -c bravo data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 266, "end_chunk": 324, "t": 21.3194, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo output.log >> .gitignore", "exit_code": 0, "mark": "T"},
+  {"chunk": 327, "end_chunk": 353, "t": 25.1503, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status -s", "exit_code": 0, "mark": "s"},
+  {"chunk": 357, "end_chunk": 365, "t": 27.7271, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

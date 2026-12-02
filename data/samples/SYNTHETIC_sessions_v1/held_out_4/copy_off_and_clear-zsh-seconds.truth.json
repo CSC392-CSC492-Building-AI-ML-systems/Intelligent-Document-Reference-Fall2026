@@ -1,0 +1,18 @@
+{"id": "copy_off_and_clear-zsh-seconds", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_4", "scenario": "copy_off_and_clear", "shell": "zsh", "theme": "seconds", "chunks": 422, "steps": 10, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.5578, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 110, "t": 4.5245, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar czf ../data-dec.tar.gz data.csv notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 114, "end_chunk": 166, "t": 9.6462, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar tzf ../data-dec.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 171, "end_chunk": 225, "t": 13.1124, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "scp ../data-dec.tar.gz db1:", "exit_code": 0, "mark": "s"},
+  {"chunk": 230, "end_chunk": 244, "t": 16.9956, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ssh db1", "exit_code": 0, "mark": "T"},
+  {"chunk": 248, "end_chunk": 248, "t": 17.5758, "where": "terminal reply"},
+  {"chunk": 249, "end_chunk": 253, "t": 17.8865, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 257, "end_chunk": 257, "t": 18.0302, "where": "terminal reply"},
+  {"chunk": 258, "end_chunk": 304, "t": 18.4795, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 308, "end_chunk": 308, "t": 20.1008, "where": "terminal reply"},
+  {"chunk": 309, "end_chunk": 317, "t": 20.5501, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 322, "end_chunk": 336, "t": 22.1193, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ~/dl", "exit_code": 0, "mark": "T"},
+  {"chunk": 340, "end_chunk": 344, "t": 24.3864, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 349, "end_chunk": 387, "t": 26.2597, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm greet-1.4.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 391, "end_chunk": 407, "t": 30.2224, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "du -sh ~", "exit_code": 0, "mark": "s"},
+  {"chunk": 412, "end_chunk": 420, "t": 32.6041, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

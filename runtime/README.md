@@ -494,6 +494,50 @@ Reports: `eval/results/model0_groups_task_v7_20261202.json`, `model0_groups_step
 `model0_groups_v7_20261202.json`, and `model0_sessions_SYNTHETIC_held_out_v7_20261202.json`, `..._held_out_2_v7_...`
 and `..._held_out_3_v7_...`.
 
+**6f. What ends a task, and a login starts one (v8, 2 Dec).** At v7 the task model found almost no task start after
+a session's first command in the scripted parts (3 of 75), and 23 of the 34 task starts on the mentors' test part. Two
+things stood out. On the mentors' recordings the command after a `git commit` starts a task 40 of 42 times, but no
+fact said "the previous command was a commit", only "the previous command was a git command", which `git diff` and
+`git status` are too. And a move between hosts, which the label rules make a task start, is rare in the mentors'
+recordings: 20 logins, 5 of them after a session's first command, and 5 exits.
+
+v8 adds three facts: `previous_was_commit`; `previous_left_a_shell` (`exit`, `logout`, Ctrl-D); and
+`opens_a_shell_elsewhere` (`ssh` with a host and no command to run there, `mosh`, `telnet`; not a retry of a login just
+before it, by host rule 2). The task and step models apply host rule 1 as a rule (`RULE_1`): such a login starts the
+task done there. The labels have it 19 of 20 times on the mentors' recordings; the other is an `ssh` after two failed
+`scp` to the same host, which the labeller kept with the copy. All three models were refitted on the same labels.
+
+Fitting the scripted parts as well was tried and left out: it raised the scripted scores (task F1 0.79, 0.91 and 0.80
+on the three parts, each scored by a model fitted without it) but lowered task F1 on the mentors' test part from 0.871
+to 0.793 (per command, without the rule, from a run on 2 Dec, not committed). The facts were chosen on the mentors' dev part and the first three scripted parts;
+the blind part below was scored once, after v8 was frozen.
+
+| | v7 | v8 |
+|---|---|---|
+| tasks, test part (per command): accuracy, F1 | 0.919, 0.780 | 0.950, 0.871 |
+| tasks, dev part (one session held out at a time), F1 | 0.674 | 0.723 |
+| tasks on the layered sessions, F1 | 0.605 | 0.571 |
+| step groups, test part: accuracy, F1 | 0.875, 0.884 | 0.875, 0.885 |
+| step groups, dev part, F1 | 0.861 | 0.871 |
+| the earlier teams' marks, test part, F1 | 0.750 | 0.764 |
+| the 39 recordings end to end (`model0.steps+groups`, within 1 chunk) | 0.699 | 0.706 |
+| scripted `held_out`, `held_out_2`, `held_out_3`: tasks (F1 within 1 chunk) | 0.565, 0.762, 0.563 | 0.600, 0.762, 0.778 |
+| scripted `held_out_2`: step groups | 0.874 | 0.866 |
+| **`held_out_4`, blind: tasks** | **0.529 (27, 9, 39)** | **0.703 (39, 6, 27)** |
+| `held_out_4`, blind: step groups | 0.934 | the same |
+
+- **Task recall rose on the blind part from 27 to 39 of 66 starts**, with fewer wrong ones (9 to 6).
+- **Still missed in `held_out_4`, per shell:** five changes of subject with no commit between them (a `sed` on the data
+  after running the app, a build after changing a version pin), two first commands after leaving a host, and one after
+  a commit. Two wrong starts: `./configure` and `make` in a source build. A first command back from a host that carries
+  on the job (`git tag` after checking a deploy) is rightly left inside it.
+- **The layered sessions lost one task start** (13 to 12 right), and the step model two right marks in `held_out_2`.
+
+Reports: `eval/results/model0_groups_task_v8_20261202.json`, `model0_groups_step_v8_20261202.json`,
+`model0_groups_v8_20261202.json`, `model0_sessions_SYNTHETIC_held_out_v8_20261202.json` (and `_2_`, `_3_`), and the
+blind part's first scores `model0_sessions_SYNTHETIC_held_out_4_first_score_v7_20261202.json` and `..._v8_...`. The 39
+recordings: a run on 2 Dec, not committed (counts only, like `model0_whole_20261130.json`).
+
 **7. What each typed line is.** A step is one command, but people also type into the programs commands start:
 answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or
 a pager. The mentors annotate the third kind in a layer of its own. `python -m model0.lines show recording.cast`

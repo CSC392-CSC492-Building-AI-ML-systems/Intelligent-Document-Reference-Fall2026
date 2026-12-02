@@ -1,0 +1,11 @@
+{"id": "one_folder_three_jobs-bash5.0-kali", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_4", "scenario": "one_folder_three_jobs", "shell": "bash5.0", "theme": "kali", "chunks": 356, "steps": 9, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.7886, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 22, "t": 4.066, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 58, "t": 5.6032, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tail -2 data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 62, "end_chunk": 120, "t": 8.5311, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo '4,delta,13' >> data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 123, "end_chunk": 183, "t": 12.6487, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -n flask requirements.txt", "exit_code": 0, "mark": "T"},
+  {"chunk": 187, "end_chunk": 295, "t": 16.8826, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/flask==3.0.0/flask==3.0.3/' requirements.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 298, "end_chunk": 320, "t": 22.2148, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "T"},
+  {"chunk": 329, "end_chunk": 341, "t": 26.3302, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls out", "exit_code": 0, "mark": "s"},
+  {"chunk": 345, "end_chunk": 353, "t": 29.0762, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
