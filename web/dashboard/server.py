@@ -537,7 +537,7 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             except ValueError as error:
                 reply, evidence = str(error), []
             except Exception:
-                reply, evidence = "The model could not answer. Check the API key and router configuration.", []
+                reply, evidence = "The model could not answer. Check that the router is running (see System).", []
             result = (question, reply, evidence)
             if one("graph") == "1":
                 return self._send(200, render_graphs(f, name=self._name(f), view=one("view"), selected=step,
