@@ -114,6 +114,8 @@ def _tags(ann: dict) -> str:
         cls = " class=bad" if (f == "mistake" and v not in ("none", False)) or (f == "result" and v == "failure") else ""
         # "warn" reads in the person's amber, like "person"; the end-to-end test names this class
         mark = ' <span class="tag warn">corrected</span>' if f in changed else ""
+        if f in ("result", "mistake") and not isinstance(v, list):
+            shown = _value(v)
         text = inline_code(shown) if f in ("summary", "mistake_note") else escape(shown)
         rows.append(f"<dt>{escape(_label(f))}</dt><dd{cls}>{text}{mark}</dd>")
     who = escape(str(ann.get("model") or "unknown model"))
@@ -121,9 +123,21 @@ def _tags(ann: dict) -> str:
     return f"<p class=muted>Tagged by <span class='m tool'>{who}</span> {state}</p><dl class=tags>{''.join(rows)}</dl>"
 
 
+# What each tag field is called on screen. The stored names (goal, mistake_note, depth) stay in the file.
+LABELS = {"goal": "What you were doing", "tool": "Tool", "subtools": "Other tools", "result": "Did it work?",
+          "mistake": "Mistake", "mistake_note": "What went wrong", "summary": "Summary", "secrets": "Secrets shown",
+          "depth": "Level in the goal tree"}
+
+
 def _label(field: str) -> str:
-    """A tag's name as the screen shows it: the stored name with its underscore read as a space."""
-    return field.replace("_", " ")
+    """A tag's name as the screen shows it."""
+    return LABELS.get(field, field.replace("_", " "))
+
+
+def _value(v) -> str:
+    """A stored tag value as words: ``missing_dependency`` reads as "Missing dependency"."""
+    text = str(v).replace("_", " ")
+    return text[:1].upper() + text[1:]
 
 
 def _earlier(events: list[dict], ann: dict) -> str:
@@ -152,7 +166,8 @@ def _correction_form(file: str, ann: dict, csrf: str, author: str, opened: bool 
     One form, so the handle is typed once. The fields sit in a closed ``details`` (their values are
     still posted) so the step reads as tags first; ``opened`` shows them, after a correction was refused."""
     def options(values, current) -> str:
-        return "".join(f'<option{" selected" if v == current else ""}>{escape(v)}</option>' for v in values)
+        return "".join(f'<option value="{escape(v, quote=True)}"{" selected" if v == current else ""}>{escape(_value(v))}</option>'
+                       for v in values)
 
     inputs = []
     for f in ("goal", "tool", "subtools", "summary", "mistake_note", "depth"):
@@ -162,17 +177,15 @@ def _correction_form(file: str, ann: dict, csrf: str, author: str, opened: bool 
     return (f'<form class="fix-tags stackgap" method=post action="{action}">'
             f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
             f'<input type=hidden name=annotation value="{escape(ann["id"], quote=True)}">'
-            '<div class=row><label for=f-author>Your handle</label>'
+            '<div class=row><label for=f-author>Your name</label>'
             f'<input id=f-author name=author required pattern="[A-Za-z0-9_.\\-]{{1,40}}" '
             f'value="{escape(author, quote=True)}" placeholder="e.g. jack" autocomplete=off>'
             "<button name=action value=accept>Tags are right</button></div>"
             f"<details{' open' if opened else ''}><summary>Change a tag</summary><div class=grid>"
-            f'<label for=f-result>result</label><select id=f-result name=result>{options(sorted(RESULTS), ann.get("result"))}</select>'
-            f'<label for=f-mistake>mistake</label><select id=f-mistake name=mistake>{options(MISTAKES, ann.get("mistake"))}</select>'
+            f'<label for=f-result>{_label("result")}</label><select id=f-result name=result>{options(sorted(RESULTS), ann.get("result"))}</select>'
+            f'<label for=f-mistake>{_label("mistake")}</label><select id=f-mistake name=mistake>{options(MISTAKES, ann.get("mistake"))}</select>'
             + "".join(inputs)
-            + '</div><button class=secondary name=action value=correct>Save correction</button></details></form>'
-            "<p class='sub gap'>Your answer is appended to the session file with your handle and the time; "
-            "the tagger’s own tags are kept. Free text is scrubbed before it is stored.</p>")
+            + '</div><button class=secondary name=action value=correct>Save correction</button></details></form>')
 
 
 def _explanations(events: list[dict], step_id: str) -> str:
@@ -283,8 +296,7 @@ def _retag(file: str, events: list[dict], csrf: str, model: str) -> str:
         return ""
     buttons = " or ".join(tag_form(file, csrf, tagger, label, "quiet", back="review") for tagger, label in choices)
     # a div, not a p: a form inside a paragraph ends the paragraph
-    return (f"<div class=retag>Tags look wrong throughout? {buttons}. A step a person has reviewed keeps its tags, "
-            "and the earlier tags stay in the file.</div>")
+    return f"<div class=retag>{buttons}</div>"
 
 
 RECEIPT = {
@@ -295,9 +307,28 @@ RECEIPT = {
 }
 
 
+def next_to_review(path: Path, after: str | None) -> str | None:
+    """The next step, in recorded order after ``after``, whose tags nobody has checked; then any earlier
+    one; None when every tagged step has been checked."""
+    from .pages import current_annotations
+
+    try:
+        _, events = read_session(path)
+    except Exception:
+        return None
+    open_steps = [a["target"] for a in current_annotations(events) if not a.get("reviewed")]
+    order = [e.get("id") for e in events if e.get("type") in ("command", "file_edit")]
+    open_steps.sort(key=lambda t: order.index(t) if t in order else len(order))
+    if after in order:
+        later = [t for t in open_steps if t in order and order.index(t) > order.index(after)]
+        if later:
+            return later[0]
+    return open_steps[0] if open_steps else None
+
+
 def render_review(path: Path, step: str | None = None, *, csrf: str = "", author: str = "",
                   saved: bool = False, problem: str | None = None, name: str | None = None,
-                  tagged: bool = False, model: str = "", added: str | None = None) -> str:
+                  tagged: bool = False, model: str = "", added: str | None = None, chat_result=None) -> str:
     """The whole screen. ``step`` is an event id; an unknown one shows the first step and says so.
 
     ``name`` is the session's name in the URL (its path inside the sessions folder); default: the file name.
@@ -334,6 +365,7 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
         notes += ("<div class=err>This session has format problems (schema events-v1); some events may be "
                   "missing from the review.</div>")
     by_id = {s.ev["id"]: s for s in steps}
+    requested_step = step
     # A command that edited a file is shown as its edit step (as in the post-mortems), so a link to the command
     # (a Search result, say) opens that edit.
     edit_of = {s.ev.get("command_id"): s.ev["id"] for s in steps if s.kind == "file_edit" and s.ev.get("command_id")}
@@ -349,6 +381,7 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
                             position=(order.index(step) + 1, len(order))) if step
               else "<section><p class=muted>Nothing to review yet.</p></section>")
     from .pipeline import tag_buttons
+    from .session_chat import panel
 
     untagged = scrubbed and not any(s.ann is not None for s in steps)
     head = session_head(path, file, "review", tag_buttons(file, csrf, model, back="review") if untagged else "", notes)
@@ -356,8 +389,42 @@ def render_review(path: Path, step: str | None = None, *, csrf: str = "", author
               f"<span class=ok>{plural(len(fixes), 'fix', 'fixes')}</span>")
     body = (f"{head}{_retag(file, evs, csrf, model) if scrubbed else ''}"
             f"<div class=review><div id=steps><p class=lead>{counts}</p>{render_tree(file, steps, step, mistakes, fixes)}</div>"
-            f"{detail}</div>{_incidents(file, reports)}")
+            f"{detail}</div>{_incidents(file, reports)}{_file_part(file)}"
+            f"{panel(file, csrf, step if edit_of.get(requested_step, requested_step) == step else None, chat_result, enabled=scrubbed)}")
     return page(str(h.get("id", "Session")), "home", body)
+
+
+def _file_part(file: str) -> str:
+    """The session file itself (KAN-168): download it, or delete it after a confirmation page."""
+    base = f"/session/{quote(file)}"
+    return ("<h2 class=part>Session file</h2><p class=actions>"
+            f'<a class="button secondary small" href="{escape(base + "/download", quote=True)}" download>Download</a> '
+            f'<a class="button secondary small" href="{escape(base + "/delete", quote=True)}">Delete…</a></p>')
+
+
+def render_delete(path: Path, file: str, *, csrf: str, problem: str | None = None) -> str:
+    """Are you sure? What deleting removes, with the one button that does it and a way back (KAN-168)."""
+    try:
+        h, evs = read_session(path)
+    except (OSError, ValueError):
+        h, evs = {}, []
+    sid = str(h.get("id") or file)
+    commands = sum(e.get("type") == "command" for e in evs)
+    corrections = sum(e.get("type") == "correction" for e in evs)
+    cast = path.with_name(path.name.removesuffix(".events.jsonl") + ".cast")
+    also = " and its scrubbed recording (<code>.cast</code>)" if cast.is_file() else ""
+    lost = f", and the {plural(corrections, 'correction')} people made to its tags" if corrections else ""
+    back = f"/session/{quote(file)}"
+    body = (f"{crumbs(('Sessions', '/'), (sid, back), ('Delete', None))}<h1>Delete {escape(sid)}?</h1>"
+            + (f"<div class=err>{escape(problem)}</div>" if problem else "")
+            + f"<p>This removes the session file{also} from the session folder: "
+            f"{plural(commands, 'command')}, their tags{lost}. It can't be undone. Download it first to keep a copy.</p>"
+            f'<form method=post action="{escape(back + "/delete", quote=True)}" class=actions>'
+            f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
+            f'<button class=danger>Delete session</button> '
+            f'<a class="button secondary" href="{escape(back + "/download", quote=True)}" download>Download</a> '
+            f'<a class="button secondary" href="{escape(back, quote=True)}">Keep it</a></form>')
+    return page(f"Delete {sid}", "home", body)
 
 
 def _incidents(file: str, reports: list[dict]) -> str:

@@ -39,6 +39,7 @@ from .pipeline import REPO, TAGGERS, PipelineError, _provenance, unwritable
 HOOKS = REPO / "capture" / "live" / "hooks"
 START_TIMEOUT_S = 30
 STOP_TIMEOUT_S = 150  # capture's own stop waits up to 120 s for its daemon
+SAVED_ON_CLOSE_S = 120  # how long Capture still opens the session a closed terminal saved
 MAX_STREAM = 16 * 1024 * 1024  # bytes of a live stream read to count its commands
 LINUX_TERMINALS = (("x-terminal-emulator", ["-e"]), ("gnome-terminal", ["--"]), ("konsole", ["-e"]),
                    ("xfce4-terminal", ["-x"]), ("xterm", ["-e"]))
@@ -201,6 +202,9 @@ class Recorder:
         self._run, self._terminal = run, terminal
         self._lock = threading.Lock()  # one start or stop at a time
         self._opened: dict[str, subprocess.Popen] = {}  # capture key -> the terminal this dashboard opened for it
+        # a session saved because its terminal was closed, and when: the Capture page that was watching it
+        # opens that session on its next reload, as Stop and save does
+        self._saved_on_close: tuple[str, float] | None = None
 
     def start(self, sessions_dir: Path, *, source: str, consent: str, license: str, tagger: str = "rules",
               extra_terms: list[str] | tuple[str, ...] = ()) -> Started:
@@ -235,9 +239,20 @@ class Recorder:
         """The person closed the recorded terminal: that ends the recording, so save it."""
         proc.wait()
         try:
-            self.stop(sessions_dir, key)
+            name = self.stop(sessions_dir, key)
         except PipelineError:
-            pass  # already stopped from the page, or it could not be saved: the row stays and says so on Stop
+            return  # already stopped from the page, or it could not be saved: the row stays and says so on Stop
+        with self._lock:
+            self._saved_on_close = (name, time.monotonic())
+
+    def take_saved_on_close(self, within_s: float = SAVED_ON_CLOSE_S) -> str | None:
+        """The session a closed terminal just saved, once, if it was saved in the last ``within_s`` seconds.
+        Later than that, someone opening Capture wants to record, not to be sent to an old session."""
+        with self._lock:
+            saved, self._saved_on_close = self._saved_on_close, None
+        if saved is None or time.monotonic() - saved[1] > within_s:
+            return None
+        return saved[0]
 
     def stop(self, sessions_dir: Path, key: str) -> str:
         """Stop one running capture. Returns the saved session's name in the folder, as a URL uses it."""

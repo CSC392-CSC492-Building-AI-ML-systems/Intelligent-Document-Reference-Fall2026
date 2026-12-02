@@ -5,8 +5,9 @@ changes files here. The person you are working for stays responsible for what yo
 
 ## Before you open or update a pull request
 
-GitHub Actions cannot run on this repository at the moment (see
-[docs/KAN-22-testing-and-ci.md](docs/KAN-22-testing-and-ci.md)), so the checks run on your machine.
+GitHub Actions runs again since 1 Dec 2026 (it could not start any job from 16 Nov to 30 Nov; see
+[docs/KAN-22-testing-and-ci.md](docs/KAN-22-testing-and-ci.md)). Run the same checks on your machine as well: they
+catch failures before you push, and the person who merges runs them on the merge result.
 
 1. From the repo root, in an environment with `requirements-dev.txt` installed, run:
 

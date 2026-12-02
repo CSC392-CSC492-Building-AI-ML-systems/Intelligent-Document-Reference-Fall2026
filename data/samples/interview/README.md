@@ -69,7 +69,7 @@ gone from the session file, stdout, stderr and logs. State on 2026-11-13:
 |---|---|---|
 | `nginx` `a3` | `203.0.113.47` (RFC 5737 documentation IP) | yes |
 | `nginx` `a6` | `edge-01.internal` (bare internal host) | yes (the router's `RegexScrubber`, designated before KAN-141, missed it) |
-| `postgres` `a3` | `PASSWORD 'swordfish-fake'` | **no**: A5 marks it an expected failure until KAN-145 (PR #67) adds SQL credentials |
+| `postgres` `a3` | `PASSWORD 'swordfish-fake'` | **no**: A5 marks it a strict expected failure; KAN-145's SQL rule (PR #67) needs a `CREATE`/`ALTER USER`/`ROLE` or `GRANT` statement, and this is prose |
 | `nginx` `a6` | `deployer` (bare username) | **no**: `expect.known_gap` |
 
 Do not "fix" a gap by deleting the value: it is the evidence. When the scrubber starts removing a `known_gap`

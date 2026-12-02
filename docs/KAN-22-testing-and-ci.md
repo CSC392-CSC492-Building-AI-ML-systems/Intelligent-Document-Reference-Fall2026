@@ -142,6 +142,8 @@ Jira can treat the *workflow* half of KAN-107 as Done and leave only the admin r
 
 ## When GitHub Actions cannot run: the same checks on your machine
 
+**Update, 2 Dec 2026:** Actions runs again: every pull request and push to `main` since 1 Dec has run and passed. The section below describes the 16–30 Nov outage; `ci_local.sh` is still the way to run the checks before pushing and on a merge result.
+
 Since 16 Nov 2026 every Actions job on this repository fails in about 2 seconds without starting, with the
 annotation "The job was not started because recent account payments have failed or your spending limit needs to
 be increased". The repository is private and owned by a user account, so Actions minutes are billed to that
@@ -287,7 +289,7 @@ in demo nginx fixtures, the golden `script.sh` and the planted-secret set, none 
 port rule now flags 8080 only with a model-API path after it (`/v1`, `/completion`, `/generate`, ...)
 or as a whole stored value, the way a base URL is kept for later (`LLAMA = "http://localhost:8080"`,
 `${LLAMA_URL:-http://localhost:8080}`); a demo `curl http://localhost:8080 | head` is neither.
-11434/11435 (Ollama) are still flagged on sight. The precondition below is therefore met; the job stays
+11434 (Ollama) and 11435/11436 (the Jev classifier: old and current default) are still flagged on sight. The precondition below is therefore met; the job stays
 advisory until the owners agree to promote it. The history that follows is kept for context.
 
 `router-bypass-check` runs Danny's `model_router.check_calls` over the whole repo to flag model calls

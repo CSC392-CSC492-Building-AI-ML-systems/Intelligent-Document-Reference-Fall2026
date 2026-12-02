@@ -1,0 +1,14 @@
+{"id": "history_day-bash5.2-branchy", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "history_day", "shell": "bash5.2", "theme": "branchy", "chunks": 339, "steps": 12, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.4022, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 22, "t": 3.7823, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 48, "t": 5.27, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "s"},
+  {"chunk": 57, "end_chunk": 69, "t": 9.6081, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls out", "exit_code": 0, "mark": "s"},
+  {"chunk": 73, "end_chunk": 117, "t": 11.4197, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -c item notes.txt", "exit_code": 0, "mark": "T"},
+  {"chunk": 121, "end_chunk": 173, "t": 14.3802, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -c 'item 1' notes.txt", "exit_code": 0},
+  {"chunk": 177, "end_chunk": 227, "t": 17.7801, "where": "shell", "how": "history, edited", "ended_with": "enter", "ran": true, "command": "grep -c 'item 2' notes.txt", "exit_code": 0},
+  {"chunk": 231, "end_chunk": 247, "t": 20.8874, "where": "shell", "how": "history search", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "T"},
+  {"chunk": 260, "end_chunk": 267, "t": 25.1976, "where": "shell", "how": "history", "ended_with": "enter", "ran": true, "command": "grep -c 'item 1' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 271, "end_chunk": 299, "t": 27.1097, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0, "mark": "T"},
+  {"chunk": 303, "end_chunk": 323, "t": 29.3527, "where": "shell", "how": "history search", "ended_with": "enter", "ran": true, "command": "grep -c 'item 1' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 328, "end_chunk": 336, "t": 32.1984, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

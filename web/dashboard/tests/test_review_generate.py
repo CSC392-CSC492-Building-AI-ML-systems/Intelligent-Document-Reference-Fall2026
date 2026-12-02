@@ -206,7 +206,7 @@ def test_generator_refuses_unreviewed_unscrubbed_and_no_incident(tmp_path):
 def test_generator_screen_states(sessions, tmp_path):
     assert "No readable sessions" in render_generator(tmp_path / "none", None, None)
     html = render_generator(sessions, None, None)
-    assert "Pick a session" in html and "(not reviewed)" in html
+    assert "<select name=session" in html and "(not reviewed)" in html
     assert "not in this folder" in render_generator(sessions, "../x.events.jsonl", "script")
     html = render_generator(sessions, NGINX, "postmortem")
     assert "Download" in html and "Incident" in html
@@ -393,3 +393,25 @@ def test_parallel_corrections_are_all_appended_with_unique_ids(server):
     assert len(new) == 10 and all(e["type"] == "correction" and e["field"] == "summary" for e in new)
     assert len({e["id"] for e in new}) == 10
     assert {e["new"] for e in new} == {f"Parallel summary number {i}." for i in range(10)}
+
+
+def test_tags_are_right_moves_on_and_remembers_the_name(server):
+    """For a student checking a session step by step: the name is typed once, each Tags are right opens the
+    next step that still needs a look, and the last one opens the session's documents."""
+    base, _ = server
+    html = _req(f"{base}/session/{DOCKER}?step=c2")[1]
+    assert "Your name" in html and "What you were doing" in html and "<dt>goal</dt>" not in html
+    assert 'value="wrong_usage"' in html and ">Wrong usage<" in html  # stored value posted, words shown
+    code, _, headers = _post(base, f"/session/{DOCKER}/correct", {
+        "csrf": _csrf(html), "annotation": "a3", "action": "accept", "author": "jack"})
+    assert code == 303 and "step=c4" in headers["Location"] and headers["Set-Cookie"].startswith("reviewer=jack;")
+    html = _req(base + headers["Location"].split("#")[0], headers={"Cookie": "reviewer=jack"})[1]
+    assert 'name=author required' in html and 'value="jack"' in html
+    assert 'value="jack"' not in _req(f"{base}/session/{DOCKER}?step=c4", headers={"Cookie": "reviewer=a b<"})[1]
+    for ann in ("a5", "a8", "a10"):
+        code, _, headers = _post(base, f"/session/{DOCKER}/correct", {
+            "csrf": _csrf(html), "annotation": ann, "action": "accept", "author": "jack"})
+        assert code == 303 and "/session/" in headers["Location"]
+    code, _, headers = _post(base, f"/session/{DOCKER}/correct", {
+        "csrf": _csrf(html), "annotation": "a12", "action": "accept", "author": "jack"})
+    assert code == 303 and headers["Location"] == f"/generate?session={DOCKER}"

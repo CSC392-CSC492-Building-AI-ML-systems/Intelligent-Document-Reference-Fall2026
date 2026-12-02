@@ -1,0 +1,15 @@
+{"id": "tally_build-bash5.0-arrow", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "tally_build", "shell": "bash5.0", "theme": "arrow", "chunks": 307, "steps": 12, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.5958, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ~/dl", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 22, "t": 3.6298, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 74, "t": 5.8493, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar xzf tally-2.0.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 77, "end_chunk": 101, "t": 8.9508, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd tally-2.0", "exit_code": 0, "mark": "s"},
+  {"chunk": 104, "end_chunk": 108, "t": 12.325, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 112, "end_chunk": 134, "t": 14.3923, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./configure", "exit_code": 0, "mark": "s"},
+  {"chunk": 139, "end_chunk": 147, "t": 17.2049, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make", "exit_code": 2, "mark": "s"},
+  {"chunk": 154, "end_chunk": 196, "t": 19.8536, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sudo apk add zlib-dev", "exit_code": 0},
+  {"chunk": 199, "end_chunk": 211, "t": 21.6354, "where": "program", "ended_with": "enter"},
+  {"chunk": 216, "end_chunk": 224, "t": 24.7577, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make", "exit_code": 0},
+  {"chunk": 231, "end_chunk": 251, "t": 27.68, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make check", "exit_code": 0, "mark": "s"},
+  {"chunk": 258, "end_chunk": 292, "t": 30.3194, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./tally --version", "exit_code": 0, "mark": "s"},
+  {"chunk": 296, "end_chunk": 304, "t": 33.1957, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

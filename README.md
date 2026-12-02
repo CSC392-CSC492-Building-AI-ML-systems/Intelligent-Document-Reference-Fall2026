@@ -20,7 +20,7 @@ Each group sets up its own folder however it likes, with its own README and requ
 
 ## Install
 
-You need Linux or macOS (or WSL), Python 3.11 or newer, git and bash. From a clone of this repository, one venv holds every folder's requirements:
+You need Linux or macOS (or WSL), Python 3.11 or newer, git and bash. Python 3.15 does not work yet: `fastembed` needs `onnxruntime`, which pip cannot find for 3.15. If `python3 --version` shows 3.15, use `python3.12` in the first line below (CI uses 3.12). From a clone of this repository, one venv holds every folder's requirements:
 
 ```bash
 python3 -m venv .venv
@@ -36,6 +36,8 @@ python -m capture.live import data/samples/golden/nginx-fix.cast -o runs/nginx-f
 python -m artifacts.generate script runs/nginx-fix.events.jsonl -o runs/nginx-fix.sh
 ```
 
+Without `-o`, the import puts the session in the session store (`~/.autodocs/sessions`). `python -m capture.live list` then shows it with its id, and `artifacts.generate`, `artifacts.postmortem` and `understanding.review` take that id in place of a path, or the newest session when none is given (KAN-166, KAN-169).
+
 Each folder's README covers the rest: live capture, the model router, the MCP server, the dashboard. To keep the router, dashboard and MCP server running as services, use the docker-compose stack in [deploy/](deploy/). `evals/install/clean_install.sh` runs exactly these two blocks in a fresh `python:3.12` container every week (KAN-142), so if a step here stops working, that run fails.
 
 ## Making a change
@@ -43,7 +45,7 @@ Each folder's README covers the rest: live capture, the model router, the MCP se
 1. Create a branch named after the Jira ticket, e.g. `KAN-86-idr-index`.
 2. Open a pull request into `main`.
 3. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs every folder's tests and a Gitleaks secret scan on the pull request; a red check must be fixed before merging.
-4. **While GitHub Actions cannot run here** (every job has failed without starting since 16 Nov 2026), run the same checks yourself with `bash evals/install/ci_local.sh` and paste the block it prints into the pull request. The pull request template has a place for it, and [AGENTS.md](AGENTS.md) tells coding agents to do the same. Whoever merges runs it again on the merge result. Details: [docs/KAN-22-testing-and-ci.md](docs/KAN-22-testing-and-ci.md).
+4. **Run the CI checks yourself too.** GitHub Actions runs on every pull request again since 1 Dec 2026 (from 16 to 30 Nov no job could start). Before you push, run the same checks with `bash evals/install/ci_local.sh` and paste the block it prints into the pull request. The pull request template has a place for it, and [AGENTS.md](AGENTS.md) tells coding agents to do the same. Whoever merges runs it again on the merge result. Details: [docs/KAN-22-testing-and-ci.md](docs/KAN-22-testing-and-ci.md).
 
 ## Running every test
 

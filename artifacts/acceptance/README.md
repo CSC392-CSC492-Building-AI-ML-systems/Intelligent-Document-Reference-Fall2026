@@ -70,11 +70,13 @@ pass: `pytest -rs` prints every one.
 
 ## Relationship to the other Group 5 tickets
 
-* [KAN-74](https://alexsworkspace-43428909.atlassian.net/browse/KAN-74) builds `artifacts/dockerize/`.
-  When it lands, this suite flips to `module` mode with no edits, and `fixtures/*.procedure.json`
-  becomes the expected output of its mock-session adapter.
-* [KAN-76](https://alexsworkspace-43428909.atlassian.net/browse/KAN-76) owns `artifacts/tests/`:
-  the full sandbox matrix and the bad-input matrix (D7) against the real CLI. It should import
+* [KAN-74](https://alexsworkspace-43428909.atlassian.net/browse/KAN-74) was planned to build `artifacts/dockerize/`.
+  That folder was never written; `artifacts.generate.core` (KAN-75) is the renderer on `main`, and the suite
+  already runs in `module` mode against it. `generators.py` still falls back to `artifacts/dockerize` if it ever
+  appears. `fixtures/*.procedure.json` remain the reviewed input-contract examples.
+* [KAN-76](https://alexsworkspace-43428909.atlassian.net/browse/KAN-76) owns the full sandbox matrix and the
+  bad-input matrix (D7) against the real CLI. It was planned as `artifacts/tests/`; the sandbox tests landed as
+  `artifacts/generate/tests/test_sandbox.py`, and no bad-input matrix exists yet, so D7 still skips. It should import
   `spec.SANDBOX_FLAGS`, `spec.HEREDOC` and `spec.CHECKS` rather than restating them, so there is
   one copy of the boundary.
 * This folder does not create `artifacts/common/adapters.py` or `artifacts/api.py`. Those belong

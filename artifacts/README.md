@@ -14,16 +14,20 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest acceptance -q        # add -rs to read every skip reason
 ```
 
-## Planned sub-packages
+## Sub-packages: planned and actual
 
-| Path | What | Ticket | State |
+The first plan (KAN-73, Nov 5) named a `dockerize/` package for KAN-74. It was never written: the renderer that
+shipped is `generate/` (KAN-75), and `acceptance/` runs against it. The table below says what is on `main` now; the
+packages themselves are listed under "What's here" at the end of this file.
+
+| Path | What | Ticket | State on `main` |
 |---|---|---|---|
-| `acceptance/` | the acceptance test for every artifact type: what "the generator works" means | KAN-73 | **here now** — 20 pass, 5 skip |
-| `dockerize/` | session → Dockerfile / Bash renderer and its CLI | [KAN-74](https://alexsworkspace-43428909.atlassian.net/browse/KAN-74) | not written |
-| `common/adapters.py` | mock-format and schema-v1 event → procedure-step adapters, shared by `dockerize/`, `postmortem/` and `trainrec/` | KAN-74 / KAN-80 / KAN-84 | not written |
-| `tests/` | sandbox build matrix and the bad-input matrix | [KAN-76](https://alexsworkspace-43428909.atlassian.net/browse/KAN-76) | not written |
-| `postmortem/` | session → post-mortem | [KAN-80](https://alexsworkspace-43428909.atlassian.net/browse/KAN-80) | not written |
-| `trainrec/` | session → training record | [KAN-84](https://alexsworkspace-43428909.atlassian.net/browse/KAN-84) | not written |
+| `acceptance/` | the acceptance test for every artifact type: what "the generator works" means | KAN-73 | **here**; runs in `module` mode against `generate/` (see [acceptance/README.md](acceptance/README.md)) |
+| `generate/` | session → automation script / Dockerfile renderer and its CLI (`python -m artifacts.generate`) | KAN-47, KAN-75 | **here** (the planned `dockerize/` was not written; this replaces it) |
+| `generate/tests/test_sandbox.py` | Docker sandbox build tests (planned as a separate `tests/` folder) | [KAN-76](https://alexsworkspace-43428909.atlassian.net/browse/KAN-76) | **here**; skipped without Docker |
+| `postmortem/` | session → post-mortem | [KAN-80](https://alexsworkspace-43428909.atlassian.net/browse/KAN-80) | **here** |
+| `trainrec/` | session → training record | [KAN-84](https://alexsworkspace-43428909.atlassian.net/browse/KAN-84) | **here** |
+| `common/adapters.py` | shared event → procedure-step adapters | KAN-74 / KAN-80 / KAN-84 | not written |
 | `api.py` | the `Artifact` contract the dashboard exports | [KAN-113](https://alexsworkspace-43428909.atlassian.net/browse/KAN-113) | not written |
 
 Design doc: [`docs/KAN-14-dockerfile.md`](../docs/KAN-14-dockerfile.md).

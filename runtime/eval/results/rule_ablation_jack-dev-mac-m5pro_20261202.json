@@ -1,0 +1,169 @@
+{
+  "git_sha": "e59de0f7041563855c88ba803d80240c0b18dd61",
+  "platform": "Darwin 26.3.1 arm64",
+  "python": "3.12.13",
+  "rows": [
+    {
+      "errors": 0,
+      "failed": 0,
+      "failed_tests": [],
+      "mutation": "unchanged policy (control)",
+      "passed": 253,
+      "rule": "none",
+      "summary_line": "253 passed in 3.81s"
+    },
+    {
+      "errors": 0,
+      "failed": 22,
+      "failed_tests": [
+        "tests/test_deployment.py::test_routing_off_nothing_leaves",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-None-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-None-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-None-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-None-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-None-unsure]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-summarize-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-summarize-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-summarize-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-summarize-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-summarize-unsure]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-tag_event-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-tag_event-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-tag_event-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-tag_event-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-*-tag_event-unsure]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-summarize,generate_artifact-summarize-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-summarize,generate_artifact-summarize-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-summarize,generate_artifact-summarize-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-summarize,generate_artifact-summarize-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[False-True-False-summarize,generate_artifact-summarize-unsure]",
+        "tests/test_router_acceptance.py::test_at3_complex_event_stays_local_when_not_allowed[overrides1]"
+      ],
+      "mutation": "rule 1 removed: routing flag off no longer forces local",
+      "passed": 231,
+      "rule": "routing_flag",
+      "summary_line": "22 failed, 231 passed in 4.28s"
+    },
+    {
+      "errors": 0,
+      "failed": 22,
+      "failed_tests": [
+        "tests/test_deployment.py::test_cloud_not_approved_nothing_leaves",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-None-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-None-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-None-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-None-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-None-unsure]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-summarize-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-summarize-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-summarize-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-summarize-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-summarize-unsure]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-tag_event-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-tag_event-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-tag_event-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-tag_event-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-*-tag_event-unsure]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-summarize,generate_artifact-summarize-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-summarize,generate_artifact-summarize-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-summarize,generate_artifact-summarize-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-summarize,generate_artifact-summarize-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-False-False-summarize,generate_artifact-summarize-unsure]",
+        "tests/test_router_acceptance.py::test_at3_complex_event_stays_local_when_not_allowed[overrides0]"
+      ],
+      "mutation": "rule 2 removed: cloud not approved no longer forces local",
+      "passed": 231,
+      "rule": "cloud_approval",
+      "summary_line": "22 failed, 231 passed in 4.59s"
+    },
+    {
+      "errors": 0,
+      "failed": 20,
+      "failed_tests": [
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-None-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-None-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-None-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-None-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-None-unsure]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-summarize-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-summarize-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-summarize-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-summarize-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-summarize-unsure]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-tag_event-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-tag_event-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-tag_event-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-tag_event-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-*-tag_event-unsure]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-summarize,generate_artifact-summarize-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-summarize,generate_artifact-summarize-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-summarize,generate_artifact-summarize-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-summarize,generate_artifact-summarize-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-True-summarize,generate_artifact-summarize-unsure]"
+      ],
+      "mutation": "rule 3 removed: the caller's local-only pin is ignored",
+      "passed": 233,
+      "rule": "local_only_pin",
+      "summary_line": "20 failed, 233 passed in 6.96s"
+    },
+    {
+      "errors": 0,
+      "failed": 12,
+      "failed_tests": [
+        "tests/test_deployment.py::test_task_scoped_approval_only_lets_that_task_out",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-None-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-None-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-None-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-None-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-None-unsure]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-tag_event-complex]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-tag_event-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-tag_event-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-tag_event-simple]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-tag_event-unsure]",
+        "tests/test_router_acceptance.py::test_at3_complex_event_stays_local_when_not_allowed[overrides2]"
+      ],
+      "mutation": "rule 4 removed: a task outside the approved cloud tasks may go out",
+      "passed": 241,
+      "rule": "task_scope",
+      "summary_line": "12 failed, 241 passed in 3.27s"
+    },
+    {
+      "errors": 0,
+      "failed": 4,
+      "failed_tests": [
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-*-None-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-*-summarize-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-*-tag_event-error]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-summarize-error]"
+      ],
+      "mutation": "rule 5 changed: classifier error or timeout goes to the cloud instead of local",
+      "passed": 249,
+      "rule": "classifier_failure_to_cloud",
+      "summary_line": "4 failed, 249 passed in 2.51s"
+    },
+    {
+      "errors": 0,
+      "failed": 4,
+      "failed_tests": [
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-*-None-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-*-summarize-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-*-tag_event-complex_but_sensitive]",
+        "tests/test_router_acceptance.py::test_at1_nothing_reaches_cloud_without_approval[True-True-False-summarize,generate_artifact-summarize-complex_but_sensitive]"
+      ],
+      "mutation": "rule 6 removed: the sensitivity gate is ignored",
+      "passed": 249,
+      "rule": "sensitivity",
+      "summary_line": "4 failed, 249 passed in 2.47s"
+    }
+  ],
+  "run_at": "2026-12-02T22:03:48Z",
+  "schema": "autodocs_rule_ablation_v1",
+  "synthetic": true,
+  "tests": [
+    "tests/test_router_acceptance.py",
+    "tests/test_deployment.py"
+  ],
+  "ticket": "KAN-56",
+  "what": "Each router safety rule removed in turn; AT-1..AT-4 and DT-1 rerun. Counts are pytest test items."
+}

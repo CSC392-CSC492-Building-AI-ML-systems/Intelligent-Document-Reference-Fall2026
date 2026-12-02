@@ -1,0 +1,10 @@
+{"id": "search_and_replace-bash5.2-clock", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "search_and_replace", "shell": "bash5.2", "theme": "clock", "chunks": 408, "steps": 8, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.1353, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 70, "t": 3.652, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -n 'item 7' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 75, "end_chunk": 129, "t": 7.0512, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -n 'item 7,' notes.txt", "exit_code": 0},
+  {"chunk": 133, "end_chunk": 215, "t": 10.6032, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/item 7,/item seven,/' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 218, "end_chunk": 278, "t": 15.1773, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -n 'item seven' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 283, "end_chunk": 313, "t": 19.6112, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 317, "end_chunk": 393, "t": 22.4207, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Spell out item seven'", "exit_code": 0},
+  {"chunk": 397, "end_chunk": 405, "t": 26.9745, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

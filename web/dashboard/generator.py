@@ -141,13 +141,11 @@ def render_generator(sessions_dir: Path, session: str | None, kind: str | None) 
         return page("Documents", "generate", body)
     kind = kind if kind in KINDS else "script"
     kinds = "".join(f'<option value="{k}"{" selected" if k == kind else ""}>{escape(v[0])}</option>' for k, v in KINDS.items())
-    intro = ("<p class=lead>Turn a reviewed session into an automation script, a Dockerfile or an incident "
-             "post-mortem. Generated from the recorded, scrubbed steps only; nothing runs here.</p>")
+    intro = ""
     picker = (f'<form class=pick method=get action="/generate"><select name=session aria-label=Session>{options}</select>'
               f'<select name=kind aria-label="Output type">{kinds}</select><button class=secondary>Preview</button></form>')
     if session is None:
-        return page("Documents", "generate", f"<h1>Documents</h1>{intro}{picker}"
-                    "<p class=muted>Pick a session and an output type.</p>")
+        return page("Documents", "generate", f"<h1>Documents</h1>{intro}{picker}")
     if session not in reviewed:
         return page("Documents", "generate", f"<h1>Documents</h1>{intro}{picker}"
                     "<div class=err>That session is not in this folder.</div>")
@@ -167,8 +165,6 @@ def render_generator(sessions_dir: Path, session: str | None, kind: str | None) 
         return page("Documents", "generate", body)
     dl = f"/generate/download?session={quote(session)}&kind={quote(kind)}"
     body += (f"<section><h2>{escape(KINDS[kind][0])} <code>{escape(art.filename)}</code></h2>"
-             "<p class=muted>Review it before you run it. Scrubbed values such as <code>&lt;HOST_1&gt;</code> became "
-             "required variables; every line cites the recorded step it came from.</p>"
              f'<p class=gap><a class=button href="{escape(dl, quote=True)}">Download</a></p>'
              f"<pre class='preview{' prose' if kind == 'postmortem' else ''}'>{escape(art.text)}</pre></section>")
     return page("Documents", "generate", body)

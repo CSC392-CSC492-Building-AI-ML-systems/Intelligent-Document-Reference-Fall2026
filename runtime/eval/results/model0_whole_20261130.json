@@ -1,0 +1,459 @@
+{
+  "ticket": "KAN-153",
+  "what": "Model 0 on whole labelled recordings; counts only, no recording text",
+  "model": "model0-light-v1",
+  "light_held_out": false,
+  "source": "https://github.com/CopyLeft-AI/Autodocs at a4c0eb8baabb81f0b6cea9ddc538f25c5d16bd48, model0/data-preprocessing (parsed_inputs, timestamp-output)",
+  "inputs_sha256": "5a187ee5e5e422e8a2d2731a1675be3bc88bbf17e887adee0d280e7b6c51d013",
+  "recordings": 39,
+  "chunks": 145622,
+  "labelled_boundaries": 484,
+  "labels_matching_no_chunk": 0,
+  "one_boundary_per_chunks": 300.9,
+  "segmenters": {
+    "rule.first_key": {
+      "marks": 806,
+      "exact": {
+        "boundaries": 806,
+        "right": 180,
+        "wrong": 626,
+        "missed": 304,
+        "precision": 0.2233,
+        "recall": 0.3719,
+        "f1": 0.2791
+      },
+      "within_1": {
+        "boundaries": 806,
+        "right": 404,
+        "wrong": 402,
+        "missed": 80,
+        "precision": 0.5012,
+        "recall": 0.8347,
+        "f1": 0.6264
+      },
+      "within_2": {
+        "boundaries": 801,
+        "right": 409,
+        "wrong": 392,
+        "missed": 75,
+        "precision": 0.5106,
+        "recall": 0.845,
+        "f1": 0.6366
+      }
+    },
+    "rule.prompt": {
+      "marks": 1630,
+      "exact": {
+        "boundaries": 1630,
+        "right": 224,
+        "wrong": 1406,
+        "missed": 260,
+        "precision": 0.1374,
+        "recall": 0.4628,
+        "f1": 0.2119
+      },
+      "within_1": {
+        "boundaries": 972,
+        "right": 411,
+        "wrong": 561,
+        "missed": 73,
+        "precision": 0.4228,
+        "recall": 0.8492,
+        "f1": 0.5646
+      },
+      "within_2": {
+        "boundaries": 955,
+        "right": 424,
+        "wrong": 531,
+        "missed": 60,
+        "precision": 0.444,
+        "recall": 0.876,
+        "f1": 0.5893
+      }
+    },
+    "light@0.5": {
+      "marks": 4814,
+      "exact": {
+        "boundaries": 4814,
+        "right": 436,
+        "wrong": 4378,
+        "missed": 48,
+        "precision": 0.0906,
+        "recall": 0.9008,
+        "f1": 0.1646
+      },
+      "within_1": {
+        "boundaries": 2861,
+        "right": 448,
+        "wrong": 2413,
+        "missed": 36,
+        "precision": 0.1566,
+        "recall": 0.9256,
+        "f1": 0.2679
+      },
+      "within_2": {
+        "boundaries": 2038,
+        "right": 431,
+        "wrong": 1607,
+        "missed": 53,
+        "precision": 0.2115,
+        "recall": 0.8905,
+        "f1": 0.3418
+      }
+    },
+    "light@0.9": {
+      "marks": 1893,
+      "exact": {
+        "boundaries": 1893,
+        "right": 404,
+        "wrong": 1489,
+        "missed": 80,
+        "precision": 0.2134,
+        "recall": 0.8347,
+        "f1": 0.3399
+      },
+      "within_1": {
+        "boundaries": 1172,
+        "right": 429,
+        "wrong": 743,
+        "missed": 55,
+        "precision": 0.366,
+        "recall": 0.8864,
+        "f1": 0.5181
+      },
+      "within_2": {
+        "boundaries": 1081,
+        "right": 436,
+        "wrong": 645,
+        "missed": 48,
+        "precision": 0.4033,
+        "recall": 0.9008,
+        "f1": 0.5572
+      }
+    },
+    "model0.steps": {
+      "marks": 725,
+      "exact": {
+        "boundaries": 725,
+        "right": 173,
+        "wrong": 552,
+        "missed": 311,
+        "precision": 0.2386,
+        "recall": 0.3574,
+        "f1": 0.2862
+      },
+      "within_1": {
+        "boundaries": 725,
+        "right": 382,
+        "wrong": 343,
+        "missed": 102,
+        "precision": 0.5269,
+        "recall": 0.7893,
+        "f1": 0.6319
+      },
+      "within_2": {
+        "boundaries": 725,
+        "right": 386,
+        "wrong": 339,
+        "missed": 98,
+        "precision": 0.5324,
+        "recall": 0.7975,
+        "f1": 0.6385
+      }
+    },
+    "model0.steps+groups": {
+      "marks": 474,
+      "exact": {
+        "boundaries": 474,
+        "right": 151,
+        "wrong": 323,
+        "missed": 333,
+        "precision": 0.3186,
+        "recall": 0.312,
+        "f1": 0.3152
+      },
+      "within_1": {
+        "boundaries": 474,
+        "right": 335,
+        "wrong": 139,
+        "missed": 149,
+        "precision": 0.7068,
+        "recall": 0.6921,
+        "f1": 0.6994
+      },
+      "within_2": {
+        "boundaries": 474,
+        "right": 339,
+        "wrong": 135,
+        "missed": 145,
+        "precision": 0.7152,
+        "recall": 0.7004,
+        "f1": 0.7077
+      }
+    }
+  },
+  "by_kind_of_chunk": {
+    "segmenter": "light@0.5",
+    "counted": "exact",
+    "typed: first key after a prompt": {
+      "chunks": 806,
+      "labelled": 180,
+      "marked": 781,
+      "right": 179
+    },
+    "typed: other key": {
+      "chunks": 19994,
+      "labelled": 33,
+      "marked": 1511,
+      "right": 22
+    },
+    "printed: shows a prompt": {
+      "chunks": 1630,
+      "labelled": 224,
+      "marked": 996,
+      "right": 222
+    },
+    "printed: other output": {
+      "chunks": 123192,
+      "labelled": 47,
+      "marked": 1526,
+      "right": 13
+    }
+  },
+  "per_recording": [
+    {
+      "chunks": 20,
+      "labelled": 2,
+      "commands": 1,
+      "light_marks": 8
+    },
+    {
+      "chunks": 24,
+      "labelled": 2,
+      "commands": 1,
+      "light_marks": 11
+    },
+    {
+      "chunks": 41,
+      "labelled": 4,
+      "commands": 4,
+      "light_marks": 25
+    },
+    {
+      "chunks": 46,
+      "labelled": 4,
+      "commands": 3,
+      "light_marks": 14
+    },
+    {
+      "chunks": 52,
+      "labelled": 3,
+      "commands": 3,
+      "light_marks": 14
+    },
+    {
+      "chunks": 80,
+      "labelled": 2,
+      "commands": 1,
+      "light_marks": 5
+    },
+    {
+      "chunks": 88,
+      "labelled": 3,
+      "commands": 4,
+      "light_marks": 15
+    },
+    {
+      "chunks": 119,
+      "labelled": 4,
+      "commands": 4,
+      "light_marks": 19
+    },
+    {
+      "chunks": 173,
+      "labelled": 3,
+      "commands": 5,
+      "light_marks": 16
+    },
+    {
+      "chunks": 193,
+      "labelled": 5,
+      "commands": 4,
+      "light_marks": 15
+    },
+    {
+      "chunks": 193,
+      "labelled": 4,
+      "commands": 4,
+      "light_marks": 15
+    },
+    {
+      "chunks": 298,
+      "labelled": 5,
+      "commands": 6,
+      "light_marks": 25
+    },
+    {
+      "chunks": 322,
+      "labelled": 13,
+      "commands": 13,
+      "light_marks": 66
+    },
+    {
+      "chunks": 399,
+      "labelled": 3,
+      "commands": 20,
+      "light_marks": 66
+    },
+    {
+      "chunks": 419,
+      "labelled": 7,
+      "commands": 7,
+      "light_marks": 46
+    },
+    {
+      "chunks": 500,
+      "labelled": 4,
+      "commands": 16,
+      "light_marks": 70
+    },
+    {
+      "chunks": 505,
+      "labelled": 11,
+      "commands": 10,
+      "light_marks": 29
+    },
+    {
+      "chunks": 516,
+      "labelled": 10,
+      "commands": 10,
+      "light_marks": 67
+    },
+    {
+      "chunks": 613,
+      "labelled": 10,
+      "commands": 13,
+      "light_marks": 80
+    },
+    {
+      "chunks": 1154,
+      "labelled": 13,
+      "commands": 29,
+      "light_marks": 174
+    },
+    {
+      "chunks": 2836,
+      "labelled": 14,
+      "commands": 20,
+      "light_marks": 127
+    },
+    {
+      "chunks": 4094,
+      "labelled": 13,
+      "commands": 58,
+      "light_marks": 282
+    },
+    {
+      "chunks": 4913,
+      "labelled": 6,
+      "commands": 72,
+      "light_marks": 436
+    },
+    {
+      "chunks": 6598,
+      "labelled": 11,
+      "commands": 10,
+      "light_marks": 75
+    },
+    {
+      "chunks": 6675,
+      "labelled": 13,
+      "commands": 11,
+      "light_marks": 84
+    },
+    {
+      "chunks": 6677,
+      "labelled": 14,
+      "commands": 15,
+      "light_marks": 108
+    },
+    {
+      "chunks": 6695,
+      "labelled": 15,
+      "commands": 15,
+      "light_marks": 108
+    },
+    {
+      "chunks": 6884,
+      "labelled": 14,
+      "commands": 15,
+      "light_marks": 96
+    },
+    {
+      "chunks": 7140,
+      "labelled": 19,
+      "commands": 31,
+      "light_marks": 169
+    },
+    {
+      "chunks": 7409,
+      "labelled": 19,
+      "commands": 31,
+      "light_marks": 218
+    },
+    {
+      "chunks": 7560,
+      "labelled": 21,
+      "commands": 21,
+      "light_marks": 157
+    },
+    {
+      "chunks": 7569,
+      "labelled": 12,
+      "commands": 21,
+      "light_marks": 173
+    },
+    {
+      "chunks": 8341,
+      "labelled": 26,
+      "commands": 35,
+      "light_marks": 248
+    },
+    {
+      "chunks": 8411,
+      "labelled": 17,
+      "commands": 42,
+      "light_marks": 231
+    },
+    {
+      "chunks": 8597,
+      "labelled": 21,
+      "commands": 27,
+      "light_marks": 228
+    },
+    {
+      "chunks": 8783,
+      "labelled": 25,
+      "commands": 58,
+      "light_marks": 342
+    },
+    {
+      "chunks": 9874,
+      "labelled": 43,
+      "commands": 67,
+      "light_marks": 328
+    },
+    {
+      "chunks": 10224,
+      "labelled": 47,
+      "commands": 49,
+      "light_marks": 263
+    },
+    {
+      "chunks": 10587,
+      "labelled": 22,
+      "commands": 50,
+      "light_marks": 361
+    }
+  ]
+}

@@ -90,6 +90,32 @@ counts the boundaries. Run on the 39 labelled recordings in the mentors' public 
 | Rule: every output that shows a prompt | 1,630 | 0.14 / 0.46 / 0.21 | 0.44 / 0.88 / 0.59 |
 | `light`, threshold 0.5 | 4,814 | 0.09 / 0.90 / 0.16 | 0.21 / 0.89 / 0.34 |
 | `light`, threshold 0.9 | 1,893 | 0.21 / 0.83 / 0.34 | 0.40 / 0.90 / 0.56 |
+| `model0.steps`: every step the line reader finds | 725 | 0.24 / 0.36 / 0.29 | 0.53 / 0.80 / 0.64 |
+| `model0.steps+groups`: the steps the grouper calls a start | 474 | 0.32 / 0.31 / 0.32 | 0.72 / 0.70 / 0.71 |
+
+The last two rows (30 Nov 2026, report `eval/results/model0_whole_20261130.json`) are Model 0 as it is now, from
+the recording to the marks: the line reader's command lines and the shells left with Ctrl-D, then the grouper
+(section "Steps, groups and phases" below). They read the same XML as the other rows. Two changes made that day
+count here: in the XML, a control key Parser 0 took out (Ctrl-R, an empty chunk) now starts its line, as it does
+in the raw recording; and Ctrl-D at an empty shell prompt is a step (`lines.leaves`), which the labellers marked
+20 of the 23 times it happens in the raw recordings. Before them `model0.steps+groups` scored F1 0.60 within 1
+chunk (0.61 within 2). Not held out: the grouper was fitted on 29 of these recordings, and both changes were found by
+reading where all 39 lost marks. On the 10 the grouper did not see, within 1 chunk: 0.63 now, 0.52 before.
+
+**A blind check on new sessions** (`python -m model0.sessions`, [SYNTHETIC_sessions_v1](../data/samples/SYNTHETIC_sessions_v1/README.md)).
+24 scripted working sessions (a source build with sudo, ssh to other hosts left with Ctrl-D, history search, vim,
+nano, less, man, a Python REPL) in bash 5.0, bash 5.2 and zsh, with every step and every task and step-group start
+written into the script before recording. Scored once, before any change: steps found 300 of 309 with none wrong;
+against the 210 step-group starts, F1 within 1 chunk 0.82 for the grouper with its `step` weights, 0.71 for
+`model0.steps+groups`, 0.61 for the first-key rule; against the 54 task starts, 0.46 at best. The 9 missed steps
+were all Ctrl-D leaving a shell on another host, so `lines.leaves` now also takes a prompt that host's shell draws;
+after that, 309 of 309 and 0.84 (reports: `eval/results/model0_sessions_SYNTHETIC_held_out_first_score_20261130.json`
+and `model0_sessions_SYNTHETIC_held_out_20261130.json`; 0.85 with the v4 grouper of section 6b,
+`model0_sessions_SYNTHETIC_held_out_20261201.json`, and with v5 of 6c). A second blind part, `held_out_2`, was
+scored once with v3 and v4 before v5 was made from what it showed (its README has the scores). A third,
+`held_out_3`, was scored once with v5 (section 6d). What it shows: steps are found almost perfectly on new sessions,
+except in bash 5.0 when the prompt ends in the folder's name; step groups transfer when the labels follow the same
+rules; tasks do not yet.
 
 "Within 2 chunks" joins marks at most two chunks apart into one boundary and counts it right when a label is
 within two chunks. It is there because the labels sit sometimes on the prompt and sometimes on the first key
@@ -105,7 +131,8 @@ What this shows:
 - The rules stop near precision 0.5 because the labels are coarser than commands: 806 commands, 484 labelled
   events. Deciding which commands start a new event needs what the command says, not the window's shape.
 
-The report is `eval/results/model0_light_whole_20261125.json`: counts only, with a hash of the inputs.
+The reports are `eval/results/model0_light_whole_20261125.json` and `model0_whole_20261130.json`: counts only, with a
+hash of the inputs (the same in both).
 
 ##### Steps, groups and phases (KAN-153)
 
@@ -183,6 +210,10 @@ splitters that see only the recording:
   finds none of the 148 zsh steps in `tuned_on` and none with the two prompt themes outside its patterns. On
   bash 4.4 and 5.0 with a prompt it knows it finds 170 of 189. Matching its commands to the hooks' by text
   alone, with no times involved, gives the same picture: 259 of 589.
+- **Since KAN-155** the importer learns each prompt from the bracketed-paste mark bash 5.1+ and zsh print with it,
+  and knows three more prompt shapes for older bash. Rerun with the same command: `tuned_on` 527 found, 39 wrong
+  (was 246, 17); `held_out`, scored once, 129 found, 12 wrong (was 72, 5). Reports:
+  `eval/results/model0_steps_SYNTHETIC_*_20261126_KAN-155.json`. The table above is the KAN-153 run.
 - `rule.typed_line` reads control keys (Ctrl-C, Ctrl-U), which Parser 0's XML has stripped, so it runs on raw
   recordings only and was not run on the 39 labelled ones.
 - **One change after the held-out score, for a reason from other data.** On the mentors' 28 raw recordings
@@ -298,6 +329,215 @@ annotated by them in layers: overarching goals, subgoals, individual commands, a
 
 `python -m model0.groups_data ... --layered <folder of *_session.annotated.xml>` adds them as a part of their own.
 
+**6a. Where a host change counts (v3, 30 Nov).** `host_changed` fired on the first command at a new host's prompt,
+also right after the `ssh` that went there, so the scripted sessions in
+[SYNTHETIC_sessions_v1](../data/samples/SYNTHETIC_sessions_v1/README.md) got a second task start one step after
+each ssh. v3 splits it: `host_changed_by_previous` when the step before opens a shell elsewhere (`ssh`, `mosh`,
+`telnet`, `slogin`, `rsh`), `host_changed` for any other way (a shell left, a `screen` window switched). A shell
+left with Ctrl-D (`lines.leaves`) now carries the host it was left on, so the command after it shows the move back.
+Refitted on the same data, the per-command scores of 4 and 5 move by at most one command: the earlier teams' marks
+test F1 0.750 (0.757 in v2), tasks on the layered sessions 0.708 (0.723), the rest equal (reports
+`eval/results/model0_groups_20261130.json`, `model0_groups_step_20261130.json`, `model0_groups_task_20261130.json`).
+End to end on the 39 recordings, 0.699 within 1 chunk (0.698); on the scripted sessions, task starts 0.45 (0.40).
+
+- **The two label sets disagreed about ssh.** On the mentors' recordings both the `ssh` and the first command on
+  the new host were task starts in 16 of 18 cases ("get onto the host" was a task of its own); in the scripted
+  sessions only the `ssh` is, since each script says what the visit is for. One labeller, days apart. Settled in 6c:
+  the scripted sessions' way, for all the data.
+
+**6b. A fix stays with the job it fixes (v4, 1 Dec).** Use Case 1 asks that a learner see what was tried, what failed
+and how it was fixed as one piece of work. The `step` weights split it: "configure fails, install what it lacked,
+configure again" became two step groups, starting again at the install, because Claude's step labels on the mentors'
+layered sessions marked 16 of the 20 such installs as a start. The mentors keep the whole loop as one subgoal, and
+so do the scripted sessions. Rule 8 in [GROUP_LABEL_RULES.md](model0/GROUP_LABEL_RULES.md) now says so: an install
+straight after a configure, build or install step, or after a run of such installs, continues that step's group.
+`groups.fixes_a_job` is that test. The 16 labels were changed by script with it, and the grouper reads it as a new
+fact, `fix_inside_a_job`. Refitted:
+
+| | v3 | v4 |
+|---|---|---|
+| step groups, test part (160 commands, accuracy) | 0.869 | 0.875 |
+| step groups against the mentors' own goal and subgoal starts (layered, 111 commands) | 17 of 19 found, 72 said, accuracy 0.486 | 17 of 19 found, 56 said, accuracy 0.631 |
+| scripted sessions, step-group starts (F1 within 1 chunk) | 0.839 | 0.849 |
+| the 39 recordings end to end (`model0.steps+groups`, within 1 chunk) | 0.699 | 0.699 |
+
+Task scores and the earlier teams' marks score the same as in v3: no task label changed, and the earlier teams' marks
+hold no fix inside a job, so that model's weight for the new fact is 0. In the three `build_from_source` sessions the failed
+`./configure` now starts the group, and the install, the `sudo` install and the second `./configure` continue it.
+Not blind: the rule was written after this case was seen, and the layered sessions are in the training data. Reports:
+`eval/results/model0_groups_20261201.json`, `model0_groups_step_20261201.json`, `model0_groups_task_20261201.json`,
+`model0_sessions_SYNTHETIC_held_out_20261201.json`.
+
+**6c. One labelling convention for all the data (v5, 1 Dec).** The labels on the mentors' recordings and the
+scripted sessions disagreed in two places, so fitting on one set and scoring on the other measured labelling habits
+as much as the model. [GROUP_LABEL_RULES.md](model0/GROUP_LABEL_RULES.md) now settles both, and every label set
+follows it:
+
+- **Moving between hosts.** The `ssh` (or a `screen` reattach) starts the task done on the other host, and the first
+  command there starts a step group, not a second task. Leaving that host is a step group of its own, and the first
+  command back starts a task when it turns to something else. The labels on the mentors' recordings had marked both
+  the move and the first command there as tasks. A script changed 36 of their marks, all in the dev and test parts:
+  33 first commands on another host from `T` to `s`, 2 `exit`s from `T` to `s`, and 1 first command back from `.` to
+  `T`. The scripted sessions were already marked this way. Why this way: a one-line summary names what was done on
+  the host, not the login. The earlier teams' marks start a group at both commands (14 of 19), and an `s` keeps that.
+- **Rule 8 covers any failed step**, not only a job's configure, build or install: "the script fails for want of a
+  module, install it, run the script again" is one step group. No label changed, as no install in the mentors'
+  recordings follows another kind of failed command; the scripted sessions were already marked this way.
+- `test_the_scripted_marks_follow_the_label_rules` checks every committed scripted session against both: 15 logins,
+  21 leavings, 24 fixes and reruns.
+
+In the grouper, `fixes_a_job` now takes the failure flags, so an install after any failed command counts, and a new
+fact, `retry_of_the_fixed_step`, finds the step run again. The task and step models apply rule 8 as a rule: a command
+those two tests find never starts a group (`RULE_8` in `groups.py`). In the labels all 33 such commands continue a
+group (20 fixes and 13 reruns, all in the layered sessions). As a weight alone the new fact got only -0.38, since it
+fires together with the older retry facts, and the script's rerun still started a group. Refitted on the new labels:
+
+| | v4 | v5 |
+|---|---|---|
+| step groups, test part (160 commands, accuracy) | 0.875 | 0.863 |
+| step groups against the mentors' goal and subgoal starts (layered, 19 starts) | 17 found, 56 said | the same |
+| tasks, test part: accuracy (majority answer), task starts | 0.925 (0.738), 42 | 0.919 (0.788), 34 |
+| tasks, test part, F1 | 0.84 | 0.78 |
+| tasks on the layered sessions (labels unchanged), F1 | 0.71 | 0.57 |
+| tasks against the mentors' goal and subgoal starts (layered, 19 starts) | 9 found, 20 said | 8 found, 14 said |
+| scripted `held_out`: step groups, tasks (F1 within 1 chunk) | 0.849, 0.450 | 0.847, 0.528 |
+| scripted `held_out_2`: step groups, tasks | 0.799, 0.621 | 0.804, 0.615 |
+| the 39 recordings end to end (`model0.steps+groups`, within 1 chunk) | 0.699 | 0.699 |
+
+- **The step model, the one Use Case 1 reads, is unchanged within a command or two**, and now keeps the failed
+  script, the installs and the rerun as one group in all three `report_needs_a_module` recordings, as it already did
+  for the builds in `tally_build` and `build_from_source`.
+- **Task scores on the mentors' recordings fall**, because the 33 easiest starts (the command after a login, which
+  the change of host gives away) are no longer starts. The task model now says fewer starts (25 on the test part
+  against 34 labelled) and misses more, on the layered sessions too. On the scripted sessions, which were written in
+  this convention, task F1 rises on `held_out` (wrong starts 46 to 13) and holds on `held_out_2`. Tuning the task
+  model's level of detail is the next step.
+- **Not blind any more:** the script case came from `held_out_2`. Its first scores (v3 and v4) stay committed; a new
+  blind check needs new sessions.
+
+Reports: `eval/results/model0_groups_task_v5_20261201.json`, `model0_groups_step_v5_20261201.json`,
+`model0_groups_v5_20261201.json` (the earlier teams' marks: the same as v4, as both new facts weigh 0 there),
+`model0_sessions_SYNTHETIC_held_out_v5_20261201.json` and `model0_sessions_SYNTHETIC_held_out_2_v5_20261201.json`.
+
+**6d. A third blind part, and a task offset that did not carry over (2 Dec).** v5's task model marks fewer task
+starts than the labels have: 25 on the test part against 34, and 14 on the mentors' layered sessions against 28. The
+grouper is fitted with an offset per recording, so at offset 0 it marks as many starts as the average training
+recording. v6 (f17f885) picked the task model's offset on held-out scores: each dev and layered recording scored by a
+model fitted without its session, and the offset from -1.0 to +2.0 (by 0.2) with the highest F1 over them. It chose
++0.6 for tasks and 0 for step groups. On the mentors' test part task F1 went from 0.780 to 0.794 (29 starts said, 25
+right; `model0_groups_task_v6_20261202.json` in f17f885).
+
+v6 was committed before the third blind part, `held_out_3` ([its README](../data/samples/SYNTHETIC_sessions_v1/README.md)),
+was scored. There, and on the first two scripted parts, the offset did no good:
+
+| Task starts, F1 | v5 | v6 |
+|---|---|---|
+| mentors' test part (per command) | 0.780 | 0.794 |
+| scripted `held_out_3`, blind (within 1 chunk) | 0.486 | 0.475 |
+| scripted `held_out` | 0.528 | 0.413 |
+| scripted `held_out_2` | 0.615 | 0.533 |
+
+The last two v6 scores are from a run on f17f885 and are not committed. So v6 was reverted, and the grouper stays v5.
+The offset was set mostly by the layered sessions (dev F1 stayed between 0.67 and 0.70 from -1.0 to +0.6). In
+`held_out_3` the extra marks were mostly wrong: 2 more right, 9 more wrong. The task model's weakness is not its
+threshold. At v5 it finds 26 of the 63 task starts in `held_out_3`, so it needs facts that tell when work turns to
+something else.
+
+`held_out_3` also showed, at v5: step groups 0.862, the best first score of the three parts; and steps 253 of 279,
+with all 26 missed in three bash 5.0 recordings whose prompt (`PS1='λ \W '`) ends in the folder's name. Without
+bracketed paste a prompt is known by its last two characters (`steps.prompt_test`), so after the first `cd` no
+prompt is known, and every line after a `cat` or `python3` reads as typed into it. Reports:
+`eval/results/model0_sessions_SYNTHETIC_held_out_3_first_score_v5_20261202.json` and `..._v6_20261202.json`.
+
+So `prompt_test` now also knows a prompt by how the first one starts, when that is a short mark with no ASCII letter
+or digit, then a space, then more (`λ ` in `λ ~ `; `steps.prompt_start`): output whose last line begins with the mark
+and ends in a space. A prompt like `$ ` or `dev@box:~$ ` has no such start and is read as before. With it, `held_out_3`
+finds 279 of 279 steps; step groups 0.897 and tasks 0.491 (`model0_sessions_SYNTHETIC_held_out_3_v5_20261202.json`).
+Nothing changed on the mentors' 39 recordings, on `held_out` or on `held_out_2`. `held_out_3` is no longer blind for
+steps.
+
+**6e. The exit that ends a recording (v7, 2 Dec).** At v5 the step model called the `exit` that ends a scripted
+session a new step group in 63 of the 72 sessions, and the task model called it a new task in 34. Rule 5 of "Moving
+between hosts" in [GROUP_LABEL_RULES.md](model0/GROUP_LABEL_RULES.md) says it continues the last group, and every
+script marks it so. Only 2 of the 44 labelled recordings the grouper is fitted on end with an exit, so the weights read
+a final exit like any other, and `exit` shares its class (`remote`) with `ssh`. In `held_out_3` these exits were 21 of
+the 24 wrong step-group starts.
+
+v7 applies rule 5 as a rule in the task and step models, as v5 did rule 8 (`RULE_5` in `groups.py`): the last command
+does not start a group when it is `exit`, `logout` or Ctrl-D and the caller says the recording ended
+(`scores(..., ended=True)`). The scorers, `show` and the dashboard read finished sessions and pass it; a live caller
+would pass it once the shell has closed. Counting the shells opened before an exit is not enough: one of the mentors'
+recordings begins on another host, and its first `exit` leaves that host. One label changed to follow the rule: the
+final exit of one dev recording, from `T` to `.`; the other already had `.`. The task and step models were refitted.
+The earlier teams' model has no rule, and its weights are the same.
+
+| | v5 | v7 |
+|---|---|---|
+| step groups, test part (160 commands): accuracy, F1 | 0.863, 0.872 | 0.875, 0.884 |
+| tasks, test part: accuracy, F1 | 0.919, 0.780 | the same |
+| tasks, dev part (one session held out at a time), F1 | 0.682 | 0.674 |
+| tasks on the layered sessions, F1 | 0.571 | 0.605 |
+| scripted `held_out`: step groups, tasks (F1 within 1 chunk) | 0.847, 0.528 | 0.891, 0.565 |
+| scripted `held_out_2`: step groups, tasks | 0.804, 0.615 | 0.874, 0.762 |
+| scripted `held_out_3`: step groups, tasks | 0.897, 0.491 | 0.946, 0.563 |
+| the 39 recordings end to end (`model0.steps+groups`, within 1 chunk) | 0.699 | 0.699 |
+
+- **Wrong step-group starts in the three scripted parts fell from 39, 36 and 24 to 18, 15 and 3.** Right ones stayed
+  the same, except in `held_out_2` (125 to 128).
+- **Task recall did not change.** In `held_out_3` the task model still finds 27 of the 63 task starts; the gain is
+  fewer wrong ones (20 to 6). New facts about when work turns to something else are still the next step for tasks.
+- **On the 39 recordings every number is the same** as in `eval/results/model0_whole_20261130.json` (a run on 2 Dec).
+  The rule is not in the model scored there.
+- **Not blind:** the problem was found by reading all three scripted parts, and the rule is scored on them.
+
+Reports: `eval/results/model0_groups_task_v7_20261202.json`, `model0_groups_step_v7_20261202.json`,
+`model0_groups_v7_20261202.json`, and `model0_sessions_SYNTHETIC_held_out_v7_20261202.json`, `..._held_out_2_v7_...`
+and `..._held_out_3_v7_...`.
+
+**6f. What ends a task, and a login starts one (v8, 2 Dec).** At v7 the task model found almost no task start after
+a session's first command in the scripted parts (3 of 75), and 23 of the 34 task starts on the mentors' test part. Two
+things stood out. On the mentors' recordings the command after a `git commit` starts a task 40 of 42 times, but no
+fact said "the previous command was a commit", only "the previous command was a git command", which `git diff` and
+`git status` are too. And a move between hosts, which the label rules make a task start, is rare in the mentors'
+recordings: 20 logins, 5 of them after a session's first command, and 5 exits.
+
+v8 adds three facts: `previous_was_commit`; `previous_left_a_shell` (`exit`, `logout`, Ctrl-D); and
+`opens_a_shell_elsewhere` (`ssh` with a host and no command to run there, `mosh`, `telnet`; not a retry of a login just
+before it, by host rule 2). The task and step models apply host rule 1 as a rule (`RULE_1`): such a login starts the
+task done there. The labels have it 19 of 20 times on the mentors' recordings; the other is an `ssh` after two failed
+`scp` to the same host, which the labeller kept with the copy. All three models were refitted on the same labels.
+
+Fitting the scripted parts as well was tried and left out: it raised the scripted scores (task F1 0.79, 0.91 and 0.80
+on the three parts, each scored by a model fitted without it) but lowered task F1 on the mentors' test part from 0.871
+to 0.793 (per command, without the rule, from a run on 2 Dec, not committed). The facts were chosen on the mentors' dev part and the first three scripted parts;
+the blind part below was scored once, after v8 was frozen.
+
+| | v7 | v8 |
+|---|---|---|
+| tasks, test part (per command): accuracy, F1 | 0.919, 0.780 | 0.950, 0.871 |
+| tasks, dev part (one session held out at a time), F1 | 0.674 | 0.723 |
+| tasks on the layered sessions, F1 | 0.605 | 0.571 |
+| step groups, test part: accuracy, F1 | 0.875, 0.884 | 0.875, 0.885 |
+| step groups, dev part, F1 | 0.861 | 0.871 |
+| the earlier teams' marks, test part, F1 | 0.750 | 0.764 |
+| the 39 recordings end to end (`model0.steps+groups`, within 1 chunk) | 0.699 | 0.706 |
+| scripted `held_out`, `held_out_2`, `held_out_3`: tasks (F1 within 1 chunk) | 0.565, 0.762, 0.563 | 0.600, 0.762, 0.778 |
+| scripted `held_out_2`: step groups | 0.874 | 0.866 |
+| **`held_out_4`, blind: tasks** | **0.529 (27, 9, 39)** | **0.703 (39, 6, 27)** |
+| `held_out_4`, blind: step groups | 0.934 | the same |
+
+- **Task recall rose on the blind part from 27 to 39 of 66 starts**, with fewer wrong ones (9 to 6).
+- **Still missed in `held_out_4`, per shell:** five changes of subject with no commit between them (a `sed` on the data
+  after running the app, a build after changing a version pin), two first commands after leaving a host, and one after
+  a commit. Two wrong starts: `./configure` and `make` in a source build. A first command back from a host that carries
+  on the job (`git tag` after checking a deploy) is rightly left inside it.
+- **The layered sessions lost one task start** (13 to 12 right), and the step model two right marks in `held_out_2`.
+
+Reports: `eval/results/model0_groups_task_v8_20261202.json`, `model0_groups_step_v8_20261202.json`,
+`model0_groups_v8_20261202.json`, `model0_sessions_SYNTHETIC_held_out_v8_20261202.json` (and `_2_`, `_3_`), and the
+blind part's first scores `model0_sessions_SYNTHETIC_held_out_4_first_score_v7_20261202.json` and `..._v8_...`. The 39
+recordings: a run on 2 Dec, not committed (counts only, like `model0_whole_20261130.json`).
+
 **7. What each typed line is.** A step is one command, but people also type into the programs commands start:
 answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or
 a pager. The mentors annotate the third kind in a layer of its own. `python -m model0.lines show recording.cast`
@@ -329,6 +569,31 @@ at a password prompt, or typed and not echoed, is never kept, whatever kind the 
   quitting a pager starts at its own first key; a Tab-completed command is named as the screen shows it
   (`Line.command`); keys typed before an editor has drawn its screen go to the editor. The four rows above are
   unchanged by these fixes.
+- **The importer takes its commands from here** (KAN-153, `capture/live/importer.py`), when the typed keys were
+  recorded. For that, a line completed with Tab, recalled from history, found with Ctrl-R or edited with the arrow
+  keys is read back from the screen (`_typed_line`): moves left and right, a list of completions under the line,
+  zsh's right prompt, a long line the terminal wrapped (`classify(..., width=)`), the echo of the last key arriving
+  after Enter over a slow link. In a scrubbed recording a placeholder is wider or narrower than the value it
+  replaced, and the shell counted its moves in the old columns. The importer passes each placeholder's old width
+  (`classify(..., cells=)`, lengths only, taken from the scrubber's map and never stored), so a placeholder takes
+  the columns its value took and every move lands where it did. Without them, a move to a column counted from the
+  left edge is placed by the narrowest such move seen at that prompt. Either way a prompt drawn again is cut where
+  the first one ended. A prompt holding `<PASSWORD_1>` (the scrubber's mark for a name that is also a
+  password) is not a password question. All 80 command lines in `SYNTHETIC_steps_v1` typed with control keys now
+  read as the hooks recorded them, but for a directory's trailing slash. The four rows above are unchanged.
+- **Two gaps found by scoring end to end** (30 Nov, `model0.whole`'s `model0.steps+groups` row). In Parser 0's XML a
+  control key typed first at an empty line (Ctrl-R, for one) is an empty chunk, since Parser 0 took the character out;
+  the line now starts there, as in the raw recording, where it started three or more chunks later before. A key
+  that a prompt follows starts nothing. And a shell left with Ctrl-D at an empty prompt (an ssh session, `su`) is
+  a step of its own: `lines.leaves` finds it, the key in a raw recording, an empty key that the shell answers with
+  `exit` or `logout` in the XML. `classify` is unchanged for raw recordings, and leaves are not lines, so the
+  importer and the four rows above are unchanged. A prompt for `leaves` is the recording's own (`steps.prompt_test`)
+  or a screen line that ends like a shell's prompt, as `classify` reads one: a shell on another host draws its own.
+- **A command typed over several lines is one step** (30 Nov). `groups.from_chunks`, which makes the steps for the
+  grouper and `model0.whole`, joined nothing: a heredoc, a loop or a `\` continuation gave a step for every line
+  (19 steps in `SYNTHETIC_steps_v1`'s `multiline` sessions, where the hooks ran 12). It now asks the importer's
+  `more_of` whether a line typed at a continuation prompt is more of the command above, so both read it the same
+  way. The 39 labelled recordings and the scripted sessions score as before: none of their steps was cut this way.
 
 Reports: `eval/results/model0_lines_SYNTHETIC_tuned_on_20261127.json` and `..._held_out_20261127.json`, counts only.
 

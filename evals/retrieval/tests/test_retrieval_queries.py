@@ -250,12 +250,9 @@ def test_document_id_matches_the_indexer_formula():
 
 
 def test_document_chunk_indices_exist(queries):
-    """Needs knowledge/idr/chunk.py, which is on origin/KAN-86-idr-index (PR #6) and not
-    yet on main; skipped rather than failed until that merges."""
-    chunk = pytest.importorskip(
-        "idr.chunk", reason="knowledge/idr/chunk.py arrives with KAN-86 (PR #6); chunk indices unverified"
-    ).chunk
-    extract = pytest.importorskip("idr.extract").extract
+    """Needs knowledge/idr/chunk.py (KAN-86, PR #6)."""
+    from idr.chunk import chunk
+    from idr.extract import extract
 
     counts, overlaps = {}, {"verbatim": [], "paraphrase": [], "semantic": []}
     problems = []

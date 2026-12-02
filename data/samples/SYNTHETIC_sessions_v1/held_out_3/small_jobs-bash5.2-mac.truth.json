@@ -1,0 +1,16 @@
+{"id": "small_jobs-bash5.2-mac", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_3", "scenario": "small_jobs", "shell": "bash5.2", "theme": "mac", "chunks": 655, "steps": 14, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.1309, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 22, "t": 2.8059, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 66, "t": 4.5928, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat requirements.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 70, "end_chunk": 178, "t": 7.3695, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/flask==3.0.0/flask==3.0.3/' requirements.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 181, "end_chunk": 211, "t": 12.7992, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 215, "end_chunk": 273, "t": 15.3707, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Flask 3.0.3'", "exit_code": 0},
+  {"chunk": 276, "end_chunk": 336, "t": 18.7445, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar czf ~/logs-old.tar.gz logs", "exit_code": 0, "mark": "T"},
+  {"chunk": 339, "end_chunk": 389, "t": 22.6736, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar tzf ~/logs-old.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 393, "end_chunk": 413, "t": 26.0022, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm -r logs", "exit_code": 0, "mark": "s"},
+  {"chunk": 416, "end_chunk": 442, "t": 28.6134, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status -s", "exit_code": 0, "mark": "s"},
+  {"chunk": 446, "end_chunk": 522, "t": 31.0516, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Archive the run logs'", "exit_code": 0},
+  {"chunk": 525, "end_chunk": 601, "t": 35.7641, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo 'export EDITOR=vim' >> ~/.profile", "exit_code": 0, "mark": "T"},
+  {"chunk": 604, "end_chunk": 640, "t": 39.6961, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tail -1 ~/.profile", "exit_code": 0, "mark": "s"},
+  {"chunk": 644, "end_chunk": 652, "t": 42.3378, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

@@ -37,6 +37,7 @@ from pathlib import Path
 from model0 import steps
 from model0.prompt import Chunk
 
+VERSION = "model0-lines-v1"  # the importer writes it in a session's header when its commands came from here
 KINDS = ("command", "empty", "secret", "answer", "program", "full_screen")
 NOT_COMMANDS = KINDS[2:]
 
@@ -106,6 +107,15 @@ def _paste_mark_is_a_prompt(before: list[str]) -> bool:
     return last is not None and not _CURSOR_MOVE.search(text[last.end():])
 
 
+_SCRUBBED = re.compile(r"<[A-Z]+(?:_[A-Z]+)*_\d+>")  # what the scrubber leaves in place of a value: <PASSWORD_1>, <API_KEY_2>
+
+
+def _asks_secret(shown: str) -> bool:
+    """The screen line asks for a password. In a scrubbed recording a prompt can hold ``<PASSWORD_1>`` (a user or
+    host name that is also a password typed somewhere): that is the scrubber's mark, not a question."""
+    return bool(SECRET.search(_SCRUBBED.sub("", shown)))
+
+
 def _text(chunk: Chunk) -> str:
     """The chunk's text as recorded. Parser 0's XML has the escape character taken out: it is put back in front of
     arrow and function keys, so a line editor reads them as keys and not as typed text."""
@@ -142,14 +152,217 @@ def _screen_line(outputs: list[str], xml: bool = False) -> str:
     """The line the cursor is on after these outputs, as a reader sees it."""
     from model0.groups_data import edit_line
 
-    line: list[str] = []
-    cursor = 0
-    for text in outputs:
-        line, cursor = edit_line(_drawn(text, xml), line, cursor)
+    # joined first: a recorder cuts its writes anywhere, also in the middle of an escape sequence
+    line, _ = edit_line(_drawn("".join(outputs), xml))
     return "".join(line)
 
 
-_SEARCH = re.compile(r"^\((?:reverse|i)-i?-?search\)`[^']*': ?")
+_SEARCH = re.compile(r"^\((?:failed )?(?:reverse|i)-i?-?search\)`.*?': ?")  # the term can be drawn over itself
+_CSI = re.compile(r"\x1b\[([0-9;?]*)[ -/]*([@-~])")
+_OSC = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?")
+_RIGHT = re.compile(r"\x1b\[(\d*)C")
+MAX_LINE = 1000  # longer than any command line read back from the screen in the recordings so far
+_ENDED = re.compile(r"\r?\n(?:\x1b\[\??[0-9;]*[A-Za-z]|\r)*$")  # the shell's line break, logged before the Enter key
+_DRAWN_PROMPT = re.compile(r"^\S{0,80}[@:]\S{0,200}[$#%] (?=\S)")  # user@host:dir$ , host:dir# : a prompt's shape
+_FROM_LEFT = re.compile(r"\r(?:\x1b\[\d*C)+")
+
+
+class _Rows:
+    """The few rows of screen a shell draws a command line on: enough of a terminal to read the line back after it
+    was completed with Tab, recalled from history, searched for or edited in the middle.
+
+    Rows are counted from where the reading starts, so the screen's own row numbers are not needed. A shell redraws
+    its line with moves to the left and right, with a row of completions or a search prompt under the line and a
+    move back up, and zsh can keep a second prompt at the right edge. ``width`` (the terminal's columns) makes a long
+    line wrap as the terminal wrapped it; without it a line is taken to fit on one row.
+
+    A move to a row of the screen by its number (apt's progress bar, a pager) goes to a row of its own here, the
+    same one each time that number comes again, since where the screen's rows are among these is not known.
+
+    ``cells``: for a scrubbed recording, how many columns the value behind each placeholder took (``<IP_1>`` for an
+    address of 12 characters takes 12). The shell counted its moves in those columns, so a placeholder is put in
+    one cell and the rest of its columns are left empty, and the moves land where they did."""
+
+    def __init__(self, width: int | None = None, cells: dict[str, int] | None = None) -> None:
+        self.rows: dict[int, list[str]] = {}
+        self.row = self.col = 0
+        self.width = width if width and width > 1 else None
+        self.cells = cells or {}
+        self.place = None  # where a move to a column counted from the left edge lands, when that is not the column itself
+        self.wrapped: set[int] = set()  # rows the terminal started because the one above was full
+        self.at: dict[int, int] = {}  # a screen row number, and the row here a move to it went to
+
+    def _new_row(self, row: int) -> None:
+        self.row = row
+        self.rows.pop(row, None)
+        self.wrapped.discard(row)
+
+    def text(self, row: int, start: int = 0, end: int | None = None) -> str:
+        """The row's text from column ``start`` to ``end``."""
+        return "".join(self.rows.get(row, [])[start:end])
+
+    def _put(self, text: str, columns: int = 1) -> None:
+        """Write ``text`` at the cursor, taking ``columns`` columns: the first holds it and the rest are empty."""
+        for k in range(columns):
+            if self.width and self.col >= self.width:  # the terminal wraps when the next character comes
+                self._new_row(self.row + 1)
+                self.col = 0
+                self.wrapped.add(self.row)
+            cells = self.rows.setdefault(self.row, [])
+            cells.extend(" " * (self.col - len(cells)))
+            cells[self.col:self.col + 1] = [text if k == 0 else ""]
+            self.col += 1
+
+    def feed(self, data: str) -> None:
+        i = 0
+        while i < len(data):
+            ch = data[i]
+            if ch == "<" and self.cells and (m := _SCRUBBED.match(data, i)) and m.group() in self.cells:
+                self._put(m.group(), max(self.cells[m.group()], 1))
+                i = m.end()
+                continue
+            if ch == CR and self.place and (m := _FROM_LEFT.match(data, i)):
+                # back to the left edge and so many columns right: a column counted from the edge
+                self.col = self.place(sum(int(n) if n else 1 for n in _RIGHT.findall(m.group())))
+                i = m.end()
+                continue
+            if ch == "\x1b":
+                m = _CSI.match(data, i)
+                if m:
+                    self._csi(m.group(1), m.group(2))
+                    i = m.end()
+                    continue
+                m = _OSC.match(data, i)
+                i = m.end() if m else i + 2
+                continue
+            if ch == CR:
+                self.col = 0
+            elif ch == LF:  # a shell prints below itself at the bottom of the screen: the row it comes to is new
+                self._new_row(self.row + 1)
+            elif ch == BS:
+                self.col = max(self.col - 1, 0)
+            elif ch >= " " and ch != DEL:
+                self._put(ch)
+            i += 1
+
+    def _csi(self, args: str, op: str) -> None:
+        first = args.split(";")[0]
+        n = int(first) if first.isdigit() else None
+        cells = self.rows.setdefault(self.row, [])
+        if op == "A":
+            self.row -= n or 1
+        elif op == "B":
+            self.row += n or 1
+        elif op == "C":
+            self.col += n or 1
+            if self.width:
+                self.col = min(self.col, self.width - 1)
+        elif op == "D":
+            self.col = max(self.col - (n or 1), 0)
+        elif op == "G":
+            self.col = self.place((n or 1) - 1) if self.place and (n or 1) > 1 else max((n or 1) - 1, 0)
+        elif op == "K":
+            if not n:
+                del cells[self.col:]
+            elif n == 1:
+                cells[:self.col + 1] = [" "] * min(self.col + 1, len(cells))
+            else:
+                cells.clear()
+        elif op == "J":
+            if not n:  # from the cursor to the end of the screen
+                del cells[self.col:]
+                for row in [r for r in self.rows if r > self.row]:
+                    del self.rows[row]
+            elif n >= 2:  # the whole screen (Ctrl-L): the shell draws its prompt and the line again from the top
+                self.rows, self.row, self.col, self.wrapped, self.at = {}, 0, 0, set(), {1: 0}
+        elif op == "P":
+            del cells[self.col:self.col + (n or 1)]
+        elif op == "@":
+            cells.extend(" " * (self.col - len(cells)))
+            cells[self.col:self.col] = [" "] * (n or 1)
+        elif op in "Hf":
+            parts = args.split(";")
+            screen_row = n or 1
+            column = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 1
+            if screen_row not in self.at:
+                self.at[screen_row] = max([self.row, *self.rows]) + 1
+                self._new_row(self.at[screen_row])
+            self.row, self.col = self.at[screen_row], max(column - 1, 0)
+
+
+def _late_echo(chunks: list[Chunk], enter: int) -> list[str]:
+    """What the shell drew after the Enter key at ``enter`` and before its line break: over a slow link the echo of the
+    last keys comes after Enter. Only plain characters count. Empty when no line break comes soon, or when the shell
+    drew the line again (bash does when a search is accepted): a redraw puts the prompt back, and in a scrubbed
+    recording the prompt is not as wide as it was."""
+    out: list[str] = []
+    for c in chunks[enter + 1:enter + 40]:
+        if c.kind != "system_output":
+            continue  # a key typed ahead: its echo comes after this line's break
+        text = _text(c)
+        cut = text.find(LF)
+        out.append(text[:cut] if cut >= 0 else text)
+        if cut >= 0:
+            late = "".join(out).rstrip(CR)
+            return out if late and not re.search(r"[\x00-\x1f\x7f]", late) else []
+    return []
+
+
+def _typed_line(before: list[str], echo: list[str], xml: bool = False, width: int | None = None,
+                widths: dict[str, int] | None = None, searched: bool = False, cells: dict[str, int] | None = None) -> str:
+    """The command on the shell's line when Enter was pressed, read from the screen. ``before`` is what was printed up
+    to the line's first key (it ends with the prompt) and ``echo`` what was printed from then to Enter. ``searched``:
+    the line was found with Ctrl-R (or Ctrl-S), so the shell drew its search prompt in front of it.
+
+    In a scrubbed recording a value the scrubber replaced is wider or narrower than its placeholder (``dev@box`` is
+    now ``<USER_1>@<HOST_1>``), and the shell counted its moves in the old widths. With ``cells`` (each placeholder's
+    old width, see ``_Rows``) the moves land where they did. Without it, a prompt's old width is taken to be the
+    leftmost column a move counted from the left edge went to at that prompt so far (``widths`` keeps it between
+    lines): a redraw of the whole line goes to the prompt's end. A first redraw that keeps the start of the line is
+    then read wrong by the length of what it keeps."""
+    screen = _Rows(cells=cells)  # the prompt is read on one row: zsh's right prompt sits at the edge, and in a
+    screen.feed(_drawn("".join(before), xml))  # scrubbed recording the edge can be somewhere else
+    row0, col0 = screen.row, screen.col
+    prompt, right = screen.text(row0, 0, col0), screen.text(row0, col0).strip()  # zsh can keep a right prompt
+    if all(p in (cells or {}) for p in _SCRUBBED.findall(prompt)):
+        screen.width = _Rows(width).width  # every column of the prompt is known: so is where the terminal wraps
+    elif not searched:  # the prompt's width changed, so where the terminal wrapped is not known: the line stays on one
+        # row. (A search prompt is drawn from the left edge in place of the shell's, so its columns are right as they are.)
+        widths = {} if widths is None else widths
+
+        def place(column: int) -> int:
+            widths[prompt] = min(widths.get(prompt, column), column)
+            return col0 + column - widths[prompt]
+
+        screen.place = place
+    screen.feed(_ENDED.sub("", _drawn("".join(echo), xml)))  # a recorder can log the line break before the Enter key
+    top = screen.row
+    while top in screen.wrapped:  # a long line the terminal wrapped: read from the row it started on
+        top -= 1
+    row = "".join(screen.text(r) for r in range(top, screen.row + 1))
+    # In a scrubbed recording the prompt the shell draws again (after a list of completions, or to redraw a recalled
+    # line) can differ from the first one: the scrubber does not always replace a name the same way in both.
+    # Then the line is cut where the first prompt ended ("~/proj$ ").
+    ending = prompt.rstrip()[-4:] + " " if prompt.strip() else ""
+    searched_to = row.find("': ", 0, len(prompt) + 100) if searched else -1
+    if _SEARCH.match(row):  # bash's history search is drawn over the prompt
+        body = _SEARCH.sub("", row)
+    elif searched_to >= 0:  # the search prompt, drawn over the line before and partly overwritten: the line follows it
+        body = row[searched_to + 3:]
+    elif row.startswith(prompt) and (top == row0 or prompt.strip()):
+        body = row[len(prompt):]  # on the prompt's row, or the prompt drawn again lower down (after a list of completions)
+    elif ending and ending in row[:len(prompt) + 80]:
+        body = row[row.index(ending) + len(ending):]
+    else:
+        body = row
+    if len(body) > MAX_LINE:
+        return ""  # not a line a shell drew: what was read is output (a pager's pages), and the caller reads it another way
+    if (m := _DRAWN_PROMPT.match(body)) and body[m.end():].strip():
+        body = body[m.end():]  # a prompt drawn again that the first one does not tell (screen switched windows)
+    body = body.rstrip()
+    if right and body.endswith(right) and body[:-len(right)].endswith(" "):
+        body = body[:-len(right)]
+    return body.strip()
 
 
 def _status(line: str) -> bool:
@@ -169,19 +382,26 @@ def program_name(command: str) -> str:
     return words[0].rsplit("/", 1)[-1]
 
 
-def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line]:
+def classify(chunks: list[Chunk], commands: set[int] | None = None, width: int | None = None,
+             cells: dict[str, int] | None = None) -> list[Line]:
     """Every typed line that ended with Enter, with its kind. ``commands``: the first keys of the command lines, when
-    a step finder already knows them (from hooks or from first-key marks); otherwise ``steps.typed_line`` finds them."""
+    a step finder already knows them (from hooks or from first-key marks); otherwise ``steps.typed_line`` finds them.
+    ``width``: the terminal's columns, when known, so a command longer than a row is read back whole. ``cells``: in a
+    scrubbed recording, how many columns the value behind each placeholder took (see ``_Rows``)."""
     commands = set(steps.typed_line(chunks)) if commands is None else set(commands)
     is_prompt = steps.prompt_test(chunks)
     xml = bool(chunks) and chunks[0].xml
     out: list[Line] = []
+    prompt_widths: dict[str, int] = {}  # for _typed_line, in a scrubbed recording
     since_enter: list[str] = []  # output since the last Enter: what the screen line was built from
     full = hosting = False
     mux = False  # a screen or tmux session holds the terminal: what switches screens inside it is its own business
     app = False  # a program answered by the terminal as a full-screen one (an editor) has the screen
     marks = 0
     first: int | None = None
+    # In Parser 0's XML a control key typed first at an empty line (Ctrl-R to search the history, for one) is an
+    # empty chunk: Parser 0 took the character out. The line starts there, as it does in the raw recording.
+    dropped: int | None = None
     keys, reply, echo = "", False, []
     back_at: tuple[int, int] | None = None
     back_key: int | None = None  # the first key typed after the prompt came back part way through a line
@@ -203,6 +423,8 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
             if first is None:
                 since_enter.append(text)
                 since_enter = since_enter[-40:]
+                if dropped is not None and (is_prompt(text) or _PASTE_ON.search(text)):
+                    dropped = None  # a prompt drawn again (after Ctrl-L, or Ctrl-D ended a shell): the key began nothing
             else:
                 echo.append(text)
                 if is_prompt(text) or _PASTE_ON.search(text):
@@ -213,9 +435,12 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
         if _FULL_SCREEN_REPLY.search(text):
             reply = True
         if not bare:
-            continue  # only the terminal answering: not a key
+            if xml and not c.text and first is None and dropped is None:
+                dropped = i
+            continue  # only the terminal answering, or a key Parser 0 took out: nothing to read
         if first is None:
-            first, keys, echo, back_at, back_key = i, "", [], None, None
+            first, keys, echo, back_at, back_key = (i if dropped is None else dropped), "", [], None, None
+            dropped = None
         elif back_at is not None and back_key is None:
             back_key = i
         keys += bare
@@ -255,7 +480,7 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
             kind = "command"
         elif in_full:
             kind = "full_screen"
-        elif SECRET.search(shown):
+        elif _asks_secret(shown):
             kind = "secret"
         elif PROMPTS.search(shown):
             kind = "program"
@@ -271,9 +496,11 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
             kind = "command"  # typed ahead while a command that reads nothing ran: the shell reads it when it is back
         else:
             kind = "program"
+        drawn_before, drawn_after = before, echo  # what was printed up to the line's first key, and from then to Enter
         if kind == "command" and came_back and back_at is not None:
             # the command is what was typed after the prompt came back; what came before went to the program
             line_keys = keys[back_at[1]:]
+            drawn_before, drawn_after = before + echo[:back_at[0]], echo[back_at[0]:]
             shown = _screen_line(before + echo[:back_at[0]], xml)
             now = _screen_line(before + echo, xml)
             line_text = typed(re.split(r"[\r\n]", line_keys)[0])
@@ -284,16 +511,61 @@ def classify(chunks: list[Chunk], commands: set[int] | None = None) -> list[Line
             if line_text.strip() and not re.search(r"[\x00-\x09\x0b-\x1f]", keys.rstrip("\r\n")):  # Tab completes: \x09
                 running = line_text.strip()  # what was typed, when nothing was recalled, searched for or completed
             else:  # rebuilt from the screen: a recalled or completed line is only there
-                running = _SEARCH.sub("", (now[len(shown):] if now.startswith(shown) else now).strip()) or line_text
+                late = [] if _ENDED.search("".join(drawn_after)) else _late_echo(chunks, i)  # the line not ended yet
+                running = (_typed_line(drawn_before, drawn_after + late, xml, width, prompt_widths,
+                                       "\x12" in keys or "\x13" in keys, cells)
+                           or _SEARCH.sub("", (now[len(shown):] if now.startswith(shown) else now).strip()) or line_text)
             if not echoed and running:
                 line_text = running
                 echoed = True
         # never keep what was typed at a password prompt, or what was typed and not shown, whatever kind the line got
-        hidden = kind == "secret" or bool(SECRET.search(shown)) or (bool(line_text.strip()) and not echoed and kind != "full_screen")
+        hidden = kind == "secret" or _asks_secret(shown) or (bool(line_text.strip()) and not echoed and kind != "full_screen")
         out.append(Line(first, i, kind, shown.rstrip(), "" if kind in ("command", "empty") else running,
                         "" if hidden else line_text, reply, running if kind == "command" and not hidden else ""))
         last_kind = kind
         first, keys, reply, echo, since_enter, back_at = None, "", False, [], [], None
+    return out
+
+
+_LEFT_SHELL = re.compile(r"^\s*(?:exit|logout)\b")
+
+
+def leaves(chunks: list[Chunk]) -> list[int]:
+    """Where a shell was left with Ctrl-D at an empty prompt (an ssh session, ``su``, a shell started inside another).
+    No line is typed, so ``classify`` has nothing for it, but the shell ended: a step of its own. In Parser 0's XML the
+    key was taken out, so there it is an empty key at a prompt that the shell answers with ``exit`` or ``logout``.
+
+    A prompt is one this recording's shell draws (``steps.prompt_test``), or a screen line that ends the way a shell's
+    prompt does, as ``classify`` reads one: a shell on another host draws a prompt of its own."""
+    is_prompt = steps.prompt_test(chunks)
+    xml = bool(chunks) and chunks[0].xml
+    out: list[int] = []
+    drawn = False  # this recording's prompt was drawn and nothing has been typed at it yet
+    since: list[str] = []  # what was printed since the last key: the screen line the next key is typed at
+
+    def at_prompt() -> bool:
+        line = _screen_line(since, xml) if since and not drawn else ""
+        return drawn or (bool(_SHELL_PROMPT_END.search(line)) and not _status(line))
+
+    for i, c in enumerate(chunks):
+        if c.kind == "system_output":
+            text = _text(c)
+            since = (since + [text])[-40:]
+            drawn = drawn or is_prompt(text)
+            continue
+        if c.xml and not c.text:
+            shown = [_XML_LEFTOVER.sub("", steps.visible(_text(x))) for x in chunks[i + 1:i + 3] if x.kind == "system_output"]
+            after = next((s for s in shown if s.strip()), "")
+            if _LEFT_SHELL.match(after) and at_prompt():
+                out.append(i)
+                drawn, since = False, []
+            continue
+        bare = _REPLY.sub("", _text(c))
+        if not bare:
+            continue  # the terminal answering a program (busybox asks where the cursor is at every prompt): not a key
+        if bare == CTRL_D and at_prompt():
+            out.append(i)
+        drawn, since = False, []
     return out
 
 

@@ -1,8 +1,11 @@
 """Human review of tags (KAN-39).
 
-  python -m understanding.review list    SESSION.events.jsonl [--unreviewed] [--mistakes] [--json]
+  python -m understanding.review list    [SESSION] [--unreviewed] [--mistakes] [--json]
   python -m understanding.review correct SESSION.events.jsonl ANNOTATION --author HANDLE --set summary="..." --set mistake=typo
   python -m understanding.review accept  SESSION.events.jsonl ANNOTATION [ANNOTATION ...] --author HANDLE
+
+SESSION is a session file or a session id in the session store (``python -m capture.live list`` shows them);
+``list`` with none takes the newest session in the store (KAN-169).
 """
 
 from __future__ import annotations
@@ -12,6 +15,8 @@ import json
 import sys
 from pathlib import Path
 
+from contracts import store as session_store
+
 from .core import ReviewError, accept, load, make_corrections, rows
 
 
@@ -19,21 +24,26 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m understanding.review")
     sub = p.add_subparsers(dest="cmd", required=True)
     ls = sub.add_parser("list")
-    ls.add_argument("session", type=Path)
+    ls.add_argument("session", nargs="?", help="session file or id (default: the newest in the session store)")
     ls.add_argument("--unreviewed", action="store_true")
     ls.add_argument("--mistakes", action="store_true")
     ls.add_argument("--json", action="store_true")
     co = sub.add_parser("correct")
-    co.add_argument("session", type=Path)
+    co.add_argument("session", help="session file, or a session id in the store")
     co.add_argument("annotation")
     co.add_argument("--author", required=True)
     co.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE", required=True)
     ac = sub.add_parser("accept")
-    ac.add_argument("session", type=Path)
+    ac.add_argument("session", help="session file, or a session id in the store")
     ac.add_argument("annotations", nargs="+")
     ac.add_argument("--author", required=True)
     a = p.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        a.session = session_store.find(a.session)
+    except FileNotFoundError as e:
+        print(str(e), file=sys.stderr)
+        return 2
 
     try:
         if a.cmd == "list":

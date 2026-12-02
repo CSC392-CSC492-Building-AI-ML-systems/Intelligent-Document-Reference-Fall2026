@@ -38,7 +38,7 @@ def by_id(events, event_id):
 
 def test_files_follow_the_shared_contract():
     sys.path.insert(0, str(Path(__file__).parents[2]))
-    contract = pytest.importorskip("contracts.events", reason="contracts/events.py is not on this branch yet")
+    import contracts.events as contract
     for name in ["deploy", "imported"]:
         header, body = contract.loads_session((DATA / f"{name}.events.jsonl").read_text(encoding="utf-8"))
         assert contract.validate_session(header, body) == []
@@ -115,7 +115,7 @@ def test_goal_paths_survive_odd_depths(depth):
 
 def test_goal_paths_match_the_shared_contract():
     sys.path.insert(0, str(Path(__file__).parents[2]))
-    shared = pytest.importorskip("contracts.annotation_v1", reason="contracts/annotation_v1.py is not on this branch yet")
+    import contracts.annotation_v1 as shared
     depths = [0, -1, 0, -1, 2, 0, 1, 0, -1, 5, 0]
     annotations = [{"id": f"a{n}", "goal": f"goal {n}", "depth": d} for n, d in enumerate(depths)]
     nodes, node_of = shared.goal_tree(annotations)

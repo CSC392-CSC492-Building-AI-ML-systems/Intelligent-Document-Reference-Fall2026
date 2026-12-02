@@ -172,6 +172,18 @@ def test_with_nothing_printed_before_the_first_key_the_usual_prompt_endings_are_
     assert is_prompt("user@box:~$ ") and is_prompt("root# ") and not is_prompt("Password: ")
 
 
+def test_a_prompt_that_ends_in_the_folder_is_known_by_how_it_starts():
+    """bash before 5.1 draws no bracketed-paste mark, and PS1='λ \\W ' ends in the folder's name: after a cd its last
+    two characters change, but its start does not (SYNTHETIC_sessions_v1, held_out_3)."""
+    chunks = [Chunk("system_output", "0.0", "λ ~ "), Chunk("user_input", "0.1", "c")]
+    is_prompt = steps.prompt_test(chunks)
+    assert is_prompt("λ ~ ") and is_prompt("\r\nλ proj ") and is_prompt("λ logs-2026 ")
+    assert not is_prompt("requests==2.31.0\r\nflask==3.0.0\r\n") and not is_prompt("λ proj") and not is_prompt("λ")
+    assert steps.prompt_start("λ ~ ") == "λ " and steps.prompt_start("➜  proj ") == "➜ "
+    for fixed in ("$ ", "dev@box:~$ ", "dev ~ ± ", "[06:54] dev@devbox ~$ ", "~$ "):
+        assert steps.prompt_start(fixed) is None, fixed
+
+
 def _session(lines, chunks=40, events=()):
     return steps.Session("s", [], list(events), {}, {"scenario": "a", "shell": "bash5.2", "theme": "plain", "chunks": chunks, "lines": lines})
 

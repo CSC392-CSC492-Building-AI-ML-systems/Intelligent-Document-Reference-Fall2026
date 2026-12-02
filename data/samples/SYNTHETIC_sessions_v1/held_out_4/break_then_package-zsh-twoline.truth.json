@@ -1,0 +1,21 @@
+{"id": "break_then_package-zsh-twoline", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_4", "scenario": "break_then_package", "shell": "zsh", "theme": "twoline", "chunks": 462, "steps": 15, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.889, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 46, "t": 3.644, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 52, "end_chunk": 52, "t": 4.7388, "where": "terminal reply"},
+  {"chunk": 54, "end_chunk": 64, "t": 5.2982, "where": "program", "ended_with": "enter"},
+  {"chunk": 67, "end_chunk": 73, "t": 6.0228, "where": "program", "ended_with": "enter"},
+  {"chunk": 81, "end_chunk": 111, "t": 157.1896, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 116, "end_chunk": 180, "t": 160.1332, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Drop two notes'", "exit_code": 0},
+  {"chunk": 184, "end_chunk": 198, "t": 303.5079, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ~/dl", "exit_code": 0, "mark": "T"},
+  {"chunk": 202, "end_chunk": 206, "t": 305.8232, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 211, "end_chunk": 259, "t": 308.256, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar xzf tally-2.0.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 263, "end_chunk": 287, "t": 311.5781, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd tally-2.0", "exit_code": 0, "mark": "s"},
+  {"chunk": 291, "end_chunk": 295, "t": 314.3632, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 300, "end_chunk": 322, "t": 316.2794, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./configure", "exit_code": 0, "mark": "s"},
+  {"chunk": 329, "end_chunk": 337, "t": 319.381, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make", "exit_code": 2, "mark": "s"},
+  {"chunk": 345, "end_chunk": 387, "t": 322.3442, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sudo apk add zlib-dev", "exit_code": 0},
+  {"chunk": 390, "end_chunk": 402, "t": 324.5398, "where": "program", "ended_with": "enter"},
+  {"chunk": 408, "end_chunk": 416, "t": 327.6161, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make", "exit_code": 0},
+  {"chunk": 424, "end_chunk": 444, "t": 330.8741, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make check", "exit_code": 0, "mark": "s"},
+  {"chunk": 452, "end_chunk": 460, "t": 334.0145, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

@@ -188,7 +188,8 @@ def test_review_correct_generate_ask_over_http(e2e, planted):
         page = web.get(f"{review_path}?step={first}")
         assert selected_step(page) == first
         forms = [f for f in parse(page).forms if f["method"] == "post"]
-        assert len(forms) == 1 and forms[0]["action"] == f"{review_path}/correct", forms
+        # the tag correction, and the Ask overlay's question about this step (KAN-171)
+        assert [f["action"] for f in forms] == [f"{review_path}/correct", f"{review_path}/ask#session-ask"], forms
         form = forms[0]
         assert form["fields"]["csrf"] and form["fields"]["annotation"], form
         model_goal = form["fields"]["goal"]
@@ -218,9 +219,10 @@ def test_review_correct_generate_ask_over_http(e2e, planted):
 
         reloaded = web.get(where)
         assert "<div class=note>Saved.</div>" in reloaded and selected_step(reloaded) == first
-        assert re.search(rf"<dt>goal</dt><dd>{re.escape(CORRECTED_GOAL)} <span class=\"tag warn\">corrected</span>",
+        assert re.search(rf"<dt>What you were doing</dt><dd>{re.escape(CORRECTED_GOAL)} <span class=\"tag warn\">corrected</span>",
                          reloaded), reloaded
-        assert parse(reloaded).forms[-1]["fields"]["goal"] == CORRECTED_GOAL
+        correct_form = next(f for f in parse(reloaded).forms if f["action"] == f"{review_path}/correct")
+        assert correct_form["fields"]["goal"] == CORRECTED_GOAL
         assert "Correction history" in reloaded and AUTHOR in reloaded
 
         # -- 3. generate, preview and download the post-mortem ----------------------------------------------

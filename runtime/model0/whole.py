@@ -10,12 +10,15 @@ Input is the earlier teams' layout: one Parser 0 XML per recording (``<id>_parse
 ``<id>.xml``) and one ``<id>.time.txt`` listing the timestamps a person marked as the start of an
 event. The recordings are not in git; keep them under ``data/private/``.
 
-Three segmenters are scored on the same chunks:
+Five segmenters are scored on the same chunks:
 
 * ``rule.first_key``: a boundary at the first key typed after an output that shows a prompt;
 * ``rule.prompt``: a boundary at every output that shows a prompt (the floor ``evals/rules.json``
   calls ``model0.lines_v1`` is this idea);
-* ``light``: the shipped weights, at each ``--threshold``.
+* ``light``: the shipped weights, at each ``--threshold``;
+* ``model0.steps``: a boundary at the first key of every step the line reader finds: each command line
+  (``lines.classify``) and each shell left with Ctrl-D (``lines.leaves``), with ``groups.from_chunks``;
+* ``model0.steps+groups``: those steps the grouper (``groups_weights.json``) says start a new group.
 
 Each is counted two ways. ``exact``: a mark is right only on the labelled chunk. ``within k``: marks at
 most ``k`` chunks apart count as one boundary, and it is right when a labelled boundary lies within
@@ -27,7 +30,9 @@ the report gives 0, 1 and 2.
 The report holds counts and ratios only: no recording text, no file names.
 
 What this does not show: a held-out score for ``light``. Its weights were fitted to 1,374 windows
-sampled from these same recordings, so its numbers here are, if anything, flattering.
+sampled from these same recordings, so its numbers here are, if anything, flattering. The same goes for
+``model0.steps+groups``: the grouper was fitted on 29 of these 39 recordings (``model0.groups_data`` keeps
+every fourth by size out), and the line reader's rules were written while reading all of them.
 """
 
 from __future__ import annotations
@@ -127,8 +132,11 @@ def _ratios(right: int, wrong: int, missed: int) -> dict:
 
 def score(recordings: list[Recording], model: LightModel | None = None, thresholds: tuple[float, ...] = (0.5, 0.9),
           tolerances: tuple[int, ...] = TOLERANCES) -> dict:
+    from model0 import groups  # imported here: the grouper and the line reader import this module
+
     model = model or load()
-    names = ["rule.first_key", "rule.prompt"] + [f"light@{t:g}" for t in thresholds]
+    grouper = groups.load()
+    names = ["rule.first_key", "rule.prompt"] + [f"light@{t:g}" for t in thresholds] + ["model0.steps", "model0.steps+groups"]
     totals = {name: {k: [0, 0, 0] for k in tolerances} for name in names}
     marks_total = dict.fromkeys(names, 0)
     kinds = {kind: {"chunks": 0, "labelled": 0, "marked": 0, "right": 0} for kind in KINDS}
@@ -140,6 +148,10 @@ def score(recordings: list[Recording], model: LightModel | None = None, threshol
         marks = {"rule.first_key": [i for i, v in enumerate(first) if v], "rule.prompt": [i for i, v in enumerate(prompts) if v]}
         for t in thresholds:
             marks[f"light@{t:g}"] = [i for i, p in enumerate(probs) if p >= t]
+        found = groups.from_chunks(rec.chunks)
+        starts = grouper.scores([c for _, c in found], ended=True)
+        marks["model0.steps"] = [i for i, _ in found]
+        marks["model0.steps+groups"] = [i for (i, _), z in zip(found, starts) if z >= 0]
         for name in names:
             marks_total[name] += len(marks[name])
             for k in tolerances:

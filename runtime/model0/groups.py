@@ -19,9 +19,17 @@ How it decides. A ridge logistic regression over about 100 facts about a command
   the same program, the same file names;
 * the stage of a job it belongs to (fetch, unpack, configure, build, install, check), whether the job moved on to a
   new stage, and the loop of a failed command, a package installed to fix it, and the command again;
-* whether the previous command failed or ran long, and whether the host in the prompt changed.
+* whether the previous command failed or ran long, and whether the host in the prompt changed;
+* whether the previous command recorded a change (``git commit``) or left a shell on another host, and whether this
+  one opens a shell on another host (v8).
 
-Nothing after the command is used, so the same answer can be given live. Standard library only.
+The task and step models also apply three rules of ``GROUP_LABEL_RULES.md``: a package installed to fix the step
+before it, and that step run again, never start a group (rule 8, v5; see ``RULE_8``); the exit that ends the
+recording continues the last group (rule 5 of the host moves, v7; see ``RULE_5``); and a login to another host starts
+the task done there (rule 1 of the host moves, v8; see ``RULE_1``).
+
+Nothing after the command is used, except whether the recording ended with it (``ended``), so the same answer can be
+given live: for the last command, once the shell has closed. Standard library only.
 
 Level of detail. The people who labelled the training recordings did not agree on how fine a group is: one
 marked 41 of 44 commands, another 3 of 18. So each training recording gets its own offset while the
@@ -51,7 +59,7 @@ from pathlib import Path
 
 from model0.grouper import fit
 
-VERSION = "model0-groups-v2"
+VERSION = "model0-groups-v8"  # v6 was a task offset, reverted (runtime/README.md, 6d)
 WEIGHTS = Path(__file__).with_name("groups_weights.json")
 # Which answer a model was fitted to. ``group``: the earlier teams' marks, one labeller per recording, each with
 # their own level of detail. ``task`` and ``step``: one labeller's two levels over the same recordings (Claude,
@@ -59,6 +67,24 @@ WEIGHTS = Path(__file__).with_name("groups_weights.json")
 LABELS = ("group", "task", "step")
 L2 = 1.0
 L2_OFFSET = 0.3  # the per-recording offsets are held less tightly than the facts
+# Rule 8 of GROUP_LABEL_RULES.md as a rule, for the task and step models (v5): a fix inside the step it fixes, and that
+# step run again, never start a group. Every such command in the labels continues one (33 of 33), but the facts that
+# find them fire together with older retry facts on the few training cases, so a fitted weight alone left the script
+# case split. The earlier teams' marks follow their own convention and get no rule.
+RULE_8 = -10.0
+# Rule 5 of the host moves, for the same two models (v7): the exit, logout or Ctrl-D (``lines.leaves``, read as
+# ``exit``) that ends the recording continues the last group. Every scripted session ends this way, but only 2 of the
+# mentors' recordings do, so the fitted weights read a final exit like any exit, which shares its class with ssh, and
+# called 63 of the 72 scripted ones a start. Only the caller knows the recording ended there (``ended``); a count of
+# the shells opened is not enough, as a recording can begin on another host.
+RULE_5 = -10.0
+LEAVE = {"exit", "logout"}
+# Rule 1 of the host moves, for the same two models (v8): the command that opens a shell on another host starts the
+# task done there, unless it retries the one before it (rule 2). The labels have it 19 of the 20 times on the mentors'
+# recordings (the other comes after two failed ``scp`` to that host) and every time in the scripted sessions, but
+# ``ssh`` shares its class with ``exit`` and ``scp``, and only 5 of those 20 logins come after a session's first command.
+RULE_1 = 10.0
+SSH_OPTIONS_WITH_A_VALUE = set("bcDEeFIiJLlmOopQRSWw")  # ssh -p 2222 host: the 2222 is the option's
 
 NAV = {"cd", "pushd", "popd"}
 LOOK = {"ls", "l", "ll", "la", "dir", "cat", "less", "more", "head", "tail", "grep", "egrep", "rg", "find", "pwd", "file", "stat",
@@ -82,6 +108,8 @@ CONFIGURE = {"configure", "bootstrap", "cmake", "autoreconf", "autogen.sh", "mes
 BUILD = {"make", "ninja", "gcc", "cc", "g++", "go", "cargo", "javac"}
 INSTALLERS = {"apk", "apt", "apt-get", "pip", "pip3", "yarn", "npm", "dnf", "yum", "pacman", "brew"}
 STAGES = ("obtain", "unpack", "configure", "build", "install", "fix", "verify")
+GOES_TO = {"ssh", "slogin", "mosh", "telnet", "rsh"}  # commands that open a shell on another host (v3)
+JOB_STEPS = ("configure", "build", "install")  # the steps of a job a missing package makes fail (v4)
 PREFIXES = {"sudo", "time", "nohup", "command", "env", "exec"}
 BAD = ("error", "denied", "not found", "no such", "fatal", "cannot", "can't", "failed", "invalid", "usage:", "unknown")
 NOISE = ("unable to resolve host",)  # sudo prints this on a host with no name entry; the command still runs
@@ -128,6 +156,53 @@ def from_events(events: list[dict]) -> list[Command]:
         t = float(e["t"])
         end = e.get("t_end")
         out.append(Command(str(e.get("command", "")), t, float(end) if end is not None else t, None, lines, failed))
+    return out
+
+
+def _importers_more_of():
+    """The importer's test for a line typed at a continuation prompt (``capture.live.importer.more_of``), or None where
+    ``capture/`` is not next to ``runtime/``. The mirror of the importer's ``_model0``."""
+    try:
+        root = str(Path(__file__).resolve().parents[2])
+        if root not in sys.path:
+            sys.path.append(root)
+        from capture.live.importer import more_of
+    except Exception:  # noqa: BLE001  (runtime/ on its own: every command line is a step)
+        return None
+    return more_of
+
+
+def from_chunks(chunks: list) -> list[tuple[int, Command]]:
+    """The steps of a recording (``model0.prompt.Chunk``s, raw or Parser 0 XML) as Model 0 finds them, each with the
+    chunk its first key is in: every command line (``lines.classify``) and every shell left with Ctrl-D
+    (``lines.leaves``, as ``exit``). A step's output runs to the next step's first key.
+
+    A line typed at a continuation prompt (a loop, a heredoc, a ``\\`` at the end) is more of the command above, not a
+    step of its own: the same reading as the importer's (``capture.live.importer.more_of``), when ``capture/`` is next
+    to ``runtime/``."""
+    from model0 import lines as line_reader  # imported here: the line reader and groups_data import this module
+    from model0.groups_data import _times, host_of, visible
+
+    more_of = _importers_more_of()
+    found: list[tuple] = []  # (first key, Enter, text, prompt, the lines typed so far)
+    for ln in line_reader.classify(chunks):
+        if ln.kind != "command":
+            continue
+        text = ln.command or ln.text
+        if more_of is not None and found and more_of(found[-1][4], found[-1][3], ln.shown):
+            first, _, joined, shown, typed = found[-1]
+            found[-1] = (first, ln.enter, joined + "\n" + text, shown, typed + [text])
+            continue
+        found.append((ln.first, ln.enter, text, ln.shown, [text]))
+    found += [(i, i, "exit", None, []) for i in line_reader.leaves(chunks)]  # no prompt line: typed where the step before was
+    found.sort(key=lambda f: f[0])
+    out = []
+    for k, (first, enter, text, shown, _) in enumerate(found):
+        until = found[k + 1][0] if k + 1 < len(found) else len(chunks)
+        lines_out, failed = output_facts(visible("".join(c.text for c in chunks[enter + 1:until] if c.kind == "system_output")))
+        times = _times(chunks, first, enter, until)
+        host = host_of(shown + " ") if shown is not None else (out[-1][1].host if out else None)
+        out.append((first, Command(" ".join(text.split()), times["t"], times["t_end"], times["t_enter"], lines_out, failed, host)))
     return out
 
 
@@ -201,6 +276,54 @@ def stage(command: str) -> str | None:
     return None
 
 
+def fixes_a_job(texts: list[str], k: int, failed: list[bool] | None = None) -> bool:
+    """Command ``k`` (of these command lines) installs something straight after a configure, build or install step, or
+    after a run of such installs: what the job turned out to need (v4). With ``failed`` (one flag per line), an install
+    straight after any command that failed counts too, such as a script that wants a module (v5). Rule 8 of
+    ``GROUP_LABEL_RULES.md`` keeps it in the failed step's group."""
+    if stage(texts[k]) != "fix":
+        return False
+    j = k - 1
+    while j >= 0 and stage(texts[j]) == "fix":
+        j -= 1
+    return j >= 0 and (stage(texts[j]) in JOB_STEPS or (failed is not None and failed[j]))
+
+
+def retries_the_fixed_step(texts: list[str], k: int, failed: list[bool] | None = None) -> bool:
+    """Command ``k`` runs again the step a run of fixes just before it was for: configure, install what it lacked,
+    configure again; or run a script, install the module it wanted, run the script again. Rule 8 of
+    ``GROUP_LABEL_RULES.md`` keeps it in that step's group (v5)."""
+    if k < 2 or not fixes_a_job(texts, k - 1, failed):
+        return False
+    j = k - 1
+    while j >= 0 and stage(texts[j]) == "fix":
+        j -= 1
+    return alike(texts[k], texts[j]) >= 0.8
+
+
+def opens_a_shell_elsewhere(commands: list[Command], k: int) -> bool:
+    """Command ``k`` opens a shell on another host (v8): ``ssh`` (``slogin``, ``rsh``) with a host and no command to run
+    there, or ``mosh`` or ``telnet``; and not a retry of a login just before it that failed or was nearly the same
+    line (rule 2 of the host moves)."""
+    c = commands[k]
+    prog = program(c.command)[0]
+    if prog not in GOES_TO:
+        return False
+    if prog in ("ssh", "slogin", "rsh"):
+        rest, skip = [], False
+        for w in words(c.command)[1:]:
+            if skip:
+                skip = False
+            elif w.startswith("-"):
+                skip = len(w) == 2 and w[1] in SSH_OPTIONS_WITH_A_VALUE
+            else:
+                rest.append(w)
+        if len(rest) != 1:
+            return False  # no host, or a command to run there: ssh host uptime
+    p = commands[k - 1] if k else None
+    return not (p is not None and program(p.command)[0] in GOES_TO and (p.failed or alike(c.command, p.command) >= 0.8))
+
+
 def subjects(command: str) -> set[str]:
     """What the command is about: its argument words, with paths split into their parts."""
     out = set()
@@ -237,6 +360,8 @@ def facts(commands: list[Command], k: int) -> dict[str, float]:
     if p is not None:
         before = kind(p.command)
         same = alike(c.command, p.command)
+        moved = c.host is not None and p.host is not None and c.host != p.host
+        went = program(p.command)[0] in GOES_TO
         recent = commands[max(0, k - 3):k]
         f.update({
             "similar_to_previous": same, "near_repeat_of_previous": float(same >= 0.8),
@@ -252,9 +377,15 @@ def facts(commands: list[Command], k: int) -> dict[str, float]:
             "nav_after_nav": float(before == "nav" and mine == "nav"), "nav_after_work": float(mine == "nav" and before != "nav"),
             "commit_after_add": float(program(c.command) == ("git", "commit") and program(p.command)[0] == "git"),
             "previous_was_edit": float(before == "edit"), "previous_was_look": float(before == "look"),
-            "host_changed": float(c.host is not None and p.host is not None and c.host != p.host),
+            # the host in the prompt changed: after a command that goes there (ssh), that command already started
+            # the work there; any other way (a shell left, a screen window switched) it is news (v3)
+            "host_changed": float(moved and not went), "host_changed_by_previous": float(moved and went),
             "pair_" + before + ">" + mine: 1.0,
+            # what often ends a task (v8): a change recorded, a shell on another host left (exit, logout, Ctrl-D)
+            "previous_was_commit": float(program(p.command) == ("git", "commit")),
+            "previous_left_a_shell": float(program(p.command)[0] in LEAVE),
         })
+    f["opens_a_shell_elsewhere"] = float(opens_a_shell_elsewhere(commands, k))  # see RULE_1
     seen = set().union(*(subjects(q.command) for q in commands[:k])) if k else set()
     f["new_words"] = len(what - seen) / len(what) if what else 0.0
     f["no_arguments"] = float(not what)
@@ -266,12 +397,15 @@ def facts(commands: list[Command], k: int) -> dict[str, float]:
         # the same line as one of the three commands before the previous one: configure, install what it lacked, configure again
         back = max((alike(c.command, q.command) for q in commands[max(0, k - 4):k - 1]), default=0.0)
         job = next((x for x in (stage(q.command) for q in reversed(commands[:k])) if x not in (None, "fix")), None)
+        texts, failed = [q.command for q in commands[:k + 1]], [q.failed for q in commands[:k + 1]]
         f.update({"stage_changed": float(at is not None and was is not None and at != was),
                   "same_stage_as_previous": float(at is not None and at == was),
                   "fix_after_a_failure": float(at == "fix" and p.failed),
                   "returns_to_an_earlier_command": float(back >= 0.8),
                   "retry_after_a_fix": float(back >= 0.8 and was == "fix"),
-                  "new_stage_of_the_job": float(at not in (None, "fix") and job is not None and at != job)})
+                  "new_stage_of_the_job": float(at not in (None, "fix") and job is not None and at != job),
+                  "fix_inside_a_job": float(at == "fix" and fixes_a_job(texts, k, failed)),
+                  "retry_of_the_fixed_step": float(retries_the_fixed_step(texts, k, failed))})
     return f
 
 
@@ -281,23 +415,36 @@ def all_names() -> list[str]:
               "similar_to_previous", "near_repeat_of_previous", "same_program_as_previous", "same_class_as_previous", "sudo_added",
               "similar_to_recent", "shares_words_with_previous", "shares_words_with_recent", "previous_failed",
               "previous_output_lines_log", "previous_ran_long", "previous_was_nav", "look_after_nav", "nav_after_nav", "nav_after_work",
-              "commit_after_add", "previous_was_edit", "previous_was_look", "host_changed", "new_words", "no_arguments"]
+              "commit_after_add", "previous_was_edit", "previous_was_look", "host_changed", "host_changed_by_previous", "new_words",
+              "no_arguments", "previous_was_commit", "previous_left_a_shell", "opens_a_shell_elsewhere"]
     job = ["stage_changed", "same_stage_as_previous", "fix_after_a_failure", "returns_to_an_earlier_command", "retry_after_a_fix",
-           "new_stage_of_the_job"] + ["stage_" + a for a in STAGES]
+           "new_stage_of_the_job", "fix_inside_a_job", "retry_of_the_fixed_step"] + ["stage_" + a for a in STAGES]
     return scalar + ["class_" + a for a in KINDS] + ["pair_" + a + ">" + b for a in KINDS for b in KINDS] + job
 
 
 @dataclass(frozen=True)
 class Model:
     weights: dict[str, float]
+    rules: bool = False  # apply rules of the label rules: see RULE_8, RULE_5 and RULE_1
 
-    def scores(self, commands: list[Command], detail: float = 0.0) -> list[float]:
-        """Log-odds that each command starts a group. Above 0 is a start."""
-        return [sum(self.weights.get(n, 0.0) * v for n, v in facts(commands, k).items()) + detail
-                for k in range(len(commands))]
+    def scores(self, commands: list[Command], detail: float = 0.0, ended: bool = False) -> list[float]:
+        """Log-odds that each command starts a group. Above 0 is a start. ``ended``: the recording ended with the
+        last of ``commands`` (a finished recording, or a live one whose shell has closed)."""
+        out = []
+        for k in range(len(commands)):
+            f = facts(commands, k)
+            z = sum(self.weights.get(n, 0.0) * v for n, v in f.items()) + detail
+            if self.rules and (f.get("fix_inside_a_job") or f.get("retry_of_the_fixed_step")):
+                z = min(z, RULE_8)
+            if self.rules and f.get("opens_a_shell_elsewhere"):
+                z = max(z, RULE_1)
+            out.append(z)
+        if self.rules and ended and len(out) > 1 and program(commands[-1].command)[0] in LEAVE:
+            out[-1] = min(out[-1], RULE_5)
+        return out
 
-    def starts(self, commands: list[Command], detail: float = 0.0) -> list[bool]:
-        out = [z >= 0 for z in self.scores(commands, detail)]
+    def starts(self, commands: list[Command], detail: float = 0.0, ended: bool = False) -> list[bool]:
+        out = [z >= 0 for z in self.scores(commands, detail, ended)]
         if out:
             out[0] = True  # the first command always starts the first group
         return out
@@ -317,13 +464,14 @@ def as_command(row: dict) -> Command:
 
 def load(path: Path = WEIGHTS) -> Model:
     data = json.loads(path.read_text(encoding="utf-8"))
-    return Model({str(n): float(v) for n, v in data["weights"].items()})
+    return Model({str(n): float(v) for n, v in data["weights"].items()}, data.get("label") in ("task", "step"))
 
 
-def train(recordings: list[list[Command]], labels: list[list[bool]], use: frozenset[str] | None = None, own_offsets: bool = True) -> Model:
+def train(recordings: list[list[Command]], labels: list[list[bool]], use: frozenset[str] | None = None, own_offsets: bool = True,
+          rules: bool = False) -> Model:
     """Fit on labelled recordings. ``use`` keeps only those facts (the baseline's); ``own_offsets`` gives each
     recording its own offset while fitting. The offsets sum to zero at the best fit (the bias is not penalised), so
-    the bias that is kept is the average recording's level of detail."""
+    the bias that is kept is the average recording's level of detail. ``rules``: see ``RULE_8`` and ``RULE_5``."""
     keep = lambda f: {n: v for n, v in f.items() if use is None or n in use or n == "bias"}  # noqa: E731
     table = [[keep(facts(rec, k)) for k in range(len(rec))] for rec in recordings]
     names = [n for n in all_names() if any(n in f for rows in table for f in rows)]
@@ -338,7 +486,7 @@ def train(recordings: list[list[Command]], labels: list[list[bool]], use: frozen
             rows.append(row)
         gold += labels[r]
     w = fit(rows, gold, len(names) + (len(recordings) if own_offsets else 0), L2)
-    return Model(dict(zip(names, w[:len(names)])))
+    return Model(dict(zip(names, w[:len(names)])), rules)
 
 
 def auc(scores: list[float], gold: list[bool]) -> float | None:
@@ -402,21 +550,22 @@ def evaluate(data: list[dict], label: str = "group") -> dict:
     if layered:
         out["layered"] = {"recordings": len(layered), "commands": sum(len(recs[r]) for r in layered)}
     for name, use, own in (("groups", None, True), ("first_baselines_facts", BASELINE, False)):
+        rule = name == "groups" and label != "group"
         held = {}
         for session in dict.fromkeys(data[r]["session"] for r in dev + layered):
             rest = [r for r in dev + layered if data[r]["session"] != session]
-            model = train([recs[r] for r in rest], [gold[r] for r in rest], use, own)
+            model = train([recs[r] for r in rest], [gold[r] for r in rest], use, own, rule)
             for r in dev + layered:
                 if data[r]["session"] == session:
-                    held[r] = (model.scores(recs[r]), gold[r])
+                    held[r] = (model.scores(recs[r], ended=True), gold[r])
         out["dev"][name] = summary([held[r] for r in dev if recs[r]])
         if layered:
             out["layered"][name] = summary([held[r] for r in layered if recs[r]])
             if name == "groups":  # the same scores against the mentors' own goal and subgoal starts
                 theirs = [[bool(c.get("mentor_goal")) for c in data[r]["commands"]] for r in layered]
                 out["layered"]["groups_against_the_mentors_goals"] = summary([(held[r][0], g) for r, g in zip(layered, theirs)])
-        model = train([recs[r] for r in dev + layered], [gold[r] for r in dev + layered], use, own)
-        scored = {r: (model.scores(recs[r]), gold[r]) for r in test}
+        model = train([recs[r] for r in dev + layered], [gold[r] for r in dev + layered], use, own, rule)
+        scored = {r: (model.scores(recs[r], ended=True), gold[r]) for r in test}
         out["test"][name] = summary([scored[r] for r in test if recs[r]])
         if name == "groups":
             for source in sorted({d["source"] for d in data}):
@@ -441,7 +590,7 @@ def _show(args: argparse.Namespace) -> int:
         return 2
     model = load(args.weights or weights_for(args.label))
     group = 0
-    for c, start, z in zip(commands, model.starts(commands, args.detail), model.scores(commands, args.detail)):
+    for c, start, z in zip(commands, model.starts(commands, args.detail, ended=True), model.scores(commands, args.detail, ended=True)):
         group += start
         print(f"{'group ' + str(group) if start else '':9s} {z:+5.1f}  {tidy(c.command)[:100]}")
     return 0

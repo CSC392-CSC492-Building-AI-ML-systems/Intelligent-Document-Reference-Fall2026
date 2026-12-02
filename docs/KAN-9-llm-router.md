@@ -123,6 +123,10 @@ safety rule was then removed in turn, and AT-1 to AT-4 plus DT-1 were rerun:
 | sensitivity check | 4 |
 | classifier failure goes to cloud instead of local | 4 |
 
+Re-run on 2026-12-02 with `python eval/rule_ablation.py` (from `runtime/`), which also removes the routing flag:
+the same counts, routing flag 22, unchanged policy 0
+([`runtime/eval/results/rule_ablation_jack-dev-mac-m5pro_20261202.json`](../runtime/eval/results/rule_ablation_jack-dev-mac-m5pro_20261202.json)).
+
 DT-1 also fails without the scrubber's SQL rule (`PASSWORD '…'`). The routing test set holds the mock
 Postgres password in exactly that form.
 
@@ -150,12 +154,12 @@ into `main` in one merge.
 
 **Still open after KAN-9 merges:**
 - Group 2 switches Model 1 to `router_complete`.
-- The router wraps KAN-34's scrubber once #3 merges.
+- ~~The router wraps KAN-34's scrubber once #3 merges.~~ Done in KAN-131: `build_router` uses `CaptureScrubber` (`runtime/model_router/router.py`, `runtime/model_router/scrub.py`).
 - The thresholds are set from the Evals benchmark.
 - CI runs the bypass check, if the team adds GitHub Actions.
 
 ## Open questions
 
 - **Thresholds.** 0.5 / 1.3 are provisional and should be set from the routing test set and the Evals benchmark before the Nov 24 freeze. `CONFIDENCE_FLOOR` is 0 with Laya, because Laya reports its confidence as uncalibrated.
-- **Scrubber.** The router uses a regex placeholder until KAN-34 (Group 1) merges; then it wraps that scrubber.
+- ~~**Scrubber.**~~ Settled by KAN-131: the router's default is `CaptureScrubber`, which runs capture's scrubber (KAN-34, `capture/scrubbing`), and the router refuses to start if `capture/scrubbing` is missing (`runtime/model_router/scrub.py`). The old `RegexScrubber` is kept for tests and is still what the two demo pages (`demo.py`, `demo_web.py`) use.
 - **Cloud provider.** Any OpenAI-compatible endpoint works. Which one is used is for the ethics document to approve.

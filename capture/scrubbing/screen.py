@@ -188,6 +188,13 @@ if HAVE_PYTE:
             if not private:
                 super().select_graphic_rendition(*attrs)
 
+        def report_device_status(self, *args: int, private: bool = False) -> None:
+            """``CSI ? 996 n`` (tmux 3.5 asks the terminal for its colour scheme on start) is a private
+            device-status query: pyte passes it as ``private`` and the base method raises, which
+            stopped the import of any recording made inside tmux (KAN-159). It draws nothing."""
+            if not private:
+                super().report_device_status(*args)
+
         def history(self, line: dict) -> dict[int, list[int]]:
             """Raw offsets that drew a cell before the one it shows now (the last few)."""
             return self._entry(line)[2]

@@ -1,0 +1,14 @@
+{"id": "report_then_docs-bash5.0-lambda", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_3", "scenario": "report_then_docs", "shell": "bash5.0", "theme": "lambda", "chunks": 533, "steps": 9, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.8663, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 22, "t": 3.7574, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 60, "t": 5.1838, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 1, "mark": "s"},
+  {"chunk": 64, "end_chunk": 118, "t": 7.8218, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "pip install --user tabulate", "exit_code": 0},
+  {"chunk": 124, "end_chunk": 158, "t": 11.7561, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 0},
+  {"chunk": 162, "end_chunk": 188, "t": 15.0052, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim README.md", "exit_code": 0, "mark": "T"},
+  {"chunk": 193, "end_chunk": 193, "t": 16.1812, "where": "terminal reply"},
+  {"chunk": 195, "end_chunk": 400, "t": 16.7168, "where": "program", "ended_with": "enter"},
+  {"chunk": 403, "end_chunk": 409, "t": 22.2349, "where": "program", "ended_with": "enter"},
+  {"chunk": 415, "end_chunk": 445, "t": 23.92, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 449, "end_chunk": 519, "t": 27.1428, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Mention report.py'", "exit_code": 0},
+  {"chunk": 522, "end_chunk": 530, "t": 31.6721, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

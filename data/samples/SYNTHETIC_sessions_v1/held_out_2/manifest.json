@@ -1,0 +1,232 @@
+{
+ "format": "steps-set-v1",
+ "synthetic": true,
+ "part": "held_out_2",
+ "shells": {
+  "bash5.0": "5.0.18(1)-release",
+  "bash5.2": "5.2.37(1)-release",
+  "zsh": "5.9"
+ },
+ "hooks_sha256": {
+  "capture.bash": "3686713499fe165a529ea0881293f95533831caa2762034020b2749726078d87",
+  "capture.zsh": "5c5ac5b6227b87e3c5022263d0d4cca87364e05eea5dc8a3e20bff59f4ddf7ae"
+ },
+ "recordings": [
+  {
+   "id": "archive_and_copy-bash5.0-arrow",
+   "scenario": "archive_and_copy",
+   "shell": "bash5.0",
+   "theme": "arrow",
+   "chunks": 387,
+   "lines": 7,
+   "steps": 7
+  },
+  {
+   "id": "archive_and_copy-bash5.2-clock",
+   "scenario": "archive_and_copy",
+   "shell": "bash5.2",
+   "theme": "clock",
+   "chunks": 391,
+   "lines": 7,
+   "steps": 7
+  },
+  {
+   "id": "archive_and_copy-zsh-fedora",
+   "scenario": "archive_and_copy",
+   "shell": "zsh",
+   "theme": "fedora",
+   "chunks": 393,
+   "lines": 7,
+   "steps": 7
+  },
+  {
+   "id": "db_logs_compress-bash5.0-clock",
+   "scenario": "db_logs_compress",
+   "shell": "bash5.0",
+   "theme": "clock",
+   "chunks": 476,
+   "lines": 14,
+   "steps": 4
+  },
+  {
+   "id": "db_logs_compress-bash5.2-arrow",
+   "scenario": "db_logs_compress",
+   "shell": "bash5.2",
+   "theme": "arrow",
+   "chunks": 477,
+   "lines": 14,
+   "steps": 4
+  },
+  {
+   "id": "db_logs_compress-zsh-robby",
+   "scenario": "db_logs_compress",
+   "shell": "zsh",
+   "theme": "robby",
+   "chunks": 479,
+   "lines": 14,
+   "steps": 4
+  },
+  {
+   "id": "disk_cleanup-bash5.0-clock",
+   "scenario": "disk_cleanup",
+   "shell": "bash5.0",
+   "theme": "clock",
+   "chunks": 385,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "disk_cleanup-bash5.2-arrow",
+   "scenario": "disk_cleanup",
+   "shell": "bash5.2",
+   "theme": "arrow",
+   "chunks": 385,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "disk_cleanup-zsh-robby",
+   "scenario": "disk_cleanup",
+   "shell": "zsh",
+   "theme": "robby",
+   "chunks": 394,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "remote_restart_with_sudo-bash5.0-arrow",
+   "scenario": "remote_restart_with_sudo",
+   "shell": "bash5.0",
+   "theme": "arrow",
+   "chunks": 412,
+   "lines": 12,
+   "steps": 4
+  },
+  {
+   "id": "remote_restart_with_sudo-bash5.2-clock",
+   "scenario": "remote_restart_with_sudo",
+   "shell": "bash5.2",
+   "theme": "clock",
+   "chunks": 412,
+   "lines": 12,
+   "steps": 4
+  },
+  {
+   "id": "remote_restart_with_sudo-zsh-fedora",
+   "scenario": "remote_restart_with_sudo",
+   "shell": "zsh",
+   "theme": "fedora",
+   "chunks": 415,
+   "lines": 12,
+   "steps": 4
+  },
+  {
+   "id": "report_needs_a_module-bash5.0-clock",
+   "scenario": "report_needs_a_module",
+   "shell": "bash5.0",
+   "theme": "clock",
+   "chunks": 443,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "report_needs_a_module-bash5.2-arrow",
+   "scenario": "report_needs_a_module",
+   "shell": "bash5.2",
+   "theme": "arrow",
+   "chunks": 443,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "report_needs_a_module-zsh-robby",
+   "scenario": "report_needs_a_module",
+   "shell": "zsh",
+   "theme": "robby",
+   "chunks": 453,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "search_and_replace-bash5.0-arrow",
+   "scenario": "search_and_replace",
+   "shell": "bash5.0",
+   "theme": "arrow",
+   "chunks": 405,
+   "lines": 8,
+   "steps": 8
+  },
+  {
+   "id": "search_and_replace-bash5.2-clock",
+   "scenario": "search_and_replace",
+   "shell": "bash5.2",
+   "theme": "clock",
+   "chunks": 408,
+   "lines": 8,
+   "steps": 8
+  },
+  {
+   "id": "search_and_replace-zsh-fedora",
+   "scenario": "search_and_replace",
+   "shell": "zsh",
+   "theme": "fedora",
+   "chunks": 412,
+   "lines": 8,
+   "steps": 8
+  },
+  {
+   "id": "tally_build-bash5.0-arrow",
+   "scenario": "tally_build",
+   "shell": "bash5.0",
+   "theme": "arrow",
+   "chunks": 307,
+   "lines": 13,
+   "steps": 12
+  },
+  {
+   "id": "tally_build-bash5.2-clock",
+   "scenario": "tally_build",
+   "shell": "bash5.2",
+   "theme": "clock",
+   "chunks": 312,
+   "lines": 13,
+   "steps": 12
+  },
+  {
+   "id": "tally_build-zsh-fedora",
+   "scenario": "tally_build",
+   "shell": "zsh",
+   "theme": "fedora",
+   "chunks": 318,
+   "lines": 13,
+   "steps": 12
+  },
+  {
+   "id": "typos_and_retries-bash5.0-clock",
+   "scenario": "typos_and_retries",
+   "shell": "bash5.0",
+   "theme": "clock",
+   "chunks": 245,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "typos_and_retries-bash5.2-arrow",
+   "scenario": "typos_and_retries",
+   "shell": "bash5.2",
+   "theme": "arrow",
+   "chunks": 246,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "typos_and_retries-zsh-robby",
+   "scenario": "typos_and_retries",
+   "shell": "zsh",
+   "theme": "robby",
+   "chunks": 256,
+   "lines": 11,
+   "steps": 11
+  }
+ ]
+}

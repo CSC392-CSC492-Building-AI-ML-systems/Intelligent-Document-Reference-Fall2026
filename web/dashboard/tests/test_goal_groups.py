@@ -7,7 +7,7 @@ from contracts.annotation_v1 import goal_tree, root_of
 from web.dashboard import pipeline
 
 SAMPLE = pipeline.SAMPLE_RECORDINGS / "nginx-fix.cast"
-FROM = "model0-groups-v2/task+step"
+FROM = "model0-groups-v8/task+step"
 
 
 def _session(*lines):
@@ -28,8 +28,10 @@ class _Says:
 
     def __init__(self, starts):
         self._starts = starts
+        self.ended = None
 
-    def starts(self, commands, detail=0.0):
+    def starts(self, commands, detail=0.0, ended=False):
+        self.ended = ended
         return [bool(x) for x in self._starts[:len(commands)]]
 
 
@@ -39,12 +41,14 @@ def _with_levels(monkeypatch, tasks, steps):
 
     answers = {groups.weights_for("task"): _Says(tasks), groups.weights_for("step"): _Says(steps)}
     monkeypatch.setattr(groups, "load", lambda path=None: answers[path])
+    return answers.values()
 
 
 def test_tasks_are_goals_and_later_step_groups_are_sub_goals(monkeypatch):
-    _with_levels(monkeypatch, tasks=[1, 0, 0, 0, 0, 1, 0], steps=[1, 0, 1, 0, 1, 1, 0])
+    models = _with_levels(monkeypatch, tasks=[1, 0, 0, 0, 0, 1, 0], steps=[1, 0, 1, 0, 1, 1, 0])
     events, tags = _session(*[(f"cmd{n}", 1) for n in range(7)])
     pipeline.group_goals(events, tags)
+    assert [m.ended for m in models] == [True, True]  # a stored session has ended, so its final exit continues (rule 5)
     # the task's first step group sits in the task; the next group of two is a sub-goal; a group of one sits in the task
     assert [a["depth"] for a in tags] == [0, 0, -1, 1, 1, 0, 0]
     nodes, node_of = goal_tree(tags)

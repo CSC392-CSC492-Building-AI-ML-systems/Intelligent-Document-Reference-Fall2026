@@ -140,19 +140,18 @@ def test_recording_is_started_and_stopped_from_the_page(sessions, tmp_path, monk
     monkeypatch.setattr(live, "_close", lambda proc: proc.closed.set())
     srv, base = _server(sessions, tmp_path, monkeypatch, live.Recorder(capture.run, lambda folder, shell: (window, True)))
     try:
-        html = _req(base + "/capture")[1]
+        html = _req(base + "/")[1]
         assert "Start recording" in html and "so far" not in html and "http-equiv=refresh" not in html
+        assert ">Capture</a>" not in html.split("<main")[0]  # recording is part of Sessions, not its own screen
         status, _, headers = _post(base, "/sessions/record", {"csrf": _csrf(html), **PROVENANCE})
-        assert status == 303 and headers["Location"] == "/capture"
+        assert status == 303 and headers["Location"] == "/#add"
         started = capture.calls[0]
         assert started[0] == "start" and started[started.index("--store") + 1] == str(sessions)
         assert [started[started.index(f) + 1] for f in ("--source", "--consent", "--license", "--annotate")] == [
             "test", "synthetic", "CC0-1.0", "rules"]
-        html = _req(base + headers["Location"])[1]
-        assert "Work in the terminal window that opened" in html and "Recording since" in html
-        assert "2 <small>commands so far</small>" in html and "Stop and save" in html
+        html = _req(base + "/")[1]
+        assert "Recording since" in html and "2 <small>commands so far</small>" in html and "Stop and save" in html
         assert "Start recording" not in html and "<meta http-equiv=refresh content=5>" in html  # the count stays current
-        assert "Recording now, 2 commands so far" in _req(base + "/")[1]  # the Sessions page says so too
         assert _post(base, "/sessions/record", {"csrf": _csrf(html), **PROVENANCE})[0] == 400  # one recording at a time
         assert _post(base, "/sessions/stop", {"csrf": _csrf(html), "capture": "../../elsewhere"})[0] == 400
         status, _, headers = _post(base, "/sessions/stop", {"csrf": _csrf(html), "capture": "20261126T171100-abc123"})
@@ -160,7 +159,8 @@ def test_recording_is_started_and_stopped_from_the_page(sessions, tmp_path, monk
         assert window.closed.is_set()  # the recorded terminal is closed once the session is saved
         html = _req(base + headers["Location"])[1]
         assert "Saved." in html and "<ol class=trail" in html  # the session itself, with what was done to it
-        assert "Start recording" in _req(base + "/capture")[1] and "Recording now" not in _req(base + "/")[1]
+        assert "Start recording" in _req(base + "/")[1] and "so far" not in _req(base + "/")[1]
+        assert _req(base + "/capture")[2]["Location"] == "/#add"  # an old Capture link lands on Sessions
         assert capture.calls[-1][0] == "stop" and len([c for c in capture.calls if c[0] == "stop"]) == 1
     finally:
         srv.shutdown()
@@ -179,14 +179,41 @@ def test_closing_the_recorded_terminal_saves_the_session(sessions):
     assert (sessions / "live-1.events.jsonl").exists() and not live.discover(sessions)
 
 
+
+def test_closing_the_terminal_takes_the_sessions_page_to_the_session(sessions, tmp_path, monkeypatch):
+    """Sessions reloads while it records; once the closed terminal's session is saved, its next reload
+    opens that session, as Stop and save does. Only once: Sessions after that is the list again."""
+    capture, window = FakeCapture(sessions), _Window()
+    recorder = live.Recorder(capture.run, lambda folder, shell: (window, True))
+    srv, base = _server(sessions, tmp_path, monkeypatch, recorder)
+    try:
+        html = _req(base + "/")[1]
+        assert _post(base, "/sessions/record", {"csrf": _csrf(html), **PROVENANCE})[0] == 303
+        assert "Stop and save" in _req(base + "/")[1]
+        window.closed.set()
+        for _ in range(200):
+            if not live.discover(sessions) and (sessions / "live-1.events.jsonl").exists():
+                break
+            threading.Event().wait(0.02)
+        status, _, headers = (0, "", {})
+        for _ in range(100):  # the saved name is recorded just after the capture folder goes away
+            status, _, headers = _req(base + "/")
+            if status == 303:
+                break
+            threading.Event().wait(0.02)
+        assert status == 303 and headers["Location"] == "/session/live-1.events.jsonl?added=recorded"
+        assert _req(base + "/")[0] == 200
+    finally:
+        srv.shutdown()
+
 def test_with_no_terminal_window_the_page_gives_the_lines_to_paste(sessions, tmp_path, monkeypatch):
     capture = FakeCapture(sessions)
     srv, base = _server(sessions, tmp_path, monkeypatch, live.Recorder(capture.run, lambda folder, shell: (None, False)))
     try:
-        html = _req(base + "/capture")[1]
+        html = _req(base + "/")[1]
         status, _, headers = _post(base, "/sessions/record", {"csrf": _csrf(html), **PROVENANCE})
-        assert status == 303 and headers["Location"] == "/capture?noterm=1"
-        html = _req(base + headers["Location"])[1]
+        assert status == 303 and headers["Location"] == "/?noterm=1#add"
+        html = _req(base + "/?noterm=1")[1]
         # the lines are on the page, and it does not reload under the reader while they copy them
         assert "No terminal window could be opened" in html and "http-equiv=refresh" not in html
         assert "export CAPTURE_DIR=" in html and ("capture.bash" in html or "capture.zsh" in html)
@@ -241,7 +268,7 @@ def test_the_real_capture_starts_and_stops(tmp_path):
     assert not live.discover(store)
     html = render_review(store / name, name=name, added="recorded")
     assert "it holds no commands" in html
-    assert "Start recording" in pipeline.render_capture(store, [], csrf="t")  # nothing is recording any more
+    assert "Start recording" in pipeline.render_sessions(store, csrf="t")  # nothing is recording any more
 
 
 # -- 2. a session is tagged again, keeping the earlier tags and the corrections -------------------
@@ -366,7 +393,7 @@ def test_a_document_result_opens_its_document_with_the_section_marked(sessions, 
         assert status == 200 and f'id="{anchor}"' in html and "<h1>tls-certificate-rotation.md</h1>" in html
         assert str(DOCS.resolve()) not in html and DOCS.resolve().as_posix() not in html  # never the machine's path
         assert html.count("<div class=part ") >= 3  # the whole document, section by section
-        listed = _req(base + "/explore?kind=document")[1]
+        listed = _req(base + "/ask?kind=document")[1]
         assert 'href="/document?id=' in listed
         one = _req(base + "/explore?id=" + quote(record.split("id=")[1]))[1]
         assert "Open the whole document" in one

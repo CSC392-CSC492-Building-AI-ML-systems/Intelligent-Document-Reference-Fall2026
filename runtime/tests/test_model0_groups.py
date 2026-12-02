@@ -278,7 +278,7 @@ def test_each_label_has_its_own_weights_file():
     for label in ("task", "step"):
         data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
         assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
-        report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
+        report = json.loads((RESULTS / f"model0_groups_{label}_v8_20261202.json").read_text(encoding="utf-8"))
         assert report["label"] == label and "Claude" in report["labelled_by"]
         assert data["trained_on"]["commands"] == report["dev"]["commands"] + report["layered"]["commands"]
         assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"] + report["layered"]["groups"]["group_starts"]
@@ -364,6 +364,54 @@ def test_the_fix_and_retry_loop_is_seen():
     assert model.starts(a)[:3] == [True, False, False]  # the loop stays inside the task that began with configure
 
 
+# --- v4: a package installed to fix a job stays in the job's step group (GROUP_LABEL_RULES.md rule 8) --------------
+
+@pytest.mark.parametrize("lines, k, inside", [
+    (["./configure", "apk add gcc"], 1, True),                         # straight after configure
+    (["make", "apk add gcc", "sudo apk add gcc"], 2, True),            # after a run of installs that began after a build
+    (["sudo make install", "pip install x"], 1, True),
+    (["apk add gcc"], 0, False),                                       # nothing before it
+    (["cd proj", "apk add gcc"], 1, False),                            # setting up, not fixing a job
+    (["cd proj", "apk add gcc", "apk add make"], 2, False),
+    (["./configure", "ls"], 1, False),                                 # not an install
+])
+def test_an_install_fixes_a_job_only_straight_after_one_of_its_steps(lines, k, inside):
+    assert groups.fixes_a_job(lines, k) is inside
+
+
+def test_an_install_straight_after_any_failed_command_is_a_fix_too():
+    """v5, rule 8 widened: a script that wants a module, the module installed (refused, then with --user), the script again."""
+    lines = ["python3 report.py", "pip install tabulate", "pip install --user tabulate", "python3 report.py"]
+    failed = [True, True, False, False]
+    assert [groups.fixes_a_job(lines, k, failed) for k in range(4)] == [False, True, True, False]
+    assert [groups.fixes_a_job(lines, k) for k in range(4)] == [False, False, False, False]  # without the failures: v4
+    assert [groups.retries_the_fixed_step(lines, k, failed) for k in range(4)] == [False, False, False, True]
+    assert not groups.fixes_a_job(["ls", "pip install x"], 1, [False, False])  # setting up, not fixing
+    assert not groups.retries_the_fixed_step(["make", "apk add z", "make check"], 2, [True, False, False])  # another step
+
+
+def test_the_step_model_keeps_the_failed_step_its_fix_and_the_retry_together():
+    """Use Case 1: a learner sees what was tried, what failed and how it was fixed, as one piece of work."""
+    a = [Command("cat README", 0.0, 0.5, 0.2, 30, False), Command("./configure", 2.0, 3.0, 2.1, 12, True),
+         Command("apk add libgreet-dev", 4.0, 4.5, 4.1, 2, True), Command("sudo apk add libgreet-dev", 5.0, 6.0, 5.1, 4, False),
+         Command("./configure", 7.0, 8.0, 7.1, 20, False), Command("make", 9.0, 12.0, 9.1, 80, False)]
+    assert [groups.facts(a, k)["fix_inside_a_job"] for k in (2, 3)] == [1.0, 1.0]
+    starts = groups.load(groups.weights_for("step")).starts(a)
+    assert starts[1:] == [True, False, False, False, True]  # configure starts the group; the fix and the retry continue it
+    b = [Command("cat README", 0.0, 0.5, 0.2, 30, False), Command("python3 report.py", 2.0, 3.0, 2.1, 6, True),
+         Command("pip install tabulate", 4.0, 4.5, 4.1, 5, True), Command("pip install --user tabulate", 5.0, 6.0, 5.1, 3, False),
+         Command("python3 report.py", 7.0, 8.0, 7.1, 9, False), Command("vim requirements.txt", 12.0, 30.0, 12.1, 0, False)]
+    assert groups.load(groups.weights_for("step")).starts(b)[1:] == [True, False, False, False, True]  # the same for a script (v5)
+
+
+def test_the_task_model_puts_a_login_and_the_work_on_that_host_in_one_task():
+    """GROUP_LABEL_RULES.md, moving between hosts: the ssh starts the task, the first command there does not."""
+    a = [Command("cd proj", 0.0, 0.2, 0.1, 0, False, "devbox"), Command("git pull", 1.0, 2.0, 1.1, 3, False, "devbox"),
+         Command("ssh web2", 30.0, 31.0, 30.1, 4, False, "devbox"), Command("systemctl status app", 33.0, 33.5, 33.1, 12, False, "web2"),
+         Command("sudo systemctl restart app", 36.0, 37.0, 36.1, 1, False, "web2")]
+    assert groups.load(groups.weights_for("task")).starts(a)[2:] == [True, False, False]
+
+
 def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
     prompt = "~ # [6n"
     rows = [("system_output", prompt), ("user_input", "[24;5R")]
@@ -387,12 +435,76 @@ def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
     assert groups.as_command(data[0]["commands"][0]).command == "wget x"
 
 
-def test_the_committed_v2_reports_cover_the_layered_sessions():
+def test_the_committed_v8_reports_cover_the_layered_sessions():
     for label in ("task", "step"):
-        report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
-        assert report["model"] == groups.VERSION == "model0-groups-v2"
+        report = json.loads((RESULTS / f"model0_groups_{label}_v8_20261202.json").read_text(encoding="utf-8"))
+        assert report["model"] == groups.VERSION == "model0-groups-v8"
         s = report["layered"]["groups"]
         assert report["layered"]["recordings"] == 5 and s["commands"] == report["layered"]["commands"]
         assert s["accuracy"] > s["majority_answer_accuracy"]
-    theirs = json.loads((RESULTS / "model0_groups_task_20261126.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
+    theirs = json.loads((RESULTS / "model0_groups_task_v8_20261202.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
     assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])
+
+
+def test_the_exit_that_ends_a_recording_continues_its_group():
+    """GROUP_LABEL_RULES.md, moving between hosts, rule 5 (v7): the task and step models never start a group at the exit
+    that ends a recording. Only a caller that knows the recording ended says so (``ended``); an exit that leaves another
+    host, and the earlier teams' model, are scored as before."""
+    a = [Command("cd proj", 0.0, 0.2, 0.1, 0, False), Command("vim notes.txt", 2.0, 20.0, 2.1, 0, False),
+         Command("git commit -qam 'Notes'", 23.0, 23.5, 23.1, 1, False), Command("exit", 26.0, 26.1, 26.0, 0, False)]
+    away = [Command("ssh web2", 0.0, 1.0, 0.1, 2, False, "devbox"), Command("systemctl status app", 2.0, 2.5, 2.1, 9, False, "web2"),
+            Command("exit", 4.0, 4.2, 4.1, 1, False, "web2"), Command("cd proj", 6.0, 6.1, 6.0, 0, False, "devbox")]
+    for label in ("task", "step"):
+        model = groups.load(groups.weights_for(label))
+        assert model.rules
+        assert model.starts(a, ended=True)[-1] is False
+        assert model.scores(a, ended=True)[:-1] == model.scores(a)[:-1] and model.scores(a, ended=True)[-1] <= groups.RULE_5
+        assert model.scores(away, ended=True) == model.scores(away)  # the last command is not an exit
+        assert model.scores(away[:3], ended=True)[:2] == model.scores(away[:3])[:2]
+    earlier = groups.load()
+    assert not earlier.rules and earlier.scores(a, ended=True) == earlier.scores(a)
+    assert groups.load(groups.weights_for("step")).starts(a[-1:], ended=True) == [True]  # a lone exit still starts the recording
+
+
+@pytest.mark.parametrize("lines, failed, k, opens", [
+    (["ssh web1"], [False], 0, True),
+    (["ssh -p 2222 -i key.pem web1"], [False], 0, True),          # the option values are not the host
+    (["sudo ssh dev@web1"], [False], 0, True),
+    (["mosh web1"], [False], 0, True),
+    (["ssh web1 uptime"], [False], 0, False),                      # runs one command there: no shell opened
+    (["scp app.tar.gz web1:"], [False], 0, False),
+    (["ssh web1", "ssh web1"], [True, False], 1, False),           # a retry of a failed login (host rule 2)
+    (["ssh web1", "ssh web1"], [False, False], 1, False),          # the same line again
+    (["ls", "ssh web2"], [False, False], 1, True),
+])
+def test_a_command_that_opens_a_shell_on_another_host(lines, failed, k, opens):
+    cs = [Command(line, float(n), float(n) + 0.5, None, 0, f) for n, (line, f) in enumerate(zip(lines, failed))]
+    assert groups.opens_a_shell_elsewhere(cs, k) is opens
+
+
+def test_a_login_starts_a_task_and_a_commit_or_a_shell_left_often_ends_one():
+    """v8: host rule 1 as a rule for the task and step models, and two facts about the command before."""
+    a = [Command("cd proj", 0.0, 0.2, 0.1, 0, False, "devbox"), Command("git commit -qam 'Notes'", 2.0, 2.5, 2.1, 1, False, "devbox"),
+         Command("ssh web2", 4.0, 5.0, 4.1, 2, False, "devbox"), Command("tail -2 app.log", 6.0, 6.2, 6.1, 2, False, "web2"),
+         Command("exit", 8.0, 8.2, 8.1, 1, False, "web2"), Command("ssh web2 uptime", 10.0, 10.5, 10.1, 1, False, "devbox")]
+    f = [groups.facts(a, k) for k in range(len(a))]
+    assert f[2]["previous_was_commit"] == 1.0 and f[3]["previous_was_commit"] == 0.0
+    assert f[5]["previous_left_a_shell"] == 1.0 and f[4]["previous_left_a_shell"] == 0.0
+    assert [x["opens_a_shell_elsewhere"] for x in f] == [0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+    for label in ("task", "step"):
+        z = groups.load(groups.weights_for(label)).scores(a)
+        assert z[2] >= groups.RULE_1  # the login starts the task done on web2
+    earlier = groups.load()
+    assert not earlier.rules
+    assert set(groups.all_names()) >= {"previous_was_commit", "previous_left_a_shell", "opens_a_shell_elsewhere"}
+
+
+def test_a_command_typed_over_several_lines_is_one_step():
+    """A heredoc, a backslash, an open quote, a loop: the lines typed at the continuation prompt are more of the command
+    (the importer's more_of), not steps of their own. Each step starts where the hooks say a command did."""
+    from model0 import steps
+
+    s = steps.load(ROOT / "data" / "samples" / "SYNTHETIC_steps_v1" / "tuned_on" / "multiline-bash5.2-plain.cast")
+    found = groups.from_chunks(s.chunks)
+    assert [i for i, _ in found] == [r["chunk"] for r in s.truth["lines"] if r.get("ran")]
+    assert "cat > hello.txt <<EOF line one line two EOF" in [c.command for _, c in found]

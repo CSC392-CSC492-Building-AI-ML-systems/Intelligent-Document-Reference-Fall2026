@@ -1,0 +1,21 @@
+{"id": "remote_restart_with_sudo-bash5.2-clock", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "remote_restart_with_sudo", "shell": "bash5.2", "theme": "clock", "chunks": 412, "steps": 4, "lines": [
+  {"chunk": 1, "end_chunk": 17, "t": 1.6426, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ssh web2", "exit_code": 0, "mark": "T"},
+  {"chunk": 21, "end_chunk": 21, "t": 2.4199, "where": "terminal reply"},
+  {"chunk": 22, "end_chunk": 62, "t": 2.7688, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 66, "end_chunk": 66, "t": 4.0011, "where": "terminal reply"},
+  {"chunk": 67, "end_chunk": 127, "t": 4.4491, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 131, "end_chunk": 131, "t": 6.5481, "where": "terminal reply"},
+  {"chunk": 132, "end_chunk": 174, "t": 6.9972, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 178, "end_chunk": 178, "t": 8.4972, "where": "terminal reply"},
+  {"chunk": 179, "end_chunk": 231, "t": 8.9445, "where": "nested shell", "ended_with": "enter"},
+  {"chunk": 234, "end_chunk": 246, "t": 11.2297, "where": "program", "ended_with": "enter"},
+  {"chunk": 249, "end_chunk": 249, "t": 12.0227, "where": "terminal reply"},
+  {"chunk": 250, "end_chunk": 290, "t": 12.3681, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 294, "end_chunk": 294, "t": 13.8254, "where": "terminal reply"},
+  {"chunk": 295, "end_chunk": 343, "t": 14.2731, "where": "nested shell", "ended_with": "enter"},
+  {"chunk": 347, "end_chunk": 347, "t": 15.944, "where": "terminal reply"},
+  {"chunk": 348, "end_chunk": 348, "t": 16.393, "where": "nested shell", "ended_with": "ctrl-d", "mark": "s"},
+  {"chunk": 352, "end_chunk": 366, "t": 18.3915, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 369, "end_chunk": 397, "t": 20.1846, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 401, "end_chunk": 409, "t": 23.2108, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

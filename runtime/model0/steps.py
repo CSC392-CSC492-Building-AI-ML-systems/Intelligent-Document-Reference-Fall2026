@@ -72,6 +72,10 @@ def prompt_test(chunks: list[Chunk]):
     * Otherwise a prompt is output that ends the way the first one did: its last two visible characters.
       This knows no prompt shapes, so an unusual prompt works, and a prompt that changes its ending
       mid-session (``$`` to ``#`` after ``sudo -i``) is missed.
+    * Or, when the first prompt begins with a short mark and a space and the folder or more follows
+      (``PS1='λ \\W '``, whose ending changes at every ``cd``): output whose last line begins with that mark
+      and ends in a space (``prompt_start``). A held-out recording in bash 5.0 lost every step after its first
+      ``cd`` without this (SYNTHETIC_sessions_v1, held_out_3).
     * Nothing printed before the first key: output that ends in ``$``, ``#``, ``%`` or ``>``."""
     first = ""
     for c in chunks:
@@ -82,8 +86,27 @@ def prompt_test(chunks: list[Chunk]):
         return lambda text: PASTE_ON in text
     ending = visible(first)[-2:]
     if ending.strip():
-        return lambda text: visible(text).endswith(ending)
+        start = prompt_start(visible(first))
+        if start is None:
+            return lambda text: visible(text).endswith(ending)
+        return lambda text: visible(text).endswith(ending) or _begins_a_line_like(visible(text), start)
     return lambda text: bool(_PROMPT_END.search(visible(text)[-2:]))
+
+
+def prompt_start(prompt: str) -> str | None:
+    """The fixed start of a prompt whose end can change: a mark of at most three characters with no letter or digit
+    in ASCII (``λ``, ``➜``, ``~``), a space, then more. None for a prompt without one (``$ ``, ``dev@box:~$ ``,
+    ``[06:54] dev@box ~$ ``)."""
+    line = prompt.rsplit("\n", 1)[-1]
+    head, space, rest = line.partition(" ")
+    if not space or not head or len(head) > 3 or re.search(r"[A-Za-z0-9]", head) or not rest.strip():
+        return None
+    return head + " "
+
+
+def _begins_a_line_like(text: str, start: str) -> bool:
+    line = text.rsplit("\n", 1)[-1]
+    return line.startswith(start) and line.endswith(" ") and len(line) <= 120
 
 
 @dataclass(frozen=True)
@@ -201,7 +224,9 @@ def typed_line(chunks: list[Chunk]) -> list[int]:
 
 
 def importer_commands(session: Session) -> list[dict] | None:
-    """The command events ``capture.live.importer.segment`` finds; None when it cannot be imported."""
+    """The command events ``capture.live.importer.segment`` finds with its prompt rule; None when it cannot be
+    imported. By default the importer now takes its commands from ``model0.lines``, which is built on the step
+    finder scored here, so the comparison asks for the prompt rule by name."""
     try:
         root = str(Path(__file__).resolve().parents[2])
         if root not in sys.path:
@@ -210,7 +235,8 @@ def importer_commands(session: Session) -> list[dict] | None:
     except Exception:  # capture's own requirements are not installed here
         return None
     header = session.header
-    return [s for s in segment(session.events, initial_term={"cols": header.get("width"), "rows": header.get("height")})
+    return [s for s in segment(session.events, initial_term={"cols": header.get("width"), "rows": header.get("height")},
+                               finder="prompts")
             if s.get("type") == "command"]
 
 

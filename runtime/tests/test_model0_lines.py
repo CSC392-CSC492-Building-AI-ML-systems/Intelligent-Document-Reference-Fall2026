@@ -165,6 +165,55 @@ def test_parser_0_xml_without_escape_characters():
     assert [line.kind for line in found] == ["command", "full_screen", "command"]
 
 
+def test_in_parser_0_xml_a_control_key_it_took_out_starts_the_line():
+    """Ctrl-R is an empty chunk in Parser 0's XML: the line found with it starts there, as in the raw recording.
+    An empty key that a prompt follows (Ctrl-D ended a shell, Ctrl-L cleared the screen) starts nothing."""
+    tape = Tape(prompt="dev@box:~$ ", marker=False, xml=True)
+    tape.key("")  # Ctrl-R
+    tape.out("(reverse-i-search)`': ")
+    tape.key("m")
+    tape.out("\x08\x08\x08m': make test")
+    tape.enter("ok\r\ndev@box:~$ ")
+    tape.key("")  # Ctrl-D
+    tape.out("exit\r\n")
+    tape.out("dev@laptop:~$ ")
+    tape.command("ls", output="a\r\n")
+    assert [line.first for line in lines.classify(tape.chunks)] == [1, 10]
+    assert lines.leaves(tape.chunks) == [7]
+
+
+def test_a_shell_left_with_ctrl_d_at_an_empty_prompt_is_a_step_of_its_own():
+    tape = Tape()
+    tape.command("ssh build", output="Welcome\r\n")
+    left = len(tape.chunks)
+    tape.key("\x04")
+    tape.out("logout\r\nConnection to build closed.\r\n" + ON + tape.prompt)
+    tape.type("cat a")
+    tape.key("\x04")  # in a line it deletes a character: not leaving
+    tape.out("\x1b[K")
+    tape.enter(OFF + "x\r\n" + ON + tape.prompt)
+    assert lines.leaves(tape.chunks) == [left]
+
+
+def test_a_shell_on_another_host_is_left_at_its_own_prompt():
+    """The other host's shell draws its own prompt, not the one this recording learnt: a screen line that ends like a
+    shell's prompt counts as one. busybox asks where the cursor is at every prompt; the terminal's answer is no key.
+    Ctrl-D in a program reading lines (cat) is not leaving a shell."""
+    tape = Tape(prompt="dev ~ ± ", marker=False)
+    tape.command("ssh buildhost", output="Linux buildhost\r\n", prompt=False)
+    tape.out("dev@buildhost:~$ \x1b[6n")
+    tape.key("\x1b[24;18R")
+    left = len(tape.chunks)
+    tape.key("\x04")
+    tape.out("\r\nlogout\r\nConnection to buildhost closed.\r\n" + tape.prompt)
+    tape.command("cat > note.txt", output="", prompt=False)
+    tape.type("a line")
+    tape.enter()
+    tape.key("\x04")
+    tape.out(tape.prompt)
+    assert lines.leaves(tape.chunks) == [left]
+
+
 def test_a_status_line_ending_in_percent_is_not_a_prompt_but_a_prompt_after_one_is():
     assert lines._status("- config.log 1/302 0%")
     assert not lines._status("- config.log 111/302 36%~/bc-1.08.1 #")
@@ -217,3 +266,120 @@ def test_the_cli_shows_and_scores(tmp_path, capsys):
     assert "answer" in out and "correct-horse-demo" not in out and "1 password (not shown)" in out
     assert lines.main(["eval", str(SET / "held_out"), "--out", str(tmp_path / "r.json")]) == 0
     assert json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["lines"] > 0
+
+
+# --- a command line read back from the screen (the importer takes its commands from here) ---------------------------
+
+
+def commands(tape, width=None, cells=None):
+    return [line.command for line in lines.classify(tape.chunks, width=width, cells=cells) if line.kind == "command"]
+
+
+def test_a_completed_recalled_or_searched_line_is_read_back_from_the_screen():
+    tape = Tape()
+    tape.type("cat req")
+    tape.key("\t")
+    tape.out("uirements.txt ")
+    tape.enter(OFF + "flask\r\n" + ON + tape.prompt)
+    tape.key("\x1b[A")
+    tape.out("cat requirements.txt")
+    tape.key("\x1b[A")
+    tape.out("\x08" * 20 + "make test\x1b[K")
+    tape.enter(OFF + "ok\r\n" + ON + tape.prompt)
+    tape.key("\x12")
+    tape.out("\r(reverse-i-search)`': ")
+    tape.key("m")
+    tape.out("\x08\x08\x08m': make test\x08" * 1)
+    tape.enter(OFF + "ok\r\n" + ON + tape.prompt)
+    assert commands(tape) == ["cat requirements.txt", "make test", "make test"]
+
+
+def test_a_list_of_completions_under_the_line_and_a_right_prompt_are_not_part_of_it():
+    tape = Tape(prompt="dev@box:~% ")
+    tape.out("\x1b[K\x1b[60C[0]\x1b[63D")  # zsh's right prompt, then back to the line
+    tape.type("ls o")
+    tape.key("\t")
+    tape.out("ut")
+    tape.key("\t")
+    tape.out("\x07\r\r\n\x1b[Jout/        output.log\x1b[A\r\x1b[11Cls out\x1b[K\x1b[54C[0]\x1b[57D")
+    tape.type("put.log")
+    tape.enter(OFF + "x\r\n" + ON + tape.prompt)
+    assert commands(tape, width=80) == ["ls output.log"]
+
+
+def test_in_a_scrubbed_recording_a_name_in_the_prompt_is_not_a_password_question():
+    """The scrubber puts <PASSWORD_1> wherever a password typed somewhere also appears, a user name in a prompt
+    included: that is not a prompt asking for a password, and the command typed at it is kept."""
+    tape = Tape(prompt="<USER_1>@<PASSWORD_1>box:~$ ")
+    tape.command("git status")
+    assert [(line.kind, line.command) for line in lines.classify(tape.chunks)] == [("command", "git status")]
+
+
+def test_a_scrubbed_prompt_redrawn_from_the_left_edge_in_its_old_width():
+    """dev@box:~$ was 11 columns wide and is 21 after scrubbing: the shell still moves 11 columns right to redraw."""
+    tape = Tape(prompt="<USER_1>@<HOST_1>:~$ ")
+    tape.key("\x1b[A")
+    tape.out("asciinema rec x.rec")
+    tape.key("\x1b[A")
+    tape.out("\r" + "\x1b[C" * 11 + "screen -dr\x1b[K")
+    tape.enter(OFF + "[detached]\r\n" + ON + tape.prompt)
+    assert commands(tape) == ["screen -dr"]
+
+
+def test_with_the_old_widths_a_redraw_that_keeps_the_start_of_the_line_reads_right():
+    """The case the guess above gets wrong: the first move from the left edge goes past the prompt, to the end of
+    what the shell keeps (``git ``). With each placeholder's old width the prompt is 11 columns again."""
+    tape = Tape(prompt="<USER_1>@<HOST_1>:~$ ")
+    tape.key("\x1b[A")
+    tape.out("git log")
+    tape.key("\x1b[A")
+    tape.out("\r\x1b[15Cstatus\x1b[K")
+    tape.enter(OFF + "clean\r\n" + ON + tape.prompt)
+    assert commands(tape, cells={"<USER_1>": 3, "<HOST_1>": 3}) == ["git status"]
+
+
+def test_with_the_old_widths_a_placeholder_in_the_line_takes_the_columns_its_value_took():
+    """ssh 172.16.0.17 was 15 columns and is ssh <IP_1> now: the shell still steps back 15 to the start of the line."""
+    tape = Tape(prompt="<USER_1>@<HOST_1>:~$ ")
+    tape.key("\x1b[A")
+    tape.out("ssh <IP_1>")
+    tape.key("\x1b[H")  # Home
+    tape.out("\x08" * 15)
+    for ch in "sudo ":  # each key goes in front of the line, and the shell redraws the rest and steps back over it
+        tape.key(ch)
+        tape.out(ch + "ssh <IP_1>" + "\x08" * 15)
+    tape.enter(OFF + "ok\r\n" + ON + tape.prompt)
+    assert commands(tape, cells={"<USER_1>": 3, "<HOST_1>": 3, "<IP_1>": 11}) == ["sudo ssh <IP_1>"]
+
+
+def test_the_echo_of_the_last_key_after_enter_and_a_page_of_output_never_read_as_a_line():
+    tape = Tape()
+    tape.key("\x1b[A")
+    tape.out("zcat data1.bin data2.bin")
+    for _ in range(11):
+        tape.key("\x7f")
+        tape.out("\x08\x1b[K")
+    tape.key("n")
+    tape.key("\r")  # over a slow link the n is drawn after Enter
+    tape.out("n")
+    tape.out("\r\n" + OFF + "data\r\n" + ON + tape.prompt)
+    assert commands(tape) == ["zcat data1.bin"]
+    assert lines._typed_line(["$ "], ["x" * (lines.MAX_LINE + 10)]) == ""
+
+
+def test_lines_typed_with_control_keys_in_the_step_set_read_as_the_hooks_recorded_them():
+    """Every command line in SYNTHETIC_steps_v1 typed with Tab, arrows, Ctrl-R or Ctrl-L reads as the shell's hook
+    recorded it, but for the slash completion adds to a directory: zsh draws it and leaves it out of its history."""
+    from model0 import steps
+
+    seen = 0
+    for cast in sorted(SET.rglob("*.cast")):
+        s = steps.load(cast)
+        want = {r["chunk"]: r["command"].strip() for r in s.truth["lines"] if r.get("ran")}
+        for line in lines.classify(s.chunks, width=s.header.get("width")):
+            keys = "".join(c.text for c in s.chunks[line.first:line.enter + 1] if c.kind == "user_input")
+            hook = next((w for k, w in want.items() if line.first <= k <= line.enter), None)
+            if line.kind == "command" and hook and any(ch < " " and ch not in "\r\n" for ch in keys):
+                seen += 1
+                assert line.command.rstrip("/") == hook.rstrip("/"), (cast.name, keys)
+    assert seen >= 80

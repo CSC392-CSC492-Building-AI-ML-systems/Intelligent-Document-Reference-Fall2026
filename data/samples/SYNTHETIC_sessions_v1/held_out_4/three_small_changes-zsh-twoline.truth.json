@@ -1,0 +1,11 @@
+{"id": "three_small_changes-zsh-twoline", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_4", "scenario": "three_small_changes", "shell": "zsh", "theme": "twoline", "chunks": 376, "steps": 9, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.2171, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 60, "t": 3.8709, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -n total app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 65, "end_chunk": 121, "t": 6.6616, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/40 + 1/41/' app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 125, "end_chunk": 153, "t": 10.3411, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 158, "end_chunk": 220, "t": 12.8787, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/beta/bravo/' data.csv", "exit_code": 0, "mark": "T"},
+  {"chunk": 224, "end_chunk": 268, "t": 17.1914, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -c bravo data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 273, "end_chunk": 331, "t": 20.6412, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo output.log >> .gitignore", "exit_code": 0, "mark": "T"},
+  {"chunk": 335, "end_chunk": 361, "t": 24.1807, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status -s", "exit_code": 0, "mark": "s"},
+  {"chunk": 366, "end_chunk": 374, "t": 26.7986, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
