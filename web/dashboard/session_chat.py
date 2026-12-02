@@ -13,7 +13,7 @@ OVERLAY_CSS = """
 .ask-overlay{position:fixed;z-index:30;right:clamp(12px,3vw,32px);bottom:clamp(12px,3vw,32px);
  max-width:calc(100vw - 24px);display:flex;flex-direction:column-reverse;align-items:flex-end;gap:8px}
 .ask-overlay>summary{list-style:none;cursor:pointer;padding:9px 20px;border-radius:999px;
- background:var(--color-ink);color:var(--color-paper);font-weight:700}
+ background:var(--color-accent);color:var(--color-accent-ink);font-weight:700}
 .ask-overlay>summary::-webkit-details-marker{display:none}
 .ask-overlay>.session-chat{width:min(370px,calc(100vw - 24px));max-height:calc(100dvh - 100px);
  overflow:auto;overscroll-behavior:contain;margin:0;background:var(--color-paper);border:1px solid var(--color-rule-2)}
