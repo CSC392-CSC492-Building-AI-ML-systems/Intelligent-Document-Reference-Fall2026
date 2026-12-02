@@ -1,0 +1,21 @@
+{"id": "nested_shells_left-zsh-fullpath", "format": "steps-truth-v1", "synthetic": true, "part": "held_out", "scenario": "nested_shells_left", "shell": "zsh", "theme": "fullpath", "chunks": 251, "steps": 7, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.6119, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 24, "t": 3.8944, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh", "exit_code": 0, "mark": "s"},
+  {"chunk": 27, "end_chunk": 27, "t": 4.158, "where": "terminal reply"},
+  {"chunk": 28, "end_chunk": 50, "t": 4.4817, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 54, "end_chunk": 54, "t": 5.1369, "where": "terminal reply"},
+  {"chunk": 55, "end_chunk": 67, "t": 5.5873, "where": "nested shell", "ended_with": "enter"},
+  {"chunk": 71, "end_chunk": 71, "t": 6.0675, "where": "terminal reply"},
+  {"chunk": 72, "end_chunk": 72, "t": 6.5169, "where": "nested shell", "ended_with": "ctrl-d", "mark": "s"},
+  {"chunk": 76, "end_chunk": 110, "t": 7.8946, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat > scratch.txt", "exit_code": 0, "mark": "T"},
+  {"chunk": 112, "end_chunk": 124, "t": 9.8301, "where": "program", "ended_with": "enter"},
+  {"chunk": 126, "end_chunk": 126, "t": 10.7127, "where": "program", "ended_with": "other"},
+  {"chunk": 129, "end_chunk": 163, "t": 12.2951, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "wc -l scratch.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 168, "end_chunk": 172, "t": 14.8261, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh", "exit_code": 0, "mark": "T"},
+  {"chunk": 175, "end_chunk": 175, "t": 15.1632, "where": "terminal reply"},
+  {"chunk": 176, "end_chunk": 192, "t": 15.4959, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 196, "end_chunk": 196, "t": 16.0128, "where": "terminal reply"},
+  {"chunk": 197, "end_chunk": 205, "t": 16.4615, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 209, "end_chunk": 237, "t": 18.7032, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm scratch.txt", "exit_code": 0, "mark": "T"},
+  {"chunk": 241, "end_chunk": 249, "t": 21.2263, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

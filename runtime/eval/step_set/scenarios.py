@@ -60,6 +60,7 @@ class Shell:
     how: str = "typed"  # how the line was entered, for the report
     expect: str | None = None  # the command the hooks must report, when the keys alone do not say it
     last: bool = False  # the line that ends the session
+    mark: str = ""  # the sessions set's truth: "T" a task starts here, "s" a step group starts, "" neither
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ class Program:
     until: str | None = None  # wait for this text; None = a short quiet moment
     back: bool = False  # these keys end the program: wait for the shell to come back
     does: tuple = ()  # what these keys do in the program, e.g. (("save", "todo.txt"),): the screen set's truth
+    mark: str = ""  # the sessions set's truth: "T" a task starts here, "s" a step group starts, "" neither
 
 
 @dataclass(frozen=True)

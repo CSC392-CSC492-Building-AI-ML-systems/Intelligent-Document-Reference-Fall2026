@@ -278,7 +278,7 @@ def test_each_label_has_its_own_weights_file():
     for label in ("task", "step"):
         data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
         assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
-        report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
+        report = json.loads((RESULTS / f"model0_groups_{label}_20261201.json").read_text(encoding="utf-8"))
         assert report["label"] == label and "Claude" in report["labelled_by"]
         assert data["trained_on"]["commands"] == report["dev"]["commands"] + report["layered"]["commands"]
         assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"] + report["layered"]["groups"]["group_starts"]
@@ -364,6 +364,31 @@ def test_the_fix_and_retry_loop_is_seen():
     assert model.starts(a)[:3] == [True, False, False]  # the loop stays inside the task that began with configure
 
 
+# --- v4: a package installed to fix a job stays in the job's step group (GROUP_LABEL_RULES.md rule 8) --------------
+
+@pytest.mark.parametrize("lines, k, inside", [
+    (["./configure", "apk add gcc"], 1, True),                         # straight after configure
+    (["make", "apk add gcc", "sudo apk add gcc"], 2, True),            # after a run of installs that began after a build
+    (["sudo make install", "pip install x"], 1, True),
+    (["apk add gcc"], 0, False),                                       # nothing before it
+    (["cd proj", "apk add gcc"], 1, False),                            # setting up, not fixing a job
+    (["cd proj", "apk add gcc", "apk add make"], 2, False),
+    (["./configure", "ls"], 1, False),                                 # not an install
+])
+def test_an_install_fixes_a_job_only_straight_after_one_of_its_steps(lines, k, inside):
+    assert groups.fixes_a_job(lines, k) is inside
+
+
+def test_the_step_model_keeps_the_failed_step_its_fix_and_the_retry_together():
+    """Use Case 1: a learner sees what was tried, what failed and how it was fixed, as one piece of work."""
+    a = [Command("cat README", 0.0, 0.5, 0.2, 30, False), Command("./configure", 2.0, 3.0, 2.1, 12, True),
+         Command("apk add libgreet-dev", 4.0, 4.5, 4.1, 2, True), Command("sudo apk add libgreet-dev", 5.0, 6.0, 5.1, 4, False),
+         Command("./configure", 7.0, 8.0, 7.1, 20, False), Command("make", 9.0, 12.0, 9.1, 80, False)]
+    assert [groups.facts(a, k)["fix_inside_a_job"] for k in (2, 3)] == [1.0, 1.0]
+    starts = groups.load(groups.weights_for("step")).starts(a)
+    assert starts[1:] == [True, False, False, False, True]  # configure starts the group; the fix and the retry continue it
+
+
 def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
     prompt = "~ # [6n"
     rows = [("system_output", prompt), ("user_input", "[24;5R")]
@@ -387,12 +412,23 @@ def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
     assert groups.as_command(data[0]["commands"][0]).command == "wget x"
 
 
-def test_the_committed_v2_reports_cover_the_layered_sessions():
+def test_the_committed_v4_reports_cover_the_layered_sessions():
     for label in ("task", "step"):
-        report = json.loads((RESULTS / f"model0_groups_{label}_20261126.json").read_text(encoding="utf-8"))
-        assert report["model"] == groups.VERSION == "model0-groups-v2"
+        report = json.loads((RESULTS / f"model0_groups_{label}_20261201.json").read_text(encoding="utf-8"))
+        assert report["model"] == groups.VERSION == "model0-groups-v4"
         s = report["layered"]["groups"]
         assert report["layered"]["recordings"] == 5 and s["commands"] == report["layered"]["commands"]
         assert s["accuracy"] > s["majority_answer_accuracy"]
-    theirs = json.loads((RESULTS / "model0_groups_task_20261126.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
+    theirs = json.loads((RESULTS / "model0_groups_task_20261201.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
     assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])
+
+
+def test_a_command_typed_over_several_lines_is_one_step():
+    """A heredoc, a backslash, an open quote, a loop: the lines typed at the continuation prompt are more of the command
+    (the importer's more_of), not steps of their own. Each step starts where the hooks say a command did."""
+    from model0 import steps
+
+    s = steps.load(ROOT / "data" / "samples" / "SYNTHETIC_steps_v1" / "tuned_on" / "multiline-bash5.2-plain.cast")
+    found = groups.from_chunks(s.chunks)
+    assert [i for i, _ in found] == [r["chunk"] for r in s.truth["lines"] if r.get("ran")]
+    assert "cat > hello.txt <<EOF line one line two EOF" in [c.command for _, c in found]

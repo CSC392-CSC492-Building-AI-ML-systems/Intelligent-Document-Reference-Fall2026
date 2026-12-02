@@ -90,6 +90,29 @@ counts the boundaries. Run on the 39 labelled recordings in the mentors' public 
 | Rule: every output that shows a prompt | 1,630 | 0.14 / 0.46 / 0.21 | 0.44 / 0.88 / 0.59 |
 | `light`, threshold 0.5 | 4,814 | 0.09 / 0.90 / 0.16 | 0.21 / 0.89 / 0.34 |
 | `light`, threshold 0.9 | 1,893 | 0.21 / 0.83 / 0.34 | 0.40 / 0.90 / 0.56 |
+| `model0.steps`: every step the line reader finds | 725 | 0.24 / 0.36 / 0.29 | 0.53 / 0.80 / 0.64 |
+| `model0.steps+groups`: the steps the grouper calls a start | 474 | 0.32 / 0.31 / 0.32 | 0.72 / 0.70 / 0.71 |
+
+The last two rows (30 Nov 2026, report `eval/results/model0_whole_20261130.json`) are Model 0 as it is now, from
+the recording to the marks: the line reader's command lines and the shells left with Ctrl-D, then the grouper
+(section "Steps, groups and phases" below). They read the same XML as the other rows. Two changes made that day
+count here: in the XML, a control key Parser 0 took out (Ctrl-R, an empty chunk) now starts its line, as it does
+in the raw recording; and Ctrl-D at an empty shell prompt is a step (`lines.leaves`), which the labellers marked
+20 of the 23 times it happens in the raw recordings. Before them `model0.steps+groups` scored F1 0.60 within 1
+chunk (0.61 within 2). Not held out: the grouper was fitted on 29 of these recordings, and both changes were found by
+reading where all 39 lost marks. On the 10 the grouper did not see, within 1 chunk: 0.63 now, 0.52 before.
+
+**A blind check on new sessions** (`python -m model0.sessions`, [SYNTHETIC_sessions_v1](../data/samples/SYNTHETIC_sessions_v1/README.md)).
+24 scripted working sessions (a source build with sudo, ssh to other hosts left with Ctrl-D, history search, vim,
+nano, less, man, a Python REPL) in bash 5.0, bash 5.2 and zsh, with every step and every task and step-group start
+written into the script before recording. Scored once, before any change: steps found 300 of 309 with none wrong;
+against the 210 step-group starts, F1 within 1 chunk 0.82 for the grouper with its `step` weights, 0.71 for
+`model0.steps+groups`, 0.61 for the first-key rule; against the 54 task starts, 0.46 at best. The 9 missed steps
+were all Ctrl-D leaving a shell on another host, so `lines.leaves` now also takes a prompt that host's shell draws;
+after that, 309 of 309 and 0.84 (reports: `eval/results/model0_sessions_SYNTHETIC_held_out_first_score_20261130.json`
+and `model0_sessions_SYNTHETIC_held_out_20261130.json`; 0.85 with the v4 grouper of section 6b,
+`model0_sessions_SYNTHETIC_held_out_20261201.json`). What it shows: steps are found almost perfectly on new sessions, and step groups
+transfer when the labels follow the same rules; tasks do not yet.
 
 "Within 2 chunks" joins marks at most two chunks apart into one boundary and counts it right when a label is
 within two chunks. It is there because the labels sit sometimes on the prompt and sometimes on the first key
@@ -105,7 +128,8 @@ What this shows:
 - The rules stop near precision 0.5 because the labels are coarser than commands: 806 commands, 484 labelled
   events. Deciding which commands start a new event needs what the command says, not the window's shape.
 
-The report is `eval/results/model0_light_whole_20261125.json`: counts only, with a hash of the inputs.
+The reports are `eval/results/model0_light_whole_20261125.json` and `model0_whole_20261130.json`: counts only, with a
+hash of the inputs (the same in both).
 
 ##### Steps, groups and phases (KAN-153)
 
@@ -302,6 +326,46 @@ annotated by them in layers: overarching goals, subgoals, individual commands, a
 
 `python -m model0.groups_data ... --layered <folder of *_session.annotated.xml>` adds them as a part of their own.
 
+**6a. Where a host change counts (v3, 30 Nov).** `host_changed` fired on the first command at a new host's prompt,
+also right after the `ssh` that went there, so the scripted sessions in
+[SYNTHETIC_sessions_v1](../data/samples/SYNTHETIC_sessions_v1/README.md) got a second task start one step after
+each ssh. v3 splits it: `host_changed_by_previous` when the step before opens a shell elsewhere (`ssh`, `mosh`,
+`telnet`, `slogin`, `rsh`), `host_changed` for any other way (a shell left, a `screen` window switched). A shell
+left with Ctrl-D (`lines.leaves`) now carries the host it was left on, so the command after it shows the move back.
+Refitted on the same data, the per-command scores of 4 and 5 move by at most one command: the earlier teams' marks
+test F1 0.750 (0.757 in v2), tasks on the layered sessions 0.708 (0.723), the rest equal (reports
+`eval/results/model0_groups_20261130.json`, `model0_groups_step_20261130.json`, `model0_groups_task_20261130.json`).
+End to end on the 39 recordings, 0.699 within 1 chunk (0.698); on the scripted sessions, task starts 0.45 (0.40).
+
+- **The two label sets disagree about ssh.** On the mentors' recordings both the `ssh` and the first command on
+  the new host are task starts in 16 of 18 cases ("get onto the host" was a task of its own); in the scripted
+  sessions only the `ssh` is, since each script says what the visit is for. One labeller, days apart. So task
+  scores across the two sets compare labelling habits as much as models, and fitting one set's habit would only
+  move the error to the other.
+
+**6b. A fix stays with the job it fixes (v4, 1 Dec).** Use Case 1 asks that a learner see what was tried, what failed
+and how it was fixed as one piece of work. The `step` weights split it: "configure fails, install what it lacked,
+configure again" became two step groups, starting again at the install, because Claude's step labels on the mentors'
+layered sessions marked 16 of the 20 such installs as a start. The mentors keep the whole loop as one subgoal, and
+so do the scripted sessions. Rule 8 in [GROUP_LABEL_RULES.md](model0/GROUP_LABEL_RULES.md) now says so: an install
+straight after a configure, build or install step, or after a run of such installs, continues that step's group.
+`groups.fixes_a_job` is that test. The 16 labels were changed by script with it, and the grouper reads it as a new
+fact, `fix_inside_a_job`. Refitted:
+
+| | v3 | v4 |
+|---|---|---|
+| step groups, test part (160 commands, accuracy) | 0.869 | 0.875 |
+| step groups against the mentors' own goal and subgoal starts (layered, 111 commands) | 17 of 19 found, 72 said, accuracy 0.486 | 17 of 19 found, 56 said, accuracy 0.631 |
+| scripted sessions, step-group starts (F1 within 1 chunk) | 0.839 | 0.849 |
+| the 39 recordings end to end (`model0.steps+groups`, within 1 chunk) | 0.699 | 0.699 |
+
+Task scores and the earlier teams' marks score the same as in v3: no task label changed, and the earlier teams' marks
+hold no fix inside a job, so that model's weight for the new fact is 0. In the three `build_from_source` sessions the failed
+`./configure` now starts the group, and the install, the `sudo` install and the second `./configure` continue it.
+Not blind: the rule was written after this case was seen, and the layered sessions are in the training data. Reports:
+`eval/results/model0_groups_20261201.json`, `model0_groups_step_20261201.json`, `model0_groups_task_20261201.json`,
+`model0_sessions_SYNTHETIC_held_out_20261201.json`.
+
 **7. What each typed line is.** A step is one command, but people also type into the programs commands start:
 answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or
 a pager. The mentors annotate the third kind in a layer of its own. `python -m model0.lines show recording.cast`
@@ -337,11 +401,27 @@ at a password prompt, or typed and not echoed, is never kept, whatever kind the 
   recorded. For that, a line completed with Tab, recalled from history, found with Ctrl-R or edited with the arrow
   keys is read back from the screen (`_typed_line`): moves left and right, a list of completions under the line,
   zsh's right prompt, a long line the terminal wrapped (`classify(..., width=)`), the echo of the last key arriving
-  after Enter over a slow link. In a scrubbed recording the prompt can be wider than it was, so a move to a column
-  counted from the left edge is placed by the narrowest such move seen at that prompt, and a prompt drawn again is
-  cut where the first one ended. A prompt holding `<PASSWORD_1>` (the scrubber's mark for a name that is also a
+  after Enter over a slow link. In a scrubbed recording a placeholder is wider or narrower than the value it
+  replaced, and the shell counted its moves in the old columns. The importer passes each placeholder's old width
+  (`classify(..., cells=)`, lengths only, taken from the scrubber's map and never stored), so a placeholder takes
+  the columns its value took and every move lands where it did. Without them, a move to a column counted from the
+  left edge is placed by the narrowest such move seen at that prompt. Either way a prompt drawn again is cut where
+  the first one ended. A prompt holding `<PASSWORD_1>` (the scrubber's mark for a name that is also a
   password) is not a password question. All 80 command lines in `SYNTHETIC_steps_v1` typed with control keys now
   read as the hooks recorded them, but for a directory's trailing slash. The four rows above are unchanged.
+- **Two gaps found by scoring end to end** (30 Nov, `model0.whole`'s `model0.steps+groups` row). In Parser 0's XML a
+  control key typed first at an empty line (Ctrl-R, for one) is an empty chunk, since Parser 0 took the character out;
+  the line now starts there, as in the raw recording, where it started three or more chunks later before. A key
+  that a prompt follows starts nothing. And a shell left with Ctrl-D at an empty prompt (an ssh session, `su`) is
+  a step of its own: `lines.leaves` finds it, the key in a raw recording, an empty key that the shell answers with
+  `exit` or `logout` in the XML. `classify` is unchanged for raw recordings, and leaves are not lines, so the
+  importer and the four rows above are unchanged. A prompt for `leaves` is the recording's own (`steps.prompt_test`)
+  or a screen line that ends like a shell's prompt, as `classify` reads one: a shell on another host draws its own.
+- **A command typed over several lines is one step** (30 Nov). `groups.from_chunks`, which makes the steps for the
+  grouper and `model0.whole`, joined nothing: a heredoc, a loop or a `\` continuation gave a step for every line
+  (19 steps in `SYNTHETIC_steps_v1`'s `multiline` sessions, where the hooks ran 12). It now asks the importer's
+  `more_of` whether a line typed at a continuation prompt is more of the command above, so both read it the same
+  way. The 39 labelled recordings and the scripted sessions score as before: none of their steps was cut this way.
 
 Reports: `eval/results/model0_lines_SYNTHETIC_tuned_on_20261127.json` and `..._held_out_20261127.json`, counts only.
 

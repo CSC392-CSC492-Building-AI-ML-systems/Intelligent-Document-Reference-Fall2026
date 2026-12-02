@@ -165,6 +165,55 @@ def test_parser_0_xml_without_escape_characters():
     assert [line.kind for line in found] == ["command", "full_screen", "command"]
 
 
+def test_in_parser_0_xml_a_control_key_it_took_out_starts_the_line():
+    """Ctrl-R is an empty chunk in Parser 0's XML: the line found with it starts there, as in the raw recording.
+    An empty key that a prompt follows (Ctrl-D ended a shell, Ctrl-L cleared the screen) starts nothing."""
+    tape = Tape(prompt="dev@box:~$ ", marker=False, xml=True)
+    tape.key("")  # Ctrl-R
+    tape.out("(reverse-i-search)`': ")
+    tape.key("m")
+    tape.out("\x08\x08\x08m': make test")
+    tape.enter("ok\r\ndev@box:~$ ")
+    tape.key("")  # Ctrl-D
+    tape.out("exit\r\n")
+    tape.out("dev@laptop:~$ ")
+    tape.command("ls", output="a\r\n")
+    assert [line.first for line in lines.classify(tape.chunks)] == [1, 10]
+    assert lines.leaves(tape.chunks) == [7]
+
+
+def test_a_shell_left_with_ctrl_d_at_an_empty_prompt_is_a_step_of_its_own():
+    tape = Tape()
+    tape.command("ssh build", output="Welcome\r\n")
+    left = len(tape.chunks)
+    tape.key("\x04")
+    tape.out("logout\r\nConnection to build closed.\r\n" + ON + tape.prompt)
+    tape.type("cat a")
+    tape.key("\x04")  # in a line it deletes a character: not leaving
+    tape.out("\x1b[K")
+    tape.enter(OFF + "x\r\n" + ON + tape.prompt)
+    assert lines.leaves(tape.chunks) == [left]
+
+
+def test_a_shell_on_another_host_is_left_at_its_own_prompt():
+    """The other host's shell draws its own prompt, not the one this recording learnt: a screen line that ends like a
+    shell's prompt counts as one. busybox asks where the cursor is at every prompt; the terminal's answer is no key.
+    Ctrl-D in a program reading lines (cat) is not leaving a shell."""
+    tape = Tape(prompt="dev ~ ± ", marker=False)
+    tape.command("ssh buildhost", output="Linux buildhost\r\n", prompt=False)
+    tape.out("dev@buildhost:~$ \x1b[6n")
+    tape.key("\x1b[24;18R")
+    left = len(tape.chunks)
+    tape.key("\x04")
+    tape.out("\r\nlogout\r\nConnection to buildhost closed.\r\n" + tape.prompt)
+    tape.command("cat > note.txt", output="", prompt=False)
+    tape.type("a line")
+    tape.enter()
+    tape.key("\x04")
+    tape.out(tape.prompt)
+    assert lines.leaves(tape.chunks) == [left]
+
+
 def test_a_status_line_ending_in_percent_is_not_a_prompt_but_a_prompt_after_one_is():
     assert lines._status("- config.log 1/302 0%")
     assert not lines._status("- config.log 111/302 36%~/bc-1.08.1 #")
@@ -222,8 +271,8 @@ def test_the_cli_shows_and_scores(tmp_path, capsys):
 # --- a command line read back from the screen (the importer takes its commands from here) ---------------------------
 
 
-def commands(tape, width=None):
-    return [line.command for line in lines.classify(tape.chunks, width=width) if line.kind == "command"]
+def commands(tape, width=None, cells=None):
+    return [line.command for line in lines.classify(tape.chunks, width=width, cells=cells) if line.kind == "command"]
 
 
 def test_a_completed_recalled_or_searched_line_is_read_back_from_the_screen():
@@ -275,6 +324,32 @@ def test_a_scrubbed_prompt_redrawn_from_the_left_edge_in_its_old_width():
     tape.out("\r" + "\x1b[C" * 11 + "screen -dr\x1b[K")
     tape.enter(OFF + "[detached]\r\n" + ON + tape.prompt)
     assert commands(tape) == ["screen -dr"]
+
+
+def test_with_the_old_widths_a_redraw_that_keeps_the_start_of_the_line_reads_right():
+    """The case the guess above gets wrong: the first move from the left edge goes past the prompt, to the end of
+    what the shell keeps (``git ``). With each placeholder's old width the prompt is 11 columns again."""
+    tape = Tape(prompt="<USER_1>@<HOST_1>:~$ ")
+    tape.key("\x1b[A")
+    tape.out("git log")
+    tape.key("\x1b[A")
+    tape.out("\r\x1b[15Cstatus\x1b[K")
+    tape.enter(OFF + "clean\r\n" + ON + tape.prompt)
+    assert commands(tape, cells={"<USER_1>": 3, "<HOST_1>": 3}) == ["git status"]
+
+
+def test_with_the_old_widths_a_placeholder_in_the_line_takes_the_columns_its_value_took():
+    """ssh 172.16.0.17 was 15 columns and is ssh <IP_1> now: the shell still steps back 15 to the start of the line."""
+    tape = Tape(prompt="<USER_1>@<HOST_1>:~$ ")
+    tape.key("\x1b[A")
+    tape.out("ssh <IP_1>")
+    tape.key("\x1b[H")  # Home
+    tape.out("\x08" * 15)
+    for ch in "sudo ":  # each key goes in front of the line, and the shell redraws the rest and steps back over it
+        tape.key(ch)
+        tape.out(ch + "ssh <IP_1>" + "\x08" * 15)
+    tape.enter(OFF + "ok\r\n" + ON + tape.prompt)
+    assert commands(tape, cells={"<USER_1>": 3, "<HOST_1>": 3, "<IP_1>": 11}) == ["sudo ssh <IP_1>"]
 
 
 def test_the_echo_of_the_last_key_after_enter_and_a_page_of_output_never_read_as_a_line():

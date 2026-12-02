@@ -82,7 +82,8 @@ def test_score_counts_the_rules_and_the_model_on_the_same_chunks():
     # the prompt rule marks the chunk before each label: wrong exactly, right within one chunk
     prompt = report["segmenters"]["rule.prompt"]
     assert prompt["exact"]["right"] == 0 and prompt["within_1"]["right"] == 3 and prompt["within_1"]["wrong"] == 0
-    assert set(report["segmenters"]) == {"rule.first_key", "rule.prompt", "light@0.5", "light@0.9"}
+    assert set(report["segmenters"]) == {"rule.first_key", "rule.prompt", "light@0.5", "light@0.9", "model0.steps",
+                                         "model0.steps+groups"}
     assert sum(k["chunks"] for k in report["by_kind_of_chunk"].values() if isinstance(k, dict)) == len(rec.chunks)
 
 

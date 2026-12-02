@@ -304,7 +304,7 @@ def _model0():
 
 
 def typed_commands(
-    events: Sequence[Sequence[Any]], width: int | None = None
+    events: Sequence[Sequence[Any]], width: int | None = None, cells: dict[str, int] | None = None
 ) -> tuple[list[dict[str, Any]], str] | None:
     """The commands as Model 0 reads them from the typed lines, and the reader's version (KAN-153).
 
@@ -318,7 +318,8 @@ def typed_commands(
     the shell starts (``len(events)`` after the last), its text and the prompt it was typed at. A blank line at the
     shell ends the output before it, like a command, and is not returned.
 
-    None when Model 0 is not there or cannot read these events. ``events`` are the scrubbed ones, as everywhere here."""
+    None when Model 0 is not there or cannot read these events. ``events`` are the scrubbed ones, as everywhere here;
+    ``cells`` gives the width of the value behind each placeholder in them (``placeholder_widths``)."""
     model0 = _model0()
     if model0 is None:
         return None
@@ -327,7 +328,7 @@ def typed_commands(
         at = [k for k, ev in enumerate(events) if len(ev) >= 3 and ev[1] in ("i", "o") and isinstance(ev[2], str)]
         chunks = [Chunk("user_input" if events[k][1] == "i" else "system_output", f"{float(events[k][0]):.6f}",
                         events[k][2]) for k in at]
-        read = lines.classify(chunks, width=width)
+        read = lines.classify(chunks, width=width, cells=cells)
     except Exception:  # noqa: BLE001  (a recording it cannot read is left to the prompt rule)
         return None
     shell: list[dict[str, Any]] = []  # every line typed at the shell, blank ones too
@@ -382,10 +383,11 @@ def segment(
     prompt_regex: str | None = None,
     id_prefix: str = "",
     finder: str = "auto",
+    cells: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
     """Recover command and resize events from (already scrubbed) output. See ``segment_how``."""
     return segment_how(events, initial_term=initial_term, prompt_regex=prompt_regex, id_prefix=id_prefix,
-                       finder=finder)[0]
+                       finder=finder, cells=cells)[0]
 
 
 def segment_how(
@@ -395,6 +397,7 @@ def segment_how(
     prompt_regex: str | None = None,
     id_prefix: str = "",
     finder: str = "auto",
+    cells: dict[str, int] | None = None,
 ) -> tuple[list[dict[str, Any]], str | None]:
     """Command and resize events from (already scrubbed) output, and how the commands were found: the version of
     Model 0's line reader, or None for the prompt rule.
@@ -431,7 +434,7 @@ def segment_how(
 
     typed = None
     if finder == "auto" and custom is None and enters is not None:
-        typed = typed_commands(events, (initial_term or {}).get("cols"))
+        typed = typed_commands(events, (initial_term or {}).get("cols"), cells)
     if typed and typed[0]:
         commands, version = typed
         prompts = {c["shown"].strip() for c in commands if c["shown"].strip()}
@@ -538,6 +541,32 @@ def segment_how(
     return out, None
 
 
+def scrub_again(events: list[dict[str, Any]], scrubber: Scrubber) -> None:
+    """Scrub each command's text and output once more, with the recording's own scrubber. Changes them in place.
+
+    The scrubber reads the streams as recorded, and a value typed with a correction is split there by the editing
+    (``10.0.7.13``, Backspace, ``8``), so it can be missed. The command text and output are what the screen showed
+    with the editing applied, where the value is whole. Values the scrubber already knows get the same placeholder."""
+    cmds = [e for e in events if e.get("type") == "command"]
+    texts = scrubber.scrub_texts([e["command"] for e in cmds] + [e.get("output") or "" for e in cmds])
+    for e, command, output in zip(cmds, texts, texts[len(cmds):]):
+        e["command"] = command
+        if e.get("output") is not None:
+            e["output"] = output
+
+
+def placeholder_widths(scrubber: Scrubber) -> dict[str, int]:
+    """How many columns the value behind each placeholder took on the screen. The shell counted its cursor moves in
+    those columns, so the screen reader needs them to read a redrawn line back. Only lengths leave the map; they are
+    used while reading and never stored."""
+    widths = {}
+    for _, value in scrubber.map.known():
+        placeholder = scrubber.map.lookup(value)
+        if placeholder:
+            widths[placeholder] = len(value)
+    return widths
+
+
 def session_id_for(text: str) -> str:
     return "imp-" + hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:12]
 
@@ -574,7 +603,9 @@ def import_cast(
         cast_text = write_cast(Recording(clean_header, rec.events))
 
     sid = session_id or session_id_for(text)
-    evs, version = segment_how(rec.events, initial_term=term_size(header), prompt_regex=prompt_regex, finder=finder)
+    evs, version = segment_how(rec.events, initial_term=term_size(header), prompt_regex=prompt_regex, finder=finder,
+                               cells=placeholder_widths(scrubber))
+    scrub_again(evs, scrubber)
     sess = {
         "type": "session",
         "schema": SCHEMA_VERSION,
@@ -584,7 +615,7 @@ def import_cast(
         "shell": None,
         "term": term_size(header),
         "provenance": rec.header.get("provenance", {}),
-        "redaction": rec.header["redaction"],
+        "redaction": {**rec.header["redaction"], "replaced": scrubber.map.counts()},
     }
     sess["started"] = started_iso(header)
     if enter_times(rec.events) is None:

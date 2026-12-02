@@ -112,3 +112,46 @@ def test_a_secret_typed_in_a_command_is_scrubbed_whichever_way_commands_are_foun
         assert [c["command"] for c in cmds] == ["mysql -u root -p<PASSWORD_1>",
                                                 "export AWS_SECRET_ACCESS_KEY=<SECRET_1>"]
         assert "S3cr3t" not in json.dumps([header, cmds]) and "wJalrX" not in json.dumps([header, cmds])
+
+
+def _corrected_address():
+    """ssh to an address typed with a slip: 10.2. is typed, rubbed out with Backspace, then 172.16.0.17."""
+    events = [[0.1, "o", PROMPT], *_keys(0.2, "ssh 10.2.")]
+    events += [[0.3 + i * 0.01, k, "\x7f" if k == "i" else "\x08\x1b[K"] for i in range(5) for k in ("i", "o")]
+    events += [*_keys(0.4, "172.16.0.17"), [0.6, "i", "\r"], [0.61, "o", "\r\n" + OFF + "ssh: timed out\r\n" + PROMPT]]
+    return events
+
+
+def test_a_value_typed_with_a_correction_is_scrubbed_in_the_session():
+    """The scrubber reads the streams as recorded, where Backspace splits the address, and can miss it. The command
+    text is read with the editing applied, where it is whole, so it goes through the scrubber once more."""
+    for finder in importer.FINDERS:
+        header, cmds = _import(_corrected_address(), finder=finder)
+        assert [c["command"] for c in cmds] == ["ssh <IP_1>"]
+        assert header["redaction"]["replaced"]["IP"] == 1 and "172.16.0.17" not in json.dumps([header, cmds])
+
+
+@pytest.mark.xfail(strict=True, reason="the stream scrubber misses a value typed with a correction (Group 1)")
+def test_the_scrubbed_recording_itself_has_no_value_typed_with_a_correction():
+    _, _, clean, _ = import_cast(_cast(_corrected_address()), source="t", consent="synthetic", license="none")
+    rows = [json.loads(line) for line in clean.splitlines()[1:]]
+    for code in ("i", "o"):
+        assert "172.16.0.17" not in "".join(r[2] for r in rows if r[1] == code)
+
+
+def _recalled_and_edited():
+    """ssh to an address, recalled with the Up arrow, then Home and sudo typed in front of it. bash steps back over
+    the line one column at a time, 15 for ssh 172.16.0.17, and that count stays as it was in the scrubbed recording."""
+    line = "ssh 172.16.0.17"
+    events = [[0.1, "o", PROMPT], *_keys(0.2, line), [0.4, "i", "\r"], [0.41, "o", "\r\n" + OFF + "ok\r\n" + PROMPT],
+              [0.5, "i", "\x1b[A"], [0.51, "o", line], [0.6, "i", "\x1b[H"], [0.61, "o", "\x08" * len(line)]]
+    for i, ch in enumerate("sudo "):
+        events += [[0.7 + i * 0.01, "i", ch], [0.702 + i * 0.01, "o", ch + line + "\x08" * len(line)]]
+    return events + [[0.8, "i", "\r"], [0.81, "o", "\r\n" + OFF + "ok\r\n" + PROMPT]]
+
+
+def test_a_line_redrawn_by_counting_columns_reads_right_where_the_scrubber_changed_a_width(monkeypatch):
+    _, cmds = _import(_recalled_and_edited())
+    assert [c["command"] for c in cmds] == ["ssh <IP_1>", "sudo ssh <IP_1>"]
+    monkeypatch.setattr(importer, "placeholder_widths", lambda scrubber: {})  # without the widths, as before
+    assert _import(_recalled_and_edited())[1][1]["command"] != "sudo ssh <IP_1>"
