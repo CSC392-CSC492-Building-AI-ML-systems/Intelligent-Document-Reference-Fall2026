@@ -1,5 +1,5 @@
 {
-  "git_sha": "78a03daefc8414177372f80c1ebca438fc70a3ec",
+  "git_sha": "e59de0f7041563855c88ba803d80240c0b18dd61",
   "platform": "Darwin 26.3.1 arm64",
   "python": "3.12.13",
   "rows": [
@@ -10,7 +10,7 @@
       "mutation": "unchanged policy (control)",
       "passed": 253,
       "rule": "none",
-      "summary_line": "253 passed in 3.82s"
+      "summary_line": "253 passed in 3.81s"
     },
     {
       "errors": 0,
@@ -42,7 +42,7 @@
       "mutation": "rule 1 removed: routing flag off no longer forces local",
       "passed": 231,
       "rule": "routing_flag",
-      "summary_line": "22 failed, 231 passed in 2.20s"
+      "summary_line": "22 failed, 231 passed in 4.28s"
     },
     {
       "errors": 0,
@@ -74,7 +74,7 @@
       "mutation": "rule 2 removed: cloud not approved no longer forces local",
       "passed": 231,
       "rule": "cloud_approval",
-      "summary_line": "22 failed, 231 passed in 2.52s"
+      "summary_line": "22 failed, 231 passed in 4.59s"
     },
     {
       "errors": 0,
@@ -104,7 +104,7 @@
       "mutation": "rule 3 removed: the caller's local-only pin is ignored",
       "passed": 233,
       "rule": "local_only_pin",
-      "summary_line": "20 failed, 233 passed in 2.26s"
+      "summary_line": "20 failed, 233 passed in 6.96s"
     },
     {
       "errors": 0,
@@ -126,7 +126,7 @@
       "mutation": "rule 4 removed: a task outside the approved cloud tasks may go out",
       "passed": 241,
       "rule": "task_scope",
-      "summary_line": "12 failed, 241 passed in 3.25s"
+      "summary_line": "12 failed, 241 passed in 3.27s"
     },
     {
       "errors": 0,
@@ -140,7 +140,7 @@
       "mutation": "rule 5 changed: classifier error or timeout goes to the cloud instead of local",
       "passed": 249,
       "rule": "classifier_failure_to_cloud",
-      "summary_line": "4 failed, 249 passed in 3.60s"
+      "summary_line": "4 failed, 249 passed in 2.51s"
     },
     {
       "errors": 0,
@@ -154,10 +154,10 @@
       "mutation": "rule 6 removed: the sensitivity gate is ignored",
       "passed": 249,
       "rule": "sensitivity",
-      "summary_line": "4 failed, 249 passed in 3.02s"
+      "summary_line": "4 failed, 249 passed in 2.47s"
     }
   ],
-  "run_at": "2026-12-02T21:48:37Z",
+  "run_at": "2026-12-02T22:03:48Z",
   "schema": "autodocs_rule_ablation_v1",
   "synthetic": true,
   "tests": [

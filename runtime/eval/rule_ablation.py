@@ -9,7 +9,7 @@ own pytest process. A rule that no test notices when it is gone is a rule the te
 row should fail at least one test. The first row runs the unchanged policy and must fail none.
 
 The rule is removed by replacing `policy.precheck` and `policy.decide` inside the pytest process (this
-file is loaded as a pytest plugin with `-p rule_ablation`); no file in `model_router/` is changed. The
+file is loaded as a pytest plugin with `-p rule_ablation` and picks the rule from `--ablate-rule`); no file in `model_router/` is changed. The
 copies below follow `model_router/policy.py` line for line, except for the one rule named.
 """
 
@@ -25,7 +25,6 @@ from pathlib import Path
 
 RUNTIME = Path(__file__).resolve().parents[1]
 TESTS = ["tests/test_router_acceptance.py", "tests/test_deployment.py"]
-ENV = "AUTODOCS_ABLATE_RULE"
 
 # name -> what the mutation does. "classifier_failure_to_cloud" sends a failed classifier call to the
 # cloud instead of local; the others delete the rule's `if` so the request falls through to the next rule.
@@ -74,16 +73,20 @@ def _patch(rule: str) -> None:
     policy.decide = decide
 
 
-def pytest_configure(config):  # pytest plugin hook, active only when the ablation script sets ENV
-    rule = os.environ.get(ENV)
-    if rule and rule != "none":
+def pytest_addoption(parser):  # pytest plugin hooks, active only under `-p rule_ablation`
+    parser.addoption("--ablate-rule", default="none", choices=sorted(MUTATIONS))
+
+
+def pytest_configure(config):
+    rule = config.getoption("--ablate-rule")
+    if rule != "none":
         _patch(rule)
 
 
 def run_one(rule: str) -> dict:
-    env = {**os.environ, ENV: rule, "PYTHONPATH": os.pathsep.join(filter(None, [str(RUNTIME / "eval"),
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(RUNTIME / "eval"),
                                                                                   os.environ.get("PYTHONPATH")]))}
-    proc = subprocess.run([sys.executable, "-m", "pytest", *TESTS, "-q", "-p", "rule_ablation", "-p",
+    proc = subprocess.run([sys.executable, "-m", "pytest", *TESTS, "-q", "-p", "rule_ablation", f"--ablate-rule={rule}", "-p",
                            "no:cacheprovider", "-rf"], cwd=RUNTIME, env=env, capture_output=True, text=True)
     out = proc.stdout
     counts = {k: int(n) for n, k in re.findall(r"(\d+) (passed|failed|error|errors)", out.splitlines()[-1])}
