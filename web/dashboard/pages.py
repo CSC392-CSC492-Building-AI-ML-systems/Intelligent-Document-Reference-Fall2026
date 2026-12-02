@@ -147,6 +147,8 @@ button:active,a.button:active{transform:translateY(1px)}
 button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 button.secondary,a.button.secondary{background:var(--color-paper-2);border-color:var(--color-rule-2);color:var(--color-ink)}
 section button.secondary,.panels a.button.secondary,.panels button.secondary{background:var(--color-paper)}
+button.danger{background:var(--color-bad);border-color:var(--color-bad);color:var(--color-paper)}button.danger:hover{background:var(--color-bad);opacity:.9;color:var(--color-paper)}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-sm);align-items:center}form.actions{margin-top:var(--space-md)}
 button.small,a.button.small{padding:0 var(--space-sm);font-size:var(--text-sm)}
 button.quiet{min-height:0;padding:0;border:0;background:none;color:inherit;font-weight:400;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em;text-decoration-color:var(--color-edge)}
 button.quiet:active{transform:none}

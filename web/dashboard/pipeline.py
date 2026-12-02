@@ -156,6 +156,29 @@ def unwritable(sessions_dir: Path) -> str | None:
     return None
 
 
+def undeletable(sessions_dir: Path) -> str | None:
+    """Why no session may be deleted from this folder, or None (KAN-168). The sample sessions inside the code
+    repository are tracked files: deleting one would only change the checkout."""
+    if unwritable(sessions_dir):
+        return ("this dashboard is showing the sample sessions inside the code repository, which are not deleted "
+                "from here. Start the dashboard without --sessions to manage the session store")
+    return None
+
+
+def delete_session(path: Path) -> str:
+    """Remove a session file and the scrubbed ``.cast`` the store keeps beside it. Returns the session's id (or
+    the file's name when its header can't be read), for the note on the Sessions page."""
+    try:
+        sid = str(read_session(path)[0].get("id") or path.name)
+    except (OSError, ValueError):
+        sid = path.name
+    cast = path.with_name(path.name.removesuffix(".events.jsonl") + ".cast")
+    path.unlink()
+    if cast.is_file():
+        cast.unlink()
+    return sid
+
+
 def recording_folders(extra: list[Path] | tuple[Path, ...] = ()) -> list[Path]:
     """The folders the picker offers: the bundled synthetic samples, then every ``--recordings`` folder."""
     seen: list[Path] = []
@@ -1075,7 +1098,7 @@ def _note(all_rows: list[Row], tagged: str | None) -> str:
 def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found: list[dict] | tuple = (), *,
                     csrf: str = "", captures=(), tagged: str | None = None, problem: str | None = None,
                     form: dict | None = None, new_session: bool = True, opened: bool = True,
-                    attach: bool = False, adding: dict | None = None) -> str:
+                    attach: bool = False, adding: dict | None = None, deleted: str | None = None) -> str:
     """The Sessions page: the two ways a session comes in, then every session with how far it has come
     and the next thing to do with it. ``captures`` are the captures running now (``live.discover``).
     ``adding`` is a recording being added in the background (``Imports.running``), with a link to its page.
@@ -1094,7 +1117,10 @@ def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found:
         busy = (f'<div class="note live">Adding {escape(adding["label"])}: '
                 f'{escape(STAGE_LABEL.get(adding["stage"], adding["stage"]).lower())}. '
                 f'<a href="/sessions/import/{quote(adding["id"])}">See how far it has got</a></div>')
-    body = ((f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, tagged)) + busy
+    # only for a session that really is gone: a link can't make the page claim one it still lists was deleted
+    gone = (f"<div class=note>Deleted {escape(deleted[:200])}.</div>"
+            if deleted and not problem and deleted not in {r.sid for r in good} else "")
+    body = ((f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, tagged)) + gone + busy
             + "<h1>Sessions</h1>" + (f"<p class=sub>{sub}</p>" if sub else "")
             + (_add_part(sessions_dir, list(folders), csrf, form, model, captures, opened, attach) if new_session else "")
             + _sessions_part(sessions_dir, all_rows, csrf, model))
