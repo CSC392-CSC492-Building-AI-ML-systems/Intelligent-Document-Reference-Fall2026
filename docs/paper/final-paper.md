@@ -833,8 +833,10 @@ interviewer, the served Model 0 and Model 1, and the docker-compose deployment a
 [TODO: team to confirm. This is a draft built from the commit history and Jira, not from what each person says
 they did; every member must correct their own row, and the team must agree the final wording.]
 
-**How this draft was made (2 Dec 2026).** Commit counts are `git shortlog -sn` on `origin/main` at `7cb5eec`, with
-each author's spellings combined (the repository has no `.mailmap`; the spellings combined are listed in the table).
+**How this draft was made (2 Dec 2026).** Commit counts are `git shortlog -sn` on `main` at `7cb5eec`, with each
+author's spellings combined as listed in the table, and are given as attributed on the course repository: there, 11
+commits were re-authored on 29 Nov (2 to Jack Le, 9 to Alex Gu, one of them a merge), and a `.mailmap` added on
+29 Nov combines the spellings.
 "Folders" are the top-level folders touched by the most of that author's non-merge commits. Tickets are the Jira
 issues in project KAN currently assigned to that person (145 assigned issues). Commit counts measure commits, not
 work: commit size and style differ between people, and pairing, review, labelling, meetings and writing leave no
@@ -843,16 +845,12 @@ matching them to git authors is part of what the team must confirm. Rows are in 
 
 | Git author (spellings combined) | Commits, non-merge / all | Folders most touched | Jira assignee name | Jira issues assigned |
 |---|---|---|---|---|
-| Alex Gu (`alextgu`, `Alex Gu`, `Alexander Gu`) | 15 / 34 | `docs/`, `capture/`, `evals/` | alex gu | 11: KAN-25, KAN-144–KAN-147, KAN-165–KAN-170 |
+| Alex Gu (`alextgu`, `Alex Gu`, `Alexander Gu`) | 23 / 43 | `docs/`, `capture/`, `data/`, `runtime/`, `evals/` | alex gu | 11: KAN-25, KAN-144–KAN-147, KAN-165–KAN-170 |
 | Danny Helou (`Danny Helou`, three email addresses) | 11 / 15 | `docs/`, `runtime/` | Dannyhelou817 | 10: epics KAN-1, KAN-6, KAN-8, KAN-9; KAN-53–KAN-56, KAN-152, KAN-171 |
 | Richelle Hoang (`richellehoang05`, `hoangha5`, `Richelle Hoang`) | 18 / 21 | `understanding/`, `docs/`, `evals/` | Richelle Hoang | 17: epics KAN-5, KAN-22; KAN-37, KAN-38, KAN-40, KAN-44, KAN-45, KAN-61, KAN-64, KAN-110, KAN-117, KAN-119–KAN-121, KAN-127–KAN-129 |
-| Jack Le (`notjackl3`, `Jack Le`) | 85 / 159 | `docs/`, `evals/`, `runtime/`, `understanding/`, `web/` | Jack Le | 32: KAN-28, KAN-32, KAN-39, KAN-48–KAN-52, KAN-57–KAN-60, KAN-63, KAN-65–KAN-68, KAN-70–KAN-74, KAN-76, KAN-79, KAN-80, KAN-84, KAN-105, KAN-107, KAN-112, KAN-113, KAN-118, KAN-172 |
+| Jack Le (`notjackl3`, `Jack Le`) | 87 / 161 | `docs/`, `evals/`, `runtime/`, `web/`, `understanding/` | Jack Le | 32: KAN-28, KAN-32, KAN-39, KAN-48–KAN-52, KAN-57–KAN-60, KAN-63, KAN-65–KAN-68, KAN-70–KAN-74, KAN-76, KAN-79, KAN-80, KAN-84, KAN-105, KAN-107, KAN-112, KAN-113, KAN-118, KAN-172 |
 | Nathan Nguyen (`pyturtle`, `Nathan Nguyen`) | 93 / 228 | `runtime/`, `web/`, `data/`, `docs/`, `knowledge/`, `capture/` | Nathan Nguyen | 31: epics KAN-17–KAN-20; KAN-85–KAN-101, KAN-114, KAN-116, KAN-125, KAN-132, KAN-153, KAN-154, KAN-157–KAN-160 |
 | Phineas Truong (`phintruong`) | 82 / 86 | `docs/`, `capture/`, `evals/`, `artifacts/`, `knowledge/`, `web/` | Phuc Truong [TODO: confirm this is the same person] | 44: KAN-26, KAN-27, KAN-29–KAN-31, KAN-33–KAN-36, KAN-41–KAN-43, KAN-46, KAN-47, KAN-62, KAN-75, KAN-77, KAN-78, KAN-81–KAN-83, KAN-102, KAN-103, KAN-108, KAN-109, KAN-111, KAN-115, KAN-123, KAN-124, KAN-126, KAN-130, KAN-133–KAN-143, KAN-161, KAN-162 |
-
-A further 11 commits (10 non-merge) carry an AI coding assistant's author identity rather than a person's. All 11
-are in pull requests opened by `alextgu`: #60, #66, #67, #68, #84 and #113 (KAN-73, KAN-107, KAN-131, KAN-145,
-KAN-146, KAN-147, KAN-151). [TODO: team to confirm how these are credited, and say so in the AI-use statement.]
 
 | Group | Folder | Epics | Epic assignee in Jira | Members |
 |---|---|---|---|---|

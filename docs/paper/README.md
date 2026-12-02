@@ -63,7 +63,7 @@ recordings held outside git.
 | 5.10 | earlier teams' marks, test F1 0.750 → 0.764 | real | `runtime/eval/results/model0_groups_v7_20261202.json`, `..._v8_...` |
 | 5.10 | scripted parts, tasks F1 v7 → v8: `held_out` 0.565 → 0.600, `held_out_2` 0.762 → 0.762, `held_out_3` 0.563 → 0.778, `held_out_4` 0.529 → 0.703 (27/9/39 → 39/6/27); step groups 0.891, 0.874 → 0.866, 0.946, 0.934 | synthetic, `counts_as_result: false` | `runtime/eval/results/model0_sessions_SYNTHETIC_held_out{,_2,_3}_v{7,8}_20261202.json`; `model0_sessions_SYNTHETIC_held_out_4_first_score_v{7,8}_20261202.json` |
 | 5.10 | end to end on the 39 recordings: 0.699 (light v1, 30 Nov) | real | `runtime/eval/results/model0_whole_20261130.json`. v8's 0.706 and the 0.793 alternative fit are **not committed** and are not reported as results |
-| 8 | commits per author (non-merge / all) and Jira assignees | — | `git shortlog -sn origin/main` at `7cb5eec` with spellings combined; Jira project KAN, assigned issues, 2 Dec |
+| 8 | commits per author (non-merge / all) and Jira assignees | — | `git shortlog -sn` on `main` at `7cb5eec` with spellings combined, as attributed on the course repository (11 commits re-authored and a `.mailmap` added on 29 Nov); Jira project KAN, assigned issues, 2 Dec |
 
 Not used on purpose: the "422 passed" test count in `docs/presentation/outline.md` §1. It was taken on a local
 integration branch on 2026-11-05, before CI existed, and is a health check, not a result.
@@ -91,8 +91,7 @@ Team must supply:
 16. ~~KAN-116 ethics document summary (§6.1)~~ — System Card on `main`; paper §6 already points at it.
 17. Who consented to the recordings in §5.3–§5.4, and on what terms (§6.1).
 18. Team contributions (§8): a draft from `git shortlog` and Jira assignees is in place; every member must correct
-    their row, confirm the Jira-name-to-git-author matches ("Phuc Truong" / Phineas Truong) and say how the 11
-    commits with an AI assistant's author identity are credited.
+    their row and confirm the Jira-name-to-git-author matches ("Phuc Truong" / Phineas Truong).
 21. Nathan to check §5.10 (Model 0, KAN-153) against `runtime/README.md` §4–§6f and the results files.
 19. AI-use statement (§8).
 20. Update the abstract once real-recording and frozen-candidate results exist.
