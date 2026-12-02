@@ -1,7 +1,8 @@
 # docs/paper/
 
 Final paper for [KAN-121](https://alexsworkspace-43428909.atlassian.net/browse/KAN-121). The draft is
-[`final-paper.md`](final-paper.md), updated at commit `0e043fc` (2026-11-16).
+[`final-paper.md`](final-paper.md), updated at commit `0e043fc` (2026-11-16); §3–§6 refreshed at `78a03da`
+and §5.10 (Model 0) and §8 drafted at `7cb5eec` (2026-12-02).
 
 No paper template or required structure was found in the repository (searched `docs/` and every README for "paper"
 and "final report"; the only hit is `docs/presentation/outline.md` backup slide B2). [TODO: add the course's required
@@ -17,8 +18,8 @@ recordings held outside git.
 
 | Paper § | Number | Data | Source |
 |---|---|---|---|
-| 5.2, abstract | 14 recordings, 78 planted values; recall 78/78; 0 changes to `hard_negatives` | synthetic | `docs/KAN-4-scrubbing.md` §5. **Stale in the draft:** on `main` (`78a03da`) `build_cases()` in `capture/scrubbing/planted_set.py` (seed 398) builds 15 recordings (14 with planted values, plus `hard_negatives`) and 84 planted values (KAN-157 added `wifi_keys`, 6 values); KAN-4 §5 says 84/84, and `python -m evals.demo --only B2` printed `84 planted values in 15 recordings, 0 left after scrubbing` on 2026-12-02 |
-| 5.2 | 300 seeds, 4,200 recordings, 0 leaks, 0 over-scrubbed | synthetic | `docs/KAN-4-scrubbing.md` §5, which now says 4,500 recordings (300 × 15); the draft's 4,200 is stale |
+| 5.2, abstract | 15 recordings, 84 planted values; recall 84/84; 0 changes to `hard_negatives` | synthetic | `docs/KAN-4-scrubbing.md` §5. **Done (#178):** the draft now says 84/84 in 15 recordings. Was stale: on `main` (`78a03da`) `build_cases()` in `capture/scrubbing/planted_set.py` (seed 398) builds 15 recordings (14 with planted values, plus `hard_negatives`) and 84 planted values (KAN-157 added `wifi_keys`, 6 values); KAN-4 §5 says 84/84, and `python -m evals.demo --only B2` printed `84 planted values in 15 recordings, 0 left after scrubbing` on 2026-12-02 |
+| 5.2 | 300 seeds, 4,500 recordings, 0 leaks, 0 over-scrubbed | synthetic | `docs/KAN-4-scrubbing.md` §5 (300 × 15). **Done (#178):** the draft now says 4,500 (was 4,200) |
 | 5.2 | overdraw fuzzer 300 cases clean; 3 of 2,000 re-scrubs differ | synthetic | `docs/KAN-4-scrubbing.md` §3 |
 | 5.2 | ~1.4 s per 1,000 redraw events (120×32) | synthetic | `docs/KAN-4-scrubbing.md` §6 |
 | 4.2 | entropy ≥ 3.9 bits/char (≥ 4.2 at 32+ chars), 20+ chars | parameter | `docs/KAN-4-scrubbing.md` §2 |
@@ -46,7 +47,7 @@ recordings held outside git.
 | 5.5, abstract | 69 requests (55 local, 14 cloud); 63 correct (0.913); confusion 54/1/5/9; 0 secrets to cloud; median 1,048.7 ms | synthetic | `runtime/eval/results/routing_test_set_english.json`; `runtime/HANDOVER.md` §6 |
 | 5.5 | 20 hand-written; 15 correct (0.75); confusion 12/0/5/3; 0 secrets; median 597.9 ms | synthetic | `runtime/eval/results/handwritten_test_set_english.json` |
 | 5.5 | sensitivity 0.39 on the password line; 0.67 on scrubbed text | synthetic | `runtime/HANDOVER.md` §6 |
-| 5.5 | rule ablation: 22 / 20 / 12 / 4 / 4 failing tests | synthetic | `docs/KAN-9-llm-router.md` "Results (KAN-56)" — **no results file committed** |
+| 5.5 | rule ablation: routing flag 22, cloud approval 22, local-only pin 20, task scope 12, classifier failure 4, sensitivity 4 failing tests; unchanged policy 0 | synthetic | `runtime/eval/results/rule_ablation_jack-dev-mac-m5pro_20261202.json` (written by `runtime/eval/rule_ablation.py`, 2 Dec, `78a03da`); the 2 Nov counts are in `docs/KAN-9-llm-router.md` "Results (KAN-56)" |
 | 5.6, abstract | direct p50 0.412 / p95 0.554 / max 0.661 ms; router 1.545 / 2.359 / 3.057 ms; overhead 1.132 / 1.957 ms; 100 calls, 10 warm-up, 5 prompts | synthetic, no inference, developer laptop | `runtime/eval/results/latency_floor_jack-dev-mac-m5pro_20261105.json` |
 | 5.6 | latency target unset | — | `runtime/eval/latency_target.json` |
 | 4.7 | old model: 160 MiB LoRA, 4-bit 8B base, 6 training pairs, 5 truncated | — | `docs/KAN-14-dockerfile.md` §2 |
@@ -56,6 +57,13 @@ recordings held outside git.
 | 5.9 | 114 queries; corpus 4 sessions / 35 events, 19 docs / 119 chunks | synthetic | `docs/KAN-13-retrieval-eval.md`; `evals/retrieval/corpus.json` |
 | 5.9 | keyword-only calibration: MRR 0.63, R@10 0.82; verbatim MRR 0.91 (26 q); semantic 0.37 (40 q); `how_did_i_fix` R@1 0.00 (16 q) | synthetic, **not a result** | `docs/KAN-13-retrieval-eval.md` "Is the set honest?" |
 | 5.9 | unified hash: MRR 0.58, R@10 0.75; keyword: MRR 0.70, R@10 0.87; unified bge-small: MRR 0.71, R@10 0.88 | synthetic corpus | `evals/results/retrieval/2026-11-16-*.json` |
+| 5.1, 5.10 | 39 recordings, 698 commands; dev 29 / 538, test 10 / 160; layered 5 sessions / 111 commands | real | `runtime/eval/results/model0_groups_task_v8_20261202.json` (`dev`, `test`, `layered`); `runtime/README.md` §4–§6 |
+| 5.10 | tasks, test part (34 starts): v7 accuracy 0.919, F1 0.780 (25 said, 23 right); v8 0.950, 0.871 (28 said, 27 right); dev F1 0.674 → 0.723; layered F1 0.605 → 0.571 (13 → 12 right); baseline facts test F1 0.522; majority accuracy 0.788 | real, one AI labeller | `runtime/eval/results/model0_groups_task_v7_20261202.json`, `..._v8_...` |
+| 5.10 | step groups, test part (86 starts): v7 0.875 / 0.884; v8 0.875 / 0.885; dev F1 0.861 → 0.871; layered F1 0.901 → 0.891; baseline facts test F1 0.773 | real, one AI labeller | `runtime/eval/results/model0_groups_step_v7_20261202.json`, `..._v8_...` |
+| 5.10 | earlier teams' marks, test F1 0.750 → 0.764 | real | `runtime/eval/results/model0_groups_v7_20261202.json`, `..._v8_...` |
+| 5.10 | scripted parts, tasks F1 v7 → v8: `held_out` 0.565 → 0.600, `held_out_2` 0.762 → 0.762, `held_out_3` 0.563 → 0.778, `held_out_4` 0.529 → 0.703 (27/9/39 → 39/6/27); step groups 0.891, 0.874 → 0.866, 0.946, 0.934 | synthetic, `counts_as_result: false` | `runtime/eval/results/model0_sessions_SYNTHETIC_held_out{,_2,_3}_v{7,8}_20261202.json`; `model0_sessions_SYNTHETIC_held_out_4_first_score_v{7,8}_20261202.json` |
+| 5.10 | end to end on the 39 recordings: 0.699 (light v1, 30 Nov) | real | `runtime/eval/results/model0_whole_20261130.json`. v8's 0.706 and the 0.793 alternative fit are **not committed** and are not reported as results |
+| 8 | commits per author (non-merge / all) and Jira assignees | — | `git shortlog -sn` on `main` at `7cb5eec` with spellings combined, as attributed on the course repository (11 commits re-authored and a `.mailmap` added on 29 Nov); Jira project KAN, assigned issues, 2 Dec |
 
 Not used on purpose: the "422 passed" test count in `docs/presentation/outline.md` §1. It was taken on a local
 integration branch on 2026-11-05, before CI existed, and is a health check, not a result.
@@ -76,13 +84,15 @@ Team must supply:
 9. Re-run `python -m pytest capture/scrubbing` on the final commit (§5.2).
 10. Expanded tag test set results; sign-off of the 0.10 margin; streaming-vs-batch S8 (KAN-105, KAN-101, KAN-44) (§5.3).
 11. ~~Commit a results file for the same-task run~~ — `understanding/procedures/results/same_task_v1-2026-11-16.json` (cite in §5.4).
-12. Commit the router ablation output as a results file (§5.5).
+12. ~~Commit the router ablation output as a results file (§5.5)~~ — `runtime/eval/results/rule_ablation_jack-dev-mac-m5pro_20261202.json` (#178).
 13. Served-model latency, quantization results, agreed target and machine (KAN-50, KAN-52, KAN-49, KAN-101) (§5.6).
 14. Re-run `pytest artifacts/acceptance -rs` and report counts and mode (§5.7).
 15. ~~Hybrid and integrated retrieval scores (KAN-71)~~ — `evals/results/retrieval/` + Decision D1/D2; still need prose refresh in §5.9 if numbers moved.
 16. ~~KAN-116 ethics document summary (§6.1)~~ — System Card on `main`; paper §6 already points at it.
 17. Who consented to the recordings in §5.3–§5.4, and on what terms (§6.1).
-18. Team contributions table by GitHub handle or agreed name (§8).
+18. Team contributions (§8): a draft from `git shortlog` and Jira assignees is in place; every member must correct
+    their row and confirm the Jira-name-to-git-author matches ("Phuc Truong" / Phineas Truong).
+21. Nathan to check §5.10 (Model 0, KAN-153) against `runtime/README.md` §4–§6f and the results files.
 19. AI-use statement (§8).
 20. Update the abstract once real-recording and frozen-candidate results exist.
 
@@ -94,7 +104,7 @@ These are between repository files, not in the paper. The paper follows the more
    `docs/KAN-4-scrubbing.md` §5 says 78/78, and `planted_set.py` builds 78 values.~~ — fixed in this PR:
    `planted_set.py` builds 84 values in 15 recordings, as KAN-4 §5 already says; `capture/README.md`,
    `docs/handover-capture-and-privacy.md` §5 and `docs/presentation/demo-script.md` (which said 52 in 10) now say
-   84. The draft's 78 (and 4,200 seed-sweep recordings, now 4,500) still need changing in `final-paper.md`.
+   84. The draft now says 84 and 4,500 too (#178).
 2. ~~`docs/handover-capture-and-privacy.md` §6.5 says full-screen secrets can slip past and asks for a render-then-scan
    pass; KAN-146 (PR #68) added it (`docs/KAN-4-scrubbing.md` §2).~~ — fixed in this PR: §6.5 now describes the
    KAN-146 pass and lists only the limits KAN-4 §6 still gives.
