@@ -278,7 +278,7 @@ def test_each_label_has_its_own_weights_file():
     for label in ("task", "step"):
         data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
         assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
-        report = json.loads((RESULTS / f"model0_groups_{label}_20261201.json").read_text(encoding="utf-8"))
+        report = json.loads((RESULTS / f"model0_groups_{label}_v5_20261201.json").read_text(encoding="utf-8"))
         assert report["label"] == label and "Claude" in report["labelled_by"]
         assert data["trained_on"]["commands"] == report["dev"]["commands"] + report["layered"]["commands"]
         assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"] + report["layered"]["groups"]["group_starts"]
@@ -379,6 +379,17 @@ def test_an_install_fixes_a_job_only_straight_after_one_of_its_steps(lines, k, i
     assert groups.fixes_a_job(lines, k) is inside
 
 
+def test_an_install_straight_after_any_failed_command_is_a_fix_too():
+    """v5, rule 8 widened: a script that wants a module, the module installed (refused, then with --user), the script again."""
+    lines = ["python3 report.py", "pip install tabulate", "pip install --user tabulate", "python3 report.py"]
+    failed = [True, True, False, False]
+    assert [groups.fixes_a_job(lines, k, failed) for k in range(4)] == [False, True, True, False]
+    assert [groups.fixes_a_job(lines, k) for k in range(4)] == [False, False, False, False]  # without the failures: v4
+    assert [groups.retries_the_fixed_step(lines, k, failed) for k in range(4)] == [False, False, False, True]
+    assert not groups.fixes_a_job(["ls", "pip install x"], 1, [False, False])  # setting up, not fixing
+    assert not groups.retries_the_fixed_step(["make", "apk add z", "make check"], 2, [True, False, False])  # another step
+
+
 def test_the_step_model_keeps_the_failed_step_its_fix_and_the_retry_together():
     """Use Case 1: a learner sees what was tried, what failed and how it was fixed, as one piece of work."""
     a = [Command("cat README", 0.0, 0.5, 0.2, 30, False), Command("./configure", 2.0, 3.0, 2.1, 12, True),
@@ -387,6 +398,18 @@ def test_the_step_model_keeps_the_failed_step_its_fix_and_the_retry_together():
     assert [groups.facts(a, k)["fix_inside_a_job"] for k in (2, 3)] == [1.0, 1.0]
     starts = groups.load(groups.weights_for("step")).starts(a)
     assert starts[1:] == [True, False, False, False, True]  # configure starts the group; the fix and the retry continue it
+    b = [Command("cat README", 0.0, 0.5, 0.2, 30, False), Command("python3 report.py", 2.0, 3.0, 2.1, 6, True),
+         Command("pip install tabulate", 4.0, 4.5, 4.1, 5, True), Command("pip install --user tabulate", 5.0, 6.0, 5.1, 3, False),
+         Command("python3 report.py", 7.0, 8.0, 7.1, 9, False), Command("vim requirements.txt", 12.0, 30.0, 12.1, 0, False)]
+    assert groups.load(groups.weights_for("step")).starts(b)[1:] == [True, False, False, False, True]  # the same for a script (v5)
+
+
+def test_the_task_model_puts_a_login_and_the_work_on_that_host_in_one_task():
+    """GROUP_LABEL_RULES.md, moving between hosts: the ssh starts the task, the first command there does not."""
+    a = [Command("cd proj", 0.0, 0.2, 0.1, 0, False, "devbox"), Command("git pull", 1.0, 2.0, 1.1, 3, False, "devbox"),
+         Command("ssh web2", 30.0, 31.0, 30.1, 4, False, "devbox"), Command("systemctl status app", 33.0, 33.5, 33.1, 12, False, "web2"),
+         Command("sudo systemctl restart app", 36.0, 37.0, 36.1, 1, False, "web2")]
+    assert groups.load(groups.weights_for("task")).starts(a)[2:] == [True, False, False]
 
 
 def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
@@ -412,14 +435,14 @@ def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
     assert groups.as_command(data[0]["commands"][0]).command == "wget x"
 
 
-def test_the_committed_v4_reports_cover_the_layered_sessions():
+def test_the_committed_v5_reports_cover_the_layered_sessions():
     for label in ("task", "step"):
-        report = json.loads((RESULTS / f"model0_groups_{label}_20261201.json").read_text(encoding="utf-8"))
-        assert report["model"] == groups.VERSION == "model0-groups-v4"
+        report = json.loads((RESULTS / f"model0_groups_{label}_v5_20261201.json").read_text(encoding="utf-8"))
+        assert report["model"] == groups.VERSION == "model0-groups-v5"
         s = report["layered"]["groups"]
         assert report["layered"]["recordings"] == 5 and s["commands"] == report["layered"]["commands"]
         assert s["accuracy"] > s["majority_answer_accuracy"]
-    theirs = json.loads((RESULTS / "model0_groups_task_20261201.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
+    theirs = json.loads((RESULTS / "model0_groups_task_v5_20261201.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
     assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])
 
 

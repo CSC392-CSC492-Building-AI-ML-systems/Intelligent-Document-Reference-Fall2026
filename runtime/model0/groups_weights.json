@@ -1,5 +1,5 @@
 {
-  "version": "model0-groups-v4",
+  "version": "model0-groups-v5",
   "what": "the grouper: ridge logistic regression over facts about a command and the ones before it",
   "label": "group",
   "trained_on": {
@@ -115,6 +115,7 @@
     "retry_after_a_fix": -0.253723,
     "new_stage_of_the_job": -0.086572,
     "fix_inside_a_job": 0.0,
+    "retry_of_the_fixed_step": 0.0,
     "stage_obtain": 0.615185,
     "stage_unpack": -0.084142,
     "stage_build": -0.104556,
