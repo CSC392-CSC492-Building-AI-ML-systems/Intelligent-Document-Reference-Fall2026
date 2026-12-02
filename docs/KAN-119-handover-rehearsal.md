@@ -9,7 +9,7 @@ the Path B demo in **under 15 minutes**. Rehearsal checklist: [`docs/presentatio
 
 ## 1. Prerequisites
 
-- Python **3.11+** (CI uses 3.12; on Windows use `py -3.12` if available).
+- Python **3.11+** (CI uses 3.12; on Windows use `py -3.12` if available). Python 3.15 does not work yet (§6).
 - git clone of this repository.
 - Shell at the **repository root** (folder that contains `README.md`, `capture/`, …).
 
@@ -98,14 +98,27 @@ Green **CI on `main`** is the number to quote on slides ([`docs/KAN-22-testing-a
 | README install line lists `capture/requirements.txt` but capture may be stdlib-only | Use `pip install -r requirements-dev.txt` for a single source of truth; `rehearsal_check` allows missing `capture/requirements.txt`. |
 | `sessions.tools` must run with `cwd=knowledge/` | Documented above; README uses `(cd knowledge && …)`. |
 | Windows activation path | §1 and §2 above |
+| README said "Python 3.11 or newer", but with Python 3.15 (`python3` on the dev Mac, 2 Dec 2026) the install fails: `fastembed 0.9.1 depends on onnxruntime>=1.24.2; python_full_version >= "3.14"` and pip finds no `onnxruntime` for 3.15, then `ERROR: ResolutionImpossible` | README Install now says so and to use `python3.12` (what CI and `clean_install.sh` use) when `python3` is newer. 3.12 was tested; 3.11, 3.13 and 3.14 were not tried in this rehearsal. |
 
 ---
 
 ## 7. Timings (fill at rehearsal)
 
+Measured 2 Dec 2026 on a fresh clone of `main` at `46f871c`, on the dev Mac (Apple M5 Pro, macOS 26.3.1),
+following the root README word for word with plain `python -m venv` + `pip` (not uv). Wall-clock seconds from
+`/usr/bin/time -p`. These are machine times only: they do not include reading the README or typing.
+**The pip cache was warm** (about 740 MB of cached downloads; the §2 install took 125 packages from the cache
+and downloaded 9), so a first install on a new machine will take longer than this.
+
 | Step | Budget | Measured |
 |---|---|---|
-| §2 Install | 5 min | TBD |
-| §3 Try-it block | 3 min | TBD |
-| §4 Path B demo | 5 min | TBD |
-| **Total** | **< 15 min** | TBD |
+| `git clone` | — | 1.37 s |
+| §2 Install, README line with `python3` (= Python 3.15.2 on this Mac) | 5 min | **Failed** after 3.57 s: `ResolutionImpossible` (see §6) |
+| §2 Install, same README line with `python3.12` (Python 3.12.13, pip 26.0) | 5 min | 10.58 s |
+| §2 `pip install -r requirements-dev.txt` afterwards | (in §2) | 0.32 s (everything already installed) |
+| §3 Try-it block (3 README commands; `runs/` was created by the import, no `mkdir` needed) | 3 min | 0.87 s, all 3 exit 0 |
+| §4 Path B demo (`python docs/presentation/autodocs_demo.py --auto`) | 5 min | 1.58 s, exit 0, ends "Done." |
+| **Total** (working path: §2 with 3.12 + dev deps + §3 + §4) | **< 15 min** | 13.35 s (+ 3.57 s for the failed 3.15 attempt) |
+
+`python evals/install/rehearsal_check.py` on the same clone: `OK: 6 entrypoints and README install steps look
+consistent (README.md)`.

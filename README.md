@@ -20,7 +20,7 @@ Each group sets up its own folder however it likes, with its own README and requ
 
 ## Install
 
-You need Linux or macOS (or WSL), Python 3.11 or newer, git and bash. From a clone of this repository, one venv holds every folder's requirements:
+You need Linux or macOS (or WSL), Python 3.11 or newer, git and bash. Python 3.15 does not work yet: `fastembed` needs `onnxruntime`, which pip cannot find for 3.15. If `python3 --version` shows 3.15, use `python3.12` in the first line below (CI uses 3.12). From a clone of this repository, one venv holds every folder's requirements:
 
 ```bash
 python3 -m venv .venv
