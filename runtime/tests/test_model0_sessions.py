@@ -13,7 +13,7 @@ RESULTS = RUNTIME / "eval" / "results"
 
 def test_the_committed_reports_equal_a_fresh_score():
     for part, name in (("held_out", "held_out_v5_20261201"), ("held_out_2", "held_out_2_v5_20261201"),
-                       ("held_out_3", "held_out_3_first_score_v5_20261202")):
+                       ("held_out_3", "held_out_3_v5_20261202")):
         report = json.loads((RESULTS / f"model0_sessions_SYNTHETIC_{name}.json").read_text(encoding="utf-8"))
         fresh = sessions.score(SET.parent / part)
         assert {k: report[k] for k in fresh} == json.loads(json.dumps(fresh))
@@ -51,6 +51,9 @@ def test_the_third_part_s_first_scores_were_made_on_the_committed_recordings():
         assert first["part"] == "held_out_3" and first["synthetic"] is True and first["counts_as_result"] is False
         assert first["recordings"] == len(casts) == 24 and first["inputs_sha256"] == digest.hexdigest()
         assert first["steps"] == 279 and first["against_tasks"]["marks"] == 63 and first["against_step_groups"]["marks"] == 201
+        assert first["steps_found"]["exact"] == {"right": 253, "wrong": 0, "missed": 26}  # bash 5.0, PS1='λ \W '
+    now = json.loads((RESULTS / "model0_sessions_SYNTHETIC_held_out_3_v5_20261202.json").read_text(encoding="utf-8"))
+    assert now["inputs_sha256"] == digest.hexdigest() and now["steps_found"]["exact"] == {"right": 279, "wrong": 0, "missed": 0}
 
 
 def test_the_scripted_marks_follow_the_label_rules():

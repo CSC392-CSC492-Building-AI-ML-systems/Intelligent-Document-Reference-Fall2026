@@ -449,6 +449,13 @@ bracketed paste a prompt is known by its last two characters (`steps.prompt_test
 prompt is known, and every line after a `cat` or `python3` reads as typed into it. Reports:
 `eval/results/model0_sessions_SYNTHETIC_held_out_3_first_score_v5_20261202.json` and `..._v6_20261202.json`.
 
+So `prompt_test` now also knows a prompt by how the first one starts, when that is a short mark with no ASCII letter
+or digit, then a space, then more (`λ ` in `λ ~ `; `steps.prompt_start`): output whose last line begins with the mark
+and ends in a space. A prompt like `$ ` or `dev@box:~$ ` has no such start and is read as before. With it, `held_out_3`
+finds 279 of 279 steps; step groups 0.897 and tasks 0.491 (`model0_sessions_SYNTHETIC_held_out_3_v5_20261202.json`).
+Nothing changed on the mentors' 39 recordings, on `held_out` or on `held_out_2`. `held_out_3` is no longer blind for
+steps.
+
 **7. What each typed line is.** A step is one command, but people also type into the programs commands start:
 answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or
 a pager. The mentors annotate the third kind in a layer of its own. `python -m model0.lines show recording.cast`
