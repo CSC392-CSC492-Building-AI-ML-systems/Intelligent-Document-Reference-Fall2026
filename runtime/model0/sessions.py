@@ -60,7 +60,7 @@ def score(folder: Path) -> dict:
             found_total[k] = _add(found_total[k], whole.count(at, want, k))
         shell = s.truth["shell"]
         by_shell[shell] = _add(by_shell.get(shell, [0, 0, 0]), whole.count(at, want, 0))
-        scores = {label: model.scores([c for _, c in found]) for label, model in weights.items()}
+        scores = {label: model.scores([c for _, c in found], ended=True) for label, model in weights.items()}
         for gold, keep in GOLDS.items():
             marked = frozenset(r["chunk"] for r in rows if r.get("mark") in keep)
             recordings[gold].append(whole.Recording(s.chunks, marked, 0))

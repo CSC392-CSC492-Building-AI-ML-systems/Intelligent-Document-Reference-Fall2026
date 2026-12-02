@@ -204,6 +204,20 @@ starts (`λ ` in `λ ~ `), because of the three bash 5.0 recordings above. With 
 the mentors' 39 recordings. The grouper has not been fitted or tuned on this part; it only decided against v6. Report:
 `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_3_v5_20261202.json`.
 
+## The exit that ends a session (v7, 2 Dec 2026)
+
+Every session here ends with an `exit` marked `.`, as rule 5 of "Moving between hosts" asks. At v5 the step model
+called it a new step group in 63 of the 72 sessions. v7 applies rule 5 as a rule (section 6e of `runtime/README.md`),
+so all three parts were used to change Model 0 here. With v7, F1 within 1 chunk (right, wrong, missed):
+
+| | Step groups, v5 | Step groups, v7 | Tasks, v5 | Tasks, v7 |
+|---|---|---|---|---|
+| `held_out` | 0.847 (183, 39, 27) | 0.891 (183, 18, 27) | 0.528 (24, 13, 30) | 0.565 (24, 7, 30) |
+| `held_out_2` | 0.804 (125, 36, 25) | 0.874 (128, 15, 22) | 0.615 (24, 24, 6) | 0.762 (24, 9, 6) |
+| `held_out_3` | 0.897 (183, 24, 18) | 0.946 (183, 3, 18) | 0.491 (27, 20, 36) | 0.563 (27, 6, 36) |
+
+No mark changed. Reports: `runtime/eval/results/model0_sessions_SYNTHETIC_<part>_v7_20261202.json`.
+
 ## Recording it again
 
 Needs Docker and the screen set's image. From the repository root:

@@ -456,6 +456,44 @@ finds 279 of 279 steps; step groups 0.897 and tasks 0.491 (`model0_sessions_SYNT
 Nothing changed on the mentors' 39 recordings, on `held_out` or on `held_out_2`. `held_out_3` is no longer blind for
 steps.
 
+**6e. The exit that ends a recording (v7, 2 Dec).** At v5 the step model called the `exit` that ends a scripted
+session a new step group in 63 of the 72 sessions, and the task model called it a new task in 34. Rule 5 of "Moving
+between hosts" in [GROUP_LABEL_RULES.md](model0/GROUP_LABEL_RULES.md) says it continues the last group, and every
+script marks it so. Only 2 of the 44 labelled recordings the grouper is fitted on end with an exit, so the weights read
+a final exit like any other, and `exit` shares its class (`remote`) with `ssh`. In `held_out_3` these exits were 21 of
+the 24 wrong step-group starts.
+
+v7 applies rule 5 as a rule in the task and step models, as v5 did rule 8 (`RULE_5` in `groups.py`): the last command
+does not start a group when it is `exit`, `logout` or Ctrl-D and the caller says the recording ended
+(`scores(..., ended=True)`). The scorers, `show` and the dashboard read finished sessions and pass it; a live caller
+would pass it once the shell has closed. Counting the shells opened before an exit is not enough: one of the mentors'
+recordings begins on another host, and its first `exit` leaves that host. One label changed to follow the rule: the
+final exit of one dev recording, from `T` to `.`; the other already had `.`. The task and step models were refitted.
+The earlier teams' model has no rule, and its weights are the same.
+
+| | v5 | v7 |
+|---|---|---|
+| step groups, test part (160 commands): accuracy, F1 | 0.863, 0.872 | 0.875, 0.884 |
+| tasks, test part: accuracy, F1 | 0.919, 0.780 | the same |
+| tasks, dev part (one session held out at a time), F1 | 0.682 | 0.674 |
+| tasks on the layered sessions, F1 | 0.571 | 0.605 |
+| scripted `held_out`: step groups, tasks (F1 within 1 chunk) | 0.847, 0.528 | 0.891, 0.565 |
+| scripted `held_out_2`: step groups, tasks | 0.804, 0.615 | 0.874, 0.762 |
+| scripted `held_out_3`: step groups, tasks | 0.897, 0.491 | 0.946, 0.563 |
+| the 39 recordings end to end (`model0.steps+groups`, within 1 chunk) | 0.699 | 0.699 |
+
+- **Wrong step-group starts in the three scripted parts fell from 39, 36 and 24 to 18, 15 and 3.** Right ones stayed
+  the same, except in `held_out_2` (125 to 128).
+- **Task recall did not change.** In `held_out_3` the task model still finds 27 of the 63 task starts; the gain is
+  fewer wrong ones (20 to 6). New facts about when work turns to something else are still the next step for tasks.
+- **On the 39 recordings every number is the same** as in `eval/results/model0_whole_20261130.json` (a run on 2 Dec).
+  The rule is not in the model scored there.
+- **Not blind:** the problem was found by reading all three scripted parts, and the rule is scored on them.
+
+Reports: `eval/results/model0_groups_task_v7_20261202.json`, `model0_groups_step_v7_20261202.json`,
+`model0_groups_v7_20261202.json`, and `model0_sessions_SYNTHETIC_held_out_v7_20261202.json`, `..._held_out_2_v7_...`
+and `..._held_out_3_v7_...`.
+
 **7. What each typed line is.** A step is one command, but people also type into the programs commands start:
 answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or
 a pager. The mentors annotate the third kind in a layer of its own. `python -m model0.lines show recording.cast`
