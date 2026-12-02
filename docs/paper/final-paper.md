@@ -21,8 +21,8 @@ post-mortems, training records, a searchable index and a local dashboard. Every 
 shared event format (events-v1). Every generated statement cites the events it came from. Every model call goes
 through one router that keeps work on the local machine unless a policy explicitly allows a cloud call.
 
-We report the measurements that exist in the repository. Most are on synthetic data. The scrubber removed all 78
-planted values in a 14-recording synthetic set, with no false positives on a hard-negative recording. A prompted
+We report the measurements that exist in the repository. Most are on synthetic data. The scrubber removed all 84
+planted values in a 15-recording synthetic set (§5.2), with no false positives on a hard-negative recording. A prompted
 20B model tagged 10 held-out events at mean macro-F1 0.742, against 0.390 for a rule tagger. With 2 test sessions,
 that comparison is provisional. The routing classifier sent 63 of 69 synthetic requests where the written policy
 says they should go, and no planted secret reached a cloud payload. The router's own overhead was 1.13 ms per call
