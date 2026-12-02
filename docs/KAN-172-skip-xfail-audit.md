@@ -46,7 +46,7 @@ its dependencies missing (for partial checkouts; does not fire here); `data` = d
 | 13 | `artifacts/acceptance/conftest.py:112` | skip() | network | Holds. Network access |
 | 14 | `artifacts/acceptance/test_acceptance.py:33` | skip() | generator | Holds as a guard |
 | 15 | `artifacts/acceptance/test_acceptance.py:194` | skip() | generator | Holds as a guard; does not fire (module mode has a CLI) |
-| 16 | `artifacts/acceptance/test_acceptance.py:195` | skip() | pending | Holds. Fires: the D7 matrix (`artifacts/tests/`) is still "not written" (artifacts/README.md); the test has no body |
+| 16 | `artifacts/acceptance/test_acceptance.py:195` | skip() | pending | Holds, but the reason names `artifacts/tests/test_bad_input.py`, which does not exist: KAN-76's D7 bad-input matrix (`artifacts/tests/`) is still "not written" (`artifacts/README.md`). Fires now (module mode has a CLI, so line 194 passes through); the test has no body, so removing the skip would be an empty pass. Left as is |
 | 17 | `artifacts/acceptance/test_acceptance.py:201` | skip() | gpu | Holds. Needs KAN-65 GPU + Model 2 adapter |
 | 18 | `artifacts/acceptance/test_acceptance.py:277` | skip() | tool | Holds. Host tool / OS |
 | 19 | `artifacts/acceptance/test_acceptance.py:285` | skip() | generator | Holds as a guard; generator renders every procedure in module mode |

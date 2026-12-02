@@ -107,8 +107,10 @@ These are between repository files, not in the paper. The paper follows the more
 9. `docs/KAN-9-llm-router.md` "Open questions" says the router uses a regex placeholder until KAN-34 merges; KAN-131
    made capture's scrubber the default (`runtime/model_router/scrub.py`).
 10. `docs/KAN-13-retrieval-eval.md` says "35 mock events plus the 119 document chunks, 119 records"; 35 + 119 = 154.
-11. ~~Whether the A5 SQL password case passes now that KAN-145 merged~~ — checked in KAN-172: it still fails, because
-    KAN-145's rule needs a `CREATE`/`ALTER USER`/`ROLE` or `GRANT` statement and the password is said in prose. The
-    `xfail` is now strict (`docs/KAN-172-skip-xfail-audit.md`).
+11. ~~`docs/KAN-10-interviewer.md` A5 marks the SQL password case as an expected failure until KAN-145; KAN-145 has
+    merged (PR #67), and the test's `xfail` is non-strict, so whether it now passes is unverified. Left open on
+    purpose: it belongs to the skip/xfail audit, which decides the marker and the doc together.~~ — checked in
+    KAN-172: it still fails, because KAN-145's rule needs a `CREATE`/`ALTER USER`/`ROLE` or `GRANT` statement and
+    the password is said in prose. The `xfail` is now strict and A5 says why (`docs/KAN-172-skip-xfail-audit.md`).
 12. `docs/KAN-8-model-deployment.md` §3.1 already flags the classifier port mismatch (11435 in `config.py` vs 11436 in
     the handover).
