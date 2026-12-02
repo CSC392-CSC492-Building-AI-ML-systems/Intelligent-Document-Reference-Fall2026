@@ -123,6 +123,10 @@ safety rule was then removed in turn, and AT-1 to AT-4 plus DT-1 were rerun:
 | sensitivity check | 4 |
 | classifier failure goes to cloud instead of local | 4 |
 
+Re-run on 2026-12-02 with `python eval/rule_ablation.py` (from `runtime/`), which also removes the routing flag:
+the same counts, routing flag 22, unchanged policy 0
+([`runtime/eval/results/rule_ablation_jack-dev-mac-m5pro_20261202.json`](../runtime/eval/results/rule_ablation_jack-dev-mac-m5pro_20261202.json)).
+
 DT-1 also fails without the scrubber's SQL rule (`PASSWORD '…'`). The routing test set holds the mock
 Postgres password in exactly that form.
 

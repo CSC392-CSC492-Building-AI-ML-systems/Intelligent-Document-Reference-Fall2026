@@ -1,6 +1,8 @@
 # AutoDocs: turning recorded terminal sessions into scrubbed, cited documentation and automation
 
 **Draft for KAN-121.** Updated from the repository at `0e043fc` (2026-11-16, batch branch `richelle-batch-10-tickets`).
+Sections 3–6 were refreshed against `main` at `78a03da` on 2026-12-02: statements the repository has since answered,
+numbers whose source file changed, and re-runs of the scrubbing and Dockerfile acceptance tests.
 Every number below cites the file it comes from. `[TODO: …]` marks what the team still has to supply. The full
 list of TODOs and numbers, with sources, is in [`README.md`](README.md) in this folder.
 
@@ -140,7 +142,7 @@ The repository has one folder per group plus a shared contract and dashboard (`R
 | `artifacts/` | scripts and Dockerfiles, post-mortems, training records, acceptance suite | KAN-14, KAN-15, KAN-16 |
 | `knowledge/` | hybrid search, document index, session tools, MCP servers, terminal hints, runbooks | KAN-17–KAN-20 |
 | `evals/` | benchmark harness and pass rules, flywheel design and freeze, retrieval query set, golden and integration tests, clean-install test | KAN-11, KAN-12, KAN-13 |
-| `web/` | local dashboard: Sessions home and Privacy settings | KAN-23 |
+| `web/` | local dashboard: Sessions, a session's Steps (tag review) and Documents, Search, Privacy settings | KAN-23 (KAN-112, KAN-113) |
 
 The rule is that the event format lives only in `contracts/`. Each other folder keeps its own README and
 requirements. One command runs every folder's tests, and CI runs it one folder per job (`docs/KAN-22-testing-and-ci.md`).
@@ -323,7 +325,8 @@ mean; `goal` is free text and not scored yet. `compare.py` scores two taggers on
 interval for the gap by resampling whole sessions, because events in one session succeed or fail together. The pass
 rule, fixed before new test labels are scored, is: pass if the interval's low end is above a margin of 0.10; fail if
 its high end is at or below 0.10; inconclusive otherwise; and *provisional* whenever the test split has fewer than
-12 sessions (`understanding/tagging/data/pass_rule_v1.json`, status `proposed`).
+12 sessions (`understanding/tagging/data/pass_rule_v1.json`; proposed 5 Nov, status `agreed` on 2026-11-25, signed by
+Jack Le with Richelle Hoang and Group 4 to confirm).
 
 ### 4.4 Streaming annotation and the goal tree
 
@@ -414,11 +417,19 @@ rate-limited.
 
 ### 4.9 Dashboard
 
-`web/dashboard` is a standard-library web app on 127.0.0.1 with a Sessions home and a Privacy settings page
-(`web/README.md`). The Privacy page shows and changes the scrubbing rules, always-scrubbed terms, and which tasks may
-go to a cloud model. It changes routing through the router's own `GET`/`PUT /routing` API, so the policy lives in one
-place. [TODO: the Session review and Artifact generator screens (KAN-112, KAN-113) are not on `main` at `dad3cf3`;
-describe them here if they merge before submission.]
+`web/dashboard` is a standard-library web app on 127.0.0.1 with a Sessions home, a page per session, Search and a
+Privacy settings page (`web/README.md`). The Privacy page shows and changes the scrubbing rules, always-scrubbed terms,
+and which tasks may go to a cloud model. It changes routing through the router's own `GET`/`PUT /routing` API, so the
+policy lives in one place.
+
+The two review and generation screens are on `main` (checked at `78a03da`). **Steps** (KAN-112, `/session/<file>`,
+`web/dashboard/review.py`) shows the session as a goal/subgoal tree built from the annotations' `depth`, highlights
+mistakes and the steps that fixed them with the same chain logic as the post-mortems, and shows the selected step's
+output or diff and its tags. A reviewer accepts the tags or changes one; each action is appended as a `correction`
+event through `understanding.review`, with the model's tags kept. **Documents** (KAN-113, `/generate`,
+`web/dashboard/generator.py`) previews and downloads a Bash script, Dockerfile or post-mortem using `artifacts.generate`
+and `artifacts.postmortem` only, with no model. It refuses sessions that were not scrubbed or that nobody has reviewed
+yet, and nothing it generates is executed (`web/README.md`).
 
 ### 4.10 Evaluation infrastructure
 
@@ -427,8 +438,11 @@ describe them here if they merge before submission.]
   and a deterministic description rubric (faithful, specific, concise, explains the outcome). Corrections are applied
   to gold. A run that predicts nothing fails. CI runs it on every pull request against smoke thresholds.
 - **Pass rules** (`evals/rules.json`, `docs/KAN-11-pass-rules.md`): every quality rule is "beat the no-model floor on
-  the same split by a named margin". Margins are unset until signed off; a value without `agreed_on` and
-  `agreed_by` is rejected by the loader. The file was committed before any candidate result existed.
+  the same split by a named margin". A value without `agreed_on` and `agreed_by` is rejected by the loader. The file
+  was committed before any candidate result existed. On 2026-11-25 three values were recorded, signed by Jack Le: the
+  tag mean macro-F1 margin 0.10, the per-field tag margin 0, and same-task precision ≥ 0.90. The Model 0 and
+  streaming margins and the floor are still unset, so the file is still `rules-v1-draft` and not frozen
+  (`evals/rules.json`, `parameters`, `freeze`).
 - **Flywheel and freeze** (`docs/KAN-12-flywheel.md`, `evals/FREEZE.md`): corrections → training records → SFT/DPO →
   dev scoring → candidate selection → a hashed freeze manifest → one test-split audit. Acceptance tests F1–F8 are
   written; the export and training code are not.
@@ -450,12 +464,12 @@ describe them here if they merge before submission.]
 
 | Data | Real or synthetic | In git? | Used for | Source |
 |---|---|---|---|---|
-| Planted-secret set: 14 recordings, 78 planted values, generated from a fixed seed | synthetic | generated at test time | scrubber acceptance | `capture/scrubbing/planted_set.py`; `docs/KAN-4-scrubbing.md` §5 |
+| Planted-secret set: 15 recordings, 84 planted values, generated from a fixed seed | synthetic | generated at test time | scrubber acceptance | `capture/scrubbing/planted_set.py`; `docs/KAN-4-scrubbing.md` §5 |
 | Six schema-v1 mock sessions | synthetic | yes | benchmark smoke run, post-mortem and generator tests | `data/samples/schema_v1_sessions/` |
 | Four mock sessions, 35 events, with answer key | synthetic | yes | session tools, routing test set, retrieval corpus | `data/samples/mock_events/`; `docs/KAN-13-retrieval-eval.md` |
 | 19 document files, 119 chunks | synthetic | yes | retrieval corpus | `data/samples/docs/`; `evals/retrieval/corpus.json` |
 | 19 tag labels on 4 recordings from earlier teams' data | real | labels and split yes; event text no | tagging | `understanding/tagging/data/`; `understanding/README.md` |
-| 26 older recordings imported locally (19 labelled, 7 excluded) | real | labels yes; sessions no | same-task merging | `understanding/procedures/data/same_task_v1.json`; `docs/KAN-7-procedures.md` |
+| 26 older recordings imported locally (17 labelled, 9 excluded) | real | labels yes; sessions no | same-task merging | `understanding/procedures/data/same_task_v1.json`; `understanding/procedures/README.md` |
 | 5 synthetic prompts | synthetic | yes | latency floor | `runtime/eval/bench_prompts_synthetic.jsonl` |
 
 The real recordings come from earlier work, not from AutoDocs' own live capture. Permission for the tagging
@@ -467,9 +481,9 @@ used in any result below (`docs/handover-analysis.md` §5; `docs/handover-captur
 
 ### 5.2 Scrubbing (synthetic)
 
-On the planted-secret set, the scrubber found all 78 planted values (recall 78/78) and changed nothing in the
-`hard_negatives` recording. Regenerating the set with 300 other seeds (4,200 recordings) gave 0 leaks and 0
-over-scrubbed strings. Pass criteria A1–A7 include: no planted value anywhere in the output, raw or ANSI-stripped; no
+On the planted-secret set (15 recordings), the scrubber found all 84 planted values (recall 84/84) and changed
+nothing in the `hard_negatives` recording. Regenerating the set with 300 other seeds (4,500 recordings, 27 Nov) gave
+0 leaks and 0 over-scrubbed strings (`docs/KAN-4-scrubbing.md` §5, "Current result"). Pass criteria A1–A7 include: no planted value anywhere in the output, raw or ANSI-stripped; no
 surviving 8-character fragment; one placeholder of the expected kind per value; every "keep" string intact; and
 unchanged codes and timestamps (`docs/KAN-4-scrubbing.md` §5). For the full-screen pass, an overdraw fuzzer of 300
 cases left no piece of a secret and every re-scrub was a no-op; over 2,000 cases, 3 re-scrubs still changed the file
@@ -478,8 +492,12 @@ same doc).
 
 These numbers cover the syntax the set plants. They do not cover a plain password passed as an argument with no
 keyword or prompt, secrets nested in quoted shell strings (`sh -c "…"`), unquoted SQL values, or several full-screen
-cases (`docs/KAN-4-scrubbing.md` §2 "Not covered", §6). [TODO: re-run `python -m pytest capture/scrubbing` on the
-final commit and record the result here.]
+cases (`docs/KAN-4-scrubbing.md` §2 "Not covered", §6).
+
+Re-run on 2026-12-02 at `78a03da` on a macOS 26.3.1 dev Mac (Apple M5 Pro, Python 3.12.13):
+`python -m pytest capture/scrubbing` printed `255 passed in 6.92s`, and the planted-set test printed
+`planted-secret recall: 84/84 = 100.0% over 15 recordings`. None of the known macOS failures
+(`docs/KNOWN_MACOS_TEST_FAILURES.md`) is in this folder.
 
 ### 5.3 Tagging (real recordings, provisional)
 
@@ -506,27 +524,37 @@ The sample is too small for the claim it is meant to support. On the 9-event dev
 prediction moves macro-F1 by between 0.097 and 0.50, and five of the eight `mistake` classes have no dev examples
 (`docs/KAN-12-flywheel.md` §6; `evals/FREEZE.md` §5). The pass rule needs at least 12 test sessions
 (`understanding/tagging/data/pass_rule_v1.json`). `gpt-oss-20b` (about 21B parameters) is also above the mentors'
-16B guidance (`docs/KAN-8-model-deployment.md` §2.2). [TODO: results on an expanded test set (KAN-105, KAN-101);
-the 0.10 margin's sign-off; the streaming-vs-batch comparison S8 (KAN-44).]
+16B guidance (`docs/KAN-8-model-deployment.md` §2.2). The 0.10 margin was signed off on 2026-11-25 by Jack Le
+(`evals/rules.json`, `tags.mean_macro_f1.margin`; `understanding/tagging/data/pass_rule_v1.json`). The only larger
+test split scored so far is synthetic: on the 12 mock test sessions (58 events) of `data/samples/SYNTHETIC_v2`, a
+Qwen2.5-0.5B Q4_K_M stand-in for Model 1 was 0.315 below the rule baseline, interval [−0.503, −0.228], verdict
+*fail*; the file is marked `synthetic` and `counts_as_result: false`
+(`understanding/tagging/results/kan40_SYNTHETIC_v2.json`). [TODO: results on an expanded real test set (KAN-105,
+KAN-101); the streaming-vs-batch comparison S8 (KAN-44).]
 
 ### 5.4 Same-task merging (real recordings, small)
 
-On 19 labelled older recordings, giving 4 *same*, 11 *related* and 156 *different* pairs, with the default
-embedder (`docs/KAN-7-procedures.md`, "Results (Nov 5)"):
+On 17 labelled older recordings, giving 4 *same*, 11 *related* and 121 *different* pairs, with the default
+embedder (`understanding/procedures/results/same_task_v1-2026-11-25.json`). Two of the 19 sessions labelled on 5 Nov
+import with no commands and were moved to `excluded` on 25 Nov; they were in no *same* pair, so precision and recall
+are the same as in the 16 Nov run on 19 sessions (`understanding/procedures/results/same_task_v1-2026-11-16.json`;
+`understanding/procedures/README.md`):
 
 | Threshold | Precision | Recall | False merges |
 |---|---|---|---|
 | 0.40 (CLI default) | 1.00 | 2/4 | 0 |
-| 0.33 (lowest reaching 0.90 precision) | 1.00 | 3/4 | 0 |
+| 0.328 (lowest reaching 0.90 precision; picked on this set, reported only) | 1.00 | 3/4 | 0 |
 
 The highest-scoring negatives were a *related* pair at 0.290 and a *different* pair at 0.273, so the margin below
-0.33 is small. The missed *same* pair scored 0.07: the same task done in 7 and 46 steps. With 4 positives, these
-results show the method can work; they do not meet the proposed target of precision ≥ 0.90 on at least 20 *same*
-pairs. On the synthetic fixtures, the two nginx runs score 0.69 and every other pair ≤ 0.05.
+0.33 is small. The missed *same* pair scored 0.071: the same package cleanup done as a short and a long run, and
+`same_task_score` divides by the longer run (`understanding/procedures/README.md`). With 4 positives, these results
+show the method can work; they do not meet the target, agreed on 16 Nov (decision D3) and recorded in
+`evals/rules.json` on 25 Nov, of precision ≥ 0.90 on at least 20 *same* pairs (`target_check.met: false` in the
+results file). On the synthetic fixtures, the two nginx runs score 0.69 and every other pair ≤ 0.05.
 
 Import noise affected this data. Keeping a prompt-looking line only when Enter was pressed on it cut imported
-commands from 697 to 455; 55 of those were still screen text, removed by dropping commands without a cwd. [TODO:
-commit a results file for this run; today the numbers exist only in the design doc.]
+commands from 697 to 455; 55 of those were still screen text, removed by dropping commands without a cwd
+(`docs/KAN-7-procedures.md`, "Results (Nov 5)"; these two counts are in the design doc only).
 
 ### 5.5 Routing (synthetic)
 
@@ -544,10 +572,13 @@ rated the single line that sets the mock password at sensitivity 0.39, below the
 because it was rated simple. Requests already scrubbed at capture still looked sensitive (0.67) and stayed local
 (`runtime/HANDOVER.md` §6). The scrubber is therefore the backstop for what the classifier misses.
 
-The acceptance tests AT-1 to AT-4 and the deployment test DT-1 pass. Removing each safety rule in turn made tests
-fail: cloud approval 22, local-only pin 20, task scope 12, sensitivity check 4, classifier-failure fallback 4
-(`docs/KAN-9-llm-router.md`, "Results (KAN-56, Nov 2)"). [TODO: commit the ablation output as a results file; today
-it is only in the doc.]
+The acceptance tests AT-1 to AT-4 and the deployment test DT-1 pass (253 test items). Removing each safety rule in
+turn and rerunning them made tests fail: routing flag 22, cloud approval 22, local-only pin 20, task scope 12,
+classifier failure sent to the cloud instead of local 4, sensitivity check 4; the unchanged policy failed none. Run on
+2026-12-02 on the macOS dev Mac, with the policy and tests as on `main` at `78a03da`
+(`runtime/eval/results/rule_ablation_jack-dev-mac-m5pro_20261202.json`, written by `runtime/eval/rule_ablation.py`).
+The five rules ablated on 2 Nov gave the same counts (`docs/KAN-9-llm-router.md`, "Results (KAN-56, Nov 2)"); the
+routing-flag row is new.
 
 ### 5.6 Latency floor (synthetic prompts, no inference)
 
@@ -562,9 +593,20 @@ the real router and generation schema in front of a stub server that answers ins
 | Router's own overhead (paired difference) | 1.132 ms | 1.957 ms | — |
 
 The machine was a developer laptop (Apple M5 Pro), not an agreed lab machine; no lab machine is named in the
-repository. The run contains no inference, so it measures plumbing only. No per-event latency target has been agreed
-(`runtime/eval/latency_target.json`, `status: "unset"`). [TODO: served-model latency (KAN-50), quantized speed and
-quality (KAN-52), and the agreed target and machine (KAN-49, KAN-101).]
+repository. The run contains no inference, so it measures plumbing only.
+
+**Target.** On 2026-11-25 Jack Le set the per-event target: p95 ≤ 30 s (30,000 ms) for one Model 1 annotation of one
+event, end to end through the router, on `jack-dev-mac-m5pro`, provisional until a lab machine is named (KAN-101 H1).
+The reason given is that commands in a session are usually seconds to minutes apart, so 30 s keeps live annotation
+within one or two commands of the user; Danny (epic KAN-8) and the mentors are to confirm
+(`runtime/eval/latency_target.json`, `status: "set"`; `runtime/HANDOVER.md`, 25 Nov entry).
+
+**Served models (KAN-52, synthetic mock prompts, same dev Mac, which was swapping during the runs).** A Qwen2.5-0.5B
+stand-in for Model 1 met the target: Q4_K_M p50 6,448.6 ms and p95 10,792.1 ms, against F16 p50 9,584.0 ms and p95
+14,313.4 ms, over 10 calls each (`runtime/eval/results/quant_SYNTHETIC_jack-dev-mac-m5pro_20261125.json`). Phi-4
+Q4_K_M, the model meant to ship as Model 1, did not: one of 2 calls completed, in 271,540.1 ms, and the other failed
+with HTTP 502 (`runtime/eval/results/quant_SYNTHETIC_phi-4_jack-dev-mac-m5pro_20261125.json`). Both files are marked
+`synthetic` and `counts_as_result: false`. [TODO: Phi-4 latency on a named lab machine (KAN-50, KAN-101).]
 
 ### 5.7 Artifact acceptance (synthetic)
 
@@ -574,8 +616,14 @@ mistake-tagged, failed, secret-tagged or read-only event as a step, placeholders
 on every step. Skips name the missing piece: the CLI bad-input matrix (KAN-74) and the model-output guard (needs a
 GPU and the adapter). Injecting a secret-tagged step and a guessed placeholder value failed 5 of the 20 passing
 tests (`docs/KAN-14-dockerfile.md` §5). That count was taken in `fixture` mode; the suite now runs against the
-shipped renderer by default (`artifacts/acceptance/README.md`). [TODO: re-run `pytest artifacts/acceptance -rs` on
-the final commit and report pass/skip counts and mode.]
+shipped renderer by default (`artifacts/acceptance/README.md`).
+
+Re-run on 2026-12-02 at `78a03da` on a macOS 26.3.1 dev Mac with Docker present and `DOCKER_CONFIG=~/.docker`:
+`python -m pytest artifacts/acceptance -rs` reported `mode=module (artifacts.generate.core.to_dockerfile)`,
+`docker=yes` and `20 passed, 5 skipped in 5.89s`. The 5 skips are the bad-input matrix (owned by KAN-76's
+`artifacts/tests/test_bad_input.py`), the model path (needs KAN-65's GPU and the Model 2 adapter), and three Model 2
+adapter tests that need a local copy of the adapter. The two Docker sandbox tests listed in
+`docs/KNOWN_MACOS_TEST_FAILURES.md` §6 passed with `DOCKER_CONFIG` set.
 
 ### 5.8 Benchmark harness on fixtures (synthetic, not a model result)
 
@@ -609,11 +657,11 @@ Committed integrated runs (114 queries, k = 10, corpus `autodocs-local@v1`, 2026
 |---|---|---|
 | Model 0 boundary F1 / WindowDiff reproduced | WindowDiff **N/A**; segmentation 1.0 on fixtures only | KAN-61, KAN-101 |
 | Model 1 rule floor on benchmark fixtures | `baseline_m1_rule_floor.json` (synthetic) | real dev floor: KAN-101 |
-| Tagging beats the rule floor with a final verdict | provisional (2 test sessions) | KAN-105, KAN-101 |
+| Tagging beats the rule floor with a final verdict | provisional (2 real test sessions); a synthetic 12-session run with a stand-in model fails (`kan40_SYNTHETIC_v2.json`, does not count) | KAN-105, KAN-101 |
 | Streaming within margin of batch annotation | ReplayModel fixtures only (`evals.bench.streaming_compare`); margin unset | KAN-44, real Model 1 |
 | Fine-tuned candidate (SFT/DPO) and frozen audit | not started; freeze manifest all `UNSET` | KAN-66, KAN-67, KAN-68, KAN-118 (`evals/FREEZE.md`) |
 | Hybrid and integrated retrieval quality | measured on synthetic corpus (not production index) | committed under `evals/results/retrieval/` |
-| Per-event latency with a served model on named hardware | not measured | KAN-50, KAN-52, KAN-101 |
+| Per-event latency with a served model on named hardware | target set (30 s p95, provisional machine); a 0.5B stand-in meets it on the dev Mac on mock prompts, Phi-4 Q4_K_M does not; no lab machine named | KAN-50, KAN-101 |
 | Hints help users | not measured; usefulness cases were labelled by the code's author | user study (`knowledge/README.md`) |
 | Any stage on AutoDocs' own captures of real work | not measured | KAN-101 |
 
@@ -662,9 +710,12 @@ the generator can check (`docs/KAN-14-automation.md`).
 - Label counts (19 tag labels, 4 same-task positives) are below what the pass rules need (§5.3, §5.4).
 - One annotator labelled the tags; no second-labeller agreement exists yet (`understanding/tagging/HANDOVER.md` §1).
 - `goal` is not scored; the description rubric can be gamed by templates and does not gate anything.
-- Several targets said to be "set at M1" are written nowhere: the tag margin, the streaming margin, the latency
-  target, the same-task precision target and the benchmark margins (`docs/KAN-11-pass-rules.md` §4;
-  `docs/presentation/outline.md` §4). We report numbers without targets rather than invent them.
+- Several targets said to be "set at M1" were written nowhere until late in the term. The tag margin, the same-task
+  precision target and the latency target were recorded on 2026-11-25 by one person (Jack Le), with others to
+  confirm (`evals/rules.json`; `runtime/eval/latency_target.json`). The tag margin and the same-task rule are the
+  values proposed on 5 Nov, before those results, and were not changed (`understanding/tagging/data/pass_rule_v1.json`;
+  `understanding/procedures/README.md`). The streaming margin, the Model 0 margins and the benchmark floor are still unset
+  (`evals/rules.json`). We report numbers without targets rather than invent them.
 - The interval method does not yet include the small-sample correction the tagging docs promise
   (`docs/KAN-5-tagging.md`, "Open questions").
 - Retrieval and benchmark numbers in §5.8–§5.9 are calibration results on synthetic data.
@@ -684,11 +735,12 @@ interviewer, the served Model 0 and Model 1, and the docker-compose deployment a
    to get 30 *same* pairs for the merge target (`docs/KAN-7-procedures.md`). Expand the tag test split to 12–20
    sessions and 100–200 events (`docs/KAN-5-tagging.md`). Both need KAN-101.
 2. **Serve the models locally.** Quantize Model 0 for CPU, serve a Model 1 at or under 16B behind the router, measure
-   per-event latency on a named machine, and agree a target (`docs/KAN-8-model-deployment.md` §7).
+   per-event latency on a named machine against the 30 s target, and confirm the target for that machine
+   (`docs/KAN-8-model-deployment.md` §7; `runtime/eval/latency_target.json`).
 3. **Run the flywheel once end to end.** Export training records, run one small SFT job, choose a candidate on dev,
    freeze, and score the test split once (`docs/KAN-12-flywheel.md` §9; `evals/FREEZE.md` §3).
-4. **Score retrieval.** Run the 114-query set against the hybrid index and the integrated endpoint, and add a CI floor
-   (KAN-71, KAN-72).
+4. **Score retrieval on real data.** The 114-query set is scored on the synthetic corpus with a CI floor (§5.9,
+   `evals/results/retrieval/README.md`); the next step is a production index over real sessions and documents.
 5. **Close scrubbing gaps** listed in §6.2, adding each to the planted set first.
 6. **Measure usefulness with people:** whether post-mortems, scripts and hints help someone repeat a task.
 7. **Remote capture** for `ssh` sessions (`docs/KAN-3-file-edit.md` §9).
