@@ -1,0 +1,13 @@
+{"id": "disk_cleanup-bash5.2-arrow", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "disk_cleanup", "shell": "bash5.2", "theme": "arrow", "chunks": 385, "steps": 11, "lines": [
+  {"chunk": 1, "end_chunk": 17, "t": 0.9839, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "du -sh *", "exit_code": 0, "mark": "T"},
+  {"chunk": 24, "end_chunk": 38, "t": 3.8702, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "s"},
+  {"chunk": 41, "end_chunk": 51, "t": 6.464, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls -a", "exit_code": 0},
+  {"chunk": 55, "end_chunk": 139, "t": 8.6873, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "find . -name '*.log' -not -path './.git/*'", "exit_code": 0, "mark": "s"},
+  {"chunk": 144, "end_chunk": 170, "t": 14.0279, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm output.log", "exit_code": 0, "mark": "s"},
+  {"chunk": 173, "end_chunk": 207, "t": 16.5386, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm logs/run-1.log", "exit_code": 0},
+  {"chunk": 210, "end_chunk": 244, "t": 19.635, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm logs/run-3.log", "exit_code": 0},
+  {"chunk": 247, "end_chunk": 273, "t": 22.412, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status -s", "exit_code": 0, "mark": "s"},
+  {"chunk": 277, "end_chunk": 351, "t": 25.1794, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Remove old run logs'", "exit_code": 0},
+  {"chunk": 354, "end_chunk": 370, "t": 29.9936, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "du -sh .", "exit_code": 0, "mark": "s"},
+  {"chunk": 374, "end_chunk": 382, "t": 32.5681, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

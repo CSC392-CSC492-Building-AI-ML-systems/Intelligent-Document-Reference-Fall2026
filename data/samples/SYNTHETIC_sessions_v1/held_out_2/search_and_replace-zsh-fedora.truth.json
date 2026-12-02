@@ -1,0 +1,10 @@
+{"id": "search_and_replace-zsh-fedora", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_2", "scenario": "search_and_replace", "shell": "zsh", "theme": "fedora", "chunks": 412, "steps": 8, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.0385, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 72, "t": 3.4311, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -n 'item 7' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 77, "end_chunk": 131, "t": 6.6679, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -n 'item 7,' notes.txt", "exit_code": 0},
+  {"chunk": 136, "end_chunk": 218, "t": 10.2624, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/item 7,/item seven,/' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 222, "end_chunk": 282, "t": 15.5768, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -n 'item seven' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 287, "end_chunk": 317, "t": 19.0771, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 322, "end_chunk": 398, "t": 21.5236, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Spell out item seven'", "exit_code": 0},
+  {"chunk": 402, "end_chunk": 410, "t": 26.4911, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

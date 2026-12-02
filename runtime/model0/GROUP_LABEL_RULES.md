@@ -36,6 +36,10 @@ A run of commands with one immediate purpose inside a task. A new step group sta
 5. A command and its retries: the same command again after a typo, with `sudo` added, or with a flag changed.
 6. A batch: the same command repeated over several targets (`rm a`, `rm b`, `rm c`).
 7. Running a job (build, install, copy to another machine) is its own group; checking its result is another.
+8. A fix inside a job (added 1 Dec 2026, after labelling): a package installed straight after the job's configure, build
+   or install step, or after a run of such installs, continues that step's group, and so does the step run again.
+   "Configure fails, install what it lacked, configure again" is one group, as the mentors keep it as one subgoal in
+   their layered sessions. An install anywhere else (setting up before any job) still starts its own group by rule 7.
 
 ## Ties
 
@@ -44,3 +48,9 @@ A run of commands with one immediate purpose inside a task. A new step group sta
 - When unsure between `s` and `.`, prefer `.` for commands of the same kind on the same target.
 - A command whose text is unreadable (garbled history recall in the XML-only recordings) is judged from what can be read,
   the pause and the output size.
+
+## Changes after labelling
+
+- 1 Dec 2026, rule 8: applied to the existing labels by a script that uses `groups.fixes_a_job`, the same test the
+  grouper's fact `fix_inside_a_job` uses. 16 labels changed from `s` to `.`, all in the mentors' layered sessions; none
+  in the dev or test parts. Task labels are unchanged.

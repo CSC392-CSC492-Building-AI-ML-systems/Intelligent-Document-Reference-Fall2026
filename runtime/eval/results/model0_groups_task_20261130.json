@@ -1,0 +1,189 @@
+{
+  "ticket": "KAN-153",
+  "what": "does this command start a new group? held-out scores; counts only",
+  "model": "model0-groups-v3",
+  "label": "task",
+  "held_out_by": "recording (the session labelled twice is kept together)",
+  "dev": {
+    "recordings": 29,
+    "commands": 538,
+    "groups": {
+      "recordings": 29,
+      "commands": 538,
+      "group_starts": 122,
+      "said_yes": 108,
+      "right": 90,
+      "accuracy": 0.9071,
+      "precision": 0.8333,
+      "recall": 0.7377,
+      "f1": 0.7826,
+      "majority_answer_accuracy": 0.7732,
+      "every_command_f1": 0.3697,
+      "ranking_inside_a_recording": {
+        "recordings": 22,
+        "mean_auc": 0.9477
+      },
+      "accuracy_at_the_labellers_count": 0.9145
+    },
+    "first_baselines_facts": {
+      "recordings": 29,
+      "commands": 538,
+      "group_starts": 122,
+      "said_yes": 60,
+      "right": 48,
+      "accuracy": 0.8401,
+      "precision": 0.8,
+      "recall": 0.3934,
+      "f1": 0.5275,
+      "majority_answer_accuracy": 0.7732,
+      "every_command_f1": 0.3697,
+      "ranking_inside_a_recording": {
+        "recordings": 22,
+        "mean_auc": 0.8713
+      },
+      "accuracy_at_the_labellers_count": 0.8327
+    }
+  },
+  "test": {
+    "recordings": 10,
+    "commands": 160,
+    "groups": {
+      "recordings": 9,
+      "commands": 160,
+      "group_starts": 42,
+      "said_yes": 34,
+      "right": 32,
+      "accuracy": 0.925,
+      "precision": 0.9412,
+      "recall": 0.7619,
+      "f1": 0.8421,
+      "majority_answer_accuracy": 0.7375,
+      "every_command_f1": 0.4158,
+      "ranking_inside_a_recording": {
+        "recordings": 7,
+        "mean_auc": 0.9903
+      },
+      "accuracy_at_the_labellers_count": 0.95
+    },
+    "groups_on_raw": {
+      "recordings": 7,
+      "commands": 140,
+      "group_starts": 34,
+      "said_yes": 26,
+      "right": 24,
+      "accuracy": 0.9143,
+      "precision": 0.9231,
+      "recall": 0.7059,
+      "f1": 0.8,
+      "majority_answer_accuracy": 0.7571,
+      "every_command_f1": 0.3908,
+      "ranking_inside_a_recording": {
+        "recordings": 5,
+        "mean_auc": 0.9864
+      },
+      "accuracy_at_the_labellers_count": 0.9429
+    },
+    "groups_on_xml": {
+      "recordings": 2,
+      "commands": 20,
+      "group_starts": 8,
+      "said_yes": 8,
+      "right": 8,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "majority_answer_accuracy": 0.6,
+      "every_command_f1": 0.5714,
+      "ranking_inside_a_recording": {
+        "recordings": 2,
+        "mean_auc": 1.0
+      },
+      "accuracy_at_the_labellers_count": 1.0
+    },
+    "first_baselines_facts": {
+      "recordings": 9,
+      "commands": 160,
+      "group_starts": 42,
+      "said_yes": 20,
+      "right": 17,
+      "accuracy": 0.825,
+      "precision": 0.85,
+      "recall": 0.4048,
+      "f1": 0.5484,
+      "majority_answer_accuracy": 0.7375,
+      "every_command_f1": 0.4158,
+      "ranking_inside_a_recording": {
+        "recordings": 7,
+        "mean_auc": 0.8688
+      },
+      "accuracy_at_the_labellers_count": 0.8125
+    }
+  },
+  "layered": {
+    "recordings": 5,
+    "commands": 111,
+    "groups": {
+      "recordings": 5,
+      "commands": 111,
+      "group_starts": 28,
+      "said_yes": 20,
+      "right": 17,
+      "accuracy": 0.8739,
+      "precision": 0.85,
+      "recall": 0.6071,
+      "f1": 0.7083,
+      "majority_answer_accuracy": 0.7477,
+      "every_command_f1": 0.4029,
+      "ranking_inside_a_recording": {
+        "recordings": 5,
+        "mean_auc": 0.952
+      },
+      "accuracy_at_the_labellers_count": 0.8919
+    },
+    "groups_against_the_mentors_goals": {
+      "recordings": 5,
+      "commands": 111,
+      "group_starts": 19,
+      "said_yes": 20,
+      "right": 9,
+      "accuracy": 0.8108,
+      "precision": 0.45,
+      "recall": 0.4737,
+      "f1": 0.4615,
+      "majority_answer_accuracy": 0.8288,
+      "every_command_f1": 0.2923,
+      "ranking_inside_a_recording": {
+        "recordings": 5,
+        "mean_auc": 0.8162
+      },
+      "accuracy_at_the_labellers_count": 0.8559
+    },
+    "first_baselines_facts": {
+      "recordings": 5,
+      "commands": 111,
+      "group_starts": 28,
+      "said_yes": 11,
+      "right": 8,
+      "accuracy": 0.7928,
+      "precision": 0.7273,
+      "recall": 0.2857,
+      "f1": 0.4103,
+      "majority_answer_accuracy": 0.7477,
+      "every_command_f1": 0.4029,
+      "ranking_inside_a_recording": {
+        "recordings": 5,
+        "mean_auc": 0.6667
+      },
+      "accuracy_at_the_labellers_count": 0.7117
+    }
+  },
+  "labelled_by": "Claude (AI), one labeller, two levels, from runtime/model0/GROUP_LABEL_RULES.md",
+  "agreement_with_the_earlier_teams_marks": {
+    "commands": 698,
+    "task_starts": 164,
+    "group_starts": 360,
+    "same_answer": 0.6619,
+    "kappa": 0.3349
+  }
+}

@@ -294,7 +294,7 @@ class Session:
                 last = self.send(act.end) if act.end else None
                 self.lines.append({"chunk": first if first is not None else last, "end_chunk": last,
                                    "where": "nested shell" if isinstance(act, S.Nested) else "program",
-                                   "does": getattr(act, "does", ())})
+                                   "does": getattr(act, "does", ()), "act": act})
                 if act.back:
                     self.settle()
                 elif act.until:
@@ -343,6 +343,11 @@ class Session:
                     raise Stuck(f"an ordinary typed line did not run: {act.parts!r}")
             if line.get("does"):
                 row["does"] = [list(d) for d in line["does"]]
+            if getattr(S, "MARKS", False):  # the sessions set: how the line ended, and the event starts written in the script
+                act = line["act"]
+                row["ended_with"] = {S.ENTER: "enter", S.CTRL_C: "ctrl-c", S.CTRL_D: "ctrl-d"}.get(act.end, "other")
+                if act.mark:
+                    row["mark"] = act.mark
             lines.append(row)
         lines += [{"chunk": n, "end_chunk": n, "t": self.events_time(n), "where": "terminal reply"} for n in self.replies]
         lines.sort(key=lambda r: r["chunk"])
@@ -420,8 +425,9 @@ def versions() -> dict[str, str]:
 def main(argv: list[str] | None = None) -> int:
     global S
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--set", choices=("steps", "screens"), default="steps",
-                        help="steps: scenarios.py (SYNTHETIC_steps_v1); screens: screen_scenarios.py (SYNTHETIC_screens_v1)")
+    parser.add_argument("--set", choices=("steps", "screens", "sessions"), default="steps",
+                        help="steps: scenarios.py (SYNTHETIC_steps_v1); screens: screen_scenarios.py (SYNTHETIC_screens_v1); "
+                             "sessions: session_scenarios.py (SYNTHETIC_sessions_v1)")
     parser.add_argument("--part", required=True, help="which part of the set to record (the set's PARTS)")
     parser.add_argument("--out", type=Path, required=True, help="where its files go (the folder named for the part)")
     parser.add_argument("--only", nargs="+", default=None, help="scenario names (default: all)")
@@ -429,8 +435,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--tmp", default="/tmp/stepset")
     args = parser.parse_args(argv)
-    if args.set == "screens":
-        S = importlib.import_module("screen_scenarios")  # the pool's workers are forked, so they see this one too
+    if args.set in ("screens", "sessions"):
+        S = importlib.import_module(f"{args.set[:-1]}_scenarios")  # the pool's workers are forked, so they see this one too
     if args.part not in S.PARTS:
         parser.error(f"--part must be one of {', '.join(S.PARTS)}")
     args.out.mkdir(parents=True, exist_ok=True)

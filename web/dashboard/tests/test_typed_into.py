@@ -89,3 +89,20 @@ def test_a_note_goes_to_the_command_whose_enter_is_nearest_and_only_within_the_w
     tags = [{"type": "annotation", "id": "a1", "target": "c1"}, {"type": "annotation", "id": "a2", "target": "c2"}]
     pipeline.typed_into(cast, events, tags)
     assert tags[0]["meta"]["inside"] == "1 answer to its questions" and "meta" not in tags[1]
+
+
+def test_a_note_goes_through_the_recording_s_scrubber_once_more(monkeypatch):
+    """A note reads the screen with the editing applied, where a value the stream scrubber missed is whole."""
+    from capture.scrubbing import Scrubber
+
+    pipeline.typed_into("", [], [])  # puts runtime/ on the path
+    from model0 import lines, screens
+
+    monkeypatch.setattr(lines, "describe", lambda step: "searched for '172.16.0.17'")
+    cast = (SCREENS / "tuned_on" / "vim_edits-bash5.2-plain.cast").read_text(encoding="utf-8")
+    chunks, size, resizes = screens.parse_cast(cast)
+    enter = float(chunks[screens.inside(chunks, size, resizes)[0]["enter"]].timestamp)
+    events = [{"type": "command", "id": "c1", "t": enter, "command": "vim app.py"}]
+    tags = [{"type": "annotation", "id": "a1", "target": "c1"}]
+    pipeline.typed_into(cast, events, tags, Scrubber())
+    assert tags[0]["meta"]["inside"] == "searched for '<IP_1>'"
