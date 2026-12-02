@@ -112,8 +112,10 @@ were all Ctrl-D leaving a shell on another host, so `lines.leaves` now also take
 after that, 309 of 309 and 0.84 (reports: `eval/results/model0_sessions_SYNTHETIC_held_out_first_score_20261130.json`
 and `model0_sessions_SYNTHETIC_held_out_20261130.json`; 0.85 with the v4 grouper of section 6b,
 `model0_sessions_SYNTHETIC_held_out_20261201.json`, and with v5 of 6c). A second blind part, `held_out_2`, was
-scored once with v3 and v4 before v5 was made from what it showed (its README has the scores). What it shows: steps are found almost perfectly on new sessions, and step groups
-transfer when the labels follow the same rules; tasks do not yet.
+scored once with v3 and v4 before v5 was made from what it showed (its README has the scores). A third,
+`held_out_3`, was scored once with v5 (section 6d). What it shows: steps are found almost perfectly on new sessions,
+except in bash 5.0 when the prompt ends in the folder's name; step groups transfer when the labels follow the same
+rules; tasks do not yet.
 
 "Within 2 chunks" joins marks at most two chunks apart into one boundary and counts it right when a label is
 within two chunks. It is there because the labels sit sometimes on the prompt and sometimes on the first key
@@ -416,6 +418,36 @@ fires together with the older retry facts, and the script's rerun still started 
 Reports: `eval/results/model0_groups_task_v5_20261201.json`, `model0_groups_step_v5_20261201.json`,
 `model0_groups_v5_20261201.json` (the earlier teams' marks: the same as v4, as both new facts weigh 0 there),
 `model0_sessions_SYNTHETIC_held_out_v5_20261201.json` and `model0_sessions_SYNTHETIC_held_out_2_v5_20261201.json`.
+
+**6d. A third blind part, and a task offset that did not carry over (2 Dec).** v5's task model marks fewer task
+starts than the labels have: 25 on the test part against 34, and 14 on the mentors' layered sessions against 28. The
+grouper is fitted with an offset per recording, so at offset 0 it marks as many starts as the average training
+recording. v6 (f17f885) picked the task model's offset on held-out scores: each dev and layered recording scored by a
+model fitted without its session, and the offset from -1.0 to +2.0 (by 0.2) with the highest F1 over them. It chose
++0.6 for tasks and 0 for step groups. On the mentors' test part task F1 went from 0.780 to 0.794 (29 starts said, 25
+right; `model0_groups_task_v6_20261202.json` in f17f885).
+
+v6 was committed before the third blind part, `held_out_3` ([its README](../data/samples/SYNTHETIC_sessions_v1/README.md)),
+was scored. There, and on the first two scripted parts, the offset did no good:
+
+| Task starts, F1 | v5 | v6 |
+|---|---|---|
+| mentors' test part (per command) | 0.780 | 0.794 |
+| scripted `held_out_3`, blind (within 1 chunk) | 0.486 | 0.475 |
+| scripted `held_out` | 0.528 | 0.413 |
+| scripted `held_out_2` | 0.615 | 0.533 |
+
+The last two v6 scores are from a run on f17f885 and are not committed. So v6 was reverted, and the grouper stays v5.
+The offset was set mostly by the layered sessions (dev F1 stayed between 0.67 and 0.70 from -1.0 to +0.6). In
+`held_out_3` the extra marks were mostly wrong: 2 more right, 9 more wrong. The task model's weakness is not its
+threshold. At v5 it finds 26 of the 63 task starts in `held_out_3`, so it needs facts that tell when work turns to
+something else.
+
+`held_out_3` also showed, at v5: step groups 0.862, the best first score of the three parts; and steps 253 of 279,
+with all 26 missed in three bash 5.0 recordings whose prompt (`PS1='λ \W '`) ends in the folder's name. Without
+bracketed paste a prompt is known by its last two characters (`steps.prompt_test`), so after the first `cd` no
+prompt is known, and every line after a `cat` or `python3` reads as typed into it. Reports:
+`eval/results/model0_sessions_SYNTHETIC_held_out_3_first_score_v5_20261202.json` and `..._v6_20261202.json`.
 
 **7. What each typed line is.** A step is one command, but people also type into the programs commands start:
 answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or
