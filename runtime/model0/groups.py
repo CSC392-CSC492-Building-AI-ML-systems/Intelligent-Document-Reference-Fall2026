@@ -19,11 +19,14 @@ How it decides. A ridge logistic regression over about 100 facts about a command
   the same program, the same file names;
 * the stage of a job it belongs to (fetch, unpack, configure, build, install, check), whether the job moved on to a
   new stage, and the loop of a failed command, a package installed to fix it, and the command again;
-* whether the previous command failed or ran long, and whether the host in the prompt changed.
+* whether the previous command failed or ran long, and whether the host in the prompt changed;
+* whether the previous command recorded a change (``git commit``) or left a shell on another host, and whether this
+  one opens a shell on another host (v8).
 
-The task and step models also apply two rules of ``GROUP_LABEL_RULES.md``: a package installed to fix the step before
-it, and that step run again, never start a group (rule 8, v5; see ``RULE_8``); and the exit that ends the recording
-continues the last group (rule 5 of the host moves, v7; see ``RULE_5``).
+The task and step models also apply three rules of ``GROUP_LABEL_RULES.md``: a package installed to fix the step
+before it, and that step run again, never start a group (rule 8, v5; see ``RULE_8``); the exit that ends the
+recording continues the last group (rule 5 of the host moves, v7; see ``RULE_5``); and a login to another host starts
+the task done there (rule 1 of the host moves, v8; see ``RULE_1``).
 
 Nothing after the command is used, except whether the recording ended with it (``ended``), so the same answer can be
 given live: for the last command, once the shell has closed. Standard library only.

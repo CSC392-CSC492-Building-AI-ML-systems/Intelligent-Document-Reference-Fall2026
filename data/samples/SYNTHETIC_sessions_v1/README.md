@@ -218,6 +218,55 @@ so all three parts were used to change Model 0 here. With v7, F1 within 1 chunk 
 
 No mark changed. Reports: `runtime/eval/results/model0_sessions_SYNTHETIC_<part>_v7_20261202.json`.
 
+## held_out_4: the fourth blind check (2 Dec 2026)
+
+All three parts before it had been used to change Model 0, so 8 more sessions were written as the blind check for
+work on task starts: 22 task starts per shell, new prompt themes (bash: a two-line Kali-style prompt, `┌──(dev㉿devbox)-[~/proj]`
+then `└─$`, and `proj$`; zsh: `14:03:22 proj %` with the time to the second, and the folder on a line of its own), and
+no new stand-in. The script was committed (871ba2c) before anything was recorded; the 24 recordings were committed
+(1cfd25c) before any reader was run on them; v8 was committed (50ca2f5) before the part was scored; then it was scored
+once with v7 (main, 78a03da) and once with v8.
+
+| In the truth | Count |
+|---|---|
+| Steps | 279: 237 lines the shell hooks ran (24 of them the `exit` that ends a recording), 36 lines typed at a shell on another host, 6 Ctrl-D presses leaving that shell |
+| Step-group starts (`T` or `s`) | 213 |
+| Task starts (`T`) | 66 |
+| Lines typed into programs (vim, `deploy.sh`'s questions, sudo's password) | 39 |
+
+| Session | What it has |
+|---|---|
+| `tidy_then_build` | remove two run logs and commit; build; read the README, then add a line to it in vim and commit |
+| `test_then_report` | a test fails; fix it in vim, test again, commit; the report script wants a module, `pip install --user`, again; note it and commit |
+| `logs_on_two_hosts` | `web1`: count timeouts, leave with `exit`; `db1`: disk use, gzip a log, leave with Ctrl-D; a note in the project |
+| `break_then_package` | edit notes; a break of over two minutes, then the next step of the same change; another, then build a source package that needs `sudo apk add` |
+| `one_folder_three_jobs` | add a row to the data; raise a version pin; build: one folder, no commit between them |
+| `deploy_and_check` | deploy with the script's questions answered; check the service on `web2`, leave with Ctrl-D; `git tag` (the first command back carries on the deploy, so it starts only a step group); a line in `CHANGES` |
+| `copy_off_and_clear` | `tar`, a check, `scp` to `db1`; look at it there, leave with `exit`; clear out `~/dl` and check the space |
+| `three_small_changes` | the app's total, a name in the data, a file to ignore: three changes in one folder with `sed` and `echo`, no commit |
+
+First scores, F1 within 1 chunk (right, wrong, missed):
+
+| | v7 (main, 78a03da) | v8 (50ca2f5) |
+|---|---|---|
+| Steps found where they start | 279 of 279, 0 wrong | the same |
+| Step-group starts: grouper with the `step` weights | 0.934 (192, 6, 21) | the same |
+| Step-group starts: `model0.steps+groups` (the `group` weights) | 0.816 | 0.803 |
+| Step-group starts: rule, the first key after a prompt | 0.764 | the same |
+| Task starts: grouper with the `task` weights | 0.529 (27, 9, 39) | 0.703 (39, 6, 27) |
+
+What it shows:
+
+- **The new task facts carry over** (section 6f of `runtime/README.md`): 12 more task starts found, 3 fewer wrong.
+- **Still missed, per shell:** five changes of subject with no commit between them, the first command after leaving a
+  host twice, and one start after a commit. `./configure` and `make` in the source build are wrongly called task
+  starts.
+- **Steps and step groups hold** on prompts no reader was shaped on, two-line ones included.
+
+Reports: `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_4_first_score_v7_20261202.json` and
+`..._first_score_v8_20261202.json`. A change made because of what this part shows makes it no longer held out; keep
+these two first scores and say so.
+
 ## Recording it again
 
 Needs Docker and the screen set's image. From the repository root:
