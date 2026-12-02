@@ -283,7 +283,7 @@ def tag(header: dict, events: list[dict], tagger: str = "rules") -> list[dict]:
     if tagger != "model1":
         from understanding.modelio.rules import RuleAnnotator
 
-        annotations, _ = annotate_session(RuleAnnotator(), header, events, model_name=RULE_TAGGER)
+        annotations, _ = annotate_session(Guarded(RuleAnnotator()), header, events, model_name=RULE_TAGGER)
         return group_goals(events, annotations)
     from understanding.modelio.router import MODEL1_NAME, model1
 
@@ -910,9 +910,6 @@ def services(now: float | None = None) -> list[dict]:
             cloud = "cloud models allowed" if policy.get("cloud_allowed") else "everything stays local"
             router["detail"] = f"local model {policy.get('local_model') or '?'}, {cloud}"
             router["model"] = str(policy.get("local_model") or "")
-            if policy.get("cloud_only"):
-                router["model"] = ""
-                router["detail"] = f"Cloud only ? {policy.get('cloud_model') or 'model unset'}"
         except router_policy.RouterUnavailable:
             router["state"] = "down"  # something else is listening on that port
     with _probe_lock:

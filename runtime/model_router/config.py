@@ -21,8 +21,6 @@ class Settings(BaseSettings):
     routing_enabled: bool = False
     # Cloud approval, mirroring the "Local only (default)" cloud policy in the settings screen.
     cloud_allowed: bool = False
-    # A dedicated cloud-only router refuses requests that cannot use the cloud.
-    cloud_only: bool = False
     # Which caller-declared tasks the approval covers: "*" for all, or a comma-separated list
     # such as "summarize,generate_artifact" (the "Allow cloud for summaries" setting).
     cloud_tasks: str = "*"

@@ -54,8 +54,6 @@ class Router:
         early = policy.precheck(settings, request)
         if early is not None:
             return early, None, None
-        if settings.cloud_only:
-            return Decision(target="cloud", rule="cloud_only", reason="This router is configured for cloud-only inference."), None, None
         signals, error = None, None
         if self.classifier is None:
             error = "no classifier configured"
@@ -77,22 +75,10 @@ class Router:
         served_by, fallback, backend_error = decision.target, False, None
 
         try:
-            if self.settings.cloud_only:
-                if decision.target != "cloud" or self.cloud is None:
-                    served_by = "none"
-                    raise BackendError("Cloud-only inference is unavailable for this request: " + decision.reason)
-                key = self.settings.cloud_api_key
-                if self.settings.cloud_base_url.rstrip("/") == "https://api.openai.com/v1" and not (
-                    key and key.get_secret_value()
-                ):
-                    served_by = "none"
-                    raise BackendError("Set CLOUD_API_KEY in the local .env and restart the router.")
             if decision.target == "cloud" and self.cloud is not None:
                 try:
                     response = self.cloud.complete(scrub_messages(self.scrubber, request.messages), params)
                 except BackendError as exc:
-                    if self.settings.cloud_only:
-                        raise
                     logger.warning("Cloud call failed, falling back to local: %s", exc)
                     backend_error, served_by, fallback = str(exc), "local", True
                     response = self.local.complete(request.messages, params)

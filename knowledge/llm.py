@@ -14,7 +14,7 @@ from typing import Callable
 Complete = Callable[[str], str]
 
 
-def router_complete(task: str, local_only: bool = True, temperature: float = 0.2, *, require_cloud: bool = False) -> Complete:
+def router_complete(task: str, local_only: bool = True, temperature: float = 0.2) -> Complete:
     """A prompt -> text function that calls the router. task is qa, generate_artifact and so on: cloud approval is per task."""
 
     def complete(prompt: str) -> str:
@@ -23,9 +23,8 @@ def router_complete(task: str, local_only: bool = True, temperature: float = 0.2
         except ImportError as exc:
             raise RuntimeError(f"the router client isn't installed; run pip install -e ../runtime ({exc})") from exc
 
-        params = {"require_cloud": True} if require_cloud else {}
         reply = RouterClient().chat([{"role": "user", "content": prompt}], task=task, local_only=local_only,
-                                    temperature=temperature, **params)
+                                    temperature=temperature)
         return reply.text
 
     return complete

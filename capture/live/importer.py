@@ -30,7 +30,6 @@ from .text import absolute_times, parse_resize, render, term_size, trim_output
 #   user@host:~/dir$      [user@host dir]$     (venv) user@host:~$     $     #     ➜  dir
 #   user@host ~/dir %     [0] dir >     └─▶     ❯     λ
 _PROMPTS = [
-    re.compile(r"^(?P<p>[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}:(?P<cwd>[~/][^\n$#%]{0,200}?)[$#%] )"),
     re.compile(r"^(?P<p>(?:\([^)\n]{1,40}\) )?[^\s@]{1,40}@[^\s:]{1,80}:(?P<cwd>[~/][^\n$#%]{0,200}?)[$#%] )"),
     re.compile(r"^(?P<p>(?:\([^)\n]{1,40}\) )?\[[^\s@\]]{1,40}@[^\s\]]{1,80} (?P<cwd>[^\]\n]{1,200})\][$#%] )"),
     re.compile(r"^(?P<p>(?:\([^)\n]{1,40}\) )?(?P<cwd>[~/][^\s$#%]{0,200}) ?[$#%] )"),

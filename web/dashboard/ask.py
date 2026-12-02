@@ -10,7 +10,6 @@ folders. Each result knows which session file and step it came from, so the scre
 
 from __future__ import annotations
 
-import os
 import re
 import sys
 import threading
@@ -162,10 +161,7 @@ class Asker:
         for folder in folders:
             knowledge.documents.scan(folder)
         self._live = LiveSessions(self.sessions_dir, index=knowledge.documents.index)
-        cloud_only = os.getenv("CLOUD_ONLY") == "true"
-        self._ask = ask
-        self._complete = (router_complete("qa", local_only=not cloud_only, require_cloud=cloud_only)
-                          if self.answers else None)
+        self._ask, self._complete = ask, (router_complete("qa") if self.answers else None)
         self._knowledge = knowledge
 
     def _href(self, record_id: str) -> str | None:

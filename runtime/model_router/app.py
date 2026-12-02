@@ -20,7 +20,6 @@ class ChatCompletionRequest(BaseModel):
     model: str | None = None
     stream: bool = False
     local_only: bool = False
-    require_cloud: bool = False
     task: str | None = None
 
 
@@ -45,7 +44,6 @@ def create_app(router: Router | None = None) -> FastAPI:
         return {
             "routing_enabled": s.routing_enabled,
             "cloud_allowed": s.cloud_allowed,
-            "cloud_only": s.cloud_only,
             "cloud_tasks": s.cloud_tasks,
             "cloud_configured": router.cloud is not None,
             "jev_base_url": s.jev_base_url,
@@ -86,8 +84,6 @@ def create_app(router: Router | None = None) -> FastAPI:
     def chat_completions(body: ChatCompletionRequest) -> JSONResponse:
         if body.stream:
             raise HTTPException(status_code=400, detail="Streaming is not supported yet.")
-        if body.require_cloud and not router.settings.cloud_only:
-            raise HTTPException(status_code=409, detail="Start the cloud-only router for this request.")
         params = body.model_extra or {}
         try:
             result = router.complete(RouteRequest(messages=body.messages, local_only=body.local_only, task=body.task), params)
