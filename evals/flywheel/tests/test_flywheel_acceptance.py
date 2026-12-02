@@ -42,7 +42,6 @@ DESIGN_DOC = REPO / "docs" / "KAN-12-flywheel.md"
 SAMPLES = REPO / "data" / "samples" / "schema_v1_sessions"
 RESULTS = REPO / "evals" / "results" / "flywheel"
 
-NEEDS_CANDIDATE = "blocked on KAN-68 (candidate.json) and KAN-118 (freeze.py)"
 TRAINED_FIELDS = ("goal", "tool", "result", "mistake", "summary")  # design doc section 2.1 R4
 
 SESSIONS = load_sessions()
@@ -221,8 +220,7 @@ def test_f7_small_training_run_completes(tmp_path, monkeypatch) -> None:
     from evals.flywheel import train_sft as T
 
     files = sorted(f for f in RESULTS.glob("*.json") if f.name not in R.NON_RUN_FILES)
-    if not files:
-        pytest.skip("no run has been recorded in evals/results/flywheel/ yet")
+    assert files, "no run is recorded in evals/results/flywheel/"
     for f in files:
         doc = json.loads(f.read_text(encoding="utf-8"))
         assert R.validate(doc) == [], f.name
@@ -262,8 +260,6 @@ def test_f8_candidate_chosen_on_dev_only() -> None:
     from evals.flywheel import select_candidate as S
 
     path = RESULTS / "candidate.json"
-    if not path.is_file():
-        pytest.skip(NEEDS_CANDIDATE)
     sel = json.loads(path.read_text(encoding="utf-8"))
     assert sel == S.select(), "candidate.json is stale; run python -m evals.flywheel.select_candidate --write"
     assert sel["split"] == "dev"

@@ -26,20 +26,6 @@ if str(RUNTIME) not in sys.path:
 
 import bench_latency as bench  # noqa: E402
 
-# The harness's floor mode runs the real router; that package arrives with PR #13 (KAN-9).
-try:  # pragma: no cover - import probe
-    import model_router  # noqa: F401
-
-    HAVE_ROUTER = True
-except Exception:  # pragma: no cover
-    HAVE_ROUTER = False
-
-needs_router = pytest.mark.skipif(
-    not HAVE_ROUTER,
-    reason="needs runtime/model_router, which arrives with the KAN-9 router (PR #13); "
-           "this branch is based on origin/main, which does not have it",
-)
-
 
 # --------------------------------------------------------------------------- #
 # statistics
@@ -160,7 +146,6 @@ def test_error_labels_carry_no_message_text():
 # one real floor run, over loopback, with no model
 # --------------------------------------------------------------------------- #
 
-@needs_router
 def test_floor_run_measures_the_stack_and_writes_no_text(tmp_path, capsys):
     out = tmp_path / "floor.json"
     code = bench.main(["floor", "--label", "pytest", "--n", "4", "--warmup", "1", "--out", str(out)])
@@ -194,7 +179,6 @@ def test_floor_run_measures_the_stack_and_writes_no_text(tmp_path, capsys):
     assert "UNSET" in printed or "meets_target" in printed
 
 
-@needs_router
 def test_floor_with_require_target_fails_while_the_target_is_unset(tmp_path):
     out = tmp_path / "floor2.json"
     code = bench.main(["floor", "--label", "pytest", "--n", "2", "--warmup", "0",
@@ -204,7 +188,6 @@ def test_floor_with_require_target_fails_while_the_target_is_unset(tmp_path):
     assert out.exists(), "the measurement is still written; only the target check fails"
 
 
-@needs_router
 def test_stub_server_reports_no_usage_block():
     """The stub must not invent token counts: a fabricated usage would fake tok/s."""
     stub = bench.StubLocalServer()
@@ -229,7 +212,6 @@ def test_model0_mode_refuses_to_time_a_stand_in(capsys):
     assert "KAN-50" in message and "NOT measured" in message
 
 
-@needs_router
 def test_served_mode_exits_cleanly_when_no_model_is_served(capsys):
     """No router, no numbers: exit 3 naming the ticket that provides the model."""
     code = bench.main(["served", "--label", "pytest", "--router-url", "http://127.0.0.1:1"])
@@ -243,7 +225,6 @@ def test_served_mode_exits_cleanly_when_no_model_is_served(capsys):
            "(KAN-101; that machine is not named in Jira or the repo). Set AUTODOCS_BENCH_ROUTER_URL "
            "and AUTODOCS_BENCH_PROMPTS to run the real per-event measurement.",
 )
-@needs_router
 def test_served_mode_measures_real_per_event_latency(tmp_path):
     prompts = os.environ.get("AUTODOCS_BENCH_PROMPTS")
     assert prompts, "set AUTODOCS_BENCH_PROMPTS to a prompts JSONL from `tagging.model1 prompts`"

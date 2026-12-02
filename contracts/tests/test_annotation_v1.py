@@ -95,8 +95,6 @@ def test_goal_tree_from_depth():
 
 
 def test_enums_match_group2_schema_when_present():
-    if not GROUP2_SCHEMA.exists():
-        pytest.skip("Group 2's tagging schema is not in this checkout yet (PR #7)")
     schema = json.loads(GROUP2_SCHEMA.read_text(encoding="utf-8"))
     assert tuple(schema["properties"]["mistake"]["enum"]) == MISTAKES
     assert set(schema["properties"]["result"]["enum"]) == RESULTS

@@ -69,8 +69,6 @@ def test_imported_unknown_exit_codes_follow_the_annotation_or_are_dropped():
 def test_group2_schema_accepts_our_annotations():
     """Group 2's AnnotationStandard JSON Schema (understanding/tagging) on every fixture annotation."""
     schema_path = ROOT / "understanding" / "tagging" / "schema" / "annotation_v1.schema.json"
-    if not schema_path.exists():
-        pytest.skip("Group 2's tagging schema is not in this checkout yet (PR #7)")
     jsonschema = pytest.importorskip("jsonschema")
     from contracts.annotation_v1 import to_standard
 
@@ -86,7 +84,7 @@ def test_group2_schema_accepts_our_annotations():
 
 def test_router_client_task_names():
     """Model calls in this pipeline map onto the router's task names (runtime/model_router, KAN-9)."""
-    router = pytest.importorskip("understanding.modelio.router", reason="the router adapter arrives with KAN-41")
+    from understanding.modelio import router
     ROUTER_TASKS, RouterModel = router.ROUTER_TASKS, router.RouterModel
 
     assert set(ROUTER_TASKS) >= {"annotate", "summarize", "answer"}
