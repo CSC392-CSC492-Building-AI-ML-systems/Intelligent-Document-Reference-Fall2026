@@ -1,0 +1,16 @@
+{"id": "failing_test-zsh-hostonly", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_3", "scenario": "failing_test", "shell": "zsh", "theme": "hostonly", "chunks": 519, "steps": 11, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.5483, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 58, "t": 3.8722, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 test_app.py", "exit_code": 1, "mark": "s"},
+  {"chunk": 64, "end_chunk": 84, "t": 7.4511, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 90, "end_chunk": 90, "t": 8.3857, "where": "terminal reply"},
+  {"chunk": 92, "end_chunk": 142, "t": 8.9698, "where": "program", "ended_with": "enter"},
+  {"chunk": 145, "end_chunk": 151, "t": 10.6167, "where": "program", "ended_with": "enter"},
+  {"chunk": 161, "end_chunk": 199, "t": 12.0858, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 test_app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 204, "end_chunk": 234, "t": 15.254, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 239, "end_chunk": 311, "t": 18.3362, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'total() returns 42'", "exit_code": 0},
+  {"chunk": 315, "end_chunk": 347, "t": 22.4387, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "head -3 data.csv", "exit_code": 0, "mark": "T"},
+  {"chunk": 352, "end_chunk": 410, "t": 24.8268, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo '4,delta,13' >> data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 414, "end_chunk": 446, "t": 28.4323, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tail -2 data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 451, "end_chunk": 505, "t": 30.5731, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Add delta'", "exit_code": 0, "mark": "s"},
+  {"chunk": 509, "end_chunk": 517, "t": 34.6924, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
