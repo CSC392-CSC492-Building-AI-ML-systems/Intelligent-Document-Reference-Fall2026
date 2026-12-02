@@ -198,6 +198,12 @@ Reports: `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_3_first_score_
 `..._first_score_v6_20261202.json`. A change made because of what this part shows makes it no longer held out; keep
 these two first scores and say so.
 
+**No longer held out for steps (2 Dec 2026).** `steps.prompt_test` now also knows a prompt by how the first one
+starts (`λ ` in `λ ~ `), because of the three bash 5.0 recordings above. With it: steps 279 of 279; step groups 0.897
+(183, 24, 18); `model0.steps+groups` 0.794; tasks 0.491 (27, 20, 36). Nothing changed on `held_out`, `held_out_2` or
+the mentors' 39 recordings. The grouper has not been fitted or tuned on this part; it only decided against v6. Report:
+`runtime/eval/results/model0_sessions_SYNTHETIC_held_out_3_v5_20261202.json`.
+
 ## Recording it again
 
 Needs Docker and the screen set's image. From the repository root:
