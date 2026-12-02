@@ -53,9 +53,9 @@ saves each step's output under `data/private/demo/` (gitignored) and exits 1 if 
 ### B2 · "Privacy first" — 70 s · the strongest step, do not cut it
 
 - **Commands:**
-  1. `python capture/scrubbing/planted_set.py data/private/demo/planted` (from the repo root; writes the 10 planted recordings and `manifest.json`)
+  1. `python capture/scrubbing/planted_set.py data/private/demo/planted` (from the repo root; writes the 15 planted recordings, `hard_negatives` included, and `manifest.json`)
   2. `python -m capture.scrubbing data/private/demo/planted/ssh_and_mysql.cast -o data/private/demo/scrubbed/ssh_and_mysql.cast --source demo --consent synthetic --license CC0-1.0`
-  3. `python -m evals.demo --only B2` scrubs all 10 and counts planted values left. There is no separate scorer command
+  3. `python -m evals.demo --only B2` scrubs all 15 and counts planted values left. There is no separate scorer command
      any more: the count comes from the smoke test, and the full acceptance test is `python -m pytest capture/scrubbing`.
 
   The commands this step first named (`scrubbing.scrubber`, `scrubbing.score_planted`, `data/samples/planted_secrets/`)
@@ -63,13 +63,13 @@ saves each step's output under `data/private/demo/` (gitignored) and exits 1 if 
 - **Point:** secrets are replaced **before** anything is stored, and we test it adversarially — a planted-secret set
   with an answer key and a scorer that exits non-zero if anything leaks. Show one scrubbed line, then the scorer.
 - **Expected:** a scrubbed line such as `[9.882, "o", "<PASSWORD_1>"]`, then
-  `52 planted values in 10 recordings, 0 left after scrubbing` and exit code 0 (smoke run 2026-11-12, `main`).
+  `84 planted values in 15 recordings, 0 left after scrubbing` and exit code 0 (smoke run 2026-12-02, `main` at `78a03da`).
   **Say what this covers:** the planted set only. A review on Nov 11 got 13 of 41 other realistic inputs past the
   scrubber (for example `curl -u user:pass`), tracked in KAN-145.
 - **Number on screen:** {{NUM: KAN-28 · planted-secret-leak-count · UNSET}} — read it off the scorer output live; do
   not pre-write it on a slide.
 - **Fallback:** a pre-generated scrubbed file plus a saved scorer transcript, both produced at the Nov 18 recording.
-- **Data:** 10 planted recordings generated at run time from a fixed seed by `capture/scrubbing/planted_set.py`
+- **Data:** 15 planted recordings generated at run time from a fixed seed by `capture/scrubbing/planted_set.py`
   (Phuc, PR #53), so nothing secret-shaped is committed. The planted values are fake by construction.
 - **Verified:** runs on `main` (smoke step B2). Its test also checks that no planted secret is in any saved output.
 - **Safety:** before the recording, grep the finished recording and any pasted output for every value in

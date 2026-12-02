@@ -66,7 +66,7 @@ python -m capture.live stop
 
 | Test | Guards |
 |---|---|
-| `capture/scrubbing/tests/test_planted_secrets.py` | scrubber recall 52/52, no over-scrubbing (A1–A7) |
+| `capture/scrubbing/tests/test_planted_secrets.py` | scrubber recall 84/84, no over-scrubbing (A1–A7) |
 | `capture/live/tests/test_privacy_pipeline.py` | planted secrets never reach stored files or logs, through import **and** live capture |
 | `capture/fileedit/tests/test_file_edit_acceptance.py`, `capture/fileedit/tests/test_file_edit_snapshots.py` | command parsing (Part A), end-to-end edit scenarios (Part B) |
 | `capture/live/tests/test_capture.py` | importer, session flow, suspended editors, a **real interactive bash run** of the hooks |
@@ -81,5 +81,5 @@ python -m capture.live stop
 2. **zsh hooks:** `test_zsh_hooks_end_to_end` runs in CI (`.github/workflows/ci.yml` installs zsh) and skips on machines without zsh.
 3. **Raw data after a crash.** By default the capture daemon keeps state in memory, so between hooks only asciinema's `raw.cast` is on disk (it has to be). A crash leaves that, and in `--spool` mode `.spool/state.json`, until `stop` or `purge`. The daemon's one limit: a value recognised as secret only later (for example typed in a command, then entered at a password prompt) can't be pulled back from events already streamed; the final files are re-scrubbed. `.gitignore` doesn't ignore capture directories yet (see `docs/KAN-2-live-capture.md`).
 4. **Remote edits** (`ssh` then vim on the server) aren't captured. The options are in `docs/KAN-3-file-edit.md` §9.
-5. **Full-screen programs:** secrets shown only on a redrawn screen (vim, less) can slip past the stream-based scrubber. Sessions that include these shouldn't be used for training until a render-then-scan pass exists (`docs/KAN-4-scrubbing.md` §6).
+5. **Full-screen programs:** since KAN-146 (PR #68) the scrubber renders the alternate screen (vim, less, htop) with a terminal emulator and scans it after every redraw (`docs/KAN-4-scrubbing.md` §2). What is still not covered: cursor-drawn output on the normal screen, a secret drawn and erased within one event, and the keystroke (`i`) events of a value typed into vim in pieces (`docs/KAN-4-scrubbing.md` §6, item 2).
 6. **Team decisions still pending:** the list in `docs/KAN-4-scrubbing.md` §7 (private IP ranges, the domain allowlist, consistency across recordings, the consent and license vocabulary).
