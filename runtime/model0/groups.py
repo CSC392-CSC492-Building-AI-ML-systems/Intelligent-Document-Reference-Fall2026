@@ -56,7 +56,7 @@ from pathlib import Path
 
 from model0.grouper import fit
 
-VERSION = "model0-groups-v7"  # v6 was a task offset, reverted (runtime/README.md, 6d)
+VERSION = "model0-groups-v8"  # v6 was a task offset, reverted (runtime/README.md, 6d)
 WEIGHTS = Path(__file__).with_name("groups_weights.json")
 # Which answer a model was fitted to. ``group``: the earlier teams' marks, one labeller per recording, each with
 # their own level of detail. ``task`` and ``step``: one labeller's two levels over the same recordings (Claude,
@@ -76,6 +76,12 @@ RULE_8 = -10.0
 # the shells opened is not enough, as a recording can begin on another host.
 RULE_5 = -10.0
 LEAVE = {"exit", "logout"}
+# Rule 1 of the host moves, for the same two models (v8): the command that opens a shell on another host starts the
+# task done there, unless it retries the one before it (rule 2). The labels have it 19 of the 20 times on the mentors'
+# recordings (the other comes after two failed ``scp`` to that host) and every time in the scripted sessions, but
+# ``ssh`` shares its class with ``exit`` and ``scp``, and only 5 of those 20 logins come after a session's first command.
+RULE_1 = 10.0
+SSH_OPTIONS_WITH_A_VALUE = set("bcDEeFIiJLlmOopQRSWw")  # ssh -p 2222 host: the 2222 is the option's
 
 NAV = {"cd", "pushd", "popd"}
 LOOK = {"ls", "l", "ll", "la", "dir", "cat", "less", "more", "head", "tail", "grep", "egrep", "rg", "find", "pwd", "file", "stat",
@@ -291,6 +297,30 @@ def retries_the_fixed_step(texts: list[str], k: int, failed: list[bool] | None =
         j -= 1
     return alike(texts[k], texts[j]) >= 0.8
 
+
+def opens_a_shell_elsewhere(commands: list[Command], k: int) -> bool:
+    """Command ``k`` opens a shell on another host (v8): ``ssh`` (``slogin``, ``rsh``) with a host and no command to run
+    there, or ``mosh`` or ``telnet``; and not a retry of a login just before it that failed or was nearly the same
+    line (rule 2 of the host moves)."""
+    c = commands[k]
+    prog = program(c.command)[0]
+    if prog not in GOES_TO:
+        return False
+    if prog in ("ssh", "slogin", "rsh"):
+        rest, skip = [], False
+        for w in words(c.command)[1:]:
+            if skip:
+                skip = False
+            elif w.startswith("-"):
+                skip = len(w) == 2 and w[1] in SSH_OPTIONS_WITH_A_VALUE
+            else:
+                rest.append(w)
+        if len(rest) != 1:
+            return False  # no host, or a command to run there: ssh host uptime
+    p = commands[k - 1] if k else None
+    return not (p is not None and program(p.command)[0] in GOES_TO and (p.failed or alike(c.command, p.command) >= 0.8))
+
+
 def subjects(command: str) -> set[str]:
     """What the command is about: its argument words, with paths split into their parts."""
     out = set()
@@ -348,7 +378,11 @@ def facts(commands: list[Command], k: int) -> dict[str, float]:
             # the work there; any other way (a shell left, a screen window switched) it is news (v3)
             "host_changed": float(moved and not went), "host_changed_by_previous": float(moved and went),
             "pair_" + before + ">" + mine: 1.0,
+            # what often ends a task (v8): a change recorded, a shell on another host left (exit, logout, Ctrl-D)
+            "previous_was_commit": float(program(p.command) == ("git", "commit")),
+            "previous_left_a_shell": float(program(p.command)[0] in LEAVE),
         })
+    f["opens_a_shell_elsewhere"] = float(opens_a_shell_elsewhere(commands, k))  # see RULE_1
     seen = set().union(*(subjects(q.command) for q in commands[:k])) if k else set()
     f["new_words"] = len(what - seen) / len(what) if what else 0.0
     f["no_arguments"] = float(not what)
@@ -379,7 +413,7 @@ def all_names() -> list[str]:
               "similar_to_recent", "shares_words_with_previous", "shares_words_with_recent", "previous_failed",
               "previous_output_lines_log", "previous_ran_long", "previous_was_nav", "look_after_nav", "nav_after_nav", "nav_after_work",
               "commit_after_add", "previous_was_edit", "previous_was_look", "host_changed", "host_changed_by_previous", "new_words",
-              "no_arguments"]
+              "no_arguments", "previous_was_commit", "previous_left_a_shell", "opens_a_shell_elsewhere"]
     job = ["stage_changed", "same_stage_as_previous", "fix_after_a_failure", "returns_to_an_earlier_command", "retry_after_a_fix",
            "new_stage_of_the_job", "fix_inside_a_job", "retry_of_the_fixed_step"] + ["stage_" + a for a in STAGES]
     return scalar + ["class_" + a for a in KINDS] + ["pair_" + a + ">" + b for a in KINDS for b in KINDS] + job
@@ -388,7 +422,7 @@ def all_names() -> list[str]:
 @dataclass(frozen=True)
 class Model:
     weights: dict[str, float]
-    rules: bool = False  # apply rules 8 and 5 of the label rules: see RULE_8 and RULE_5
+    rules: bool = False  # apply rules of the label rules: see RULE_8, RULE_5 and RULE_1
 
     def scores(self, commands: list[Command], detail: float = 0.0, ended: bool = False) -> list[float]:
         """Log-odds that each command starts a group. Above 0 is a start. ``ended``: the recording ended with the
@@ -399,6 +433,8 @@ class Model:
             z = sum(self.weights.get(n, 0.0) * v for n, v in f.items()) + detail
             if self.rules and (f.get("fix_inside_a_job") or f.get("retry_of_the_fixed_step")):
                 z = min(z, RULE_8)
+            if self.rules and f.get("opens_a_shell_elsewhere"):
+                z = max(z, RULE_1)
             out.append(z)
         if self.rules and ended and len(out) > 1 and program(commands[-1].command)[0] in LEAVE:
             out[-1] = min(out[-1], RULE_5)

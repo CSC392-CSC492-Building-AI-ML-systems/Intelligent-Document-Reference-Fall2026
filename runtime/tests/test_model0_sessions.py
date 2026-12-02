@@ -12,8 +12,8 @@ RESULTS = RUNTIME / "eval" / "results"
 
 
 def test_the_committed_reports_equal_a_fresh_score():
-    for part, name in (("held_out", "held_out_v7_20261202"), ("held_out_2", "held_out_2_v7_20261202"),
-                       ("held_out_3", "held_out_3_v7_20261202")):
+    for part, name in (("held_out", "held_out_v8_20261202"), ("held_out_2", "held_out_2_v8_20261202"),
+                       ("held_out_3", "held_out_3_v8_20261202")):
         report = json.loads((RESULTS / f"model0_sessions_SYNTHETIC_{name}.json").read_text(encoding="utf-8"))
         fresh = sessions.score(SET.parent / part)
         assert {k: report[k] for k in fresh} == json.loads(json.dumps(fresh))
