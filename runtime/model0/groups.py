@@ -31,9 +31,7 @@ marked 41 of 44 commands, another 3 of 18. So each training recording gets its o
 weights are fitted, and the weights learn what makes one command more of a start than another inside a
 recording. ``detail`` is that offset at use: 0 is the average recording, positive makes more groups,
 negative fewer. ``eval`` reports the score at 0 and the score when each recording is cut at its own
-labeller's count, because the first depends on a labeller's habit that no model can see. The task and step models
-are used at an offset of their own, picked on held-out scores of the recordings they were fitted on (v6; see
-``OFFSETS``), and ``detail`` adds to it.
+labeller's count, because the first depends on a labeller's habit that no model can see.
 
 ``groups_weights.json`` holds fact names and numbers and nothing from a recording. The labelled recordings
 are not in git; ``model0.groups_data`` builds ``commands.jsonl`` from them (keep it under ``data/private/``).
@@ -56,7 +54,7 @@ from pathlib import Path
 
 from model0.grouper import fit
 
-VERSION = "model0-groups-v6"
+VERSION = "model0-groups-v5"
 WEIGHTS = Path(__file__).with_name("groups_weights.json")
 # Which answer a model was fitted to. ``group``: the earlier teams' marks, one labeller per recording, each with
 # their own level of detail. ``task`` and ``step``: one labeller's two levels over the same recordings (Claude,
@@ -69,14 +67,6 @@ L2_OFFSET = 0.3  # the per-recording offsets are held less tightly than the fact
 # find them fire together with older retry facts on the few training cases, so a fitted weight alone left the script
 # case split. The earlier teams' marks follow their own convention and get no rule.
 RULE_8 = -10.0
-# The task and step models' level of detail at use (v6). Fitted with an offset per recording, a model at offset 0 marks
-# as many starts as the average training recording; on the mentors' layered sessions the task model so marked 14 task
-# starts where the labels have 28. So ``train`` picks the offset from OFFSETS whose F1 is highest over the dev part and
-# the layered sessions, each recording scored by a model fitted without its session; within OFFSET_TIE of the best,
-# the offset nearest 0 wins. The test part plays no part in it. The earlier teams' marks keep offset 0: each of their
-# labellers had a level of detail of their own (``detail``).
-OFFSETS = tuple(i / 5 for i in range(-5, 11))  # -1.0 to +2.0 by 0.2
-OFFSET_TIE = 0.005
 
 NAV = {"cd", "pushd", "popd"}
 LOOK = {"ls", "l", "ll", "la", "dir", "cat", "less", "more", "head", "tail", "grep", "egrep", "rg", "find", "pwd", "file", "stat",
@@ -390,14 +380,13 @@ def all_names() -> list[str]:
 class Model:
     weights: dict[str, float]
     rule_8: bool = False  # see RULE_8
-    offset: float = 0.0  # the level of detail this model is used at (v6); see OFFSETS
 
     def scores(self, commands: list[Command], detail: float = 0.0) -> list[float]:
         """Log-odds that each command starts a group. Above 0 is a start."""
         out = []
         for k in range(len(commands)):
             f = facts(commands, k)
-            z = sum(self.weights.get(n, 0.0) * v for n, v in f.items()) + self.offset + detail
+            z = sum(self.weights.get(n, 0.0) * v for n, v in f.items()) + detail
             if self.rule_8 and (f.get("fix_inside_a_job") or f.get("retry_of_the_fixed_step")):
                 z = min(z, RULE_8)
             out.append(z)
@@ -424,8 +413,7 @@ def as_command(row: dict) -> Command:
 
 def load(path: Path = WEIGHTS) -> Model:
     data = json.loads(path.read_text(encoding="utf-8"))
-    return Model({str(n): float(v) for n, v in data["weights"].items()}, data.get("label") in ("task", "step"),
-                 float(data.get("offset", 0.0)))
+    return Model({str(n): float(v) for n, v in data["weights"].items()}, data.get("label") in ("task", "step"))
 
 
 def train(recordings: list[list[Command]], labels: list[list[bool]], use: frozenset[str] | None = None, own_offsets: bool = True,
@@ -448,32 +436,6 @@ def train(recordings: list[list[Command]], labels: list[list[bool]], use: frozen
         gold += labels[r]
     w = fit(rows, gold, len(names) + (len(recordings) if own_offsets else 0), L2)
     return Model(dict(zip(names, w[:len(names)])), rule_8)
-
-
-def held_out(recs: list[list[Command]], gold: list[list[bool]], sessions: list[str], idx: list[int],
-             use: frozenset[str] | None = None, own_offsets: bool = True, rule_8: bool = False) -> dict[int, tuple]:
-    """Each recording in ``idx`` scored by a model fitted on the others in ``idx``, a session's recordings left out
-    together: {recording: (scores, labels)}."""
-    out = {}
-    for session in dict.fromkeys(sessions[r] for r in idx):
-        rest = [r for r in idx if sessions[r] != session]
-        model = train([recs[r] for r in rest], [gold[r] for r in rest], use, own_offsets, rule_8)
-        for r in idx:
-            if sessions[r] == session:
-                out[r] = (model.scores(recs[r]), gold[r])
-    return out
-
-
-def shifted(results: list[tuple[list[float], list[bool]]], offset: float) -> list[tuple[list[float], list[bool]]]:
-    return [([z + offset for z in s], g) for s, g in results]
-
-
-def choose_offset(results: list[tuple[list[float], list[bool]]]) -> float:
-    """The offset from OFFSETS with the highest F1 over ``results`` (held-out scores); within OFFSET_TIE of the best,
-    the one nearest 0."""
-    f1 = {d: summary(shifted(results, d))["f1"] for d in OFFSETS}
-    best = max(f1.values())
-    return min((d for d in OFFSETS if f1[d] >= best - OFFSET_TIE), key=abs)
 
 
 def auc(scores: list[float], gold: list[bool]) -> float | None:
@@ -536,30 +498,23 @@ def evaluate(data: list[dict], label: str = "group") -> dict:
                  "test": {"recordings": len(test), "commands": sum(len(recs[r]) for r in test)}}
     if layered:
         out["layered"] = {"recordings": len(layered), "commands": sum(len(recs[r]) for r in layered)}
-    sessions = [d["session"] for d in data]
     for name, use, own in (("groups", None, True), ("first_baselines_facts", BASELINE, False)):
         rule = name == "groups" and label != "group"
-        held = held_out(recs, gold, sessions, dev + layered, use, own, rule)
-        # the task and step models are used at the offset chosen on these held-out scores (OFFSETS); dev and layered
-        # are then scored at an offset picked on themselves, test is not
-        offset = choose_offset([held[r] for r in dev + layered if recs[r]]) if rule else 0.0
-        if rule:
-            out["offset"] = {"chosen": offset, "grid": [OFFSETS[0], OFFSETS[-1], round(OFFSETS[1] - OFFSETS[0], 6)],
-                             "chosen_on": "the dev and layered recordings, each scored by a model fitted without its session"}
-            out["dev"][name + "_at_offset_0"] = summary([held[r] for r in dev if recs[r]])
-        out["dev"][name] = summary(shifted([held[r] for r in dev if recs[r]], offset))
+        held = {}
+        for session in dict.fromkeys(data[r]["session"] for r in dev + layered):
+            rest = [r for r in dev + layered if data[r]["session"] != session]
+            model = train([recs[r] for r in rest], [gold[r] for r in rest], use, own, rule)
+            for r in dev + layered:
+                if data[r]["session"] == session:
+                    held[r] = (model.scores(recs[r]), gold[r])
+        out["dev"][name] = summary([held[r] for r in dev if recs[r]])
         if layered:
-            if rule:
-                out["layered"][name + "_at_offset_0"] = summary([held[r] for r in layered if recs[r]])
-            out["layered"][name] = summary(shifted([held[r] for r in layered if recs[r]], offset))
+            out["layered"][name] = summary([held[r] for r in layered if recs[r]])
             if name == "groups":  # the same scores against the mentors' own goal and subgoal starts
                 theirs = [[bool(c.get("mentor_goal")) for c in data[r]["commands"]] for r in layered]
-                out["layered"]["groups_against_the_mentors_goals"] = summary(shifted([(held[r][0], g) for r, g in zip(layered, theirs)], offset))
+                out["layered"]["groups_against_the_mentors_goals"] = summary([(held[r][0], g) for r, g in zip(layered, theirs)])
         model = train([recs[r] for r in dev + layered], [gold[r] for r in dev + layered], use, own, rule)
         scored = {r: (model.scores(recs[r]), gold[r]) for r in test}
-        if rule:
-            out["test"][name + "_at_offset_0"] = summary([scored[r] for r in test if recs[r]])
-        scored = {r: (s, g) for r, (s, g) in zip(scored, shifted(list(scored.values()), offset))}
         out["test"][name] = summary([scored[r] for r in test if recs[r]])
         if name == "groups":
             for source in sorted({d["source"] for d in data}):
@@ -626,14 +581,7 @@ def main(argv: list[str] | None = None) -> int:
             args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
         return 0
     dev = [d for d in data if d["part"] == "dev" or (d["part"] == "layered" and args.label != "group")]
-    recs = [[as_command(c) for c in d["commands"]] for d in dev]
-    gold = [[bool(c[args.label]) for c in d["commands"]] for d in dev]
-    model = train(recs, gold)
-    rule = args.label != "group"
-    offset = 0.0
-    if rule:  # the level of detail at use (OFFSETS), from the same recordings scored held out
-        held = held_out(recs, gold, [d["session"] for d in dev], list(range(len(dev))), rule_8=True)
-        offset = choose_offset([held[r] for r in range(len(dev)) if recs[r]])
+    model = train([[as_command(c) for c in d["commands"]] for d in dev], [[bool(c[args.label]) for c in d["commands"]] for d in dev])
     out = args.out or weights_for(args.label)
     out.write_text(json.dumps({
         "version": VERSION, "what": "the grouper: ridge logistic regression over facts about a command and the ones before it",
@@ -642,11 +590,9 @@ def main(argv: list[str] | None = None) -> int:
                        "group_starts": sum(bool(c[args.label]) for d in dev for c in d["commands"]),
                        "note": "the dev part, and the mentors' layered sessions for tasks and step groups; never the test part"},
         "l2": L2, "l2_offset": L2_OFFSET,
-        **({"offset": offset, "offset_note": "added to every score at use; chosen on held-out scores of the recordings "
-                                             "trained on (OFFSETS in groups.py)"} if rule else {}),
         "weights": {n: round(v, 6) for n, v in model.weights.items()},
     }, indent=2) + "\n", encoding="utf-8", newline="\n")
-    print(f"wrote {out}: {len(model.weights)} facts" + (f", offset {offset:+.1f}" if rule else ""))
+    print(f"wrote {out}: {len(model.weights)} facts")
     return 0
 
 
