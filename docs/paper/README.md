@@ -120,9 +120,11 @@ These are between repository files, not in the paper. The paper follows the more
 10. ~~`docs/KAN-13-retrieval-eval.md` says "35 mock events plus the 119 document chunks, 119 records"; 35 + 119 = 154.~~
     — already fixed on `main` before this PR: the doc now says 34 non-secret events plus 85 document chunks,
     119 records.
-11. `docs/KAN-10-interviewer.md` A5 marks the SQL password case as an expected failure until KAN-145; KAN-145 has
+11. ~~`docs/KAN-10-interviewer.md` A5 marks the SQL password case as an expected failure until KAN-145; KAN-145 has
     merged (PR #67), and the test's `xfail` is non-strict, so whether it now passes is unverified. Left open on
-    purpose: it belongs to the skip/xfail audit, which decides the marker and the doc together.
+    purpose: it belongs to the skip/xfail audit, which decides the marker and the doc together.~~ — checked in
+    KAN-172: it still fails, because KAN-145's rule needs a `CREATE`/`ALTER USER`/`ROLE` or `GRANT` statement and
+    the password is said in prose. The `xfail` is now strict and A5 says why (`docs/KAN-172-skip-xfail-audit.md`).
 12. ~~`docs/KAN-8-model-deployment.md` §3.1 already flags the classifier port mismatch (11435 in `config.py` vs 11436 in
     the handover).~~ — checked in this PR: the code is consistent on 11436 (`runtime/model_router/config.py`,
     `.env.example`, `runtime/.env.example`, the port table in `docs/KAN-133-settings-and-ports.md`), and KAN-8 §3.1

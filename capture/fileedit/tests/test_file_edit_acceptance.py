@@ -1,7 +1,6 @@
 """Acceptance test, part A, for file-edit detection (KAN-29, epic KAN-3).
 
-Written ahead of the implementation. The whole module is skipped until a
-``fileedit`` module exists; after that, these cases are the gate.
+Written ahead of the implementation (capture/fileedit); these cases are the gate.
 Part B (end-to-end shell scenarios) is in docs/KAN-3-file-edit.md.
 """
 
@@ -11,7 +10,7 @@ import os
 
 import pytest
 
-fileedit = pytest.importorskip("capture.fileedit.detect", reason="fileedit not implemented yet (KAN-3)")
+from capture.fileedit import detect as fileedit
 
 CWD = "/home/dev/proj"
 HOME = os.path.expanduser("~")

@@ -32,7 +32,11 @@ SECRET_EVENT, SECRET_TEXT = KEY["secret"]["event"], KEY["secret"]["text"]
 # Planted values the store's scrubber (capture.scrubbing) does not remove yet, with the ticket that fixes it.
 # A5 reports them as expected failures instead of hiding them; an xpass means the gap closed.
 SCRUBBER_GAPS = {
-    "swordfish-fake": "SQL `PASSWORD '...'` typed in prose is not detected yet: KAN-145 (PR #67) adds the SQL rule",
+    # KAN-145 (PR #67) added the SQL rule, but it counts PASSWORD '...' only inside a CREATE/ALTER USER|ROLE or
+    # GRANT statement (capture/scrubbing/detect.py), so the same words in prose are still kept. Strict, so a
+    # scrubber change that closes the gap turns this red and the entry is removed.
+    "swordfish-fake": "SQL `PASSWORD '...'` said in prose, outside a CREATE/ALTER USER|ROLE or GRANT statement, "
+                      "is not detected (KAN-145's rule needs the statement)",
 }
 
 
@@ -108,7 +112,7 @@ def _planted():
     for _, data in load_transcript_fixtures():
         for entry in data["answers"]:
             for value in entry["expect"]["must_not_survive"]:
-                marks = [pytest.mark.xfail(reason=SCRUBBER_GAPS[value], strict=False)] if value in SCRUBBER_GAPS else []
+                marks = [pytest.mark.xfail(reason=SCRUBBER_GAPS[value], strict=True)] if value in SCRUBBER_GAPS else []
                 yield pytest.param(data["session_id"], entry, value, id=f"{data['session_id']}:{entry['id']}",
                                    marks=marks)
 
