@@ -483,7 +483,8 @@ used in any result below (`docs/handover-analysis.md` §5; `docs/handover-captur
 
 On the planted-secret set (15 recordings), the scrubber found all 84 planted values (recall 84/84) and changed
 nothing in the `hard_negatives` recording. Regenerating the set with 300 other seeds (4,500 recordings, 27 Nov) gave
-0 leaks and 0 over-scrubbed strings (`docs/KAN-4-scrubbing.md` §5, "Current result"). Pass criteria A1–A7 include: no planted value anywhere in the output, raw or ANSI-stripped; no
+0 leaks and 0 over-scrubbed strings (`docs/KAN-4-scrubbing.md` §5, "Current result"). Pass criteria A1–A7 include:
+no planted value anywhere in the output, raw or ANSI-stripped; no
 surviving 8-character fragment; one placeholder of the expected kind per value; every "keep" string intact; and
 unchanged codes and timestamps (`docs/KAN-4-scrubbing.md` §5). For the full-screen pass, an overdraw fuzzer of 300
 cases left no piece of a secret and every re-scrub was a no-op; over 2,000 cases, 3 re-scrubs still changed the file
@@ -622,7 +623,7 @@ Re-run on 2026-12-02 at `78a03da` on a macOS 26.3.1 dev Mac with Docker present 
 `python -m pytest artifacts/acceptance -rs` reported `mode=module (artifacts.generate.core.to_dockerfile)`,
 `docker=yes` and `20 passed, 5 skipped in 5.89s`. The 5 skips are the bad-input matrix (owned by KAN-76's
 `artifacts/tests/test_bad_input.py`), the model path (needs KAN-65's GPU and the Model 2 adapter), and three Model 2
-adapter tests that need a local copy of the adapter. The two Docker sandbox tests listed in
+tests that need a local copy of the adapter (one of them also needs KAN-65's GPU). The two Docker sandbox tests listed in
 `docs/KNOWN_MACOS_TEST_FAILURES.md` §6 passed with `DOCKER_CONFIG` set.
 
 ### 5.8 Benchmark harness on fixtures (synthetic, not a model result)
