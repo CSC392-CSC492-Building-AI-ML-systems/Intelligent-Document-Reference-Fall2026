@@ -1,0 +1,232 @@
+{
+ "format": "steps-set-v1",
+ "synthetic": true,
+ "part": "held_out_3",
+ "shells": {
+  "bash5.0": "5.0.18(1)-release",
+  "bash5.2": "5.2.37(1)-release",
+  "zsh": "5.9"
+ },
+ "hooks_sha256": {
+  "capture.bash": "3686713499fe165a529ea0881293f95533831caa2762034020b2749726078d87",
+  "capture.zsh": "5c5ac5b6227b87e3c5022263d0d4cca87364e05eea5dc8a3e20bff59f4ddf7ae"
+ },
+ "recordings": [
+  {
+   "id": "breaks-bash5.0-mac",
+   "scenario": "breaks",
+   "shell": "bash5.0",
+   "theme": "mac",
+   "chunks": 273,
+   "lines": 10,
+   "steps": 8
+  },
+  {
+   "id": "breaks-bash5.2-lambda",
+   "scenario": "breaks",
+   "shell": "bash5.2",
+   "theme": "lambda",
+   "chunks": 272,
+   "lines": 10,
+   "steps": 8
+  },
+  {
+   "id": "breaks-zsh-pure",
+   "scenario": "breaks",
+   "shell": "zsh",
+   "theme": "pure",
+   "chunks": 278,
+   "lines": 10,
+   "steps": 8
+  },
+  {
+   "id": "failing_test-bash5.0-lambda",
+   "scenario": "failing_test",
+   "shell": "bash5.0",
+   "theme": "lambda",
+   "chunks": 509,
+   "lines": 13,
+   "steps": 11
+  },
+  {
+   "id": "failing_test-bash5.2-mac",
+   "scenario": "failing_test",
+   "shell": "bash5.2",
+   "theme": "mac",
+   "chunks": 509,
+   "lines": 13,
+   "steps": 11
+  },
+  {
+   "id": "failing_test-zsh-hostonly",
+   "scenario": "failing_test",
+   "shell": "zsh",
+   "theme": "hostonly",
+   "chunks": 519,
+   "lines": 13,
+   "steps": 11
+  },
+  {
+   "id": "match_the_port-bash5.0-mac",
+   "scenario": "match_the_port",
+   "shell": "bash5.0",
+   "theme": "mac",
+   "chunks": 589,
+   "lines": 14,
+   "steps": 6
+  },
+  {
+   "id": "match_the_port-bash5.2-lambda",
+   "scenario": "match_the_port",
+   "shell": "bash5.2",
+   "theme": "lambda",
+   "chunks": 589,
+   "lines": 14,
+   "steps": 6
+  },
+  {
+   "id": "match_the_port-zsh-pure",
+   "scenario": "match_the_port",
+   "shell": "zsh",
+   "theme": "pure",
+   "chunks": 594,
+   "lines": 14,
+   "steps": 6
+  },
+  {
+   "id": "one_host_two_jobs-bash5.0-lambda",
+   "scenario": "one_host_two_jobs",
+   "shell": "bash5.0",
+   "theme": "lambda",
+   "chunks": 511,
+   "lines": 13,
+   "steps": 4
+  },
+  {
+   "id": "one_host_two_jobs-bash5.2-mac",
+   "scenario": "one_host_two_jobs",
+   "shell": "bash5.2",
+   "theme": "mac",
+   "chunks": 511,
+   "lines": 13,
+   "steps": 4
+  },
+  {
+   "id": "one_host_two_jobs-zsh-hostonly",
+   "scenario": "one_host_two_jobs",
+   "shell": "zsh",
+   "theme": "hostonly",
+   "chunks": 514,
+   "lines": 13,
+   "steps": 4
+  },
+  {
+   "id": "release_day-bash5.0-mac",
+   "scenario": "release_day",
+   "shell": "bash5.0",
+   "theme": "mac",
+   "chunks": 426,
+   "lines": 17,
+   "steps": 11
+  },
+  {
+   "id": "release_day-bash5.2-lambda",
+   "scenario": "release_day",
+   "shell": "bash5.2",
+   "theme": "lambda",
+   "chunks": 425,
+   "lines": 17,
+   "steps": 11
+  },
+  {
+   "id": "release_day-zsh-pure",
+   "scenario": "release_day",
+   "shell": "zsh",
+   "theme": "pure",
+   "chunks": 436,
+   "lines": 17,
+   "steps": 11
+  },
+  {
+   "id": "report_then_docs-bash5.0-lambda",
+   "scenario": "report_then_docs",
+   "shell": "bash5.0",
+   "theme": "lambda",
+   "chunks": 533,
+   "lines": 11,
+   "steps": 9
+  },
+  {
+   "id": "report_then_docs-bash5.2-mac",
+   "scenario": "report_then_docs",
+   "shell": "bash5.2",
+   "theme": "mac",
+   "chunks": 537,
+   "lines": 11,
+   "steps": 9
+  },
+  {
+   "id": "report_then_docs-zsh-hostonly",
+   "scenario": "report_then_docs",
+   "shell": "zsh",
+   "theme": "hostonly",
+   "chunks": 543,
+   "lines": 11,
+   "steps": 9
+  },
+  {
+   "id": "ship_to_host-bash5.0-mac",
+   "scenario": "ship_to_host",
+   "shell": "bash5.0",
+   "theme": "mac",
+   "chunks": 457,
+   "lines": 14,
+   "steps": 10
+  },
+  {
+   "id": "ship_to_host-bash5.2-lambda",
+   "scenario": "ship_to_host",
+   "shell": "bash5.2",
+   "theme": "lambda",
+   "chunks": 457,
+   "lines": 14,
+   "steps": 10
+  },
+  {
+   "id": "ship_to_host-zsh-pure",
+   "scenario": "ship_to_host",
+   "shell": "zsh",
+   "theme": "pure",
+   "chunks": 466,
+   "lines": 14,
+   "steps": 10
+  },
+  {
+   "id": "small_jobs-bash5.0-lambda",
+   "scenario": "small_jobs",
+   "shell": "bash5.0",
+   "theme": "lambda",
+   "chunks": 655,
+   "lines": 14,
+   "steps": 14
+  },
+  {
+   "id": "small_jobs-bash5.2-mac",
+   "scenario": "small_jobs",
+   "shell": "bash5.2",
+   "theme": "mac",
+   "chunks": 655,
+   "lines": 14,
+   "steps": 14
+  },
+  {
+   "id": "small_jobs-zsh-hostonly",
+   "scenario": "small_jobs",
+   "shell": "zsh",
+   "theme": "hostonly",
+   "chunks": 668,
+   "lines": 14,
+   "steps": 14
+  }
+ ]
+}

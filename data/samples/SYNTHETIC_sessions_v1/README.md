@@ -140,6 +140,64 @@ Report: `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_2_v5_20261201.j
 it was written to the conventions that `GROUP_LABEL_RULES.md` now states, and
 `test_the_scripted_marks_follow_the_label_rules` checks both parts against them.
 
+## held_out_3: the third blind check (2 Dec 2026)
+
+`held_out_2` had been used to change Model 0 (v5), so 8 more sessions were written on 2 Dec, with more task starts in
+each: 21 per shell, against 18 in `held_out` and 10 in `held_out_2`. Other prompt themes (bash: `devbox:proj dev$`
+and `λ proj`; zsh: `~/proj ❯` and `devbox%`), and one more stand-in, `scp`, which copies into the host's folder and
+prints one progress line. The script with its marks was committed (8c4e835) before anything was recorded; the 24
+recordings were committed (111e541) before any reader was run on them; then they were scored once with the grouper on
+main (v5) and once with a v6 frozen before the scoring (f17f885, section 6d of `runtime/README.md`).
+
+| In the truth | Count |
+|---|---|
+| Steps | 279: 219 lines the shell hooks ran (24 of them the `exit` that ends a recording), 57 lines typed at a shell on another host, 3 Ctrl-D presses leaving that shell |
+| Step-group starts (`T` or `s`) | 201 |
+| Task starts (`T`) | 63 |
+| Lines typed into programs (vim, `deploy.sh`'s questions, sudo's password) | 39 |
+
+| Session | What it has |
+|---|---|
+| `release_day` | change `app.py` in vim, run it, commit; `build.sh`; `deploy.sh` with its four questions; tag the release |
+| `one_host_two_jobs` | ssh to `web1`: read why requests time out, then delete old logs (another job on the same host); leave with `exit`; a note at home |
+| `breaks` | edit notes in vim; a break of over two minutes, then the next step of the same change; another such break, then the build |
+| `failing_test` | a test fails; fix the code in vim; the test again; commit; then add a row to `data.csv` and commit it |
+| `ship_to_host` | `tar`, a check, `scp` to `web1`; unpack and run it there; leave with `exit`; clear out `~/dl` |
+| `small_jobs` | raise a version pin and commit; archive the run logs, remove them and commit; set the editor in `~/.profile` |
+| `match_the_port` | read the port on `web2` and leave with Ctrl-D; on `buildhost` set the same port, restart with sudo, check, leave with `exit`; note it at home |
+| `report_then_docs` | a script fails for want of a module, `pip install --user`, the script again; then a line in the README, commit |
+
+The marks follow `GROUP_LABEL_RULES.md` as it stood after v5, "Moving between hosts" included;
+`test_the_scripted_marks_follow_the_label_rules` checks this part too. Two cases the first parts did not have: another
+job on the same host starts a task (task rule 2, after the first command there), and after a long break the next step
+of the same change starts only a step group (task rule 4 asks for something that is not the next step).
+
+First scores, F1 within 1 chunk (right, wrong, missed in brackets):
+
+| | v5 (main, e090423) | v6 (f17f885, reverted) |
+|---|---|---|
+| Steps found where they start | 253 of 279, 0 wrong | the same |
+| Step-group starts: grouper with the `step` weights | 0.862 (168, 21, 33) | the same |
+| Step-group starts: `model0.steps+groups` (the `group` weights) | 0.770 | the same |
+| Step-group starts: rule, the first key after a prompt | 0.630 | the same |
+| Task starts: grouper with the `task` weights | 0.486 (26, 18, 37) | 0.475 (28, 27, 35) |
+
+What it shows:
+
+- **Steps: a prompt that ends in the folder's name is lost in bash 5.0.** Every step in bash 5.2 and zsh was found.
+  All 26 missed steps are in three bash 5.0 recordings with the `λ proj` prompt: every line after the first `cat` or
+  `python3` read as typed into that program. Without bracketed paste (bash before 5.1) a prompt is known by its last
+  two characters, and `PS1='λ \W '` ends in the folder's name, which changes at the first `cd`. Ubuntu 20.04's bash is
+  5.0.
+- **Step groups transfer:** 0.86, against 0.82 and 0.80 for the first two parts at their first scores (v4 for the
+  second).
+- **Tasks do not yet:** the task model finds 26 of the 63 task starts. v6 marked more starts and did no better (0.475
+  against 0.486), so it was reverted.
+
+Reports: `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_3_first_score_v5_20261202.json` and
+`..._first_score_v6_20261202.json`. A change made because of what this part shows makes it no longer held out; keep
+these two first scores and say so.
+
 ## Recording it again
 
 Needs Docker and the screen set's image. From the repository root:
@@ -150,6 +208,6 @@ docker run --rm --hostname devbox -v "$PWD:/repo:ro" -v "$PWD/data/samples/SYNTH
     autodocs-screenset python3 /repo/runtime/eval/step_set/record.py --set sessions --part held_out --out /out --jobs 3
 ```
 
-For the second part, put `held_out_2` in place of `held_out` in both places.
+For the other parts, put `held_out_2` or `held_out_3` in place of `held_out` in both places.
 
 The pauses between keys are random, so a new recording differs in its timing and chunk numbers, not in its truth.

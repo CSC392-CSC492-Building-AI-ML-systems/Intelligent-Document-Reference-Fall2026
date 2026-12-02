@@ -1,0 +1,13 @@
+{"id": "breaks-bash5.2-lambda", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_3", "scenario": "breaks", "shell": "bash5.2", "theme": "lambda", "chunks": 272, "steps": 8, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.8297, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 22, "t": 4.0617, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 52, "t": 6.1633, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 58, "end_chunk": 58, "t": 7.1441, "where": "terminal reply"},
+  {"chunk": 60, "end_chunk": 71, "t": 7.7403, "where": "program", "ended_with": "enter"},
+  {"chunk": 75, "end_chunk": 81, "t": 8.4956, "where": "program", "ended_with": "enter"},
+  {"chunk": 89, "end_chunk": 119, "t": 139.5678, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 123, "end_chunk": 211, "t": 142.2068, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Drop the first three notes'", "exit_code": 0},
+  {"chunk": 214, "end_chunk": 236, "t": 276.1521, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "T"},
+  {"chunk": 245, "end_chunk": 257, "t": 280.4503, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls out", "exit_code": 0, "mark": "s"},
+  {"chunk": 261, "end_chunk": 269, "t": 282.7859, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

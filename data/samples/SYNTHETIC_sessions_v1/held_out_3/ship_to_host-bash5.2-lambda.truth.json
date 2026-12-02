@@ -1,0 +1,20 @@
+{"id": "ship_to_host-bash5.2-lambda", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_3", "scenario": "ship_to_host", "shell": "bash5.2", "theme": "lambda", "chunks": 457, "steps": 10, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.1429, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 22, "t": 3.1012, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 108, "t": 4.7398, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar czf ../app-1.2.tar.gz app.py data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 111, "end_chunk": 161, "t": 9.2627, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar tzf ../app-1.2.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 165, "end_chunk": 219, "t": 12.5642, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "scp ../app-1.2.tar.gz web1:", "exit_code": 0, "mark": "s"},
+  {"chunk": 223, "end_chunk": 239, "t": 16.4727, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ssh web1", "exit_code": 0, "mark": "T"},
+  {"chunk": 243, "end_chunk": 243, "t": 17.1081, "where": "terminal reply"},
+  {"chunk": 244, "end_chunk": 248, "t": 17.4207, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 252, "end_chunk": 252, "t": 17.5295, "where": "terminal reply"},
+  {"chunk": 253, "end_chunk": 297, "t": 17.9789, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 300, "end_chunk": 300, "t": 19.6733, "where": "terminal reply"},
+  {"chunk": 301, "end_chunk": 329, "t": 20.1219, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 333, "end_chunk": 333, "t": 21.0201, "where": "terminal reply"},
+  {"chunk": 334, "end_chunk": 342, "t": 21.4488, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 346, "end_chunk": 360, "t": 22.7516, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ~/dl", "exit_code": 0, "mark": "T"},
+  {"chunk": 363, "end_chunk": 367, "t": 25.1769, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 371, "end_chunk": 443, "t": 26.9528, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm greet-1.4.tar.gz tally-2.0.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 446, "end_chunk": 454, "t": 31.3361, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

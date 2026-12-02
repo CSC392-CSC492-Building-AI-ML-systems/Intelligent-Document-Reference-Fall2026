@@ -28,6 +28,12 @@ no reader was shaped on. Do not change a reader to fit this set and then quote i
 before any recording of it or any reader was run on it. Its marks follow the same rules, rule 8 included, and Use
 Case 1 where the rules are silent: the step that failed, the fix and the retry are one step group whatever the job
 (rule 8 names only configure, build and install steps; ``report_needs_a_module`` fixes a script run).
+
+``held_out_3`` (8 more sessions, more tasks in each, other prompt themes, one more stand-in: ``scp``) was written on
+2026-12-02, after ``held_out_2`` had been used to change Model 0 (v5), and before any recording of it or any reader
+was run on it. Its marks follow ``GROUP_LABEL_RULES.md`` as it stood after v5, the section "Moving between hosts"
+included. It has more task starts than the first two parts (21 per shell): another job on the same host, two long
+breaks (one before the next step of the same change, one before another job), and short jobs one after another.
 """
 
 from __future__ import annotations
@@ -650,14 +656,218 @@ HELD_OUT_2: dict[str, tuple] = {
     "archive_and_copy": ("tar, a check, a copy, sha256sum of both, a removal", archive_and_copy, SETUP_2),
 }
 
-PARTS = ("held_out", "held_out_2")
+# -- held_out_3: written on 2026-12-02, before recording; see the module's docstring --------------------------
+
+BASH_THEMES_3: dict[str, str] = {
+    "mac": r"PS1='\h:\W \u\$ '",  # devbox:proj dev$
+    "lambda": r"PS1='λ \W '",
+}
+ZSH_THEMES_3: dict[str, str] = {
+    "pure": "PROMPT='%F{blue}%~%f %F{magenta}❯%f '",
+    "hostonly": "PROMPT='%m%# '",  # devbox%
+}
+
+_FAKES_3 = r"""#!/bin/sh
+# held_out_3: the second part's stand-ins and files, then scp and a test for the demo app.
+set -e
+here="$(cd "$(dirname "$0")" && pwd)"
+sh "$here/fakes2.sh"
+bin="${PATH%%:*}"
+cp "$here/fake-scp" "$bin/scp"
+chmod 755 "$bin/scp"
+cp "$here/part3/test_app.py" "$HOME/proj/test_app.py"
+"""
+
+_SCP = r"""#!/bin/sh
+# scp, as a recording shows it: one progress line, and the file lands in the host's folder.
+src="$1"; dest="$2"
+host="${dest%%:*}"; path="${dest#*:}"
+if [ -z "$host" ] || [ ! -d "$HOME/hosts/$host" ]; then
+  echo "ssh: Could not resolve hostname $host: Name or service not known" >&2
+  echo "scp: Connection closed" >&2
+  exit 255
+fi
+if [ ! -f "$src" ]; then echo "scp: $src: No such file or directory" >&2; exit 1; fi
+cp "$src" "$HOME/hosts/$host/$path"
+sleep 0.3
+printf '%-40s 100%% %7d   1.1MB/s   00:00\n' "$(basename "$src")" "$(wc -c < "$src")"
+"""
+
+_TEST_APP = '''import contextlib
+import io
+
+with contextlib.redirect_stdout(io.StringIO()):
+    import app
+
+assert app.total() == 42, f"total() is {app.total()}, want 42"
+print("ok: total() is 42")
+'''
+
+FILES.update({
+    "tools/fakes3.sh": _FAKES_3,
+    "tools/fake-scp": _SCP,
+    "tools/part3/test_app.py": _TEST_APP,
+})
+
+SETUP_3 = "sh tools/fakes3.sh && " + GIT_SETUP
+
+
+def release_day(family: str) -> list:
+    """Change the app and commit it; build; deploy with the script's questions answered; tag the release."""
+    return [
+        sh("cd proj", mark="T"), sh("git status -s"),
+        sh("vim app.py", until="", mark="s"), prog(":%s/40 + 1/42/"), prog(":wq", back=True),
+        sh("python3 app.py", mark="s"),
+        sh("git diff --stat", mark="s"), sh("git commit -qam 'Total is 42'"),
+        sh("sh build.sh", mark="T"),  # another job (task rule 2)
+        sh("ls out", mark="s"),
+        sh("./deploy.sh", until="Target environment [staging]: ", mark="T"),  # another job
+        prog("production", until="Deploy password: "),
+        prog(PASSWORD, until="[y/N] "),  # typed where nothing echoes
+        prog("y", until="Tag for this release: "),
+        prog("v1.2", back=True),
+        sh("git tag v1.2", mark="s"),  # records the release just deployed: part of that task
+    ]
+
+
+def one_host_two_jobs(family: str) -> list:
+    """On a web host: read why requests time out, then clear old logs (another job on the same host); leave with
+    exit; note both at home."""
+    return [
+        sh("ssh web1", until="@web1:", mark="T"),
+        nested("cd logs", mark="s"), nested("ls -l"),
+        nested("tail -3 error.log", mark="s"), nested("grep -c 'timed out' error.log"),
+        nested("rm old-2026-10-01.log", mark="T"),  # another job on the same host (task rule 2)
+        nested("rm old-2026-10-08.log"), nested("rm old-2026-10-15.log"),
+        nested("ls", mark="s"),
+        nested("exit", back=True, mark="s"),
+        sh("echo 'web1: upstream timeouts; old logs removed' >> proj/notes.txt", mark="T"),
+        sh("tail -1 proj/notes.txt", mark="s"),
+    ]
+
+
+def breaks(family: str) -> list:
+    """Edit notes; a long break, then the next step of the same change (no new task); another long break, then
+    another job (a new task, task rule 4)."""
+    return [
+        sh("cd proj", mark="T"), sh("ls"),
+        sh("vim notes.txt", until="", mark="s"), prog(":1,3d"), prog(":wq", back=True),
+        sh("git diff --stat", think=130, mark="s"),  # back from a break to the next step of the same job
+        sh("git commit -qam 'Drop the first three notes'"),
+        sh("sh build.sh", think=130, mark="T"),  # back from a break to something else
+        sh("ls out", mark="s"),
+    ]
+
+
+def failing_test(family: str) -> list:
+    """A test fails; fix the code in vim; the test again; commit; then add a row to the data and commit it."""
+    return [
+        sh("cd proj", mark="T"),
+        sh("python3 test_app.py", mark="s"),  # fails: total() is 41
+        sh("vim app.py", until="", mark="s"), prog(":%s/40 + 1/40 + 2/"), prog(":wq", back=True),
+        sh("python3 test_app.py", mark="s"),  # a job run again after an edit: not a retry (rule 5) nor rule 8
+        sh("git diff --stat", mark="s"), sh("git commit -qam 'total() returns 42'"),
+        sh("head -3 data.csv", mark="T"),  # another file to change
+        sh("echo '4,delta,13' >> data.csv", mark="s"),
+        sh("tail -2 data.csv", mark="s"),
+        sh("git commit -qam 'Add delta'", mark="s"),
+    ]
+
+
+def ship_to_host(family: str) -> list:
+    """Pack the app, check the archive, copy it to a web host with scp; unpack and run it there; leave; then clear
+    out the downloads folder at home."""
+    return [
+        sh("cd proj", mark="T"), sh("ls"),
+        sh("tar czf ../app-1.2.tar.gz app.py data.csv", mark="s"),
+        sh("tar tzf ../app-1.2.tar.gz", mark="s"),
+        sh("scp ../app-1.2.tar.gz web1:", mark="s"),  # copying to another machine is a job of its own (rule 7)
+        sh("ssh web1", until="@web1:", mark="T"),
+        nested("ls", mark="s"),
+        nested("tar xzf app-1.2.tar.gz", mark="s"),
+        nested("python3 app.py", mark="s"),
+        nested("exit", back=True, mark="s"),
+        sh("cd ~/dl", mark="T"), sh("ls"),
+        sh("rm greet-1.4.tar.gz tally-2.0.tar.gz", mark="s"),
+    ]
+
+
+def small_jobs(family: str) -> list:
+    """Three short jobs in one folder: raise a version pin and commit it; archive the run logs, remove them and
+    commit; set the editor in the shell's profile."""
+    return [
+        sh("cd proj", mark="T"), sh("ls"),
+        sh("cat requirements.txt", mark="s"),
+        sh("sed -i 's/flask==3.0.0/flask==3.0.3/' requirements.txt", mark="s"),
+        sh("git diff --stat", mark="s"), sh("git commit -qam 'Flask 3.0.3'"),
+        sh("tar czf ~/logs-old.tar.gz logs", mark="T"),
+        sh("tar tzf ~/logs-old.tar.gz", mark="s"),
+        sh("rm -r logs", mark="s"),
+        sh("git status -s", mark="s"), sh("git commit -qam 'Archive the run logs'"),
+        sh("echo 'export EDITOR=vim' >> ~/.profile", mark="T"),
+        sh("tail -1 ~/.profile", mark="s"),
+    ]
+
+
+def match_the_port(family: str) -> list:
+    """Read the port on one host and leave with Ctrl-D; on a second host set the same port, restart with sudo,
+    check, leave with exit; note the change at home and commit it."""
+    return [
+        sh("ssh web2", until="@web2:", mark="T"),
+        nested("grep port app/config.ini", mark="s"),
+        nested(end=CTRL_D, back=True, mark="s"),
+        sh("ssh buildhost", until="@buildhost:", mark="T"),
+        nested("grep port app/config.ini", mark="s"),
+        nested("sed -i 's/8080/9090/' app/config.ini", mark="s"),
+        nested("sudo systemctl restart app", until="password for dev: ", mark="s"), _sudo_password("buildhost"),
+        nested("systemctl status app", mark="s"),
+        nested("exit", back=True, mark="s"),
+        sh("cd proj", mark="T"),
+        sh("echo 'buildhost: port 9090, as on web2' >> CHANGES", mark="s"),
+        sh("git commit -qam 'Note the port on buildhost'", mark="s"),
+    ]
+
+
+def report_then_docs(family: str) -> list:
+    """A script fails for want of a module; install it with --user; the script again; then say in the README what
+    the script does, and commit."""
+    return [
+        sh("cd proj", mark="T"), sh("ls"),
+        sh("python3 report.py", mark="s"),  # fails: No module named 'tabulate'
+        sh("pip install --user tabulate"),  # the fix (rule 8)
+        sh("python3 report.py"),  # the retry (rule 8)
+        sh("vim README.md", until="", mark="T"),  # another file to change
+        prog(":%s/It prints one line./It prints one line. report.py prints a table./"), prog(":wq", back=True),
+        sh("git diff --stat", mark="s"), sh("git commit -qam 'Mention report.py'"),
+    ]
+
+
+HELD_OUT_3: dict[str, tuple] = {
+    "release_day": ("change and commit, build, deploy with its questions answered, tag", release_day, SETUP_3),
+    "one_host_two_jobs": ("on another host: read errors, then a batch of rm; leave with exit; a note at home",
+                          one_host_two_jobs, SETUP_3),
+    "breaks": ("two long breaks: one before the next step of a change, one before another job", breaks, SETUP_3),
+    "failing_test": ("a failing test, an edit, the test again, a commit; then a row added to the data", failing_test,
+                     SETUP_3),
+    "ship_to_host": ("tar, a check, scp to a host; unpack and run there; leave; clear the downloads", ship_to_host,
+                     SETUP_3),
+    "small_jobs": ("three short jobs: a version pin, archiving the logs, the shell's profile", small_jobs, SETUP_3),
+    "match_the_port": ("two hosts: read a port and leave with Ctrl-D; set it, restart with sudo, leave with exit",
+                       match_the_port, SETUP_3),
+    "report_then_docs": ("a script fails for want of a module, pip --user, the script again; then the README",
+                         report_then_docs, SETUP_3),
+}
+
+PARTS = ("held_out", "held_out_2", "held_out_3")
 
 
 def scenarios(part: str) -> dict[str, tuple]:
-    return {"held_out": HELD_OUT, "held_out_2": HELD_OUT_2}[part]
+    return {"held_out": HELD_OUT, "held_out_2": HELD_OUT_2, "held_out_3": HELD_OUT_3}[part]
 
 
 def themes(part: str, family: str) -> dict[str, str]:
+    if part == "held_out_3":
+        return BASH_THEMES_3 if family == "bash" else ZSH_THEMES_3
     if part == "held_out_2":
         return BASH_THEMES_2 if family == "bash" else ZSH_THEMES_2
     return BASH_THEMES if family == "bash" else ZSH_THEMES

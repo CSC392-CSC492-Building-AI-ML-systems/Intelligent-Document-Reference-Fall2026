@@ -392,7 +392,9 @@ def record(job: tuple[str, str, str, str, str, str]) -> dict:
     part, scenario, shell, theme, out, tmp = job
     name = f"{scenario}-{shell}-{theme}"
     for attempt in (1, 2, 3):  # a loaded machine can make a wait time out; the session is rebuilt from nothing
-        session = Session(part, scenario, shell, theme, Path(tmp) / name, seed=int(hashlib.sha256(name.encode()).hexdigest()[:8], 16))
+        # a fresh folder each attempt: a program the killed shell left running can keep the last one from being removed
+        work = Path(tmp) / (name if attempt == 1 else f"{name}.{attempt}")
+        session = Session(part, scenario, shell, theme, work, seed=int(hashlib.sha256(name.encode()).hexdigest()[:8], 16))
         try:
             session.start()
             session.run(S.script(part, scenario, session.family))

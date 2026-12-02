@@ -1,0 +1,20 @@
+{"id": "release_day-zsh-pure", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_3", "scenario": "release_day", "shell": "zsh", "theme": "pure", "chunks": 436, "steps": 11, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.6128, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 46, "t": 3.733, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status -s", "exit_code": 0},
+  {"chunk": 50, "end_chunk": 70, "t": 6.5657, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 76, "end_chunk": 76, "t": 7.5359, "where": "terminal reply"},
+  {"chunk": 78, "end_chunk": 117, "t": 8.0249, "where": "program", "ended_with": "enter"},
+  {"chunk": 120, "end_chunk": 126, "t": 9.3417, "where": "program", "ended_with": "enter"},
+  {"chunk": 135, "end_chunk": 163, "t": 11.0993, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 168, "end_chunk": 198, "t": 13.3965, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 203, "end_chunk": 261, "t": 15.7441, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Total is 42'", "exit_code": 0},
+  {"chunk": 265, "end_chunk": 287, "t": 19.3858, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "T"},
+  {"chunk": 297, "end_chunk": 309, "t": 23.2782, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls out", "exit_code": 0, "mark": "s"},
+  {"chunk": 314, "end_chunk": 336, "t": 25.7984, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./deploy.sh", "exit_code": 0, "mark": "T"},
+  {"chunk": 339, "end_chunk": 359, "t": 27.1286, "where": "program", "ended_with": "enter"},
+  {"chunk": 362, "end_chunk": 374, "t": 28.2953, "where": "program", "ended_with": "enter"},
+  {"chunk": 378, "end_chunk": 380, "t": 30.3277, "where": "program", "ended_with": "enter"},
+  {"chunk": 385, "end_chunk": 393, "t": 31.7401, "where": "program", "ended_with": "enter"},
+  {"chunk": 398, "end_chunk": 422, "t": 34.0603, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git tag v1.2", "exit_code": 0, "mark": "s"},
+  {"chunk": 426, "end_chunk": 434, "t": 36.2447, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}
