@@ -374,7 +374,7 @@ def _reset_scroll_region() -> None:
     """The recorded shell removes its status line when it ends; if it was killed instead, the bottom row is
     still reserved in this terminal. Give it back (the cursor stays where it is)."""
     try:
-        if sys.stdout.isatty() and os.environ.get("TERM", "dumb") != "dumb":
+        if sys.stdout.isatty():
             sys.stdout.write("\x1b7\x1b[r\x1b8")
             sys.stdout.flush()
     except (OSError, ValueError):
