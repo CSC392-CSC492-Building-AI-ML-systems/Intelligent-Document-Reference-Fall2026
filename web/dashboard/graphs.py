@@ -57,7 +57,7 @@ svg.graph .glyph{font-size:var(--text-xs);font-weight:600;text-anchor:middle}svg
 @media(max-width:1050px){.network-layout{grid-template-columns:minmax(0,1fr)}}
 .network .event-node{stroke:var(--color-rule-2);stroke-width:1.5}
 .network a:hover .event-node,.network a:focus-visible .event-node,.network a[aria-current=true] .event-node{stroke:var(--color-ink);stroke-width:3}
-.network .command{fill:#203e68}.network .edit{fill:#4d3268}.network .mistake{fill:#742c42}.network .fix{fill:#155647}
+.network .command{fill:#33476a}.network .edit{fill:#4c3f69}.network .mistake{fill:#6c3541}.network .fix{fill:#25564a}
 .network text.caption{fill:#fff;font-size:12px;text-anchor:middle;pointer-events:none}
 .network text.kind{fill:#e3ecfb;font-size:10px;font-weight:700;text-anchor:middle;pointer-events:none}
 .network .flow-edge{stroke:var(--color-edge);stroke-width:1.8;fill:none}

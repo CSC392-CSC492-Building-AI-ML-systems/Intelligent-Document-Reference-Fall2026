@@ -50,12 +50,12 @@ CSS = """/* Hallmark · shape: app screen · genre: modern-minimal · theme: Con
 --text-xs:.75rem;--text-sm:.875rem;--text-md:1rem;--text-lg:1.2rem;--text-xl:1.44rem;--text-2xl:1.728rem;
 --ease-out:cubic-bezier(.16,1,.3,1);--dur-micro:120ms;--dur-short:220ms;
 --container:1180px;--gutter:32px;--control:36px;--control-l:44px;--rule-hair:1px;
---color-paper:oklch(17% .008 250);--color-paper-2:oklch(21% .009 250);--color-paper-3:oklch(13.5% .007 250);
---color-ink:oklch(95% .005 250);--color-ink-2:oklch(83% .008 250);--color-muted:oklch(71% .01 250);
---color-rule:oklch(31% .01 250);--color-rule-2:oklch(42% .012 250);--color-edge:oklch(56% .012 250);
---color-accent:oklch(82% .15 80);--color-accent-2:oklch(88% .13 84);--color-accent-edge:oklch(82% .15 80);--color-accent-line:oklch(82% .15 80);--color-accent-ink:oklch(18% .04 75);--color-accent-soft:oklch(29% .05 80);--color-accent-text:oklch(82% .15 80);--color-focus:oklch(82% .15 80);
---color-cool:oklch(77% .12 245);--color-cool-soft:oklch(29% .05 245);
---color-ok:oklch(76% .15 150);--color-ok-soft:oklch(24.5% .03 150);--color-bad:oklch(70% .17 25);--color-bad-soft:oklch(24.5% .035 25);
+--color-paper:oklch(31.5% .009 268);--color-paper-2:oklch(35.5% .011 270);--color-paper-3:oklch(26% .007 268);
+--color-ink:oklch(90% .005 250);--color-ink-2:oklch(82% .007 255);--color-muted:oklch(73% .014 255);
+--color-rule:oklch(38.5% .011 270);--color-rule-2:oklch(45% .013 272);--color-edge:oklch(60% .014 270);
+--color-accent:oklch(54% .17 274);--color-accent-2:oklch(58% .16 274);--color-accent-edge:oklch(70% .13 274);--color-accent-line:oklch(70% .13 274);--color-accent-ink:oklch(98% .005 274);--color-accent-soft:oklch(38% .06 274);--color-accent-text:oklch(78% .1 274);--color-focus:oklch(72% .13 274);
+--color-cool:oklch(77% .09 240);--color-cool-soft:oklch(38% .04 240);
+--color-ok:oklch(77% .12 152);--color-ok-soft:oklch(37% .035 152);--color-bad:oklch(76% .12 22);--color-bad-soft:oklch(37% .04 22);
 --font-body:"Host Grotesk",ui-sans-serif,system-ui,sans-serif;--font-mono:"Atkinson Hyperlegible Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
 --color-bar:var(--color-paper);--color-bar-rule:var(--color-rule);--color-nav-on:var(--color-paper-2);--shadow-card:none;
 --radius-card:10px;--radius-pill:6px;--radius-chip:4px}
