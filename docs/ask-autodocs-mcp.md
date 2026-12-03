@@ -16,6 +16,8 @@ For how-do-I questions, Claude calls `project_guide`, which answers task by task
 
 ## Install and connect
 
+For step-by-step setup on every client (Claude Code, Claude desktop, Codex, ChatGPT), see [TA-GUIDE.md](TA-GUIDE.md).
+
 It needs the capture requirements and the MCP SDK (`mcp>=2.3,<3`, already in `knowledge/requirements.txt`), so the venv from the root README works as is:
 
 ```bash
@@ -25,8 +27,10 @@ pip install -r capture/requirements.txt "mcp>=2.3,<3"   # or the full install fr
 **Claude Code**, from the repo root:
 
 ```bash
-claude mcp add --env PYTHONPATH="$PWD" autodocs -- "$PWD/.venv/bin/python" -m capture.ask_autodocs
+claude mcp add autodocs --env PYTHONPATH="$PWD" -- "$PWD/.venv/bin/python" -m capture.ask_autodocs
 ```
+
+Keep the name before `--env`, which takes every value after it.
 
 On Windows the Python is `.venv\Scripts\python.exe`. Add `--scope project` to share the entry with the team through `.mcp.json` (each person then needs the same venv path).
 

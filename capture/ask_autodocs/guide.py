@@ -163,7 +163,7 @@ TASKS: list[dict] = [
         "words": "claude mcp connect server client desktop code agent tools",
         "steps": [
             {"do": "This server (scrubber checks and the project docs), from the repo root:",
-             "run": ['claude mcp add --env PYTHONPATH="$PWD" autodocs -- "$PWD/.venv/bin/python" -m capture.ask_autodocs'],
+             "run": ['claude mcp add autodocs --env PYTHONPATH="$PWD" -- "$PWD/.venv/bin/python" -m capture.ask_autodocs'],
              "doc": "docs/ask-autodocs-mcp.md"},
             {"do": "The knowledge server (search your recorded sessions and documents from Claude), from the repo root:",
              "run": ['claude mcp add autodocs --env PYTHONPATH="$PWD/knowledge" -- "$PWD/knowledge/.venv/bin/python" -m agent.server --sessions "$PWD/runs" "$HOME/notes"'],
@@ -171,7 +171,7 @@ TASKS: list[dict] = [
         ],
         "notes": ["Both examples use the name 'autodocs': give one of them another name if you add both.",
                   "On Windows the venv's Python is .venv\\Scripts\\python.exe."],
-        "read_more": ["docs/ask-autodocs-mcp.md", "knowledge/README.md"],
+        "read_more": ["docs/TA-GUIDE.md", "docs/ask-autodocs-mcp.md", "knowledge/README.md"],
     },
     {
         "id": "run_stack",
