@@ -42,6 +42,7 @@ from contracts import store as session_store
 from .importer import import_cast
 from .listing import cmd_list
 from .session import Session
+from .status import reply_line
 
 HOOKS = Path(__file__).resolve().parent / "hooks"
 HOOK_TIMEOUT_S = 5.0  # the longest a hook waits for the daemon; its model calls are bounded well below this
@@ -186,7 +187,11 @@ def cmd_hook(a: argparse.Namespace) -> int:
                 note_missed(a.dir, msg)
                 return 0
             try:
-                send(a.dir, msg, timeout=HOOK_TIMEOUT_S)
+                reply = send(a.dir, msg, timeout=HOOK_TIMEOUT_S)
+                if a.status and reply.get("ok"):
+                    print(reply_line(reply.get("commands"), reply.get("hidden")))
+                elif a.status and reply.get("error") == "stopped":
+                    print("stopped")
             except ConnectionRefusedError:  # nobody listens: the daemon died (KAN-139); keep the event for stop
                 note_missed(a.dir, msg)
             except OSError as e:  # stuck (TimeoutError) or a one-off error: this one hook is lost, but the
@@ -198,6 +203,12 @@ def cmd_hook(a: argparse.Namespace) -> int:
             s.preexec(a.cmd, a.cwd)
         else:
             s.precmd(a.exit, jobs=(a.jobs or "").split(), cols=a.cols or None, rows=a.rows or None)
+            if a.status:  # spool mode scrubs at stop: how many values are hidden isn't known yet
+                print(reply_line(sum(e.get("type") == "command" for e in s.state["events"]), None))
+    except FileNotFoundError:  # no capture here any more (stopped or purged): the status line goes away
+        if a.status:
+            print("stopped")
+        print("capture hook: FileNotFoundError", file=sys.stderr)
     except Exception as e:  # never break the user's shell, never echo values
         print(f"capture hook: {type(e).__name__}", file=sys.stderr)
     return 0
@@ -359,6 +370,17 @@ def cmd_record(a: argparse.Namespace) -> int:
     return _record(a, asciinema, shell, s.raw_cast_path)
 
 
+def _reset_scroll_region() -> None:
+    """The recorded shell removes its status line when it ends; if it was killed instead, the bottom row is
+    still reserved in this terminal. Give it back (the cursor stays where it is)."""
+    try:
+        if sys.stdout.isatty() and os.environ.get("TERM", "dumb") != "dumb":
+            sys.stdout.write("\x1b7\x1b[r\x1b8")
+            sys.stdout.flush()
+    except (OSError, ValueError):
+        pass
+
+
 def _record(a: argparse.Namespace, asciinema: str, shell: str, raw_cast: Path) -> int:
     env = {
         **os.environ,
@@ -374,6 +396,7 @@ def _record(a: argparse.Namespace, asciinema: str, shell: str, raw_cast: Path) -
     try:
         subprocess.run([asciinema, "rec", "--stdin", "-q", "-c", child, str(raw_cast)], env=env, check=False)
     finally:
+        _reset_scroll_region()
         stop_args = argparse.Namespace(dir=a.dir, cast=None)
         rc = cmd_stop(stop_args)
     return rc
@@ -463,6 +486,8 @@ def main(argv: list[str] | None = None) -> int:
     hk.add_argument("--rows", type=int, default=0)
     hk.add_argument("--jobs", default="")
     hk.add_argument("--cmd", default="", help="the command line (pre); pass as --cmd=VALUE")
+    hk.add_argument("--status", action="store_true",
+                    help="post: print `status <commands> <values hidden>` (or `stopped`) for the status line")
     hk.set_defaults(fn=cmd_hook)
 
     sp = sub.add_parser("stop", help="scrub, write the finished session, delete the spool")

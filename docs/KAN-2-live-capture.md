@@ -31,6 +31,21 @@ python -m capture.live record --dir runs/s1 --source … --consent … --license
 * **Terminal size:** the size at `start` goes in the header and each command carries the size at its start. Resizes are taken from the cast's `"r"` events when present, otherwise from `$COLUMNS`/`$LINES` changes seen by precmd.
 * **Suspended editors (B11):** exit status 148 (Ctrl-Z) with a new job in `jobs -p` keeps the snapshot pending. The `file_edit` is produced at the first precmd after that job is gone (`t_end` after `fg`).
 
+### Status line
+
+A recorded terminal shows on its bottom row that it is being recorded:
+
+```
+ ● AutoDocs recording · 12 commands · 2 secrets hidden
+```
+
+* **Where:** every way of recording (`record`, `start` in an open shell, a terminal the dashboard opens), in bash and zsh. The same file, `hooks/status.sh`, is sourced by both hook files, so macOS (zsh, Terminal or iTerm2), Windows (Git Bash, in mintty or Windows Terminal) and Linux get it without a setting. A locale that isn't UTF-8 gets `* AutoDocs recording | 12 commands`.
+* **When:** only while the shell waits at a prompt. Before a command runs, the line is removed and the whole window is given back, so `vim`, `less`, `tmux` and other full-screen programs are not affected. It comes back with the next prompt and follows the window's size.
+* **Numbers:** `hook post --status` prints `status <commands> <values hidden>` and the hook draws them. The daemon knows how many values it has replaced so far; in spool mode nothing is scrubbed before `stop`, so only the command count is shown. Only counts cross this path, never a recorded value.
+* **Not shown** when the output isn't a terminal, `TERM` is `dumb`, the window has fewer than 6 rows, or `CAPTURE_STATUS=off`. After `stop` the line goes away at the next prompt.
+* **Not recorded:** asciinema records the line with everything else on the terminal. `capture/live/status.py` removes every drawing of it from the raw cast before anything is scrubbed, rendered or saved, including a drawing the recorder's buffer cut in two, so outputs and the saved `.cast` are the same with the line on or off.
+* **Tested** in a pseudo-terminal with bash 3.2 and zsh on macOS (`capture/live/tests/test_status.py`). Not yet run by hand in Git Bash on Windows.
+
 ### Where unscrubbed data lives (KAN-35)
 
 **By default nothing raw is written between hooks:** `start` and `record` run the capture daemon (below), which keeps the state and the placeholder map in memory. The only raw file is asciinema's own `raw.cast`, which a recorder has to write and `stop` deletes. Without the daemon installed, or with `start --spool`, hooks are separate processes and raw state (commands, file snapshots) sits in `<dir>/.spool/` (mode 0700) between calls; `start` says so when it happens. Only `stop` reads it. `stop` scrubs **everything with one placeholder map**: the cast first, so passwords typed at prompts are learned, then commands, cwds, outputs and diffs. It writes the scrubbed files and **deletes the spool**. Nothing outside the spool is written before scrubbing. `session.cast` and `session.events.jsonl` carry `redaction` and `provenance`.
