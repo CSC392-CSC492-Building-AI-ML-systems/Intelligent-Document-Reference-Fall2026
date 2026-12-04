@@ -74,3 +74,48 @@ def test_list_prints_the_steps_without_running_them(capsys, tmp_path):
 def test_only_runs_the_named_steps_and_what_they_depend_on(tmp_path):
     steps = [r.step for r in run_all(tmp_path, only={"E2"})]
     assert steps == ["E1", "E2"]
+
+
+def test_b3_warms_the_classifier_with_a_long_timeout_before_the_graded_run(tmp_path, monkeypatch):
+    """KAN-177: the classifier's first answer after a start can take longer than the router's 2 s, so B3 asks it
+    once with time to spare before the graded command; the router's own timeout is left alone."""
+    pytest.importorskip("typesafe_sdk")
+    pytest.importorskip("pydantic_settings")
+    import socket
+
+    from evals.demo import smoke
+
+    calls = []
+
+    class FakeClassifier:
+        def __init__(self, settings):
+            calls.append(("warm-up", settings.jev_timeout_s))
+
+        def classify(self, messages):
+            calls.append(("classify",))
+            raise TimeoutError("cold")  # a failed warm-up does not fail the step
+
+        def close(self):
+            calls.append(("close",))
+
+    class FakeSocket:
+        def close(self):
+            pass
+
+    monkeypatch.syspath_prepend(str(smoke.ROOT / "runtime"))  # as B3 does
+    import model_router.classifier
+    monkeypatch.setattr(model_router.classifier, "JevClassifier", FakeClassifier)
+    monkeypatch.setattr(socket, "create_connection", lambda *a, **k: FakeSocket())
+
+    def graded(self, args, cwd=smoke.ROOT, check=True, pythonpath=None):
+        calls.append(("graded", tuple(args)))
+        return "-> local"
+
+    monkeypatch.setattr(smoke.Demo, "run", graded)
+    d = smoke.Demo(tmp_path)
+    assert "routing decisions" in smoke.b3_what_may_leave(d)
+    assert calls == [("warm-up", smoke.WARM_UP_TIMEOUT_S), ("classify",), ("close",),
+                     ("graded", ("-m", "model_router.demo", "--samples"))]
+    assert any("warm-up did not answer" in line for line in d.log)
+    from model_router.config import Settings
+    assert Settings.model_fields["jev_timeout_s"].default == 2.0  # the router still gives up after 2 s

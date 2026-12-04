@@ -167,9 +167,19 @@ def _auth_findings(text: str) -> list[Finding]:
     return [_f(m, 1, TOKEN, 0) for m in _AUTH_HEADER.finditer(text)]
 
 
+# A Slack incoming webhook: the last part of the address is the secret (KAN-174). Only that part is
+# replaced; the team and channel ids before it stay readable.
+_SLACK_WEBHOOK = re.compile(r"hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/([A-Za-z0-9]{20,})(?![A-Za-z0-9])")
+
+
+def _slack_webhook_findings(text: str) -> list[Finding]:
+    return [_f(m, 1, TOKEN, 0) for m in _SLACK_WEBHOOK.finditer(text)]
+
+
 def detect_known_tokens(text: str) -> list[Finding]:
     out = [f for r in _TOKEN_RES for f in _token_findings(r, text)]
     out += _auth_findings(text)
+    out += _slack_webhook_findings(text)
     return out
 
 
@@ -890,6 +900,7 @@ def detect_home_dirs(text: str) -> list[Finding]:
 
 _CANDIDATE = re.compile(r"(?<![A-Za-z0-9+/_.-])[A-Za-z0-9+/_.-]{20,}={0,2}(?![A-Za-z0-9+/_.=-])")
 _HEXISH = re.compile(r"[0-9a-fA-F-]+")
+_LONG_RUN = re.compile(r"[A-Za-z0-9]{16}")
 
 
 def shannon_entropy(s: str) -> float:
@@ -909,7 +920,23 @@ def looks_random(tok: str) -> bool:
 
 
 def detect_high_entropy(text: str) -> list[Finding]:
-    return [Finding(m.start(), m.end(), SECRET, m.group(), 4) for m in _CANDIDATE.finditer(text) if looks_random(m.group())]
+    out = []
+    for m in _CANDIDATE.finditer(text):
+        tok = m.group()
+        if looks_random(tok):
+            out.append(Finding(m.start(), m.end(), SECRET, tok, 4))
+        elif "/" in tok:
+            # A URL or path taken as one candidate (//hooks.example.com/services/.../<token>) is refused
+            # whole as a file path; a long random part of it is still a secret on its own (KAN-174).
+            # Short parts are left to the path rule above, and so is a name joined from short words
+            # (models--Qwen--Qwen2.5-Coder-1.5B-Instruct): a token has a long unbroken run of letters
+            # and digits.
+            pos = m.start()
+            for part in tok.split("/"):
+                if len(part) >= 20 and _LONG_RUN.search(part) and looks_random(part):
+                    out.append(Finding(pos, pos + len(part), SECRET, part, 4))
+                pos += len(part) + 1
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -1101,7 +1128,7 @@ _TOKEN_PASSES = tuple(functools.partial(_token_findings, r) for r in _TOKEN_RES)
 _KEY_VALUE_PASS = functools.partial(_value_findings, _KEY_VALUE)
 _FLAG_VALUE_PASS = functools.partial(_value_findings, _FLAG_VALUE)
 _LINE_PASSES = (
-    *_TOKEN_PASSES, _auth_findings,  # detect_known_tokens
+    *_TOKEN_PASSES, _auth_findings, _slack_webhook_findings,  # detect_known_tokens
     detect_connection_strings,
     _KEY_VALUE_PASS, _FLAG_VALUE_PASS, _mysql_findings,  # the unquoted part of detect_assignments
     detect_user_at_host,
@@ -1225,6 +1252,7 @@ def detect_lines(clean: str, memo: LineMemo) -> list[Finding]:
     for p in _TOKEN_PASSES:
         found += lines.gather(p)
     found += lines.gather(_auth_findings)
+    found += lines.gather(_slack_webhook_findings)
     found += lines.gather(detect_connection_strings)
     found += detect_assignments(clean, lines)
     found += detect_inline_credentials(clean, memo.commands, lines)

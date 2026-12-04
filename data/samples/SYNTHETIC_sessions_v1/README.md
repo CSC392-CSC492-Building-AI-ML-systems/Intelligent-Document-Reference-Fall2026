@@ -267,6 +267,122 @@ Reports: `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_4_first_score_
 `..._first_score_v8_20261202.json`. A change made because of what this part shows makes it no longer held out; keep
 these two first scores and say so.
 
+**Fitted on for one weight (3 Dec 2026).** From v9 the task model's weight for "the command before left a shell" has
+an extra part fitted on `held_out`, `held_out_2`, `held_out_3` and this part (section 6g of `runtime/README.md`). With
+v9 their task scores are 0.765, 0.870, 0.872 and 0.750; they are no longer a check of that weight. Reports:
+`runtime/eval/results/model0_sessions_SYNTHETIC_<part>_v9_20261203.json`.
+
+## held_out_5: the fifth blind check (3 Dec 2026)
+
+Written on 2 Dec after `held_out_4`'s misses had been read: 8 more sessions with 23 task starts per shell, most of them
+jobs one after another with no commit between them, the first command back from another host, and breaks before the
+next step of the same job. New prompt themes (bash: `[14:03:22] proj$` and `proj (main) $`; zsh: `✓ proj %`, where the
+mark follows the last command's status, and `dev:proj%`), no new stand-in. The script was committed (bacc647) before
+anything was recorded; the 24 recordings were committed (eac2147) before any reader was run on them; v9 was committed
+(073ed19) before the part was scored; then it was scored once with v8 (main, 09df33f) and once with v9.
+
+| In the truth | Count |
+|---|---|
+| Steps | 258: 228 lines the shell hooks ran (24 of them the `exit` that ends a recording), 27 lines typed at a shell on another host, 3 Ctrl-D presses leaving that shell |
+| Step-group starts (`T` or `s`) | 201 |
+| Task starts (`T`) | 69 |
+| Lines typed into programs (vim, sudo's password) | 18 |
+
+| Session | What it has |
+|---|---|
+| `pin_readme_test` | raise a version pin; a line in the README; a failing test, the fix in vim, the test again: no commit between the three |
+| `logs_then_data` | why a run failed; `cd ..`, then the data summed and sorted; a note |
+| `remote_port_then_build` | `buildhost`: change a port, restart with sudo, leave with Ctrl-D; build at home; note the port and commit |
+| `report_saved_then_build` | the report wants a module: `pip` refused, `--user`, again; its output saved and committed; build |
+| `copy_to_two_hosts` | `tar`, `scp` to `web1` and `web2`; unpack on each, leave with `exit`; a note |
+| `build_with_a_pause` | a source build with a 95-second break before `make` (the next step of the same job) and `sudo apk add`; a longer break, then back to the project |
+| `notes_logs_profile` | remove a note and commit; remove a run log and commit; set the pager in `~/.profile` |
+| `rename_fix_backup` | `git mv` and commit; change the app, run it, commit; back the project up with `tar` |
+
+First scores, F1 within 1 chunk (right, wrong, missed):
+
+| | v8 (main, 09df33f) | v9 (073ed19) |
+|---|---|---|
+| Steps found where they start | 258 of 258, 0 wrong | the same |
+| Step-group starts: grouper with the `step` weights | 0.921 (174, 3, 27) | the same |
+| Step-group starts: `model0.steps+groups` (the `group` weights) | 0.783 | the same |
+| Step-group starts: rule, the first key after a prompt | 0.770 | the same |
+| Task starts: grouper with the `task` weights | 0.771 (47, 6, 22) | 0.828 (53, 6, 16) |
+
+What it shows:
+
+- **v8's task facts held on a second blind part**, and v9's one extra weight found the first command back from a host
+  in every session that has one.
+- **Still missed, per shell:** five changes of subject with no commit before them (`vim README.md` after a version pin,
+  the test after that, `cd ..` to the data, two notes), and in zsh a backup started after a commit. The scripts pause a
+  second or two before these. The guess then was that a person's longer pauses would find them; `held_out_6` below
+  tested that, and it was mostly wrong.
+- **Wrong, per shell:** `make` after the 95-second break, and one `exit` leaving a host.
+
+Reports: `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_5_first_score_v8_20261203.json` and
+`..._first_score_v9_20261203.json`. A change made because of what this part shows makes it no longer held out; keep
+these two first scores and say so.
+
+## held_out_6: the sixth blind check, paced like a person (3 Dec 2026)
+
+Written after `held_out_5`'s misses had been read: 8 more sessions with 20 task starts per shell, new prompt themes
+(bash: `dev@devbox ~/proj $` and `~/proj>`; zsh: `dev@devbox:~/proj ➤` and `proj $`), no new stand-in. It is the
+first part with a person's pauses. In the five parts before it the script waits a second or two before every line
+(a few long breaks aside). Here the pause before each shell line, and each line typed on another host, is drawn from
+the pauses in the mentors' test part for lines of the same mark: nine deciles per mark, kept in
+`session_scenarios.py` as summary numbers, with straight lines between them, cut at 130 s because a recording runs
+in real time. In that part 4 in 10 task starts follow a pause of over 30 s, and 1 in 20 of the commands that
+continue; half of the task starts come within about 4 s. The draws depend only on the session's name and the shell
+family, so the recordings can be made again.
+
+The script was committed (b0aa67d) and v10 was committed (76338f8) before anything was recorded; the 24 recordings
+were committed (f10eb79) before any reader was run on them; then the part was scored once with v9 (main, 64230fb) and
+once with v10.
+
+| In the truth | Count |
+|---|---|
+| Steps | 249: 210 lines the shell hooks ran (24 of them the `exit` that ends a recording), 36 lines typed at a shell on another host, 3 Ctrl-D presses leaving that shell |
+| Step-group starts (`T` or `s`) | 195 |
+| Task starts (`T`) | 60 |
+| Lines typed into programs (vim, `deploy.sh`'s questions, sudo's password) | 42 |
+
+| Session | What it has |
+|---|---|
+| `changelog_then_tests` | a line in `CHANGES`, committed; a failing test, the fix in vim, the test again, a commit |
+| `data_notes_build` | fix a name in the data; drop the first note; build and read the result: no commit between the three |
+| `db_logs_then_note` | `db1`: disk use, two logs compressed, leave with `exit`; a note in the project, committed |
+| `backup_then_unpack` | `tar`, a check, `scp` to `web1`, the local copy removed; then a download unpacked and looked at |
+| `restart_two_hosts` | `web2`: restart with sudo, leave with Ctrl-D; `buildhost`: count errors, leave with `exit`; trim the notes and commit |
+| `package_then_project` | a source build that needs `sudo apk add`; then the project's build |
+| `three_files` | a phrase in the notes, a line in the requirements, a folder to ignore: three files, no commit |
+| `deploy_docs_report` | deploy with the script's questions answered and tag it; a README line, committed; the report script, which wants a module |
+
+First scores, F1 within 1 chunk (right, wrong, missed):
+
+| | v9 (main, 64230fb) | v10 (76338f8) |
+|---|---|---|
+| Steps found where they start | 249 of 249, 0 wrong | the same |
+| Step-group starts: grouper with the `step` weights | 0.930 (172, 3, 23) | 0.947 (178, 3, 17) |
+| Step-group starts: `model0.steps+groups` (the `group` weights) | 0.816 | 0.811 |
+| Step-group starts: rule, the first key after a prompt | 0.698 | the same |
+| Task starts: grouper with the `task` weights | 0.796 (45, 8, 15) | 0.818 (45, 5, 15) |
+
+What it shows:
+
+- **v10's two changes carried over** (section 6h of `runtime/README.md`): the first work after a `cd` is found as a
+  step-group start, and no `exit` is called a task start.
+- **A person's pauses did not find the missed task starts.** The five missed per shell are again changes of subject
+  with no commit before them, several after a pause of over two minutes. After a pause of over 30 s the task model
+  found 13 of 23 task starts; after a shorter one, 8 of 13. The model does not read what a command is about, and a
+  long pause alone is not enough for it, as in the mentors' recordings, where long pauses come before continuing
+  commands about as often as before task starts.
+- **Wrong, per shell:** `make` after `./configure` in the source build, and in bash `./tally --version` after a
+  94-second pause.
+
+Reports: `runtime/eval/results/model0_sessions_SYNTHETIC_held_out_6_first_score_v9_20261203.json` and
+`..._first_score_v10_20261203.json`. A change made because of what this part shows makes it no longer held out; keep
+these two first scores and say so.
+
 ## Recording it again
 
 Needs Docker and the screen set's image. From the repository root:

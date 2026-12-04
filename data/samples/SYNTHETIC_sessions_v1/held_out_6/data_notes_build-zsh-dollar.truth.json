@@ -1,0 +1,11 @@
+{"id": "data_notes_build-zsh-dollar", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_6", "scenario": "data_notes_build", "shell": "zsh", "theme": "dollar", "chunks": 324, "steps": 9, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 14.0652, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 52, "t": 18.6605, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "head -3 data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 57, "end_chunk": 119, "t": 82.269, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/beta/bravo/' data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 123, "end_chunk": 155, "t": 195.4761, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tail -2 data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 160, "end_chunk": 190, "t": 224.1285, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "wc -l notes.txt", "exit_code": 0, "mark": "T"},
+  {"chunk": 195, "end_chunk": 237, "t": 226.8477, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i '1d' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 241, "end_chunk": 263, "t": 230.2774, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "T"},
+  {"chunk": 273, "end_chunk": 309, "t": 235.3773, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat out/status.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 314, "end_chunk": 322, "t": 238.7624, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

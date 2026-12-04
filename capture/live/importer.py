@@ -250,6 +250,9 @@ def load_cast_tolerant(text: str, fallback_header: dict | None = None) -> tuple[
     header: dict | None = None
     events: list[list[Any]] = []
     skipped = 0
+    # a byte-order mark, as some editors save UTF-8 (KAN-180): the header line would not read as JSON.
+    # The dashboard decodes an upload as plain utf-8, which keeps the mark, so this covers it and the CLI
+    text = text.removeprefix("\ufeff")
     for line in text.splitlines():
         s = line.strip()
         if not s or s.startswith("#"):
@@ -276,6 +279,8 @@ def load_cast_tolerant(text: str, fallback_header: dict | None = None) -> tuple[
     if header is None:
         raise ValueError("no asciicast v2/v3 header found")
     events = absolute_times(header, events)
+    if fallback_header is None and header.get("version") == 2:
+        _check_times_run_forward(events)
     # out-of-order times (a broken recorder) would break everything downstream
     last = 0.0
     for ev in events:
@@ -283,6 +288,25 @@ def load_cast_tolerant(text: str, fallback_header: dict | None = None) -> tuple[
             ev[0] = last
         last = ev[0]
     return header, events, skipped
+
+
+BACKWARDS_SHARE = 0.05  # of the steps from one event to the next
+
+
+class Refused(ValueError):
+    """A recording refused for a reason written here, never taken from the file: safe to show as it is."""
+
+
+def _check_times_run_forward(events: list[list[Any]]) -> None:
+    """Refuse an asciicast v2 recording whose event times keep running backwards (KAN-180).
+
+    v2 times must not go down (v3 stores intervals, which cannot). One event out of order, as a clock adjustment
+    leaves, still imports: the times are made non-decreasing below. But when two or more steps, and more than
+    ``BACKWARDS_SHARE`` of them, go back, the file is out of order, and keystrokes and output read in that order would
+    make a session that never happened. Events are never re-sorted: that would invent one too."""
+    back = sum(1 for a, b in zip(events, events[1:]) if b[0] < a[0])
+    if back >= 2 and back > BACKWARDS_SHARE * (len(events) - 1):
+        raise Refused("event times run backwards")
 
 
 FINDERS = ("auto", "prompts")

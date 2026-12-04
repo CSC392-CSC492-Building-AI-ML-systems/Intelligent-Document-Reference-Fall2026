@@ -102,3 +102,58 @@ def test_documentation_matching_the_next_command_is_not_that_command():
     cmds = [e for e in evs if e["type"] == "command"]
     assert [c["command"] for c in cmds] == ["cat README.md", "pwd"]
     assert "$ pwd" in cmds[0]["output"] and cmds[1]["t"] >= 0.5 and "/home" in cmds[1]["output"]
+
+
+# --- KAN-180: a byte-order mark, and times that run backwards -------------------------------------------------------
+
+from pathlib import Path  # noqa: E402
+
+import pytest  # noqa: E402
+
+from capture.live.importer import Refused  # noqa: E402
+
+_GOLDEN = Path(__file__).resolve().parents[3] / "data" / "samples" / "golden" / "nginx-fix.cast"
+
+
+def _commands_of(text: str) -> list[str]:
+    _, events, _, _ = import_cast(text, source="t", consent="synthetic", license="none")
+    return [e["command"] for e in events if e.get("type") == "command"]
+
+
+def test_a_recording_saved_with_a_byte_order_mark_imports_as_without():
+    text = _GOLDEN.read_text(encoding="utf-8")
+    plain = _commands_of(text)
+    assert plain and _commands_of("﻿" + text) == plain
+    # as the dashboard reads an upload: the bytes decoded as plain utf-8 keep the mark
+    assert _commands_of(("﻿" + text).encode("utf-8").decode("utf-8")) == plain
+
+
+def _typing(commands):
+    ev, t = [[0.1, "o", "$ "]], 0.1
+    for c in commands:
+        for ch in c:
+            t += 0.05
+            ev += [[round(t, 3), "i", ch], [round(t + 0.001, 3), "o", ch]]
+        t += 0.2
+        ev += [[round(t, 3), "i", "\r"], [round(t + 0.001, 3), "o", "\r\nok\r\n$ "]]
+    return ev
+
+
+def test_a_v2_recording_whose_times_run_backwards_is_refused():
+    events = _typing(["ls -la", "git status", "make build"])
+    backwards = [[events[-1 - i][0], e[1], e[2]] for i, e in enumerate(events)]  # the times, last to first
+    with pytest.raises(Refused, match="event times run backwards"):
+        import_cast(_cast(backwards), source="t", consent="synthetic", license="none")
+
+
+def test_one_event_out_of_order_still_imports():
+    events = _typing(["ls -la", "git status", "make build"])
+    events[5][0] = events[5][0] - 1.0  # a clock put back once
+    # it imports; the times are made non-decreasing as before, which may shift that one keystroke
+    assert len(_commands_of(_cast(events))) == 3
+
+
+def test_a_cut_off_live_recording_is_never_refused_for_its_times():
+    events = [[2.0, "o", "a"], [1.0, "o", "b"], [0.5, "o", "c"], [0.2, "o", "d"]]
+    _, evs, _ = load_cast_tolerant(_cast(events)[_cast(events).index("\n") + 1:], {"version": 2})
+    assert [e[0] for e in evs] == [2.0, 2.0, 2.0, 2.0]  # made non-decreasing, as before

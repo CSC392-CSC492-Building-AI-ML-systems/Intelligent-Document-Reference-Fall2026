@@ -340,6 +340,8 @@ def test_checks_show_each_step_as_it_finishes():
     assert [s["status"] for s in running["steps"]] == ["passed", "running", "not run"]
     html = pipeline.render_system(running, [], csrf="t")
     assert "http-equiv=refresh" in html and "1 passed so far" in html and "Run the checks" not in html
+    # reached at /system#checks; Chromium takes a refresh to an address with a #fragment for a jump (KAN-176)
+    assert '<meta http-equiv=refresh content="2; url=/system">' in html
     release.set()
     for _ in range(200):
         if checks.snapshot()["state"] == "finished":
@@ -493,3 +495,24 @@ def test_recordings_flag_is_in_the_help():
         build(["--recordings"])  # needs a folder
     srv = build(["--port", "0", "--sessions", os.devnull, "--recordings", str(CAST.parent)])
     srv.server_close()
+
+
+def test_a_page_without_refresh_has_no_refresh_tag_and_refresh_to_is_escaped():
+    from web.dashboard.pages import page
+    assert "http-equiv=refresh" not in page("System", "system", "<p>x</p>")
+    assert "http-equiv=refresh" not in page("System", "system", "<p>x</p>", refresh_to="/system")  # no refresh asked
+    assert "<meta http-equiv=refresh content=3>" in page("t", "home", "", refresh=3)  # no address: as before
+    tag = page("t", "home", "", refresh=3, refresh_to='/a"b<c')
+    assert '<meta http-equiv=refresh content="3; url=/a&quot;b&lt;c">' in tag
+
+
+def test_a_recording_whose_times_run_backwards_is_not_stored_and_says_why(tmp_path):
+    """KAN-180: the importer's reason is fixed text, so it is shown; other errors still show only their type."""
+    head = {"version": 2, "width": 80, "height": 24}
+    events = [[5.0 - 0.1 * i, "o", f"$ echo {i}\r\n"] for i in range(40)]
+    text = "\n".join(json.dumps(x) for x in [head, *events]) + "\n"
+    with pytest.raises(PipelineError, match="can't be read as a terminal recording: event times run backwards"):
+        pipeline.import_recording(text, tmp_path, source="t", consent="synthetic", license="CC0-1.0")
+    with pytest.raises(PipelineError, match=r"\(ValueError\)$"):
+        pipeline.import_recording('{"hello": "secret-ish"}\n', tmp_path, source="t", consent="synthetic", license="CC0-1.0")
+    assert not list(tmp_path.glob("*.events.jsonl"))

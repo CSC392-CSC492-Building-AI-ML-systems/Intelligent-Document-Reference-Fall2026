@@ -1,0 +1,232 @@
+{
+ "format": "steps-set-v1",
+ "synthetic": true,
+ "part": "held_out_6",
+ "shells": {
+  "bash5.0": "5.0.18(1)-release",
+  "bash5.2": "5.2.37(1)-release",
+  "zsh": "5.9"
+ },
+ "hooks_sha256": {
+  "capture.bash": "3686713499fe165a529ea0881293f95533831caa2762034020b2749726078d87",
+  "capture.zsh": "5c5ac5b6227b87e3c5022263d0d4cca87364e05eea5dc8a3e20bff59f4ddf7ae"
+ },
+ "recordings": [
+  {
+   "id": "backup_then_unpack-bash5.0-path",
+   "scenario": "backup_then_unpack",
+   "shell": "bash5.0",
+   "theme": "path",
+   "chunks": 363,
+   "lines": 10,
+   "steps": 10
+  },
+  {
+   "id": "backup_then_unpack-bash5.2-gentoo",
+   "scenario": "backup_then_unpack",
+   "shell": "bash5.2",
+   "theme": "gentoo",
+   "chunks": 364,
+   "lines": 10,
+   "steps": 10
+  },
+  {
+   "id": "backup_then_unpack-zsh-dollar",
+   "scenario": "backup_then_unpack",
+   "shell": "zsh",
+   "theme": "dollar",
+   "chunks": 372,
+   "lines": 10,
+   "steps": 10
+  },
+  {
+   "id": "changelog_then_tests-bash5.0-gentoo",
+   "scenario": "changelog_then_tests",
+   "shell": "bash5.0",
+   "theme": "gentoo",
+   "chunks": 602,
+   "lines": 13,
+   "steps": 9
+  },
+  {
+   "id": "changelog_then_tests-bash5.2-path",
+   "scenario": "changelog_then_tests",
+   "shell": "bash5.2",
+   "theme": "path",
+   "chunks": 602,
+   "lines": 13,
+   "steps": 9
+  },
+  {
+   "id": "changelog_then_tests-zsh-arrowhead",
+   "scenario": "changelog_then_tests",
+   "shell": "zsh",
+   "theme": "arrowhead",
+   "chunks": 608,
+   "lines": 13,
+   "steps": 9
+  },
+  {
+   "id": "data_notes_build-bash5.0-path",
+   "scenario": "data_notes_build",
+   "shell": "bash5.0",
+   "theme": "path",
+   "chunks": 316,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "data_notes_build-bash5.2-gentoo",
+   "scenario": "data_notes_build",
+   "shell": "bash5.2",
+   "theme": "gentoo",
+   "chunks": 316,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "data_notes_build-zsh-dollar",
+   "scenario": "data_notes_build",
+   "shell": "zsh",
+   "theme": "dollar",
+   "chunks": 324,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "db_logs_then_note-bash5.0-gentoo",
+   "scenario": "db_logs_then_note",
+   "shell": "bash5.0",
+   "theme": "gentoo",
+   "chunks": 433,
+   "lines": 12,
+   "steps": 5
+  },
+  {
+   "id": "db_logs_then_note-bash5.2-path",
+   "scenario": "db_logs_then_note",
+   "shell": "bash5.2",
+   "theme": "path",
+   "chunks": 433,
+   "lines": 12,
+   "steps": 5
+  },
+  {
+   "id": "db_logs_then_note-zsh-arrowhead",
+   "scenario": "db_logs_then_note",
+   "shell": "zsh",
+   "theme": "arrowhead",
+   "chunks": 437,
+   "lines": 12,
+   "steps": 5
+  },
+  {
+   "id": "deploy_docs_report-bash5.0-path",
+   "scenario": "deploy_docs_report",
+   "shell": "bash5.0",
+   "theme": "path",
+   "chunks": 578,
+   "lines": 16,
+   "steps": 10
+  },
+  {
+   "id": "deploy_docs_report-bash5.2-gentoo",
+   "scenario": "deploy_docs_report",
+   "shell": "bash5.2",
+   "theme": "gentoo",
+   "chunks": 580,
+   "lines": 16,
+   "steps": 10
+  },
+  {
+   "id": "deploy_docs_report-zsh-dollar",
+   "scenario": "deploy_docs_report",
+   "shell": "zsh",
+   "theme": "dollar",
+   "chunks": 586,
+   "lines": 16,
+   "steps": 10
+  },
+  {
+   "id": "package_then_project-bash5.0-path",
+   "scenario": "package_then_project",
+   "shell": "bash5.0",
+   "theme": "path",
+   "chunks": 351,
+   "lines": 14,
+   "steps": 13
+  },
+  {
+   "id": "package_then_project-bash5.2-gentoo",
+   "scenario": "package_then_project",
+   "shell": "bash5.2",
+   "theme": "gentoo",
+   "chunks": 351,
+   "lines": 14,
+   "steps": 13
+  },
+  {
+   "id": "package_then_project-zsh-dollar",
+   "scenario": "package_then_project",
+   "shell": "zsh",
+   "theme": "dollar",
+   "chunks": 364,
+   "lines": 14,
+   "steps": 13
+  },
+  {
+   "id": "restart_two_hosts-bash5.0-gentoo",
+   "scenario": "restart_two_hosts",
+   "shell": "bash5.0",
+   "theme": "gentoo",
+   "chunks": 467,
+   "lines": 15,
+   "steps": 6
+  },
+  {
+   "id": "restart_two_hosts-bash5.2-path",
+   "scenario": "restart_two_hosts",
+   "shell": "bash5.2",
+   "theme": "path",
+   "chunks": 467,
+   "lines": 15,
+   "steps": 6
+  },
+  {
+   "id": "restart_two_hosts-zsh-arrowhead",
+   "scenario": "restart_two_hosts",
+   "shell": "zsh",
+   "theme": "arrowhead",
+   "chunks": 470,
+   "lines": 15,
+   "steps": 6
+  },
+  {
+   "id": "three_files-bash5.0-gentoo",
+   "scenario": "three_files",
+   "shell": "bash5.0",
+   "theme": "gentoo",
+   "chunks": 386,
+   "lines": 8,
+   "steps": 8
+  },
+  {
+   "id": "three_files-bash5.2-path",
+   "scenario": "three_files",
+   "shell": "bash5.2",
+   "theme": "path",
+   "chunks": 386,
+   "lines": 8,
+   "steps": 8
+  },
+  {
+   "id": "three_files-zsh-arrowhead",
+   "scenario": "three_files",
+   "shell": "zsh",
+   "theme": "arrowhead",
+   "chunks": 393,
+   "lines": 8,
+   "steps": 8
+  }
+ ]
+}

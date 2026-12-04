@@ -1,0 +1,12 @@
+{"id": "backup_then_unpack-zsh-dollar", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_6", "scenario": "backup_then_unpack", "shell": "zsh", "theme": "dollar", "chunks": 372, "steps": 10, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.2539, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 100, "t": 13.4989, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar czf ~/app-dec.tar.gz app.py data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 104, "end_chunk": 150, "t": 129.8062, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls -lh ~/app-dec.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 155, "end_chunk": 207, "t": 143.0967, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "scp ~/app-dec.tar.gz web1:", "exit_code": 0, "mark": "s"},
+  {"chunk": 212, "end_chunk": 250, "t": 149.3569, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm ~/app-dec.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 254, "end_chunk": 268, "t": 281.4869, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ~/dl", "exit_code": 0, "mark": "T"},
+  {"chunk": 272, "end_chunk": 276, "t": 283.154, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 281, "end_chunk": 329, "t": 293.7681, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar xzf greet-1.4.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 333, "end_chunk": 357, "t": 296.8892, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls greet-1.4", "exit_code": 0, "mark": "s"},
+  {"chunk": 362, "end_chunk": 370, "t": 299.5063, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

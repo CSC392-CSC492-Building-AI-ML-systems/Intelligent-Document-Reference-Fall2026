@@ -1,0 +1,19 @@
+{"id": "deploy_docs_report-bash5.2-gentoo", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_6", "scenario": "deploy_docs_report", "shell": "bash5.2", "theme": "gentoo", "chunks": 580, "steps": 10, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.2564, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 19, "end_chunk": 41, "t": 8.3977, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./deploy.sh", "exit_code": 0, "mark": "s"},
+  {"chunk": 44, "end_chunk": 64, "t": 9.6565, "where": "program", "ended_with": "enter"},
+  {"chunk": 67, "end_chunk": 79, "t": 10.5862, "where": "program", "ended_with": "enter"},
+  {"chunk": 83, "end_chunk": 85, "t": 12.4659, "where": "program", "ended_with": "enter"},
+  {"chunk": 90, "end_chunk": 98, "t": 13.8687, "where": "program", "ended_with": "enter"},
+  {"chunk": 102, "end_chunk": 126, "t": 15.4766, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git tag v1.4", "exit_code": 0, "mark": "s"},
+  {"chunk": 129, "end_chunk": 155, "t": 147.1425, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim README.md", "exit_code": 0, "mark": "T"},
+  {"chunk": 160, "end_chunk": 160, "t": 149.347, "where": "terminal reply"},
+  {"chunk": 162, "end_chunk": 302, "t": 149.7337, "where": "program", "ended_with": "enter"},
+  {"chunk": 305, "end_chunk": 311, "t": 153.5779, "where": "program", "ended_with": "enter"},
+  {"chunk": 318, "end_chunk": 348, "t": 156.3681, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 352, "end_chunk": 428, "t": 162.0277, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Say to tag a release'", "exit_code": 0},
+  {"chunk": 431, "end_chunk": 465, "t": 166.8748, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 1, "mark": "T"},
+  {"chunk": 470, "end_chunk": 524, "t": 178.3788, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "pip install --user tabulate", "exit_code": 0},
+  {"chunk": 531, "end_chunk": 565, "t": 181.6736, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 0},
+  {"chunk": 569, "end_chunk": 577, "t": 184.8472, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

@@ -383,7 +383,7 @@ def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str
         raise PipelineError(problem)
     source, consent, license = (_provenance(source, "Source"), _provenance(consent, "Consent"),
                                 _provenance(license, "License"))
-    from capture.live.importer import import_cast
+    from capture.live.importer import Refused, import_cast
     from capture.scrubbing import progress as scrubbing
 
     def heard(stage: str, done: int | None, total: int | None) -> None:
@@ -401,6 +401,8 @@ def import_recording(text: str, sessions_dir: Path, *, source: str, consent: str
         with scrubbing.reporting(heard):
             header, events, cast, scrubber = import_cast(text, source=source, consent=consent, license=license,
                                                          extra_terms=list(extra_terms))
+    except Refused as e:  # its reason is fixed text, never the file's
+        raise PipelineError(f"this file can't be read as a terminal recording: {e}") from None
     except Exception as e:  # never echo the file's contents: they are not scrubbed yet
         raise PipelineError(f"this file can't be read as a terminal recording ({type(e).__name__})") from None
     if not any(e.get("type") == "command" for e in events):
@@ -692,7 +694,8 @@ def render_import(snap: dict) -> str:
             f"<div class=stackgap><p class='reading gap'>{elapsed} <small>{'second' if elapsed == 1 else 'seconds'} so far"
             "</small></p><div class=wrap><table class=checks><tr><th>Stage</th><th>What happens</th><th>State</th></tr>"
             + "".join(trs) + "</table></div></div>")
-    return page("Adding a recording", "home", body, refresh=ADDING_RELOAD_S)
+    return page("Adding a recording", "home", body, refresh=ADDING_RELOAD_S,
+                refresh_to=f"/sessions/import/{quote(snap['id'])}" if snap.get("id") else None)
 
 
 def _free_id(wanted: str, used: set) -> str:
@@ -1128,7 +1131,8 @@ def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found:
     # while it records, the page reloads so the count stays current (a meta refresh: the CSP allows no script);
     # not while the lines to paste are shown, so they can be copied
     watching = new_session and captures and opened and not attach
-    return page("Sessions", "home", body, refresh=CAPTURE_RELOAD_S if watching else None)
+    # to / itself: the page is reached at /#add, and only when the address has no noterm or attach does it reload
+    return page("Sessions", "home", body, refresh=CAPTURE_RELOAD_S if watching else None, refresh_to="/")
 
 
 CAPTURE_RELOAD_S = 5  # Sessions reloads this often while a recording runs
@@ -1199,4 +1203,5 @@ def _services_part(found: list[dict]) -> str:
 def render_system(checks: dict, found: list[dict], *, csrf: str = "") -> str:
     """The System page: is this install working (the demo checks), and which optional services answer."""
     body = ("<h1>Settings</h1>" + settings_tabs("system") + _checks_part(checks, csrf) + _services_part(found))
-    return page("System", "system", body, refresh=2 if checks.get("state") == "running" else None)
+    return page("System", "system", body, refresh=2 if checks.get("state") == "running" else None,
+                refresh_to="/system")  # reached at /system#checks

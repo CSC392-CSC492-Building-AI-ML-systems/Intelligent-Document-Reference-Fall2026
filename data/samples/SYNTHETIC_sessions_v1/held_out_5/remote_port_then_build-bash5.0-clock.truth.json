@@ -1,0 +1,20 @@
+{"id": "remote_port_then_build-bash5.0-clock", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_5", "scenario": "remote_port_then_build", "shell": "bash5.0", "theme": "clock", "chunks": 481, "steps": 7, "lines": [
+  {"chunk": 1, "end_chunk": 27, "t": 1.4033, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ssh buildhost", "exit_code": 0, "mark": "T"},
+  {"chunk": 31, "end_chunk": 31, "t": 2.6329, "where": "terminal reply"},
+  {"chunk": 32, "end_chunk": 44, "t": 2.9705, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 47, "end_chunk": 47, "t": 3.4136, "where": "terminal reply"},
+  {"chunk": 48, "end_chunk": 88, "t": 3.8646, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 92, "end_chunk": 92, "t": 5.3344, "where": "terminal reply"},
+  {"chunk": 93, "end_chunk": 157, "t": 5.7835, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 160, "end_chunk": 160, "t": 7.9278, "where": "terminal reply"},
+  {"chunk": 161, "end_chunk": 213, "t": 8.3761, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 216, "end_chunk": 228, "t": 10.4891, "where": "program", "ended_with": "enter"},
+  {"chunk": 231, "end_chunk": 231, "t": 11.3867, "where": "terminal reply"},
+  {"chunk": 232, "end_chunk": 232, "t": 11.7318, "where": "nested shell", "ended_with": "ctrl-d", "mark": "s"},
+  {"chunk": 236, "end_chunk": 250, "t": 12.9472, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 253, "end_chunk": 275, "t": 15.3214, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "s"},
+  {"chunk": 284, "end_chunk": 296, "t": 19.6081, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls out", "exit_code": 0, "mark": "s"},
+  {"chunk": 300, "end_chunk": 376, "t": 21.5596, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo 'buildhost: port 8082' >> CHANGES", "exit_code": 0, "mark": "T"},
+  {"chunk": 379, "end_chunk": 467, "t": 26.2918, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Note the port on buildhost'", "exit_code": 0, "mark": "s"},
+  {"chunk": 470, "end_chunk": 478, "t": 31.3017, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

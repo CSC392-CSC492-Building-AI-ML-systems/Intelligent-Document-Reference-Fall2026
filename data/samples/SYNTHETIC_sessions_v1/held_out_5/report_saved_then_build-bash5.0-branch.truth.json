@@ -1,0 +1,13 @@
+{"id": "report_saved_then_build-bash5.0-branch", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_5", "scenario": "report_saved_then_build", "shell": "bash5.0", "theme": "branch", "chunks": 423, "steps": 11, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.7783, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 52, "t": 3.8213, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 1, "mark": "s"},
+  {"chunk": 56, "end_chunk": 96, "t": 6.7105, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "pip install tabulate", "exit_code": 1},
+  {"chunk": 100, "end_chunk": 154, "t": 9.6981, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "pip install --user tabulate", "exit_code": 0},
+  {"chunk": 160, "end_chunk": 194, "t": 12.9947, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 0},
+  {"chunk": 198, "end_chunk": 258, "t": 16.1304, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py > report.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 261, "end_chunk": 297, "t": 19.7307, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git add report.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 300, "end_chunk": 362, "t": 23.1082, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qm 'Add the report'", "exit_code": 0},
+  {"chunk": 365, "end_chunk": 387, "t": 27.6475, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "T"},
+  {"chunk": 396, "end_chunk": 408, "t": 31.8989, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls out", "exit_code": 0, "mark": "s"},
+  {"chunk": 412, "end_chunk": 420, "t": 33.8089, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

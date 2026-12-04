@@ -1,0 +1,21 @@
+{"id": "db_logs_then_note-bash5.2-path", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_6", "scenario": "db_logs_then_note", "shell": "bash5.2", "theme": "path", "chunks": 433, "steps": 5, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.0545, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ssh db1", "exit_code": 0, "mark": "T"},
+  {"chunk": 19, "end_chunk": 19, "t": 1.7206, "where": "terminal reply"},
+  {"chunk": 20, "end_chunk": 34, "t": 8.6349, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 39, "end_chunk": 39, "t": 9.1611, "where": "terminal reply"},
+  {"chunk": 40, "end_chunk": 62, "t": 12.0109, "where": "nested shell", "ended_with": "enter"},
+  {"chunk": 66, "end_chunk": 66, "t": 12.8821, "where": "terminal reply"},
+  {"chunk": 67, "end_chunk": 81, "t": 19.0371, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 84, "end_chunk": 84, "t": 19.5313, "where": "terminal reply"},
+  {"chunk": 85, "end_chunk": 97, "t": 24.2865, "where": "nested shell", "ended_with": "enter"},
+  {"chunk": 102, "end_chunk": 102, "t": 24.7079, "where": "terminal reply"},
+  {"chunk": 103, "end_chunk": 153, "t": 37.6676, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 156, "end_chunk": 156, "t": 39.3202, "where": "terminal reply"},
+  {"chunk": 157, "end_chunk": 207, "t": 41.3684, "where": "nested shell", "ended_with": "enter"},
+  {"chunk": 210, "end_chunk": 210, "t": 42.9711, "where": "terminal reply"},
+  {"chunk": 211, "end_chunk": 219, "t": 61.0369, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 223, "end_chunk": 237, "t": 192.1108, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 240, "end_chunk": 340, "t": 194.0023, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo 'db1: two query logs compressed' >> notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 343, "end_chunk": 419, "t": 205.2701, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Note the db1 cleanup'", "exit_code": 0, "mark": "s"},
+  {"chunk": 422, "end_chunk": 430, "t": 209.6645, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

@@ -1,0 +1,232 @@
+{
+ "format": "steps-set-v1",
+ "synthetic": true,
+ "part": "held_out_5",
+ "shells": {
+  "bash5.0": "5.0.18(1)-release",
+  "bash5.2": "5.2.37(1)-release",
+  "zsh": "5.9"
+ },
+ "hooks_sha256": {
+  "capture.bash": "3686713499fe165a529ea0881293f95533831caa2762034020b2749726078d87",
+  "capture.zsh": "5c5ac5b6227b87e3c5022263d0d4cca87364e05eea5dc8a3e20bff59f4ddf7ae"
+ },
+ "recordings": [
+  {
+   "id": "build_with_a_pause-bash5.0-branch",
+   "scenario": "build_with_a_pause",
+   "shell": "bash5.0",
+   "theme": "branch",
+   "chunks": 341,
+   "lines": 13,
+   "steps": 12
+  },
+  {
+   "id": "build_with_a_pause-bash5.2-clock",
+   "scenario": "build_with_a_pause",
+   "shell": "bash5.2",
+   "theme": "clock",
+   "chunks": 344,
+   "lines": 13,
+   "steps": 12
+  },
+  {
+   "id": "build_with_a_pause-zsh-colon",
+   "scenario": "build_with_a_pause",
+   "shell": "zsh",
+   "theme": "colon",
+   "chunks": 352,
+   "lines": 13,
+   "steps": 12
+  },
+  {
+   "id": "copy_to_two_hosts-bash5.0-clock",
+   "scenario": "copy_to_two_hosts",
+   "shell": "bash5.0",
+   "theme": "clock",
+   "chunks": 534,
+   "lines": 13,
+   "steps": 8
+  },
+  {
+   "id": "copy_to_two_hosts-bash5.2-branch",
+   "scenario": "copy_to_two_hosts",
+   "shell": "bash5.2",
+   "theme": "branch",
+   "chunks": 534,
+   "lines": 13,
+   "steps": 8
+  },
+  {
+   "id": "copy_to_two_hosts-zsh-check",
+   "scenario": "copy_to_two_hosts",
+   "shell": "zsh",
+   "theme": "check",
+   "chunks": 541,
+   "lines": 13,
+   "steps": 8
+  },
+  {
+   "id": "logs_then_data-bash5.0-branch",
+   "scenario": "logs_then_data",
+   "shell": "bash5.0",
+   "theme": "branch",
+   "chunks": 461,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "logs_then_data-bash5.2-clock",
+   "scenario": "logs_then_data",
+   "shell": "bash5.2",
+   "theme": "clock",
+   "chunks": 464,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "logs_then_data-zsh-colon",
+   "scenario": "logs_then_data",
+   "shell": "zsh",
+   "theme": "colon",
+   "chunks": 469,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "notes_logs_profile-bash5.0-clock",
+   "scenario": "notes_logs_profile",
+   "shell": "bash5.0",
+   "theme": "clock",
+   "chunks": 490,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "notes_logs_profile-bash5.2-branch",
+   "scenario": "notes_logs_profile",
+   "shell": "bash5.2",
+   "theme": "branch",
+   "chunks": 491,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "notes_logs_profile-zsh-check",
+   "scenario": "notes_logs_profile",
+   "shell": "zsh",
+   "theme": "check",
+   "chunks": 500,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "pin_readme_test-bash5.0-clock",
+   "scenario": "pin_readme_test",
+   "shell": "bash5.0",
+   "theme": "clock",
+   "chunks": 622,
+   "lines": 13,
+   "steps": 9
+  },
+  {
+   "id": "pin_readme_test-bash5.2-branch",
+   "scenario": "pin_readme_test",
+   "shell": "bash5.2",
+   "theme": "branch",
+   "chunks": 626,
+   "lines": 13,
+   "steps": 9
+  },
+  {
+   "id": "pin_readme_test-zsh-check",
+   "scenario": "pin_readme_test",
+   "shell": "zsh",
+   "theme": "check",
+   "chunks": 632,
+   "lines": 13,
+   "steps": 9
+  },
+  {
+   "id": "remote_port_then_build-bash5.0-clock",
+   "scenario": "remote_port_then_build",
+   "shell": "bash5.0",
+   "theme": "clock",
+   "chunks": 481,
+   "lines": 13,
+   "steps": 7
+  },
+  {
+   "id": "remote_port_then_build-bash5.2-branch",
+   "scenario": "remote_port_then_build",
+   "shell": "bash5.2",
+   "theme": "branch",
+   "chunks": 481,
+   "lines": 13,
+   "steps": 7
+  },
+  {
+   "id": "remote_port_then_build-zsh-check",
+   "scenario": "remote_port_then_build",
+   "shell": "zsh",
+   "theme": "check",
+   "chunks": 487,
+   "lines": 13,
+   "steps": 7
+  },
+  {
+   "id": "rename_fix_backup-bash5.0-branch",
+   "scenario": "rename_fix_backup",
+   "shell": "bash5.0",
+   "theme": "branch",
+   "chunks": 414,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "rename_fix_backup-bash5.2-clock",
+   "scenario": "rename_fix_backup",
+   "shell": "bash5.2",
+   "theme": "clock",
+   "chunks": 414,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "rename_fix_backup-zsh-colon",
+   "scenario": "rename_fix_backup",
+   "shell": "zsh",
+   "theme": "colon",
+   "chunks": 422,
+   "lines": 9,
+   "steps": 9
+  },
+  {
+   "id": "report_saved_then_build-bash5.0-branch",
+   "scenario": "report_saved_then_build",
+   "shell": "bash5.0",
+   "theme": "branch",
+   "chunks": 423,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "report_saved_then_build-bash5.2-clock",
+   "scenario": "report_saved_then_build",
+   "shell": "bash5.2",
+   "theme": "clock",
+   "chunks": 423,
+   "lines": 11,
+   "steps": 11
+  },
+  {
+   "id": "report_saved_then_build-zsh-colon",
+   "scenario": "report_saved_then_build",
+   "shell": "zsh",
+   "theme": "colon",
+   "chunks": 433,
+   "lines": 11,
+   "steps": 11
+  }
+ ]
+}
