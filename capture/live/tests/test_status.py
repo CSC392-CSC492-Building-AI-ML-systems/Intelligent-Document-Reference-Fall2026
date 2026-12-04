@@ -189,6 +189,8 @@ def _shell(tmp_path, shell, **extra):
     Session.start(tmp_path / "run", source="S", consent="C", license="L", memory=False)
     argv = [shell, "-i"] if shell == "zsh" else [shell, "--rcfile", str(home / ".bashrc"), "-i"]
     term = _Terminal(argv, env)
+    # wait for the first prompt: keys typed before the shell has set up its terminal can lose a character
+    assert term.until(lambda t: t.screen.display[t.screen.cursor.y].strip() in ("%", "$")), term.screen.display
     term.send(f"cd {tmp_path} && source {HOOKS}/capture.{shell}\n")
     return term
 
