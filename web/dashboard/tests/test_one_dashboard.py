@@ -151,7 +151,8 @@ def test_recording_is_started_and_stopped_from_the_page(sessions, tmp_path, monk
             "test", "synthetic", "CC0-1.0", "rules"]
         html = _req(base + "/")[1]
         assert "Recording since" in html and "2 <small>commands so far</small>" in html and "Stop and save" in html
-        assert "Start recording" not in html and "<meta http-equiv=refresh content=5>" in html  # the count stays current
+        # the count stays current: reached at /#add, it reloads / itself, as Chromium will not reload a #fragment (KAN-176)
+        assert "Start recording" not in html and '<meta http-equiv=refresh content="5; url=/">' in html
         assert _post(base, "/sessions/record", {"csrf": _csrf(html), **PROVENANCE})[0] == 400  # one recording at a time
         assert _post(base, "/sessions/stop", {"csrf": _csrf(html), "capture": "../../elsewhere"})[0] == 400
         status, _, headers = _post(base, "/sessions/stop", {"csrf": _csrf(html), "capture": "20261126T171100-abc123"})

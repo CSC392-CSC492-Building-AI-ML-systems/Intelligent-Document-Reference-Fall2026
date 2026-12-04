@@ -1,0 +1,20 @@
+{"id": "copy_to_two_hosts-bash5.0-clock", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_5", "scenario": "copy_to_two_hosts", "shell": "bash5.0", "theme": "clock", "chunks": 534, "steps": 8, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.9184, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 100, "t": 3.6849, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar czf ../app-1.3.tar.gz app.py data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 103, "end_chunk": 157, "t": 8.1651, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "scp ../app-1.3.tar.gz web1:", "exit_code": 0, "mark": "s"},
+  {"chunk": 161, "end_chunk": 215, "t": 11.7172, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "scp ../app-1.3.tar.gz web2:", "exit_code": 0},
+  {"chunk": 219, "end_chunk": 235, "t": 15.2793, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ssh web1", "exit_code": 0, "mark": "T"},
+  {"chunk": 239, "end_chunk": 239, "t": 16.087, "where": "terminal reply"},
+  {"chunk": 240, "end_chunk": 284, "t": 16.3959, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 287, "end_chunk": 287, "t": 17.9429, "where": "terminal reply"},
+  {"chunk": 288, "end_chunk": 316, "t": 18.3912, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 320, "end_chunk": 320, "t": 19.6126, "where": "terminal reply"},
+  {"chunk": 321, "end_chunk": 329, "t": 20.0364, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 333, "end_chunk": 349, "t": 22.5643, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ssh web2", "exit_code": 0, "mark": "T"},
+  {"chunk": 353, "end_chunk": 353, "t": 23.4813, "where": "terminal reply"},
+  {"chunk": 354, "end_chunk": 398, "t": 23.7948, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 401, "end_chunk": 401, "t": 25.3443, "where": "terminal reply"},
+  {"chunk": 402, "end_chunk": 410, "t": 25.7897, "where": "nested shell", "ended_with": "enter", "mark": "s"},
+  {"chunk": 414, "end_chunk": 520, "t": 28.1007, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo 'app 1.3 unpacked on web1 and web2' >> notes.txt", "exit_code": 0, "mark": "T"},
+  {"chunk": 523, "end_chunk": 531, "t": 34.5966, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

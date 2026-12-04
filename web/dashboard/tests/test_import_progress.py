@@ -102,7 +102,8 @@ def test_a_long_import_lands_on_a_page_that_shows_its_stage_then_opens_the_sessi
     assert held.at.wait(10)
     status, page, _ = _req(base + progress_page)
     assert status == 200 and "Adding a recording" in page and "nginx-fix.cast" in page
-    assert '<meta http-equiv=refresh content=1>' in page  # it reloads itself: the CSP allows no script
+    # it reloads itself (the CSP allows no script), at its own address with no #fragment (KAN-176)
+    assert f'<meta http-equiv=refresh content="1; url={progress_page}">' in page
     assert "Full-screen programs such as vim, less and top: 25% checked" in page
     assert page.count("chip ok") == 1 and page.count("chip tool") == 1  # read done, scrubbing running
     assert "web-01.corp.internal" not in page  # nothing from the recording itself, only counts and names

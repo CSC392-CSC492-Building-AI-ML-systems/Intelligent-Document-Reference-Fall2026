@@ -1,0 +1,17 @@
+{"id": "changelog_then_tests-zsh-arrowhead", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_6", "scenario": "changelog_then_tests", "shell": "zsh", "theme": "arrowhead", "chunks": 608, "steps": 9, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 2.4558, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 60, "t": 4.4896, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git log --oneline -3", "exit_code": 0, "mark": "s"},
+  {"chunk": 65, "end_chunk": 87, "t": 7.294, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim CHANGES", "exit_code": 0, "mark": "s"},
+  {"chunk": 93, "end_chunk": 93, "t": 8.3021, "where": "terminal reply"},
+  {"chunk": 95, "end_chunk": 238, "t": 8.8287, "where": "program", "ended_with": "enter"},
+  {"chunk": 241, "end_chunk": 247, "t": 12.6731, "where": "program", "ended_with": "enter"},
+  {"chunk": 255, "end_chunk": 337, "t": 99.6478, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Note the December fixes'", "exit_code": 0, "mark": "s"},
+  {"chunk": 341, "end_chunk": 379, "t": 109.8304, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 test_app.py", "exit_code": 1, "mark": "T"},
+  {"chunk": 385, "end_chunk": 405, "t": 193.4258, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 411, "end_chunk": 411, "t": 194.3592, "where": "terminal reply"},
+  {"chunk": 413, "end_chunk": 463, "t": 194.9605, "where": "program", "ended_with": "enter"},
+  {"chunk": 466, "end_chunk": 472, "t": 196.7626, "where": "program", "ended_with": "enter"},
+  {"chunk": 479, "end_chunk": 517, "t": 199.9863, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 test_app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 522, "end_chunk": 594, "t": 213.8289, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'total() returns 42'", "exit_code": 0, "mark": "s"},
+  {"chunk": 598, "end_chunk": 606, "t": 218.5434, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

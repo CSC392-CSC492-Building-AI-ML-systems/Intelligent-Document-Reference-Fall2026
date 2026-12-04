@@ -1,0 +1,11 @@
+{"id": "logs_then_data-bash5.2-clock", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_5", "scenario": "logs_then_data", "shell": "bash5.2", "theme": "clock", "chunks": 464, "steps": 9, "lines": [
+  {"chunk": 2, "end_chunk": 26, "t": 1.1081, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj/logs", "exit_code": 0, "mark": "T"},
+  {"chunk": 30, "end_chunk": 68, "t": 3.9715, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -l error *.log", "exit_code": 0, "mark": "s"},
+  {"chunk": 73, "end_chunk": 107, "t": 7.3723, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tail -2 run-2.log", "exit_code": 0, "mark": "s"},
+  {"chunk": 111, "end_chunk": 121, "t": 10.0065, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ..", "exit_code": 0, "mark": "T"},
+  {"chunk": 124, "end_chunk": 230, "t": 11.9615, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "awk -F, 'NR > 1 { s += $3 } END { print s }' data.csv", "exit_code": 0, "mark": "s"},
+  {"chunk": 234, "end_chunk": 282, "t": 17.344, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sort -t, -k3 -n data.csv", "exit_code": 0},
+  {"chunk": 286, "end_chunk": 412, "t": 20.8784, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo 'run-2 failed on a bad size; sizes sum to 16' >> notes.txt", "exit_code": 0, "mark": "T"},
+  {"chunk": 415, "end_chunk": 449, "t": 27.1938, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tail -1 notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 453, "end_chunk": 461, "t": 30.2421, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

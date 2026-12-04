@@ -261,9 +261,12 @@ AUX = (("settings", "/privacy", "Settings"),)
 PARENT = {"explore": "ask", "generate": "home", "privacy": "settings", "appearance": "settings", "system": "settings"}
 
 
-def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
+def page(title: str, active: str, body: str, refresh: int | None = None, refresh_to: str | None = None) -> str:
     """One page of the dashboard. ``refresh`` reloads it after that many seconds (the System screen
-    while its checks run, Capture while it records): the CSP forbids scripts, and a meta refresh needs none."""
+    while its checks run, Capture while it records): the CSP forbids scripts, and a meta refresh needs none.
+    ``refresh_to`` is the address to load then. Give it whenever the page can be reached at an address with a
+    #fragment (/system#checks, /#add): Chromium takes a refresh to such an address for a jump within the page
+    and never reloads it (KAN-176)."""
     active = PARENT.get(active, active)
 
     def links(items) -> str:
@@ -271,7 +274,12 @@ def page(title: str, active: str, body: str, refresh: int | None = None) -> str:
             f'<a href="{href}" class="{"on" if key == active else ""}"{" aria-current=page" if key == active else ""}>{label}</a>'
             for key, href, label in items)
 
-    reload = f"<meta http-equiv=refresh content={int(refresh)}>" if refresh else ""
+    if not refresh:
+        reload = ""
+    elif refresh_to is None:
+        reload = f"<meta http-equiv=refresh content={int(refresh)}>"
+    else:
+        reload = f'<meta http-equiv=refresh content="{int(refresh)}; url={escape(refresh_to, quote=True)}">'
     return (f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             f'<meta name="description" content="AutoDocs: recorded terminal sessions on this machine, scrubbed, tagged and searchable.">'
             f"{reload}<title>{escape(title)} - {BRAND}</title><style>{CSS}</style></head><body>"

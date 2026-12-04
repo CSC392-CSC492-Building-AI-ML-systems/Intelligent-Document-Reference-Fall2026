@@ -1,0 +1,16 @@
+{"id": "package_then_project-bash5.0-path", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_6", "scenario": "package_then_project", "shell": "bash5.0", "theme": "path", "chunks": 351, "steps": 13, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 130.6484, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ~/dl", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 22, "t": 132.6901, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls", "exit_code": 0},
+  {"chunk": 26, "end_chunk": 74, "t": 134.1451, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar xzf tally-2.0.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 77, "end_chunk": 101, "t": 137.5473, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd tally-2.0", "exit_code": 0, "mark": "s"},
+  {"chunk": 104, "end_chunk": 126, "t": 145.5138, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./configure", "exit_code": 0, "mark": "s"},
+  {"chunk": 131, "end_chunk": 139, "t": 153.8411, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make", "exit_code": 2, "mark": "s"},
+  {"chunk": 146, "end_chunk": 188, "t": 155.947, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sudo apk add zlib-dev", "exit_code": 0},
+  {"chunk": 191, "end_chunk": 203, "t": 157.9482, "where": "program", "ended_with": "enter"},
+  {"chunk": 208, "end_chunk": 216, "t": 160.4489, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make", "exit_code": 0},
+  {"chunk": 223, "end_chunk": 243, "t": 163.1896, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make check", "exit_code": 0, "mark": "s"},
+  {"chunk": 250, "end_chunk": 284, "t": 259.119, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./tally --version", "exit_code": 0, "mark": "s"},
+  {"chunk": 288, "end_chunk": 306, "t": 391.2027, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ~/proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 309, "end_chunk": 331, "t": 394.5985, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "s"},
+  {"chunk": 340, "end_chunk": 348, "t": 398.7576, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

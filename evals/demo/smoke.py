@@ -164,6 +164,31 @@ def b2_privacy_first(d: Demo) -> str:
     return f"{values} planted values in {len(manifest)} recordings, {leaked} left after scrubbing"
 
 
+WARM_UP_TIMEOUT_S = 30.0  # the classifier's first answer after a start, or after a while idle, can take this long
+
+
+def warm_classifier(d: Demo) -> None:
+    """Ask the classifier one question, with time to spare, before B3's graded run (KAN-177).
+
+    The router gives the classifier jev_timeout_s (2 s) and no retry, so routing stays fast and falls back to
+    local; the first answer after the classifier starts, or has been idle a while, can take longer, and the
+    demo then exits 1. This call uses the router's own client with only the timeout raised. Its answer is not
+    used, and if it fails the graded run still decides the step."""
+    from model_router.classifier import JevClassifier
+    from model_router.config import Settings
+
+    started = time.perf_counter()
+    try:
+        classifier = JevClassifier(Settings(jev_timeout_s=WARM_UP_TIMEOUT_S))
+        try:
+            classifier.classify([{"role": "user", "content": "list the files in this folder"}])
+        finally:
+            classifier.close()
+        d.say(f"warmed the classifier with one request ({time.perf_counter() - started:.1f} s)")
+    except Exception as e:  # noqa: BLE001 - only a warm-up; the graded command below decides
+        d.say(f"classifier warm-up did not answer ({type(e).__name__}); running the demo anyway")
+
+
 def b3_what_may_leave(d: Demo) -> str:
     """B3 · What may leave this machine"""
     need("typesafe_sdk", "runtime/requirements.txt")
@@ -176,6 +201,7 @@ def b3_what_may_leave(d: Demo) -> str:
         socket.create_connection((host, int(port or 80)), timeout=2).close()
     except OSError:
         raise Skip(f"needs the classifier at {url} (see runtime/README.md, 'Routing demo')") from None
+    warm_classifier(d)
     out = d.run(["-m", "model_router.demo", "--samples"], cwd=ROOT / "runtime")
     expect("local" in out.lower(), "the routing demo printed no decision")
     return "routing decisions printed for the sample requests"

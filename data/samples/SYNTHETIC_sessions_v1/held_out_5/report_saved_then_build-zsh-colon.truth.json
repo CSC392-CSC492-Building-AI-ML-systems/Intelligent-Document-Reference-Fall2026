@@ -1,0 +1,13 @@
+{"id": "report_saved_then_build-zsh-colon", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_5", "scenario": "report_saved_then_build", "shell": "zsh", "theme": "colon", "chunks": 433, "steps": 11, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.8525, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 54, "t": 3.9692, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 1, "mark": "s"},
+  {"chunk": 59, "end_chunk": 99, "t": 6.9, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "pip install tabulate", "exit_code": 1},
+  {"chunk": 104, "end_chunk": 158, "t": 9.9465, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "pip install --user tabulate", "exit_code": 0},
+  {"chunk": 165, "end_chunk": 199, "t": 13.875, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py", "exit_code": 0},
+  {"chunk": 204, "end_chunk": 264, "t": 16.4911, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 report.py > report.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 268, "end_chunk": 304, "t": 20.2617, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git add report.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 308, "end_chunk": 370, "t": 23.3027, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qm 'Add the report'", "exit_code": 0},
+  {"chunk": 374, "end_chunk": 396, "t": 27.119, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sh build.sh", "exit_code": 0, "mark": "T"},
+  {"chunk": 406, "end_chunk": 418, "t": 30.6999, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls out", "exit_code": 0, "mark": "s"},
+  {"chunk": 423, "end_chunk": 431, "t": 32.436, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

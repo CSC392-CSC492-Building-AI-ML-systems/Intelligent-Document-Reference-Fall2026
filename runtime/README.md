@@ -538,6 +538,97 @@ Reports: `eval/results/model0_groups_task_v8_20261202.json`, `model0_groups_step
 blind part's first scores `model0_sessions_SYNTHETIC_held_out_4_first_score_v7_20261202.json` and `..._v8_...`. The 39
 recordings: a run on 2 Dec, not committed (counts only, like `model0_whole_20261130.json`).
 
+**6g. A second stage for one weight (v9, 3 Dec).** After v8, the first command after a shell on another host is left
+was still missed. Host rule 4 makes it a task start unless it carries on the same job, and it is one 42 of 45 times in
+the first four scripted parts. The labelled recordings have 3 such commands, so the weight of `previous_left_a_shell`
+came out near zero (-0.17).
+
+Fitting every weight on the scripted sessions as well was tried again, this time leaving out their pause facts (their
+pauses are a script's, not a person's): the scripted parts rose to between 0.79 and 0.94, but task F1 on the mentors'
+test part fell from 0.871 to 0.781 and on the layered sessions from 0.571 to 0.462. So v9 fits one weight there and
+nothing else. `groups.second_stage` takes the model fitted on the labelled recordings, holds its score fixed, and fits
+an extra weight for the facts in `SECOND_STAGE` (one: `previous_left_a_shell`) on the scripted parts `held_out` to
+`held_out_4`; a bias is fitted with it and thrown away, so the level of detail stays what the labelled recordings
+gave. The extra weight is +4.25. `python -m model0.groups train commands.jsonl --label task --scripted <parts>` does
+it, and the weights file says which parts were used. The step and earlier-teams models are the same as v8: a second
+stage for the step model changed no answer.
+
+Two kinds of fact for a change of subject were also tried, on the labelled recordings and as second-stage weights, and
+left out: "changes another file than the last one changed" and "reads another file than the last one changed". They
+found no more task starts in the scripted parts and lowered the mentors' dev or test scores. In the scripted sessions
+a change of subject with no commit before it has nothing to lift it: the task model starts at -2.3, and a long pause
+is one of the things it reads. The scripts pause for a second or two, so the guess was that the scripted parts
+understate how the model does on this case in a person's session. `held_out_6` (6h) tested that guess, and it was
+mostly wrong.
+
+| | v8 | v9 |
+|---|---|---|
+| the mentors' recordings: tasks dev, layered, test (F1); step groups; the earlier teams' marks | 0.723, 0.571, 0.871 | the same, every count |
+| **`held_out_5`, blind: tasks** (F1 within 1 chunk; right, wrong, missed) | **0.771 (47, 6, 22)** | **0.828 (53, 6, 16)** |
+| `held_out_5`, blind: steps; step groups | 258 of 258; 0.921 | the same |
+| scripted `held_out` to `held_out_4`: tasks (now fitted on for that weight) | 0.600, 0.762, 0.778, 0.703 | 0.765, 0.870, 0.872, 0.750 |
+
+- **v8's gain held on a second blind part** (47 of 69 task starts found), and v9 found 6 more with no more wrong ones.
+- **The four fitted parts score the same when the weight is fitted without them** (0.765, 0.870, 0.872, 0.750 per
+  command, each part left out in turn; a run on 3 Dec, not committed): the weight does not depend on which parts.
+- **Still missed in `held_out_5`, per shell:** five changes of subject with no commit before them (and in zsh a
+  backup started after a commit). Wrong: `make` after a 95-second break in a source build (the next step of the same
+  job), and one `exit` leaving a host.
+
+Reports: `eval/results/model0_groups_task_v9_20261203.json` (with the second stage fitted after every first-stage
+fit), `model0_groups_step_v9_20261203.json`, `model0_groups_v9_20261203.json`,
+`model0_sessions_SYNTHETIC_held_out_v9_20261203.json` (and `_2_`, `_3_`, `_4_`), and the blind part's first scores
+`model0_sessions_SYNTHETIC_held_out_5_first_score_v8_20261203.json` and `..._v9_...`.
+
+**6h. An exit never starts a task; work after a `cd`; and a part paced like a person (v10, 3 Dec).** Read over the
+first five scripted parts, v9's errors had two patterns that the label rules already settle.
+
+- **An `exit` was called a task start** 6 times. By host rules 3 and 5, leaving a host is a step group and the last
+  exit continues, so no exit starts a task; none of the 5 in the labelled recordings does. The task model now applies
+  that as a rule (`RULE_3`).
+- **The first work after a `cd` was missed as a step-group start** 27 times (`cd proj`, then `grep`, `echo` or `git`).
+  Step rule 1 groups `cd`, `ls` and `pwd`; the grouper's class `look` also holds `cat`, `grep` and `echo`. In the
+  labelled recordings `ls` or `pwd` after a `cd` starts a step group 0 of 59 times, and any other command that is not
+  a `cd` 39 of 43 times. Two facts now tell them apart: `looks_around_after_nav` and `work_after_nav`.
+
+All three models were refitted on the same labels; the task model's second stage is as in v9.
+
+`held_out_6` is the blind part, and the first paced like a person. The pause before each line is drawn from the
+pauses in the mentors' test part for lines of the same mark (nine deciles per mark in `session_scenarios.py`, cut at
+130 s). In that part 4 in 10 task starts follow a pause of over 30 s, and 1 in 20 of the commands that continue.
+
+| | v9 | v10 |
+|---|---|---|
+| **`held_out_6`, blind: step groups** (F1 within 1 chunk; right, wrong, missed) | **0.930 (172, 3, 23)** | **0.947 (178, 3, 17)** |
+| **`held_out_6`, blind: tasks** | **0.796 (45, 8, 15)** | **0.818 (45, 5, 15)** |
+| `held_out_6`, blind: steps | 249 of 249 | the same |
+| the mentors' recordings, tasks: dev, layered, test (F1) | 0.723, 0.571, 0.871 | 0.739, 0.571, 0.871 |
+| the mentors' recordings, step groups: dev, layered, test | 0.871, 0.891, 0.885 | 0.875, 0.881, 0.886 |
+| the earlier teams' marks: dev, test | 0.784, 0.764 | 0.784, 0.771 |
+| the 39 recordings end to end (`model0.steps+groups`, within 1 chunk) | 0.706 | 0.706 |
+| scripted `held_out` to `held_out_5`, step groups (not blind) | 0.891, 0.866, 0.946, 0.934, 0.921 | 0.879, 0.885, 0.938, 0.955, 0.954 |
+| scripted `held_out` to `held_out_5`, tasks (not blind) | 0.765, 0.870, 0.872, 0.750, 0.828 | 0.765, 0.870, 0.895, 0.750, 0.857 |
+
+- **Both changes carried over to the blind part:** 6 more step-group starts found, 3 fewer wrong task starts.
+- **The guess in 6g about pauses was mostly wrong.** With a person's pauses the task model still misses five task
+  starts per shell, all changes of subject with no commit before them, several after a pause of over two minutes
+  (`wc -l notes.txt` after work on the data, `sh build.sh`, `vim README.md` after a deploy). After a pause of over
+  30 s it found 13 of 23 task starts, after a shorter one 8 of 13. A pause of over two minutes adds about 2.0 to a
+  score that starts at -2.3, and in the mentors' test part a pause of over 30 s comes before 13 commands that are not
+  task starts and 10 that are. So this miss is the model's, not the scripts': it does not read what a command is about.
+  The tagger's goal for each step is the nearest thing in the pipeline that does.
+- **Two step-group scores fell** (`held_out` and `held_out_3`): those two scripts mark `git status` straight after a
+  `cd` as continuing, where the labelled recordings and the later scripts make such a command a start. The marks were
+  left as recorded.
+- **The wrong task starts that remain** are stages of a source build (`make` after `./configure`). The labels on the
+  mentors' recordings make a build after a configure a new task 5 times of 6; the scripts keep a whole source build
+  as one task. Which is right is a question about the convention, and it is open.
+
+Reports: `eval/results/model0_groups_task_v10_20261203.json`, `model0_groups_step_v10_20261203.json`,
+`model0_groups_v10_20261203.json`, `model0_sessions_SYNTHETIC_held_out_v10_20261203.json` (and `_2_` to `_5_`), and
+the blind part's first scores `model0_sessions_SYNTHETIC_held_out_6_first_score_v9_20261203.json` and `..._v10_...`.
+The 39 recordings: a run on 3 Dec, not committed (0.7056; v9 0.7064).
+
 **7. What each typed line is.** A step is one command, but people also type into the programs commands start:
 answers to their questions, passwords, lines at a program's own prompt (Python, Guile, `bc`), keys in an editor or
 a pager. The mentors annotate the third kind in a layer of its own. `python -m model0.lines show recording.cast`

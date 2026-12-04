@@ -1,0 +1,17 @@
+{"id": "pin_readme_test-zsh-check", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_5", "scenario": "pin_readme_test", "shell": "zsh", "theme": "check", "chunks": 632, "steps": 9, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.9118, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 60, "t": 4.3497, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cat requirements.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 65, "end_chunk": 189, "t": 7.2696, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/requests==2.31.0/requests==2.32.3/' requirements.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 193, "end_chunk": 253, "t": 12.9702, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep requests requirements.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 258, "end_chunk": 284, "t": 16.308, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim README.md", "exit_code": 0, "mark": "T"},
+  {"chunk": 290, "end_chunk": 290, "t": 17.335, "where": "terminal reply"},
+  {"chunk": 292, "end_chunk": 423, "t": 17.902, "where": "program", "ended_with": "enter"},
+  {"chunk": 426, "end_chunk": 432, "t": 21.3079, "where": "program", "ended_with": "enter"},
+  {"chunk": 439, "end_chunk": 477, "t": 23.4268, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 test_app.py", "exit_code": 1, "mark": "T"},
+  {"chunk": 483, "end_chunk": 503, "t": 26.4805, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "vim app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 509, "end_chunk": 509, "t": 27.3259, "where": "terminal reply"},
+  {"chunk": 511, "end_chunk": 561, "t": 27.8929, "where": "program", "ended_with": "enter"},
+  {"chunk": 564, "end_chunk": 570, "t": 29.6006, "where": "program", "ended_with": "enter"},
+  {"chunk": 579, "end_chunk": 617, "t": 31.5024, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 test_app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 622, "end_chunk": 630, "t": 34.469, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

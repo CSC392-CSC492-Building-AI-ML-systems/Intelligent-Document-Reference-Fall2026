@@ -1,0 +1,533 @@
+{
+  "ticket": "KAN-153",
+  "what": "Model 0 end to end on scripted sessions; counts only",
+  "set": "SYNTHETIC_sessions_v1",
+  "part": "held_out_2",
+  "synthetic": true,
+  "counts_as_result": false,
+  "recordings": 24,
+  "inputs_sha256": "02ebd6a36ccbbb023a8b1620971a4598b7c69c876c3626ec051bdbb198b177c4",
+  "steps": 255,
+  "steps_found": {
+    "exact": {
+      "right": 255,
+      "wrong": 0,
+      "missed": 0
+    },
+    "within_1": {
+      "right": 255,
+      "wrong": 0,
+      "missed": 0
+    },
+    "within_2": {
+      "right": 255,
+      "wrong": 0,
+      "missed": 0
+    }
+  },
+  "steps_found_by_shell": {
+    "bash5.0": {
+      "right": 85,
+      "wrong": 0,
+      "missed": 0
+    },
+    "bash5.2": {
+      "right": 85,
+      "wrong": 0,
+      "missed": 0
+    },
+    "zsh": {
+      "right": 85,
+      "wrong": 0,
+      "missed": 0
+    }
+  },
+  "against_step_groups": {
+    "marks": 150,
+    "segmenters": {
+      "rule.first_key": {
+        "marks": 173,
+        "exact": {
+          "boundaries": 173,
+          "right": 99,
+          "wrong": 74,
+          "missed": 51,
+          "precision": 0.5723,
+          "recall": 0.66,
+          "f1": 0.613
+        },
+        "within_1": {
+          "boundaries": 173,
+          "right": 99,
+          "wrong": 74,
+          "missed": 51,
+          "precision": 0.5723,
+          "recall": 0.66,
+          "f1": 0.613
+        },
+        "within_2": {
+          "boundaries": 173,
+          "right": 99,
+          "wrong": 74,
+          "missed": 51,
+          "precision": 0.5723,
+          "recall": 0.66,
+          "f1": 0.613
+        }
+      },
+      "rule.prompt": {
+        "marks": 183,
+        "exact": {
+          "boundaries": 183,
+          "right": 0,
+          "wrong": 183,
+          "missed": 150,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "within_1": {
+          "boundaries": 174,
+          "right": 98,
+          "wrong": 76,
+          "missed": 52,
+          "precision": 0.5632,
+          "recall": 0.6533,
+          "f1": 0.6049
+        },
+        "within_2": {
+          "boundaries": 173,
+          "right": 99,
+          "wrong": 74,
+          "missed": 51,
+          "precision": 0.5723,
+          "recall": 0.66,
+          "f1": 0.613
+        }
+      },
+      "light@0.9": {
+        "marks": 360,
+        "exact": {
+          "boundaries": 360,
+          "right": 98,
+          "wrong": 262,
+          "missed": 52,
+          "precision": 0.2722,
+          "recall": 0.6533,
+          "f1": 0.3843
+        },
+        "within_1": {
+          "boundaries": 191,
+          "right": 98,
+          "wrong": 93,
+          "missed": 52,
+          "precision": 0.5131,
+          "recall": 0.6533,
+          "f1": 0.5748
+        },
+        "within_2": {
+          "boundaries": 177,
+          "right": 99,
+          "wrong": 78,
+          "missed": 51,
+          "precision": 0.5593,
+          "recall": 0.66,
+          "f1": 0.6055
+        }
+      },
+      "model0.steps": {
+        "marks": 255,
+        "exact": {
+          "boundaries": 255,
+          "right": 150,
+          "wrong": 105,
+          "missed": 0,
+          "precision": 0.5882,
+          "recall": 1.0,
+          "f1": 0.7407
+        },
+        "within_1": {
+          "boundaries": 255,
+          "right": 150,
+          "wrong": 105,
+          "missed": 0,
+          "precision": 0.5882,
+          "recall": 1.0,
+          "f1": 0.7407
+        },
+        "within_2": {
+          "boundaries": 255,
+          "right": 150,
+          "wrong": 105,
+          "missed": 0,
+          "precision": 0.5882,
+          "recall": 1.0,
+          "f1": 0.7407
+        }
+      },
+      "model0.steps+groups": {
+        "marks": 141,
+        "exact": {
+          "boundaries": 141,
+          "right": 99,
+          "wrong": 42,
+          "missed": 51,
+          "precision": 0.7021,
+          "recall": 0.66,
+          "f1": 0.6804
+        },
+        "within_1": {
+          "boundaries": 141,
+          "right": 99,
+          "wrong": 42,
+          "missed": 51,
+          "precision": 0.7021,
+          "recall": 0.66,
+          "f1": 0.6804
+        },
+        "within_2": {
+          "boundaries": 141,
+          "right": 99,
+          "wrong": 42,
+          "missed": 51,
+          "precision": 0.7021,
+          "recall": 0.66,
+          "f1": 0.6804
+        }
+      }
+    },
+    "grouper_weights": {
+      "group": {
+        "exact": {
+          "boundaries": 141,
+          "right": 99,
+          "wrong": 42,
+          "missed": 51,
+          "precision": 0.7021,
+          "recall": 0.66,
+          "f1": 0.6804
+        },
+        "within_1": {
+          "boundaries": 141,
+          "right": 99,
+          "wrong": 42,
+          "missed": 51,
+          "precision": 0.7021,
+          "recall": 0.66,
+          "f1": 0.6804
+        },
+        "within_2": {
+          "boundaries": 141,
+          "right": 99,
+          "wrong": 42,
+          "missed": 51,
+          "precision": 0.7021,
+          "recall": 0.66,
+          "f1": 0.6804
+        }
+      },
+      "task": {
+        "exact": {
+          "boundaries": 39,
+          "right": 39,
+          "wrong": 0,
+          "missed": 111,
+          "precision": 1.0,
+          "recall": 0.26,
+          "f1": 0.4127
+        },
+        "within_1": {
+          "boundaries": 39,
+          "right": 39,
+          "wrong": 0,
+          "missed": 111,
+          "precision": 1.0,
+          "recall": 0.26,
+          "f1": 0.4127
+        },
+        "within_2": {
+          "boundaries": 39,
+          "right": 39,
+          "wrong": 0,
+          "missed": 111,
+          "precision": 1.0,
+          "recall": 0.26,
+          "f1": 0.4127
+        }
+      },
+      "step": {
+        "exact": {
+          "boundaries": 146,
+          "right": 131,
+          "wrong": 15,
+          "missed": 19,
+          "precision": 0.8973,
+          "recall": 0.8733,
+          "f1": 0.8851
+        },
+        "within_1": {
+          "boundaries": 146,
+          "right": 131,
+          "wrong": 15,
+          "missed": 19,
+          "precision": 0.8973,
+          "recall": 0.8733,
+          "f1": 0.8851
+        },
+        "within_2": {
+          "boundaries": 146,
+          "right": 131,
+          "wrong": 15,
+          "missed": 19,
+          "precision": 0.8973,
+          "recall": 0.8733,
+          "f1": 0.8851
+        }
+      }
+    }
+  },
+  "against_tasks": {
+    "marks": 30,
+    "segmenters": {
+      "rule.first_key": {
+        "marks": 173,
+        "exact": {
+          "boundaries": 173,
+          "right": 25,
+          "wrong": 148,
+          "missed": 5,
+          "precision": 0.1445,
+          "recall": 0.8333,
+          "f1": 0.2463
+        },
+        "within_1": {
+          "boundaries": 173,
+          "right": 25,
+          "wrong": 148,
+          "missed": 5,
+          "precision": 0.1445,
+          "recall": 0.8333,
+          "f1": 0.2463
+        },
+        "within_2": {
+          "boundaries": 173,
+          "right": 25,
+          "wrong": 148,
+          "missed": 5,
+          "precision": 0.1445,
+          "recall": 0.8333,
+          "f1": 0.2463
+        }
+      },
+      "rule.prompt": {
+        "marks": 183,
+        "exact": {
+          "boundaries": 183,
+          "right": 0,
+          "wrong": 183,
+          "missed": 30,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "within_1": {
+          "boundaries": 174,
+          "right": 24,
+          "wrong": 150,
+          "missed": 6,
+          "precision": 0.1379,
+          "recall": 0.8,
+          "f1": 0.2353
+        },
+        "within_2": {
+          "boundaries": 173,
+          "right": 25,
+          "wrong": 148,
+          "missed": 5,
+          "precision": 0.1445,
+          "recall": 0.8333,
+          "f1": 0.2463
+        }
+      },
+      "light@0.9": {
+        "marks": 360,
+        "exact": {
+          "boundaries": 360,
+          "right": 24,
+          "wrong": 336,
+          "missed": 6,
+          "precision": 0.0667,
+          "recall": 0.8,
+          "f1": 0.1231
+        },
+        "within_1": {
+          "boundaries": 191,
+          "right": 24,
+          "wrong": 167,
+          "missed": 6,
+          "precision": 0.1257,
+          "recall": 0.8,
+          "f1": 0.2172
+        },
+        "within_2": {
+          "boundaries": 177,
+          "right": 25,
+          "wrong": 152,
+          "missed": 5,
+          "precision": 0.1412,
+          "recall": 0.8333,
+          "f1": 0.2415
+        }
+      },
+      "model0.steps": {
+        "marks": 255,
+        "exact": {
+          "boundaries": 255,
+          "right": 30,
+          "wrong": 225,
+          "missed": 0,
+          "precision": 0.1176,
+          "recall": 1.0,
+          "f1": 0.2105
+        },
+        "within_1": {
+          "boundaries": 255,
+          "right": 30,
+          "wrong": 225,
+          "missed": 0,
+          "precision": 0.1176,
+          "recall": 1.0,
+          "f1": 0.2105
+        },
+        "within_2": {
+          "boundaries": 255,
+          "right": 30,
+          "wrong": 225,
+          "missed": 0,
+          "precision": 0.1176,
+          "recall": 1.0,
+          "f1": 0.2105
+        }
+      },
+      "model0.steps+groups": {
+        "marks": 141,
+        "exact": {
+          "boundaries": 141,
+          "right": 30,
+          "wrong": 111,
+          "missed": 0,
+          "precision": 0.2128,
+          "recall": 1.0,
+          "f1": 0.3509
+        },
+        "within_1": {
+          "boundaries": 141,
+          "right": 30,
+          "wrong": 111,
+          "missed": 0,
+          "precision": 0.2128,
+          "recall": 1.0,
+          "f1": 0.3509
+        },
+        "within_2": {
+          "boundaries": 141,
+          "right": 30,
+          "wrong": 111,
+          "missed": 0,
+          "precision": 0.2128,
+          "recall": 1.0,
+          "f1": 0.3509
+        }
+      }
+    },
+    "grouper_weights": {
+      "group": {
+        "exact": {
+          "boundaries": 141,
+          "right": 30,
+          "wrong": 111,
+          "missed": 0,
+          "precision": 0.2128,
+          "recall": 1.0,
+          "f1": 0.3509
+        },
+        "within_1": {
+          "boundaries": 141,
+          "right": 30,
+          "wrong": 111,
+          "missed": 0,
+          "precision": 0.2128,
+          "recall": 1.0,
+          "f1": 0.3509
+        },
+        "within_2": {
+          "boundaries": 141,
+          "right": 30,
+          "wrong": 111,
+          "missed": 0,
+          "precision": 0.2128,
+          "recall": 1.0,
+          "f1": 0.3509
+        }
+      },
+      "task": {
+        "exact": {
+          "boundaries": 39,
+          "right": 30,
+          "wrong": 9,
+          "missed": 0,
+          "precision": 0.7692,
+          "recall": 1.0,
+          "f1": 0.8696
+        },
+        "within_1": {
+          "boundaries": 39,
+          "right": 30,
+          "wrong": 9,
+          "missed": 0,
+          "precision": 0.7692,
+          "recall": 1.0,
+          "f1": 0.8696
+        },
+        "within_2": {
+          "boundaries": 39,
+          "right": 30,
+          "wrong": 9,
+          "missed": 0,
+          "precision": 0.7692,
+          "recall": 1.0,
+          "f1": 0.8696
+        }
+      },
+      "step": {
+        "exact": {
+          "boundaries": 146,
+          "right": 30,
+          "wrong": 116,
+          "missed": 0,
+          "precision": 0.2055,
+          "recall": 1.0,
+          "f1": 0.3409
+        },
+        "within_1": {
+          "boundaries": 146,
+          "right": 30,
+          "wrong": 116,
+          "missed": 0,
+          "precision": 0.2055,
+          "recall": 1.0,
+          "f1": 0.3409
+        },
+        "within_2": {
+          "boundaries": 146,
+          "right": 30,
+          "wrong": 116,
+          "missed": 0,
+          "precision": 0.2055,
+          "recall": 1.0,
+          "f1": 0.3409
+        }
+      }
+    }
+  }
+}

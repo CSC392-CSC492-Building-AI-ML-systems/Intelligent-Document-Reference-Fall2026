@@ -1,0 +1,10 @@
+{"id": "three_files-bash5.0-gentoo", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_6", "scenario": "three_files", "shell": "bash5.0", "theme": "gentoo", "chunks": 386, "steps": 8, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.0549, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 72, "t": 99.412, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "grep -n 'item 3,' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 76, "end_chunk": 158, "t": 102.9022, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/item 3,/item three,/' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 161, "end_chunk": 247, "t": 236.4602, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo 'gunicorn==23.0.0' >> requirements.txt", "exit_code": 0, "mark": "T"},
+  {"chunk": 250, "end_chunk": 292, "t": 241.0104, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sort requirements.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 296, "end_chunk": 342, "t": 373.5925, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo out/ >> .gitignore", "exit_code": 0, "mark": "T"},
+  {"chunk": 345, "end_chunk": 371, "t": 383.6858, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status -s", "exit_code": 0, "mark": "s"},
+  {"chunk": 375, "end_chunk": 383, "t": 386.1455, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

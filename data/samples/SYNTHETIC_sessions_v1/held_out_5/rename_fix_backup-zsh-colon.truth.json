@@ -1,0 +1,11 @@
+{"id": "rename_fix_backup-zsh-colon", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_5", "scenario": "rename_fix_backup", "shell": "zsh", "theme": "colon", "chunks": 422, "steps": 9, "lines": [
+  {"chunk": 2, "end_chunk": 16, "t": 1.074, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 20, "end_chunk": 72, "t": 2.8266, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git mv notes.txt NOTES.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 76, "end_chunk": 142, "t": 6.4943, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qm 'Rename the notes'", "exit_code": 0},
+  {"chunk": 146, "end_chunk": 202, "t": 10.1072, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i 's/40 + 1/42/' app.py", "exit_code": 0, "mark": "T"},
+  {"chunk": 206, "end_chunk": 234, "t": 13.5701, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "python3 app.py", "exit_code": 0, "mark": "s"},
+  {"chunk": 239, "end_chunk": 297, "t": 16.3357, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Total is 42'", "exit_code": 0, "mark": "s"},
+  {"chunk": 301, "end_chunk": 355, "t": 19.7751, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar czf ~/proj-dec.tar.gz .", "exit_code": 0, "mark": "T"},
+  {"chunk": 359, "end_chunk": 407, "t": 23.3008, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "ls -lh ~/proj-dec.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 412, "end_chunk": 420, "t": 26.2911, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

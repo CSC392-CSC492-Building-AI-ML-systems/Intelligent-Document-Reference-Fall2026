@@ -278,7 +278,7 @@ def test_each_label_has_its_own_weights_file():
     for label in ("task", "step"):
         data = json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
         assert data["label"] == label and set(data["weights"]) <= set(groups.all_names())
-        report = json.loads((RESULTS / f"model0_groups_{label}_v8_20261202.json").read_text(encoding="utf-8"))
+        report = json.loads((RESULTS / f"model0_groups_{label}_v10_20261203.json").read_text(encoding="utf-8"))
         assert report["label"] == label and "Claude" in report["labelled_by"]
         assert data["trained_on"]["commands"] == report["dev"]["commands"] + report["layered"]["commands"]
         assert data["trained_on"]["group_starts"] == report["dev"]["groups"]["group_starts"] + report["layered"]["groups"]["group_starts"]
@@ -435,14 +435,14 @@ def test_a_layered_session_gives_commands_and_the_mentors_goal_starts(tmp_path):
     assert groups.as_command(data[0]["commands"][0]).command == "wget x"
 
 
-def test_the_committed_v8_reports_cover_the_layered_sessions():
+def test_the_committed_v10_reports_cover_the_layered_sessions():
     for label in ("task", "step"):
-        report = json.loads((RESULTS / f"model0_groups_{label}_v8_20261202.json").read_text(encoding="utf-8"))
-        assert report["model"] == groups.VERSION == "model0-groups-v8"
+        report = json.loads((RESULTS / f"model0_groups_{label}_v10_20261203.json").read_text(encoding="utf-8"))
+        assert report["model"] == groups.VERSION == "model0-groups-v10"
         s = report["layered"]["groups"]
         assert report["layered"]["recordings"] == 5 and s["commands"] == report["layered"]["commands"]
         assert s["accuracy"] > s["majority_answer_accuracy"]
-    theirs = json.loads((RESULTS / "model0_groups_task_v8_20261202.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
+    theirs = json.loads((RESULTS / "model0_groups_task_v10_20261203.json").read_text(encoding="utf-8"))["layered"]["groups_against_the_mentors_goals"]
     assert theirs["right"] <= min(theirs["said_yes"], theirs["group_starts"])
 
 
@@ -499,6 +499,47 @@ def test_a_login_starts_a_task_and_a_commit_or_a_shell_left_often_ends_one():
     assert set(groups.all_names()) >= {"previous_was_commit", "previous_left_a_shell", "opens_a_shell_elsewhere"}
 
 
+def test_the_second_stage_adds_to_one_weight_and_leaves_the_rest():
+    """v9: a fact the labelled recordings have too few cases of gets an extra weight from scripted sessions, fitted
+    with the first stage's score held fixed. Nothing else about the model moves."""
+    first = groups.Model({"bias": -2.5, "previous_left_a_shell": -0.2, "class_nav": 0.3}, True)
+    back = [Command("ssh web1", 0.0, 1.0, 0.1, 2, False), Command("ls", 2.0, 2.2, 2.1, 3, False), Command("exit", 4.0, 4.1, 4.0, 1, False),
+            Command("cd proj", 6.0, 6.1, 6.0, 0, False), Command("ls", 8.0, 8.1, 8.0, 3, False)]
+    recordings = [back] * 12
+    labels = [[True, False, False, True, False]] * 11 + [[True, False, False, False, False]]  # back to something else, 11 times of 12
+    extra = groups.second_stage(first, recordings, labels)
+    assert set(extra) == set(groups.SECOND_STAGE) and 2.5 < extra["previous_left_a_shell"] < 8.0  # it settles: no overshoot
+    model = groups.with_second_stage(first, recordings, labels)
+    assert model.rules and {n: v for n, v in model.weights.items() if n != "previous_left_a_shell"} == {"bias": -2.5, "class_nav": 0.3}
+    assert first.starts(back)[3] is False and model.starts(back)[3] is True
+    assert [a == b for a, b in zip(first.scores(back), model.scores(back))] == [True, True, True, False, True]
+    # the shipped task weights say where their second stage came from; the other two have none
+    task = json.loads(groups.weights_for("task").read_text(encoding="utf-8"))
+    assert task["second_stage"]["facts"] == list(groups.SECOND_STAGE) and task["second_stage"]["added"]["previous_left_a_shell"] > 0
+    assert task["second_stage"]["parts"] == ["held_out", "held_out_2", "held_out_3", "held_out_4"]  # never the blind part after them
+    for label in ("step", "group"):
+        assert "second_stage" not in json.loads(groups.weights_for(label).read_text(encoding="utf-8"))
+
+
+def test_an_exit_never_starts_a_task_and_work_after_a_cd_is_told_from_looking_around():
+    """v10. Host rules 3 and 5 as a rule for the task model alone: leaving a host is a step group, the last exit
+    continues, so no exit starts a task. And two facts after a cd: ls or pwd only looks around (step rule 1); cat, grep,
+    echo or anything else that is not a cd is the first work there."""
+    a = [Command("ssh web1", 0.0, 1.0, 0.1, 2, False, "devbox"), Command("tail -3 error.log", 200.0, 200.2, 200.1, 3, False, "web1"),
+         Command("exit", 600.0, 600.1, 600.0, 1, False, "web1"), Command("cd proj", 602.0, 602.1, 602.0, 0, False, "devbox"),
+         Command("ls", 603.0, 603.1, 603.0, 4, False, "devbox"), Command("cd logs", 604.0, 604.1, 604.0, 0, False, "devbox"),
+         Command("grep -c error run-2.log", 605.0, 605.1, 605.0, 1, False, "devbox"), Command("exit", 900.0, 900.1, 900.0, 0, False, "devbox")]
+    task, step, earlier = (groups.load(groups.weights_for(label)) for label in ("task", "step", "group"))
+    assert (task.task, step.task, earlier.task) == (True, False, False)
+    z = task.scores(a)
+    assert z[2] <= groups.RULE_3 and z[7] <= groups.RULE_3  # neither exit starts a task, whatever the pause before it
+    assert step.scores(a)[2] > groups.RULE_3  # the step model is free to start a group at the exit that leaves the host
+    f = [groups.facts(a, k) for k in range(len(a))]
+    assert [(x.get("looks_around_after_nav"), x.get("work_after_nav")) for x in f[4:7]] == [(1.0, 0.0), (0.0, 0.0), (0.0, 1.0)]
+    assert {"looks_around_after_nav", "work_after_nav"} <= set(groups.all_names())
+    assert step.starts(a)[6] is True and step.starts(a)[4] is False  # the grep starts the work in logs; the ls does not
+
+
 def test_a_command_typed_over_several_lines_is_one_step():
     """A heredoc, a backslash, an open quote, a loop: the lines typed at the continuation prompt are more of the command
     (the importer's more_of), not steps of their own. Each step starts where the hooks say a command did."""
@@ -508,3 +549,47 @@ def test_a_command_typed_over_several_lines_is_one_step():
     found = groups.from_chunks(s.chunks)
     assert [i for i, _ in found] == [r["chunk"] for r in s.truth["lines"] if r.get("ran")]
     assert "cat > hello.txt <<EOF line one line two EOF" in [c.command for _, c in found]
+
+
+# --- KAN-178: scores() keeps what it knows of the earlier commands ---------------------------------------------------
+
+_LONG = ["cd /srv/app", "ls -la", "git status", "git add src/app.py", "git commit -m 'fix'", "./configure --prefix=/opt", "make",
+         "sudo apt-get install -y libssl-dev", "./configure --prefix=/opt", "make install", "vim src/app.py", "python3 app.py",
+         "pip install requests", "python3 app.py", "ssh web01", "exit", "wget https://example.org/pkg.tar.gz",
+         "tar xzf pkg.tar.gz", "which gcc", "grep -r TODO src", "cp a.txt b/c.txt", "docker build -t app .", "cd ..",
+         "ls", "cat /etc/nginx/nginx.conf", "sudo systemctl restart nginx", "curl -s http://localhost:8080/health",
+         "git diff", "git commit -am 'done'", "exit"]
+
+
+def _long(n: int) -> list[Command]:
+    out = []
+    for k in range(n):
+        t = 3.0 * k + (60 if k % 7 == 0 else 0)
+        out.append(Command(_LONG[k % len(_LONG)] + ("" if k < len(_LONG) else f" f{k % 13}"), t, t + 1.0, t + 0.1,
+                           k % 5, k % 6 == 3, "web01" if 14 < k % len(_LONG) < 16 else "box"))
+    return out
+
+
+def test_facts_are_the_same_with_and_without_what_scores_keeps():
+    a = _long(30)
+    prefix = groups._Prefix(a)
+    for k in range(len(a)):
+        assert groups.facts(a, k, prefix) == groups.facts(a, k), k
+        prefix.passed(a[k].command)
+
+
+def test_the_helpers_that_are_remembered_still_hand_out_their_own_copies():
+    groups.subjects("cp src/app.py /etc").add("changed")
+    groups.words("git add x").append("changed")
+    assert groups.subjects("cp src/app.py /etc") == {"src", "app.py", "etc"} and groups.words("git add x") == ["git", "add", "x"]
+
+
+def test_a_thousand_commands_are_grouped_in_well_under_a_few_seconds():
+    """Each command was compared with every one before it: 1,000 commands took 10 s to import, 5,000 took 89 s."""
+    import time
+
+    a = _long(1000)
+    t = time.perf_counter()
+    for label in ("task", "step"):
+        groups.load(groups.weights_for(label)).starts(a, ended=True)
+    assert time.perf_counter() - t < 10.0  # about 0.2 s on a laptop; loose, for slow CI machines

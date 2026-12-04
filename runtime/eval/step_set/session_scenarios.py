@@ -41,13 +41,27 @@ any reader was run on it. It is the blind check for work on task starts. Its mar
 it stood after v7. Besides the cases of the parts before it, it has task starts with no commit or ``cd`` between them
 (three changes in one folder), and a first command back from another host that carries on the job the trip was part
 of (``git tag`` after checking a deploy), which starts only a step group.
+
+``held_out_5`` (8 more sessions, 23 task starts per shell, other prompt themes, no new stand-in) was written on
+2026-12-02, after ``held_out_4`` had been scored and its misses read (v8), and before any recording of it or any
+reader was run on it. It is the blind check for the next work on task starts: jobs one after another with no commit
+between them, the first command back from another host, and breaks before the next step of the same job.
+
+``held_out_6`` (8 more sessions, 20 task starts per shell, other prompt themes, no new stand-in) was written on
+2026-12-03, after ``held_out_5`` had been scored and its misses read (v9), and before any recording of it or any
+reader was run on it. It is the first part paced like a person: the pause before each line is drawn from the pauses
+in the mentors' test part (which no model is fitted on) for lines of the same mark, by ``_paced``. The parts before it
+pause a second or two before every line, and the task model reads a long pause as a sign of a new task.
 """
 
 from __future__ import annotations
 
+import random
+from dataclasses import replace
+
 import scenarios as _steps
 from scenarios import *  # noqa: F401,F403  (the recorder reads the action types, keys and FILES from this module)
-from scenarios import BS, CTRL_D, CTRL_R, ENTER, ESC, GIT_SETUP, UP, Raw, nested, prog, sh
+from scenarios import BS, CTRL_D, CTRL_R, ENTER, ESC, GIT_SETUP, UP, Nested, Pause, Raw, Shell, nested, prog, sh
 
 TITLE = "SYNTHETIC sessions v1"
 MARKS = True  # the recorder writes each line's mark and how it ended
@@ -1030,14 +1044,363 @@ HELD_OUT_4: dict[str, tuple] = {
                             SETUP_3),
 }
 
-PARTS = ("held_out", "held_out_2", "held_out_3", "held_out_4")
+# -- held_out_5: written on 2026-12-02, before recording; see the module's docstring --------------------------
+
+BASH_THEMES_5: dict[str, str] = {
+    "clock": r"PS1='[\t] \W\$ '",  # [14:03:22] proj$
+    "branch": r"PS1='\W (main) \$ '",  # proj (main) $
+}
+ZSH_THEMES_5: dict[str, str] = {
+    "check": "PROMPT='%(?.✓.✗) %1~ %# '",  # ✓ proj %: the mark follows the last command's status
+    "colon": "PROMPT='%n:%1~%# '",  # dev:proj%
+}
+
+
+def pin_readme_test(family: str) -> list:
+    """No commit between three jobs: raise a version pin; a line in the README; a test that fails, the fix, the test
+    again."""
+    return [
+        sh("cd proj", mark="T"),
+        sh("cat requirements.txt", mark="s"),
+        sh("sed -i 's/requests==2.31.0/requests==2.32.3/' requirements.txt", mark="s"),
+        sh("grep requests requirements.txt", mark="s"),
+        sh("vim README.md", until="", mark="T"),  # another file to change
+        prog(":%s/It prints one line./It prints the total./"), prog(":wq", back=True),
+        sh("python3 test_app.py", mark="T"),  # another job: the app's test; fails, total() is 41
+        sh("vim app.py", until="", mark="s"), prog(":%s/40 + 1/40 + 2/"), prog(":wq", back=True),
+        sh("python3 test_app.py", mark="s"),
+    ]
+
+
+def logs_then_data(family: str) -> list:
+    """Read why a run failed; then sum and sort the data; then write a note."""
+    return [
+        sh("cd proj/logs", mark="T"),
+        sh("grep -l error *.log", mark="s"),
+        sh("tail -2 run-2.log", mark="s"),
+        sh("cd ..", mark="T"),  # going to the next job's place
+        sh("awk -F, 'NR > 1 { s += $3 } END { print s }' data.csv", mark="s"),
+        sh("sort -t, -k3 -n data.csv"),  # reading the same file (step rule 2)
+        sh("echo 'run-2 failed on a bad size; sizes sum to 16' >> notes.txt", mark="T"),  # another file to change
+        sh("tail -1 notes.txt", mark="s"),
+    ]
+
+
+def remote_port_then_build(family: str) -> list:
+    """On the build host: change the app's port and restart it with sudo; leave with Ctrl-D; build the project at home;
+    note the port in CHANGES and commit."""
+    return [
+        sh("ssh buildhost", until="@buildhost:", mark="T"),
+        nested("cd app", mark="s"),
+        nested("grep port config.ini", mark="s"),
+        nested("sed -i 's/8080/8082/' config.ini", mark="s"),
+        nested("sudo systemctl restart app", until="password for dev: ", mark="s"), _sudo_password("buildhost"),
+        nested(end=CTRL_D, back=True, mark="s"),
+        sh("cd proj", mark="T"),  # back, to something else
+        sh("sh build.sh", mark="s"),
+        sh("ls out", mark="s"),
+        sh("echo 'buildhost: port 8082' >> CHANGES", mark="T"),  # another file to change
+        sh("git commit -qam 'Note the port on buildhost'", mark="s"),
+    ]
+
+
+def report_saved_then_build(family: str) -> list:
+    """The report wants a module: refused, then --user, the report again; save its output and commit it; build."""
+    return [
+        sh("cd proj", mark="T"),
+        sh("python3 report.py", mark="s"),  # fails: No module named 'tabulate'
+        sh("pip install tabulate"),  # refused (rule 8)
+        sh("pip install --user tabulate"),  # (rule 8)
+        sh("python3 report.py"),  # the retry (rule 8)
+        sh("python3 report.py > report.txt", mark="s"),
+        sh("git add report.txt", mark="s"), sh("git commit -qm 'Add the report'"),
+        sh("sh build.sh", mark="T"),  # another job
+        sh("ls out", mark="s"),
+    ]
+
+
+def copy_to_two_hosts(family: str) -> list:
+    """Pack the app, copy it to two web hosts; unpack and run it on each, leaving with exit; note it at home."""
+    return [
+        sh("cd proj", mark="T"),
+        sh("tar czf ../app-1.3.tar.gz app.py data.csv", mark="s"),
+        sh("scp ../app-1.3.tar.gz web1:", mark="s"),
+        sh("scp ../app-1.3.tar.gz web2:"),  # a batch (step rule 6)
+        sh("ssh web1", until="@web1:", mark="T"),
+        nested("tar xzf app-1.3.tar.gz", mark="s"),
+        nested("python3 app.py", mark="s"),
+        nested("exit", back=True, mark="s"),
+        sh("ssh web2", until="@web2:", mark="T"),
+        nested("tar xzf app-1.3.tar.gz", mark="s"),
+        nested("exit", back=True, mark="s"),
+        sh("echo 'app 1.3 unpacked on web1 and web2' >> notes.txt", mark="T"),
+    ]
+
+
+def build_with_a_pause(family: str) -> list:
+    """Build a source package, with a break of over a minute and a half before the build (the next step of the same
+    job); the build needs a header installed with sudo; then, after a longer break, back to the project."""
+    return [
+        sh("cd ~/dl", mark="T"),
+        sh("tar xzf tally-2.0.tar.gz", mark="s"),
+        sh("cd tally-2.0", mark="s"),
+        sh("./configure", mark="s"),
+        sh("make", think=95, mark="s"),  # back from a break to the next step: no new task; fails, zlib.h missing
+        sh("sudo apk add zlib-dev", until="password for dev: "), _sudo_password(),  # the fix (rule 8)
+        sh("make"),  # the retry
+        sh("make check", mark="s"),
+        sh("./tally --version", mark="s"),
+        sh("cd ~/proj", think=150, mark="T"),  # back from a break to something else
+        sh("git status -s", mark="s"),
+    ]
+
+
+def notes_logs_profile(family: str) -> list:
+    """Remove a note and commit; clear a run log and commit; set the pager in the shell's profile."""
+    return [
+        sh("cd proj", mark="T"),
+        sh("wc -l notes.txt", mark="s"),
+        sh("sed -i '/item 7,/d' notes.txt", mark="s"),
+        sh("git diff --stat", mark="s"), sh("git commit -qam 'Drop the note on item 7'"),
+        sh("du -sh logs", mark="T"),  # another job: clear out the logs
+        sh("rm logs/run-2.log", mark="s"),
+        sh("git status -s", mark="s"), sh("git commit -qam 'Drop the run-2 log'"),
+        sh("echo 'export PAGER=less' >> ~/.profile", mark="T"),  # another file to change
+    ]
+
+
+def rename_fix_backup(family: str) -> list:
+    """Rename the notes and commit; change the app's total, run it, commit; back up the project."""
+    return [
+        sh("cd proj", mark="T"),
+        sh("git mv notes.txt NOTES.txt", mark="s"),
+        sh("git commit -qm 'Rename the notes'"),  # git mv, then commit: one group (step rule 4)
+        sh("sed -i 's/40 + 1/42/' app.py", mark="T"),  # another file to change
+        sh("python3 app.py", mark="s"),
+        sh("git commit -qam 'Total is 42'", mark="s"),
+        sh("tar czf ~/proj-dec.tar.gz .", mark="T"),  # another job: a backup
+        sh("ls -lh ~/proj-dec.tar.gz", mark="s"),
+    ]
+
+
+HELD_OUT_5: dict[str, tuple] = {
+    "pin_readme_test": ("a version pin, a README line, a failing test fixed: no commit between them", pin_readme_test,
+                        SETUP_3),
+    "logs_then_data": ("why a run failed; the data summed and sorted; a note", logs_then_data, SETUP_3),
+    "remote_port_then_build": ("on another host: a port changed, a restart with sudo, Ctrl-D; a build at home; a note",
+                               remote_port_then_build, SETUP_3),
+    "report_saved_then_build": ("a script wants a module: pip refused, --user, again; its output committed; a build",
+                                report_saved_then_build, SETUP_3),
+    "copy_to_two_hosts": ("tar, scp to two hosts; unpack on each, leave with exit; a note", copy_to_two_hosts, SETUP_3),
+    "build_with_a_pause": ("a source build with a break before make; sudo apk add; a longer break, then the project",
+                           build_with_a_pause, SETUP_3),
+    "notes_logs_profile": ("a note removed and committed; a log removed and committed; the shell's profile",
+                           notes_logs_profile, SETUP_3),
+    "rename_fix_backup": ("git mv and commit; a change to the app, run, commit; a backup with tar", rename_fix_backup,
+                          SETUP_3),
+}
+
+# -- held_out_6: written on 2026-12-03, before recording; see the module's docstring --------------------------
+
+BASH_THEMES_6: dict[str, str] = {
+    "gentoo": r"PS1='\u@\h \w \$ '",  # dev@devbox ~/proj $
+    "path": r"PS1='\w> '",  # ~/proj>
+}
+ZSH_THEMES_6: dict[str, str] = {
+    "arrowhead": "PROMPT='%n@%m:%~ ➤ '",
+    "dollar": "PROMPT='%1~ %(!.#.$) '",  # proj $
+}
+
+# The pause before a command in the mentors' test part, in seconds, by the command's mark: the nine deciles (10% to
+# 90%). Summary numbers only; the recordings are not in git. Half of the task starts there come within about 4 seconds
+# of the command before, and 4 in 10 after more than 30 seconds; of the commands that continue, 1 in 20 does.
+PAUSE_DECILES: dict[str, tuple] = {
+    "T": (0.9, 1.1, 1.4, 1.9, 4.2, 29.2, 367.6, 636.0, 902.1),
+    "s": (0.6, 0.8, 1.2, 1.5, 2.2, 3.5, 7.3, 18.8, 58.4),
+    "": (0.4, 0.5, 0.8, 1.0, 1.3, 1.7, 2.5, 4.5, 13.1),
+}
+PAUSE_CAP = 130.0  # a recording runs in real time; longer real pauses are cut to a little over two minutes
+
+
+def _pause(mark: str, u: float) -> float:
+    """The pause at fraction ``u`` of the distribution for ``mark``: straight lines between the deciles, from half the
+    first decile up to twice the last, cut at ``PAUSE_CAP``."""
+    d = PAUSE_DECILES[mark]
+    knots = [d[0] / 2, *d, d[-1] * 2]
+    i = min(int(u * 10), 9)
+    return round(min(knots[i] + (knots[i + 1] - knots[i]) * (u * 10 - i), PAUSE_CAP), 1)
+
+
+def _paced(name: str, family: str, actions: list) -> list:
+    """The session with a person's pauses: before every shell line and every line typed on another host, a pause drawn
+    for its mark. The draws depend only on the session's name and the shell family, so a recording can be made again.
+    Keys typed into a program (vim, a script's questions) keep the recorder's short pauses."""
+    rng = random.Random(f"held_out_6:{name}:{family}")
+    out = []
+    for act in actions:
+        if isinstance(act, Shell):
+            act = replace(act, think=_pause(act.mark, rng.random()))
+        elif isinstance(act, Nested):
+            act = replace(act, parts=(Pause(_pause(act.mark, rng.random())), *act.parts))
+        out.append(act)
+    return out
+
+
+def changelog_then_tests(family: str) -> list:
+    """A line in CHANGES, committed; then a failing test, the fix, the test again, a commit."""
+    return _paced("changelog_then_tests", family, [
+        sh("cd proj", mark="T"),
+        sh("git log --oneline -3", mark="s"),
+        sh("vim CHANGES", until="", mark="s"), prog(":%s/change 12/change 12, then the December fixes/"), prog(":wq", back=True),
+        sh("git commit -qam 'Note the December fixes'", mark="s"),
+        sh("python3 test_app.py", mark="T"),  # another component; fails, total() is 41
+        sh("vim app.py", until="", mark="s"), prog(":%s/40 + 1/40 + 2/"), prog(":wq", back=True),
+        sh("python3 test_app.py", mark="s"),
+        sh("git commit -qam 'total() returns 42'", mark="s"),
+    ])
+
+
+def data_notes_build(family: str) -> list:
+    """Fix a name in the data; drop the first note; build and read the result. No commit between them."""
+    return _paced("data_notes_build", family, [
+        sh("cd proj", mark="T"),
+        sh("head -3 data.csv", mark="s"),
+        sh("sed -i 's/beta/bravo/' data.csv", mark="s"),
+        sh("tail -2 data.csv", mark="s"),
+        sh("wc -l notes.txt", mark="T"),  # another file to change: looking first belongs to that task
+        sh("sed -i '1d' notes.txt", mark="s"),
+        sh("sh build.sh", mark="T"),  # another job
+        sh("cat out/status.txt", mark="s"),
+    ])
+
+
+def db_logs_then_note(family: str) -> list:
+    """On the database host: disk use, compress two old logs, leave with exit; note it in the project and commit."""
+    return _paced("db_logs_then_note", family, [
+        sh("ssh db1", until="@db1:", mark="T"),
+        nested("df -h .", mark="s"), nested("du -sh logs"),
+        nested("cd logs", mark="s"), nested("ls -lh"),
+        nested("gzip query-2026-10-08.log", mark="s"), nested("gzip query-2026-10-15.log"),
+        nested("exit", back=True, mark="s"),
+        sh("cd proj", mark="T"),  # back, to something else
+        sh("echo 'db1: two query logs compressed' >> notes.txt", mark="s"),
+        sh("git commit -qam 'Note the db1 cleanup'", mark="s"),
+    ])
+
+
+def backup_then_unpack(family: str) -> list:
+    """Pack the app, check it, copy it to a web host, remove the local copy; then unpack a download and look at it."""
+    return _paced("backup_then_unpack", family, [
+        sh("cd proj", mark="T"),
+        sh("tar czf ~/app-dec.tar.gz app.py data.csv", mark="s"),
+        sh("ls -lh ~/app-dec.tar.gz", mark="s"),
+        sh("scp ~/app-dec.tar.gz web1:", mark="s"),
+        sh("rm ~/app-dec.tar.gz", mark="s"),
+        sh("cd ~/dl", mark="T"),  # another job
+        sh("ls"),
+        sh("tar xzf greet-1.4.tar.gz", mark="s"),
+        sh("ls greet-1.4", mark="s"),
+    ])
+
+
+def restart_two_hosts(family: str) -> list:
+    """Restart the app on one host with sudo and leave with Ctrl-D; count errors on another and leave with exit; then
+    trim the notes at home and commit."""
+    return _paced("restart_two_hosts", family, [
+        sh("ssh web2", until="@web2:", mark="T"),
+        nested("systemctl status app", mark="s"),
+        nested("sudo systemctl restart app", until="password for dev: ", mark="s"), _sudo_password("web2"),
+        nested("tail -2 app/logs/app.log", mark="s"),
+        nested(end=CTRL_D, back=True, mark="s"),
+        sh("ssh buildhost", until="@buildhost:", mark="T"),
+        nested("grep -c error app/logs/app.log", mark="s"),
+        nested("exit", back=True, mark="s"),
+        sh("cd proj", mark="T"),  # back, to something else
+        sh("vim notes.txt", until="", mark="s"), prog(":1d"), prog(":wq", back=True),
+        sh("git commit -qam 'Drop the first note'", mark="s"),
+    ])
+
+
+def package_then_project(family: str) -> list:
+    """Build a source package whose build needs a header installed with sudo; then build the project."""
+    return _paced("package_then_project", family, [
+        sh("cd ~/dl", mark="T"), sh("ls"),
+        sh("tar xzf tally-2.0.tar.gz", mark="s"),
+        sh("cd tally-2.0", mark="s"),
+        sh("./configure", mark="s"),
+        sh("make", mark="s"),  # fails: zlib.h missing
+        sh("sudo apk add zlib-dev", until="password for dev: "), _sudo_password(),  # the fix (rule 8)
+        sh("make"),  # the retry
+        sh("make check", mark="s"),
+        sh("./tally --version", mark="s"),
+        sh("cd ~/proj", mark="T"),  # another job
+        sh("sh build.sh", mark="s"),
+    ])
+
+
+def three_files(family: str) -> list:
+    """Three small changes with no commit between them: a phrase in the notes, a line in the requirements, a folder
+    to ignore."""
+    return _paced("three_files", family, [
+        sh("cd proj", mark="T"),
+        sh("grep -n 'item 3,' notes.txt", mark="s"),
+        sh("sed -i 's/item 3,/item three,/' notes.txt", mark="s"),
+        sh("echo 'gunicorn==23.0.0' >> requirements.txt", mark="T"),  # another file to change
+        sh("sort requirements.txt", mark="s"),
+        sh("echo out/ >> .gitignore", mark="T"),  # another file to change
+        sh("git status -s", mark="s"),
+    ])
+
+
+def deploy_docs_report(family: str) -> list:
+    """Deploy with the script's questions answered and tag it; a line in the README, committed; then the report
+    script, which wants a module."""
+    return _paced("deploy_docs_report", family, [
+        sh("cd proj", mark="T"),
+        sh("./deploy.sh", until="Target environment [staging]: ", mark="s"),
+        prog("production", until="Deploy password: "),
+        prog(PASSWORD, until="[y/N] "),  # typed where nothing echoes
+        prog("y", until="Tag for this release: "),
+        prog("v1.4", back=True),
+        sh("git tag v1.4", mark="s"),
+        sh("vim README.md", until="", mark="T"),  # another file to change
+        prog(":%s/2. deploy/2. deploy (tag the release after)/"), prog(":wq", back=True),
+        sh("git diff --stat", mark="s"), sh("git commit -qam 'Say to tag a release'"),
+        sh("python3 report.py", mark="T"),  # another component; fails: No module named 'tabulate'
+        sh("pip install --user tabulate"),  # the fix (rule 8)
+        sh("python3 report.py"),  # the retry (rule 8)
+    ])
+
+
+HELD_OUT_6: dict[str, tuple] = {
+    "changelog_then_tests": ("a line in CHANGES, committed; a failing test fixed and committed", changelog_then_tests, SETUP_3),
+    "data_notes_build": ("a name in the data, a note dropped, a build: no commit between them", data_notes_build, SETUP_3),
+    "db_logs_then_note": ("on another host: disk use, two logs compressed, exit; a note committed at home",
+                          db_logs_then_note, SETUP_3),
+    "backup_then_unpack": ("tar, a check, scp, the local copy removed; then a download unpacked", backup_then_unpack,
+                           SETUP_3),
+    "restart_two_hosts": ("a restart with sudo on one host, Ctrl-D; errors counted on another, exit; notes trimmed",
+                          restart_two_hosts, SETUP_3),
+    "package_then_project": ("a source build that needs sudo apk add; then the project's build", package_then_project,
+                             SETUP_3),
+    "three_files": ("three small changes in three files with sed and echo, no commit", three_files, SETUP_3),
+    "deploy_docs_report": ("deploy and tag; a README line committed; a script that wants a module", deploy_docs_report,
+                           SETUP_3),
+}
+
+PARTS = ("held_out", "held_out_2", "held_out_3", "held_out_4", "held_out_5", "held_out_6")
 
 
 def scenarios(part: str) -> dict[str, tuple]:
-    return {"held_out": HELD_OUT, "held_out_2": HELD_OUT_2, "held_out_3": HELD_OUT_3, "held_out_4": HELD_OUT_4}[part]
+    return {"held_out": HELD_OUT, "held_out_2": HELD_OUT_2, "held_out_3": HELD_OUT_3, "held_out_4": HELD_OUT_4,
+            "held_out_5": HELD_OUT_5, "held_out_6": HELD_OUT_6}[part]
 
 
 def themes(part: str, family: str) -> dict[str, str]:
+    if part == "held_out_6":
+        return BASH_THEMES_6 if family == "bash" else ZSH_THEMES_6
+    if part == "held_out_5":
+        return BASH_THEMES_5 if family == "bash" else ZSH_THEMES_5
     if part == "held_out_4":
         return BASH_THEMES_4 if family == "bash" else ZSH_THEMES_4
     if part == "held_out_3":

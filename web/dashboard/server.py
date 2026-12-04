@@ -521,16 +521,19 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
 
         def _session_ask(self, path, form):
             from .review import _steps, is_scrubbed
-            from .session_chat import answer
+            from .session_chat import MAX_QUESTION, TOO_LONG, answer, too_long
 
             f = self._session_file(unquote(path[len("/session/"):-len("/ask")]))
             if f is None:
                 return self._send(404, page("Not found", "home", "<h1>Session not found</h1>"))
             one = lambda key: (form.get(key) or [""])[0]  # noqa: E731
-            question = one("q").strip()[:500]
+            asked = one("q").strip()
+            question = asked[:MAX_QUESTION] if too_long(asked) else asked  # a refused one is shown back cut short
             step = one("step") or None
             try:
                 header, events, _ = _steps(f)
+                if too_long(asked):  # the textarea stops at its maxlength; a request sent another way is refused here
+                    raise ValueError(TOO_LONG)
                 if not question or not is_scrubbed(header):
                     raise ValueError("A question and scrubbed evidence are required.")
                 reply, evidence = answer(question, events, step)

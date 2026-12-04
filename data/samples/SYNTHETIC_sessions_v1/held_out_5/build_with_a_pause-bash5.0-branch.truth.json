@@ -1,0 +1,15 @@
+{"id": "build_with_a_pause-bash5.0-branch", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_5", "scenario": "build_with_a_pause", "shell": "bash5.0", "theme": "branch", "chunks": 341, "steps": 12, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.13, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ~/dl", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 66, "t": 2.863, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "tar xzf tally-2.0.tar.gz", "exit_code": 0, "mark": "s"},
+  {"chunk": 69, "end_chunk": 93, "t": 6.0033, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd tally-2.0", "exit_code": 0, "mark": "s"},
+  {"chunk": 96, "end_chunk": 118, "t": 9.037, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./configure", "exit_code": 0, "mark": "s"},
+  {"chunk": 123, "end_chunk": 131, "t": 106.6421, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make", "exit_code": 2, "mark": "s"},
+  {"chunk": 138, "end_chunk": 180, "t": 109.8636, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sudo apk add zlib-dev", "exit_code": 0},
+  {"chunk": 183, "end_chunk": 195, "t": 111.6781, "where": "program", "ended_with": "enter"},
+  {"chunk": 200, "end_chunk": 208, "t": 114.5046, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make", "exit_code": 0},
+  {"chunk": 215, "end_chunk": 235, "t": 117.7833, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "make check", "exit_code": 0, "mark": "s"},
+  {"chunk": 242, "end_chunk": 276, "t": 121.4483, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "./tally --version", "exit_code": 0, "mark": "s"},
+  {"chunk": 280, "end_chunk": 298, "t": 274.0093, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd ~/proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 301, "end_chunk": 327, "t": 275.9395, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status -s", "exit_code": 0, "mark": "s"},
+  {"chunk": 330, "end_chunk": 338, "t": 278.1502, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

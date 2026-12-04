@@ -1,0 +1,13 @@
+{"id": "notes_logs_profile-bash5.0-clock", "format": "steps-truth-v1", "synthetic": true, "part": "held_out_5", "scenario": "notes_logs_profile", "shell": "bash5.0", "theme": "clock", "chunks": 490, "steps": 11, "lines": [
+  {"chunk": 1, "end_chunk": 15, "t": 1.5587, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "cd proj", "exit_code": 0, "mark": "T"},
+  {"chunk": 18, "end_chunk": 48, "t": 3.5477, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "wc -l notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 52, "end_chunk": 110, "t": 6.457, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "sed -i '/item 7,/d' notes.txt", "exit_code": 0, "mark": "s"},
+  {"chunk": 113, "end_chunk": 143, "t": 10.6165, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git diff --stat", "exit_code": 0, "mark": "s"},
+  {"chunk": 147, "end_chunk": 229, "t": 13.3627, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Drop the note on item 7'", "exit_code": 0},
+  {"chunk": 232, "end_chunk": 254, "t": 18.3662, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "du -sh logs", "exit_code": 0, "mark": "T"},
+  {"chunk": 258, "end_chunk": 292, "t": 20.9373, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "rm logs/run-2.log", "exit_code": 0, "mark": "s"},
+  {"chunk": 295, "end_chunk": 321, "t": 23.8221, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git status -s", "exit_code": 0, "mark": "s"},
+  {"chunk": 325, "end_chunk": 397, "t": 26.1075, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "git commit -qam 'Drop the run-2 log'", "exit_code": 0},
+  {"chunk": 400, "end_chunk": 476, "t": 30.6332, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "echo 'export PAGER=less' >> ~/.profile", "exit_code": 0, "mark": "T"},
+  {"chunk": 479, "end_chunk": 487, "t": 34.6871, "where": "shell", "how": "typed", "ended_with": "enter", "ran": true, "command": "exit"}
+]}

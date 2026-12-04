@@ -88,3 +88,12 @@ mentors' recordings), and an `s` keeps that at the step-group level.
 - 2 Dec 2026, moving between hosts, rule 1 (a login starts the task done there): no label changed. From v8 the task
   and step models apply it as a rule (`RULE_1` in `groups.py`). One label on the mentors' recordings differs: an `ssh`
   after two failed `scp` to the same host is marked `s`, kept with the copy. It was left as the labeller judged it.
+- 3 Dec 2026, moving between hosts, rules 3 and 5 (no exit starts a task) and step rule 1 (`cd`, `ls`, `pwd` are one
+  group; the first other command after a `cd` starts the work there): no label changed. From v10 the task model
+  applies the first as a rule (`RULE_3` in `groups.py`) and the grouper has two facts for the second. Two scripted
+  sessions written earlier (`git_branch` in `held_out`, `release_day` in `held_out_3`) mark `git status` straight
+  after a `cd` as continuing; the labels on the mentors' recordings and the later scripts make such a command a
+  step-group start (39 of 43). Their marks were left as recorded.
+- Open: whether each stage of a source build is a task. The labels on the mentors' recordings make a build after a
+  configure a new task 5 times of 6 (task rule 2 names a build as a job); the scripted sessions keep unpack,
+  configure, build, test and install of one package as one task with a step group per stage.

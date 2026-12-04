@@ -462,3 +462,34 @@ def test_a_top_level_string_version_is_scrubbed():
     rec, _ = scrub_recording(Recording({"version": "DB_PASSWORD=fakeSensitiveMarker123"}, []))
     assert "fakeSensitiveMarker123" not in json.dumps(rec.header)
     assert rec.header["redaction"]["replaced"] != {}
+
+
+# --- KAN-174: a random part of a URL path ------------------------------------
+
+# Made up at run time and split, so no token-shaped literal sits in the repo.
+_WEBHOOK_TOKEN = "Xq7" + "Lm2Pz9Rk4Vt8Wn3Bc6Hy5Js1"
+
+
+def test_slack_webhook_url_loses_its_token_only():
+    text = f"curl -X POST https://hooks.slack.com/services/T01ABCDEF/B02GHIJKL/{_WEBHOOK_TOKEN}"
+    out = Scrubber().scrub_text(text)
+    assert _WEBHOOK_TOKEN not in out
+    assert "/services/T01ABCDEF/B02GHIJKL/<" in out  # the ids before the token stay readable
+
+
+def test_long_random_path_part_on_another_host_is_scrubbed():
+    text = f"curl https://api.example.org/v1/hooks/{_WEBHOOK_TOKEN}/run"
+    out = Scrubber().scrub_text(text)
+    assert _WEBHOOK_TOKEN not in out
+    assert out.endswith("/v1/hooks/<SECRET_1>/run")
+
+
+def test_paths_digests_and_shas_in_urls_are_kept():
+    for text in (
+        "/usr/local/lib/python3.12/site-packages/pip/_internal",
+        "ls ~/.cache/huggingface/hub/models--Qwen--Qwen2.5",
+        "ls ~/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-1.5B-Instruct-GGUF/snapshots",
+        "open https://github.com/pyturtle/autodocs/commit/e83c5163316f89bfbde7d9ab23ca2e25604af290",
+        "docker pull python@sha256:4b2f3c9e8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c",
+    ):
+        assert Scrubber().scrub_text(text) == text, text
