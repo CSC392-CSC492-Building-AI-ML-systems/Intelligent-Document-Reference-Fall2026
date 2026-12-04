@@ -6,6 +6,11 @@ It is a CSC398 project by six students, for the Linux Foundation and Human Feedb
 
 **Want to see it first?** The [feature tour](https://claude.ai/artifact/673yx8Afe55VAgZLWZebHX) has a short clip of each of the 24 features, recorded from the running app on made-up data.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/09-dark-session-steps.png">
+  <img src="docs/images/01-session-steps.png" alt="The dashboard on a synthetic nginx session: the trail from Recorded to Documents, the steps with two mistakes and their fixes, and one failed step open with its output, its tags and the review button" width="900">
+</picture>
+
 **Grading this?** Follow the [grading guide](docs/GRADING.md): run, test and deploy steps, and what we promised against what we built. To ask Claude or ChatGPT questions about the project, follow the [TA guide](docs/TA-GUIDE.md).
 
 ## Contents
@@ -43,9 +48,17 @@ It is a CSC398 project by six students, for the Linux Foundation and Human Feedb
 | Dashboard | All of the above in a browser, on your own machine | [web/](web/README.md) |
 | MCP servers | Ask an AI assistant about your sessions, or about this project | [knowledge/](knowledge/README.md), [TA guide](docs/TA-GUIDE.md) |
 
-### Screenshots
+All screenshots are from the synthetic sample sessions in `data/samples/schema_v1_sessions`.
 
-Taken from a dashboard on this machine with synthetic sessions.
+| Graphs: each mistake linked to its fix | Graphs: timeline, goals, tools and mistakes |
+|---|---|
+| <img src="docs/images/02-session-graphs.png" alt="Event graph: commands in order, two mistakes and the two steps that fixed them, joined by dashed links" width="440"> | <img src="docs/images/02b-session-timeline.png" alt="Timeline of the session with mistakes in red and fixes in green, a goal map, steps per tool and mistakes by category" width="440"> |
+| **Documents: a Bash script** | **Documents: a post-mortem** |
+| <img src="docs/images/03-documents-script.png" alt="A Bash script generated from the session, with a download button" width="440"> | <img src="docs/images/04-documents-postmortem.png" alt="A post-mortem generated from the session's mistake and fix" width="440"> |
+| **Search over sessions and documents** | **The demo checks, run from Settings** |
+| <img src="docs/images/05-search-nginx.png" alt="Search results for nginx: commands from two sessions and two runbook documents" width="440"> | <img src="docs/images/08-settings-system-checks.png" alt="Settings, System: the demo checks, 12 passed, 1 skipped, 0 failed" width="440"> |
+
+Three more, from a dashboard and a terminal on a synthetic store:
 
 **Sessions.** Record a terminal or add a `.cast` file; every session shows how far it has come and what to do next.
 
@@ -55,17 +68,9 @@ Taken from a dashboard on this machine with synthetic sessions.
 
 ![A terminal with the AutoDocs status line on its bottom row](docs/screenshots/status-line.png)
 
-**Reviewing a step.** The steps grouped by goal, with the mistake and its fixes marked; the password in the `curl` command was replaced before storage.
-
-![A session's steps with one mistake opened: its output and its tags](docs/screenshots/review-step.png)
-
 **Asking about a session.** The answer comes from the scrubbed session and lists the steps it used.
 
 ![The Ask panel answering why a command failed, with its evidence](docs/screenshots/ask.png)
-
-**Documents.** A reviewed session becomes a post-mortem, a Bash script and a Dockerfile.
-
-![The Documents tab of a session showing its post-mortem](docs/screenshots/post-mortem.png)
 
 ## How it works
 

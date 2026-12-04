@@ -219,3 +219,42 @@ def test_a_job_whose_thread_dies_hard_still_ends_and_frees_the_next_upload(tmp_p
     snap = imports.wait(job, 5)
     assert snap["finished"] is not None and snap["problem"]
     assert imports.running() is None
+
+
+def test_the_sample_folder_still_offers_add_and_stores_into_the_session_store(tmp_path, monkeypatch):
+    """Showing the sample sessions inside the repository, Add is still there, and the recording goes to the
+    session store: never into the repository, where it could be committed."""
+    monkeypatch.setenv("ROUTER_URL", "http://127.0.0.1:9")
+    monkeypatch.setattr(pipeline, "_probe_cache", (0.0, []))
+    store = tmp_path / "store"
+    monkeypatch.setenv("AUTODOCS_SESSIONS", str(store))
+    samples = REPO / "data/samples/schema_v1_sessions"
+    before = sorted(samples.iterdir())
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(samples, tmp_path / "privacy.json", imports=Imports(),
+                                                             import_wait=30.0))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        html = _req(base + "/")[1]
+        assert "Add a recording" in html and "stored in the session store" in html
+        assert "/sessions/record" not in html  # Record stays off for a repository folder
+        status, _, headers = _post(base, {"csrf": _csrf(html), "recording": _sample_key(html)})
+        assert status == 303 and headers["Location"].startswith("/?stored=imp-"), headers.get("Location")
+        name = headers["Location"].split("stored=")[1].split("#")[0]
+        assert (store / name).is_file() and sorted(samples.iterdir()) == before
+        home = _req(base + headers["Location"])[1]
+        assert f"Stored {name} in the session store" in home
+        assert "Stored nothing.jsonl" not in _req(base + "/?stored=nothing.jsonl")[1]  # a link can't claim one
+        assert "Stored " not in _req(base + "/?stored=..%2F..%2Fetc")[1]
+    finally:
+        srv.shutdown()
+
+
+def test_add_stays_off_when_the_session_store_is_inside_the_repository_too(monkeypatch):
+    samples = REPO / "data/samples/schema_v1_sessions"
+    monkeypatch.setenv("AUTODOCS_SESSIONS", str(samples))
+    assert pipeline.add_target(samples) is None
+    html = pipeline.render_sessions(samples, csrf="x")
+    assert "Add a recording" not in html and "Not available here" in html
+    with pytest.raises(PipelineError, match="inside the code repository"):
+        pipeline.import_request({"recording": ["x"]}, {}, samples, [])

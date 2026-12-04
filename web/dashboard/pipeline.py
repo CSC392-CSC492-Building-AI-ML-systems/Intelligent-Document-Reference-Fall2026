@@ -156,6 +156,23 @@ def unwritable(sessions_dir: Path) -> str | None:
     return None
 
 
+def add_target(sessions_dir: Path) -> Path | None:
+    """Where Add a recording stores a session: the folder this dashboard shows, or, when that folder is inside
+    the code repository (the sample sessions), the session store (``$AUTODOCS_SESSIONS`` or
+    ~/.autodocs/sessions), so the Add button is always there and a recording still never lands where it could
+    be committed. None when the store is inside the repository too."""
+    if not unwritable(sessions_dir):
+        return Path(sessions_dir)
+    store = session_store.default_dir()
+    return None if unwritable(store) else store
+
+
+def stored_elsewhere(sessions_dir: Path) -> Path | None:
+    """The session store, when Add stores into it rather than into the folder this dashboard shows."""
+    target = add_target(sessions_dir)
+    return target if target is not None and target != Path(sessions_dir) else None
+
+
 def undeletable(sessions_dir: Path) -> str | None:
     """Why no session may be deleted from this folder, or None (KAN-168). The sample sessions inside the code
     repository are tracked files: deleting one would only change the checkout."""
@@ -472,9 +489,8 @@ def import_request(form: dict[str, list[str]], files: dict[str, bytes], sessions
     """The Add a recording form: a recording picked from the list, or an uploaded file, never both.
     Everything that can be checked before the recording is read is checked here."""
     one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
-    problem = unwritable(sessions_dir)
-    if problem:
-        raise PipelineError(problem)
+    if add_target(sessions_dir) is None:  # the store is inside the repository as well
+        raise PipelineError(unwritable(sessions_dir))
     key, upload = one("recording"), files.get("cast") or b""
     provenance = {"source": one("source"), "consent": one("consent"), "license": one("license")}
     if key and upload:
@@ -508,7 +524,8 @@ def import_from_form(form: dict[str, list[str]], files: dict[str, bytes], sessio
                      extra_terms: list[str] | tuple[str, ...] = ()) -> Imported:
     """The Add a recording form, imported here and now (the dashboard runs it in the background: ``Imports``)."""
     req = import_request(form, files, sessions_dir, folders)
-    return import_recording(req.text or "", sessions_dir, extra_terms=extra_terms, tagger=req.tagger, **req.provenance)
+    return import_recording(req.text or "", add_target(sessions_dir) or sessions_dir, extra_terms=extra_terms,
+                            tagger=req.tagger, **req.provenance)
 
 
 # -- adding a recording in the background (KAN-160) ------------------------------------------------
@@ -1060,7 +1077,8 @@ def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | N
               captures=(), opened: bool = True, attach: bool = False) -> str:
     """The top of Sessions: record this terminal (the main action), or add a recording you already have."""
     problem = unwritable(sessions_dir)
-    if problem:
+    store = stored_elsewhere(sessions_dir)
+    if problem and store is None:
         return (f"<div class='panels adds' id=add><div><h2>Record your terminal</h2><p>Not available here: {escape(problem)}.</p>"
                 "</div></div>")
     form = form or {}
@@ -1072,12 +1090,20 @@ def _add_part(sessions_dir: Path, folders: list[Path], csrf: str, form: dict | N
     samples = (f'<label>{"Or a bundled sample" if only_samples else "Or one from the list"}'
                f'<div><select name=recording><option value="">No recording chosen</option>'
                f"{options}</select></div></label>" if listed else "")
+    if problem:  # this folder is inside the repository: Record stays off, Add stores into the session store
+        record = ("<div><h2>Record your terminal</h2><p>Not available here: this dashboard is showing a session "
+                  "folder inside the code repository. Start it without <code>--sessions</code> to record.</p></div>")
+        where = (f"<p>It is stored in the session store, <code>{escape(short_path(store))}</code>, not in this "
+                 "folder, which is inside the code repository.</p>")
+    else:
+        record = _record_panel(csrf, captures, model, form if form.get("_from") == "record" else {}, opened, attach)
+        where = ""
     return ("<div class='panels adds' id=add>"
-            + _record_panel(csrf, captures, model, form if form.get("_from") == "record" else {}, opened, attach)
+            + record
             + '<form class=stackgap method=post action="/sessions/import" enctype="multipart/form-data">'
             f'<input type=hidden name=csrf value="{escape(csrf, quote=True)}">'
             "<div><h2>Add a recording</h2>"
-            f"<p>A <code>.cast</code> file, up to {MAX_RECORDING // (1024 * 1024)}&nbsp;MB.</p></div>"
+            f"<p>A <code>.cast</code> file, up to {MAX_RECORDING // (1024 * 1024)}&nbsp;MB.</p>{where}</div>"
             '<input type=file name=cast accept=".cast" aria-label="A recording to upload, or drop one here">'
             # the button comes last: after the file, the list and where it came from, whichever were used
             + samples + _provenance_fields(form if form.get("_from") != "record" else {}, model)
@@ -1102,7 +1128,8 @@ def _note(all_rows: list[Row], tagged: str | None) -> str:
 def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found: list[dict] | tuple = (), *,
                     csrf: str = "", captures=(), tagged: str | None = None, problem: str | None = None,
                     form: dict | None = None, new_session: bool = True, opened: bool = True,
-                    attach: bool = False, adding: dict | None = None, deleted: str | None = None) -> str:
+                    attach: bool = False, adding: dict | None = None, deleted: str | None = None,
+                    stored: str | None = None) -> str:
     """The Sessions page: the two ways a session comes in, then every session with how far it has come
     and the next thing to do with it. ``captures`` are the captures running now (``live.discover``).
     ``adding`` is a recording being added in the background (``Imports.running``), with a link to its page.
@@ -1124,7 +1151,14 @@ def render_sessions(sessions_dir: Path, folders: list[Path] | tuple = (), found:
     # only for a session that really is gone: a link can't make the page claim one it still lists was deleted
     gone = (f"<div class=note>Deleted {escape(deleted[:200])}.</div>"
             if deleted and not problem and deleted not in {r.sid for r in good} else "")
-    body = ((f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, tagged)) + gone + busy
+    # a recording added into the session store while this dashboard shows a repository folder: only for a file
+    # that really is there, so a link can't make the page claim one was stored
+    store = stored_elsewhere(sessions_dir) if stored and not problem else None
+    kept = (f"<div class=note>Stored {escape(stored)} in the session store, <code>{escape(short_path(store))}</code>. "
+            "This dashboard shows a folder inside the code repository: start it without <code>--sessions</code> "
+            "to open the session.</div>"
+            if store is not None and Path(stored).name == stored and (store / stored).is_file() else "")
+    body = ((f"<div class=err>{escape(problem)}</div>" if problem else _note(all_rows, tagged)) + gone + kept + busy
             + "<h1>Sessions</h1>" + (f"<p class=sub>{sub}</p>" if sub else "")
             + (_add_part(sessions_dir, list(folders), csrf, form, model, captures, opened, attach) if new_session else "")
             + _sessions_part(sessions_dir, all_rows, csrf, model))
