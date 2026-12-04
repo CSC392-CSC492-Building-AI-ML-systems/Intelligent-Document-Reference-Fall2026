@@ -4,6 +4,8 @@ AutoDocs records what you do in a terminal and turns it into documentation. It t
 
 It is a CSC398 project by six students, for the Linux Foundation and Human Feedback Foundation, with mentors Julia Longtin and Arthur Wolf.
 
+**Want to see it first?** The [feature tour](https://claude.ai/artifact/673yx8Afe55VAgZLWZebHX) has a short clip of each of the 24 features, recorded from the running app on made-up data.
+
 **Grading this?** Follow the [grading guide](docs/GRADING.md): run, test and deploy steps, and what we promised against what we built. To ask Claude or ChatGPT questions about the project, follow the [TA guide](docs/TA-GUIDE.md).
 
 ## Contents
