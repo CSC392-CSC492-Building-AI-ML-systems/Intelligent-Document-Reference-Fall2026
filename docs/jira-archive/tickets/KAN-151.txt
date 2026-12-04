@@ -1,0 +1,17 @@
+KAN-151: Importer keeps multi-line commands whole (backslash continuations, heredocs, open quotes)
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Alex Gu
+Priority:               Medium
+Created:                2026-11-18
+Updated:                2026-11-19
+Resolved:               2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-151
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Why:** a known limit of the importer (`docs/KAN-2-live-capture.md`): a multi-line command in an imported recording (`docker run \` + options, `cat > f <<'EOF'` + body, an open quote) was recorded as its first line only, and the rest landed in its `output`. Generated scripts then ran `docker run \` alone, and a heredoc's body showed up as command output. Live capture already records the whole command from the shell's history, so the two paths disagreed.
+
+**Done when:** `capture.live.importer.segment` joins a command the shell wasn't finished with (trailing backslash, unclosed quote, heredoc waiting for its terminator, trailing `|`, `&&`, `||`) with the continuation lines that follow it, when they start with a continuation prompt (bash `> `, zsh `quote> `, `heredoc> `, `cmdand> `...). The command keeps the typed text with newlines; its time is when the last line was entered and its output starts after it. Output that only looks like a continuation (a `> quoted` line after a finished command) stays output. Works with and without recorded input. Tests in `capture/live/tests/test_capture.py`; the known limit in the KAN-2 doc is updated.

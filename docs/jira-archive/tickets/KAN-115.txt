@@ -1,0 +1,26 @@
+KAN-115: Privacy & cloud settings: scrubbing rules and what may leave the machine
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-23 · Web dashboard (browser screens from the UX prototype)
+Labels:                 shared, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-115
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the user can view and change scrubbing rules and choose which data, if any, may be sent to cloud models, and the router (2.2.44) respects those settings.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#24](https://github.com/pyturtle/autodocs/pull/24) (same PR as KAN-111). The page is at `/privacy`.
+
+It shows the scrubbing rules and the redaction version, plus the extra terms to always scrub, which capture applies to every new recording. Settings are local only, in `~/.config/autodocs/privacy.json`.
+
+What may leave the machine is the model router's policy (`runtime/model_router`, `CLOUD_ALLOWED`/`CLOUD_TASKS`), so the page links to it rather than setting it.

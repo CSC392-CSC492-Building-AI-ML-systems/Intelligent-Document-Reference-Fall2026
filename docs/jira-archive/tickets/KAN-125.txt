@@ -1,0 +1,26 @@
+KAN-125: Golden test: carry golden sessions through search and Q&A
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-3
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-125
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 12. **Done when:** `evals/golden` also indexes its session in `knowledge/` and compares `search`, `how_did_i_fix`, `get_file_history` and `ask` (no-model fallback) against committed expected outputs, in CI. At least one golden session includes `file_edit` events.
+
+**Why:** KAN-109's Done when is "capture → tags → artifacts and search". `evals/golden/test_golden.py` (PR #27) stops at the training dataset and benchmark, and doesn't import anything from `knowledge/`.
+
+**Should be small:** on Nov 5 the expected golden session loaded through `knowledge/sessions/adapter.py`, and `search_events` and `how_did_i_fix` both answered. The one gap is that the golden recording has no `file_edit` events, so `get_file_history` has nothing to return yet.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Merged: PR #65 (merge commit f9beef0, 16 Nov), approved after review. Verified with the PR's CI run on head 589fb58: every folder job and `all tests (Python 3.11)` green. Two optional nits were left on the PR (an always-true test, and a bm25 tie-breaker).

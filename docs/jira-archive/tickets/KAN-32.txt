@@ -1,0 +1,29 @@
+KAN-32: #50 · Integration checks pass; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-3 · #50 File-edit context (diffs of files edited in the terminal)
+Labels:                 g1-capture, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-32
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** file-edit capture passes integration tests by the Nov 19 feature cutoff and is documented for the handover package.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Progress, not done yet.
+
+**Done:** file-edit capture is documented in `docs/handover-capture-and-privacy.md` ([pyturtle/autodocs#28](https://github.com/pyturtle/autodocs/pull/28)). Acceptance Parts A and B pass, and the diffs feed the automation generator (KAN-75).
+
+**Left:**
+
+* integration on real recordings
+* the remote-edit decision (`docs/KAN-3-file-edit.md` §9)

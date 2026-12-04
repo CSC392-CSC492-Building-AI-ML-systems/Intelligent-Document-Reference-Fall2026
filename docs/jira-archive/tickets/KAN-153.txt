@@ -1,0 +1,151 @@
+KAN-153: 1.1.8 · Model 0 improvement: the light classifier is the default, splits old recordings, and is checked on other shells
+==============================================================================
+Type:                   Story
+Status:                 In Progress
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-8 · 1.1.8 Model deployment (quantized models, FastAPI, docker-compose)
+Labels:                 g3-runtime
+Created:                2026-11-25
+Updated:                2026-12-02
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-153
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:**
+
+1. `python -m model0` uses the light classifier by default, and the fine-tuned Phi-4 is something you opt into.
+2. Importing a recording that has no shell-hook marks splits it into events with Model 0 light, and the result is compared with today's prompt pattern on the labelled file.
+3. It is scored on at least 5 recordings from a shell other than the one bash setup the training file comes from, and the result is committed.
+4. The score is also reported without the bash-specific prompt marker, and as boundary precision and recall beside accuracy.
+
+**Why:** Model 0 decides where one event ends and the next begins. The fine-tuned Phi-4 (14B) needs an 8.9 GB model and took 44 s per decision on a CPU, so nobody could run it on a laptop. The light version (30 window-shape features, logistic regression) scored 92.9% with whole recordings held out and takes 0.07 ms a decision. It is on `main` but not the default, the importer does not use it, and it has only been tested on one bash setup.
+
+**Already merged:** `runtime/model0/light.py` and `--backend light` (PR #118); the start script brings it up on port 8081 (PR #117). Numbers: `runtime/eval/results/model0_light_heldout_20261119.json`.
+
+**Not in this ticket:** retraining the adapter on a small language model, and showing that light matches the Phi-4 version (that model has no held-out score to compare with).
+
+**Open question for the mentors:** is a Model 0 that is not a language model acceptable?
+
+**Depends on:** KAN-50 (Model 0 service). Recordings from other shells can be ones we record ourselves; real recordings wait on KAN-101.
+
+Scope drafted by Claude from the 19 to 23 Nov work; Nathan to edit.
+
+COMMENT 1 of 8: Nathan Nguyen, 2026-11-25
+------------------------------------------------------------------------------
+**25 Nov: whole-recording score, PR #128** (https://github.com/pyturtle/autodocs/pull/128). Written by Claude Code for Nathan.
+
+`python -m model0.whole` now judges every chunk of a labelled recording. On the 39 labelled recordings in the mentors' public repository (CopyLeft-AI/Autodocs, 145,622 chunks, 480 labelled boundaries), counting a boundary as right within 2 chunks of a label:
+
+| Segmenter | Boundaries | Right | Precision | Recall | F1 |
+| --- | --- | --- | --- | --- | --- |
+| Rule: first key typed after a prompt | 801 | 406 | 0.51 | 0.85 | 0.63 |
+| light, threshold 0.5 | 2,038 | 428 | 0.21 | 0.89 | 0.34 |
+| light, threshold 0.9 | 1,081 | 433 | 0.40 | 0.90 | 0.56 |
+
+What this means for the "Done when" list:
+
+* Item 1 (make light the default) is not justified yet. As shipped, light is worse than a one-line rule on whole recordings.
+* Item 4 is partly covered: boundary precision and recall are now reported. The score without the bash-specific marker is still to do.
+* New: a typed `$` echoed back in the middle of a command is taken for a prompt (seen on the sample recording).
+
+Why the rule stops near precision 0.5: the recordings hold 806 commands and 480 labelled events, so the labels group some commands into one event. Which commands start a new event depends on what the command says.
+
+Not committed, from scratch runs held out by recording: retraining the 30 facts on every chunk with a tuned threshold reaches F1 about 0.64 to 0.66, level with the rule. A perfect keep-or-drop decision on the rule's 806 candidates would reach 0.92.
+
+Open: the tolerance and margins for the boundary rule are Jack's to set (KAN-61). Permission to use these recordings is still an item in KAN-101; they are public in the mentors' repository, and only counts are committed.
+
+COMMENT 2 of 8: Nathan Nguyen, 2026-11-25
+------------------------------------------------------------------------------
+**25 Nov, later:** Nathan says the team has permission to use all the recordings in the mentors' repository, so the permission note in the comment above is settled for evaluation and training. They hold typed passwords, so they still stay out of git and only counts are committed. Row R1 in `docs/KAN-101-access-request.md` still says "unknown" and needs updating by whoever holds the mentors' answer. (Written by Claude Code for Nathan.)
+
+COMMENT 3 of 8: Nathan Nguyen, 2026-11-25
+------------------------------------------------------------------------------
+**25 Nov: label audit.** Written by Claude Code for Nathan. Full write-up (private page, Nathan can share it): (private link, not archived)
+
+I checked all 484 labels in the mentors' 39 recordings (145,622 chunks, 806 commands).
+
+* **Two anchors.** 18 recordings put the label on the prompt, 17 on the first key, 4 are too short to tell. The written definition says the first key.
+* **Granularity varies by recording.** 411 of 806 commands are labelled; per recording the share runs from 4% to 100%. Knowing only the recording predicts a command's label 70% of the time (majority guess: 51%).
+* **80 labels (17%) are not at a command:** stage lines inside long output, keys typed into a pager or menu, password prompts. The same stage line is labelled in under half the recordings where it appears.
+* **The training file hides the hard cases.** Unlabelled prompts appear as "old" in 13 rows and unlabelled first keys in 2, against 184 and 178 as "new". Models trained on it learn that every prompt and every first key is a new event.
+* **One recording lost its labels** to an empty label file with a shorter name. Fixed in PR #128 (second commit); the count in my earlier comment changes from 480 to 484 and no score moves by more than 0.01.
+
+Proposal, not yet agreed with anyone: three kinds of mark (step, group, phase), a step splitter with no model, and a grouper that decides once per command. This would replace item 1 of this ticket (make light the default). Decisions needed from Nathan, the mentors, Richelle, Jack and Alex are listed on the page.
+
+COMMENT 4 of 8: Nathan Nguyen, 2026-11-26
+------------------------------------------------------------------------------
+**26 Nov: steps, groups and phases, measured. PR #132 (stacked on #128), not merged.**
+https://github.com/pyturtle/autodocs/pull/132
+
+Follows the label audit above. The three kinds of mark are still a proposal to Julia and Arthur; nothing in the labels, `contracts/`, `evals/rules.json`, `capture/` or the shipped weights changes.
+
+1. **Old labels sorted by script** (`python -m model0.marks`). All 484 placed without relabelling: 418 are group starts on 403 of 806 steps, 62 are phases inside a step, 4 fit no kind.
+2. **Grouper baseline** (`python -m model0.grouper`). One yes-or-no per command, held out by recording: accuracy 0.66 against 0.50 for a constant answer, F1 0.68 against 0.67 for "every step". Told each recording's share of labelled steps it reaches 0.81, so much of the error is the labellers' differing habits. No weights saved. This is the number to beat.
+3. **Step splitters checked against shell hooks** (`python -m model0.steps`). New set `data/samples/SYNTHETIC_steps_v1/`: 76 scripted sessions typed into bash 4.4, 5.0, 5.2 and zsh 5.9 with our capture hooks loaded, so every command is known. Synthetic, flagged like SYNTHETIC_v2.
+
+| Splitter | tuned_on, 589 steps: found, wrong | held_out, 212 steps: found, wrong |
+| --- | --- | --- |
+| first key after a prompt (the rule #128 scores) | 472, 62 | 157, 40 |
+| new line-based rule | 577, 3 | 193, 0 |
+| `capture.live.importer.segment` | 246, 17 | 72, 5 |
+
+The held-out part was recorded after the new rule was committed and scored once. Its 19 misses are all in the scenario that changes the prompt mid-session.
+
+**For Alex:** the importer finds none of the 148 zsh commands in the first part and none with two bash prompt themes outside its patterns. On bash 4.4 and 5.0 with a prompt it knows it finds 170 of 189. Details and a one-line reproduction are in the PR. I did not change `capture/`.
+
+**What this means for this ticket's scope (my reading, for Nathan to confirm):** item 1, making `light` the default boundary maker, no longer holds. Steps can come from the hooks live and from a line-based rule for old recordings; the open work is the grouper.
+
+Local CI for 879986a: every step passed (2,564 tests passed, 53 skipped), run in a Linux container because WSL stopped answering.
+
+COMMENT 5 of 8: Nathan Nguyen, 2026-11-26
+------------------------------------------------------------------------------
+**26 Nov, follow-up: the step splitters on the mentors' 28 raw recordings.** Full table and notes: https://github.com/pyturtle/autodocs/pull/132#issuecomment-7203944579. Nothing is committed; the recordings are private.
+
+No hooks ran in these sessions, so the reference is a hand census: Claude read all 889 typed lines that end with Enter and counted 517 shell commands. One reader's judgement, not hook truth.
+
+| Splitter | Marks | Commands found | Wrong marks | Commands missed |
+| --- | --- | --- | --- | --- |
+| rule.first_key | 605 | 514 | 91 | 3 |
+| rule.typed_line | 521 | 506 | 15 | 11 |
+| importer | 465 | 462 | 3 | 55 |
+
+* The scripted-session result in comment 10184 does not carry over as it stands. Here the line rule finds 8 fewer commands than first key and makes 76 fewer wrong marks.
+* The line rule misses commands typed inside `screen` on an older host (10 of its 11 misses), and marks Enter presses inside emacs (14 of its 15 wrong marks).
+* The importer makes almost no wrong marks on these bash recordings. Its zsh result on the scripted set still stands.
+* Rerunning the grouper with census steps on the 27 labelled recordings did not improve it: accuracy 0.596 against 0.545 for the majority answer.
+
+COMMENT 6 of 8: Nathan Nguyen, 2026-11-26
+------------------------------------------------------------------------------
+**26 Nov: a grouper that beats its baselines, merged.** PRs #128, #132 and #133 are on `main` (`97e0c3e`), merged on Nathan's go-ahead after a local CI run.
+
+`python -m model0.groups` decides once per command whether it starts a new group. Scored on 10 recordings set aside before any feature was chosen, once, with the shipped weights:
+
+| Answer | Test accuracy (160 commands) | Test F1 |
+| --- | --- | --- |
+| Majority answer | 0.544 |  |
+| Every command starts a group | 0.456 | 0.63 |
+| The first baseline's facts, same commands | 0.600 | 0.64 |
+| The grouper | 0.725 | 0.75 |
+
+* Set to each labeller's own level of detail it reaches 0.84. The labellers differ a lot (one marked 41 of 44 commands, another 3 of 18), so the model has a `--detail` setting instead of one fixed answer.
+* The commands for the 28 recordings with a raw file come from Claude's census of typed lines. No person has checked the census.
+* Not done: nothing calls the grouper yet. The dashboard's goal tree still comes from the tagger's `depth`. Whether a group start should open a goal is Richelle's call.
+* The ticket's item 1 (make `light` the default boundary maker) is still not done and, in my reading, no longer the right goal. For Nathan to confirm.
+
+Report: `runtime/eval/results/model0_groups_20261126.json`. Write-up: `runtime/README.md`, section 4 under "Steps, groups and phases".
+
+COMMENT 7 of 8: Nathan Nguyen, 2026-11-26
+------------------------------------------------------------------------------
+**26 Nov: the dashboard's goal tree now follows the grouper** (PR #137, merged; `main` is `7054e6e`). Nathan asked for it and said Richelle agreed.
+
+* When the dashboard tags a session, `pipeline.group_goals` sets each tag's `depth` from `model0.groups`: a command the grouper marks as a start opens a new top-level goal, named by the tagger's tag of its first step.
+* With the rule tagger: 2 goals for the 6 commands of the bundled sample and 6 for a scripted 15-command git session. The tagger's own `depth` gave 1 goal for each.
+* The tagger's own `depth` stays in each tag under `meta.tagger_depth`. `contracts/` and `understanding/` are unchanged.
+* The level of detail (`pipeline.GROUP_DETAIL`, -1.0) is Claude's pick; Nathan has not chosen one.
+* Not covered: sessions tagged outside the dashboard (`capture.live start --annotate`, `evals.demo`) keep the tagger's `depth`.
+
+COMMENT 8 of 8: Jack Le, 2026-12-02
+------------------------------------------------------------------------------
+PR #173 (held_out_4 + grouper v8) merged on 2 Dec after an independent review; the review found no blocker and its follow-ups are in a comment on #173 (retry check in opens_a_shell_elsewhere, ssh -T/-N/-O and telnet counted as shells, bundled flags and -B/-P missed, two numbers shown without a committed file, layered step F1 0.901 → 0.891). The results are in the paper's new §5.10 (PR #180), marked "to be checked by Nathan". Nathan: close this when you agree it is finished.

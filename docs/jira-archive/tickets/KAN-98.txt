@@ -1,0 +1,19 @@
+KAN-98: 2.2.32 · precmd hook → local API → one-line hint after a repeated failure
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-20 · 2.2.32 Proactive terminal copilot (hint after a repeated failure)
+Labels:                 g6-knowledge, sprint-2
+Links:                  is blocked by KAN-90
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-98
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** a failed command triggers a background call to the local API, a keyword search finds the earlier fix in mock events, and one hint line prints without delaying the prompt.

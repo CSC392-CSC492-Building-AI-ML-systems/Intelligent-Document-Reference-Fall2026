@@ -1,0 +1,26 @@
+KAN-171: Dashboard: Ask about one session or event (overlay) and an interactive event graph
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Danny Helou
+Reporter:               Jack Le
+Priority:               Medium
+Created:                2026-12-02
+Updated:                2026-12-02
+Resolved:               2026-12-02
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-171
+
+DESCRIPTION
+------------------------------------------------------------------------------
+Danny's work on branch `autodocs-session-chat` (commit 8865d84, 26 Nov) had no ticket or pull request. This ticket covers landing it on main.
+
+Acceptance criteria:
+
+* The session review screen and the graphs screen have an "Ask" overlay that asks about the whole session or the selected event, using only scrubbed evidence, with cited answers.
+* The event graph is interactive (select an event, open it in the review).
+* Questions go through the normal router path (scrubber and routing decision unchanged; router bypass check green).
+* Tests cover session_chat.py; ci_local.sh block in the PR.
+
+COMMENT 1 of 1: Jack Le, 2026-12-02
+------------------------------------------------------------------------------
+Closing: merged in PR #177 (2 Dec); Danny's commit kept with Danny as author. Checked against the criteria: the review and graphs screens have an Ask overlay scoped to the whole session or the selected event, using only scrubbed sessions and leaving out steps tagged as secrets, with cited evidence; the event graph links each mark to its step; questions go through router_complete("qa") with the router unchanged (the cloud-only router setting and model-specific code from the branch were left out; router bypass check green); 14 tests in web/dashboard/tests/test_session_chat.py; local CI on the merge result in the PR. Checked in a browser at 1280 and 390 px: overlay opens and posts, no sideways scroll. Not checked: an answer from a live model.

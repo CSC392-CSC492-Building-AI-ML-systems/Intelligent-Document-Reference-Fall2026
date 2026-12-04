@@ -1,0 +1,24 @@
+KAN-79: 1.2.11 · Post-mortems available in the Artifact generator screen
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-15 · 1.2.11 Incident post-mortem generator
+Labels:                 g5-artifacts, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-79
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** a user can pick "post-mortem" for a reviewed session in the Artifact generator, preview it and export it, using real tagged events.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Merged: PR #71 (merge commit 622e792, 16 Nov). "Post-mortem" is an output type in the Artifact generator: pick a reviewed session, preview it (`## Incident: Use nginx … resolved`), and export it as `<session>-postmortem.md`. Corrections made in Session review flow into the post-mortem (KAN-138).
+
+How it was verified: a real dashboard run, PR CI and main CI green. The tagged events came from the rule annotator on the synthetic golden session; running it on approved real recordings is tracked in KAN-129 (needs KAN-101).

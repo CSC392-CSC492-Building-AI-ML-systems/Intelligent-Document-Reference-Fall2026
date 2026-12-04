@@ -1,0 +1,26 @@
+KAN-4: 1.2.1 Scrubbing at capture time (secrets, IPs, paths)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g1-capture, size-s
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-33, KAN-34, KAN-35, KAN-36, KAN-144, KAN-145, KAN-146, KAN-157
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-4
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 1, Capture & Privacy · **Size:** S (8–12 h)
+
+**Delivers:** secret and PII removal inside the capture and diff steps, before anything is stored or sent to a model. Known secret patterns, high-randomness strings and anything typed after a password prompt are replaced with consistent placeholders. Each recording carries metadata: source, consent, license and the redaction version that ran.
+
+**Done when:** the privacy test passes: planted fake secrets never show up in storage, prompts, logs or search.
+
+**Depends on:** 1.1.9 and #50. Until this works, only synthetic or already-sanitized recordings are used.
+
+Source: project proposal, sections 3, 5 and 7.

@@ -1,0 +1,26 @@
+KAN-3: #50 File-edit context (diffs of files edited in the terminal)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g1-capture, size-m
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-29, KAN-30, KAN-31, KAN-32
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-3
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 1, Capture & Privacy · **Size:** M (16–24 h)
+
+**Delivers:** detection of file edits made from the terminal (vim, nano, `sed -i`, `>` / `>>`, `tee`, `patch`, `git apply`), before/after snapshots, and a `file_edit` event with a unified diff. Config files are flagged.
+
+**Done when:** diffs reach tagging, the Dockerfile/automation templates (Group 5) and `get_file_history` (Group 6).
+
+**Depends on:** 1.1.9 live capture.
+
+Source: project proposal, sections 3 and 5.

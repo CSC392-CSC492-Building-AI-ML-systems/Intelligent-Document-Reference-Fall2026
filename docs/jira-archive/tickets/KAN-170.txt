@@ -1,0 +1,15 @@
+KAN-170: main is red: the dashboard e2e test still looks for the old "goal" tag label
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Alex Gu
+Priority:               Medium
+Created:                2026-11-30
+Updated:                2026-12-01
+Resolved:               2026-12-01
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-170
+
+DESCRIPTION
+------------------------------------------------------------------------------
+Since #144 (KAN-162) the Steps page shows tag fields under plain names ("What you were doing" for goal). `evals/e2e/test_e2e_dashboard.py::test_review_correct_generate_ask_over_http` still matches `<dt>goal</dt>`, so it fails on main. Update the test to the new label.

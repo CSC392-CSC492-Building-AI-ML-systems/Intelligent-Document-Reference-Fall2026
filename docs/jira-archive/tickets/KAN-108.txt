@@ -1,0 +1,24 @@
+KAN-108: Contract tests: every component reads/writes the shared event format, even broken recordings
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-2
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-108
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the section 7 data-format test runs in CI for every group's reader and writer, including truncated and malformed recordings.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#18](https://github.com/pyturtle/autodocs/pull/18) (branch `KAN-108-contract-tests`, stacked PR 8/25). The tests are `contracts/tests/test_contracts.py`.
+
+Every producer writes valid v1, even from broken recordings, and a 500-mutation fuzz exercises the validator. The PR also adds six schema-v1 test sessions (`data/samples/schema_v1_sessions/`) for this pipeline. They're separate from the KAN-89 mock events.

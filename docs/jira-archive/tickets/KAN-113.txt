@@ -1,0 +1,30 @@
+KAN-113: Artifact generator: pick an output type, preview it, export it
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-23 · Web dashboard (browser screens from the UX prototype)
+Labels:                 shared, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-113
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** a reviewed session can be turned into a Dockerfile, script or post-mortem from the dashboard, previewed and exported (Use Case 2).
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Merged: PR #71 (merge commit 622e792, 16 Nov). The Generate screen turns a reviewed session into a Dockerfile, a script or a post-mortem, shows a preview, and exports it.
+
+How it was verified, in a real run on a temp store with the nginx session (tagged, then reviewed), each download returned 200:
+
+* `cap-nginx-session.Dockerfile`, 857 bytes
+* `cap-nginx-session.sh` (`text/x-shellscript`), 2102 bytes
+* `cap-nginx-session-postmortem.md` (`text/markdown`), 1370 bytes
+
+Unscrubbed sessions are refused (409), and download file names are sanitised. PR CI and main CI are green. Built and tested on synthetic sessions; the real-data run is tracked in KAN-129.

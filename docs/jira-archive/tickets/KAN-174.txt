@@ -1,0 +1,26 @@
+KAN-174: Scrubber keeps the token at the end of a Slack webhook URL
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Jack Le
+Priority:               Medium
+Labels:                 g1-capture
+Created:                2026-12-03
+Updated:                2026-12-03
+Resolved:               2026-12-03
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-174
+
+DESCRIPTION
+------------------------------------------------------------------------------
+Found in the 3 Dec demo test run.
+
+`curl -X POST https://hooks.slack.com/services/T.../B.../<token>` is stored with only the host replaced; the token stays in the session file.
+
+Cause: in `capture/scrubbing/detect.py`, `_CANDIDATE` matches the whole `//hooks.slack.com/services/...` tail as one candidate, and `looks_random()` rejects it as a file path because it starts with `/`.
+
+Fix: judge a candidate that contains `/` segment by segment (segments of 20+ characters), and add a Slack webhook pattern to the known tokens. Real paths, git SHAs in URLs and Docker digests stay unscrubbed.
+
+COMMENT 1 of 1: Jack Le, 2026-12-03
+------------------------------------------------------------------------------
+Pull request: https://github.com/pyturtle/autodocs/pull/187 (not merged). edge.py secrets: "Slack webhook URL" now ok, stored as .../B02GHIJKL/<TOKEN_6>.

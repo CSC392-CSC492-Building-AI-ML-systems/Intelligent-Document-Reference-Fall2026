@@ -1,0 +1,22 @@
+KAN-149: vim's rows run together in recorded output, so its resize redraw is recorded again
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Alex Gu
+Priority:               Medium
+Labels:                 g1-capture, sprint-4
+Created:                2026-11-17
+Updated:                2026-11-19
+Resolved:               2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-149
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** on the alternate screen, rows a program places with absolute cursor moves (vim's `~` lines, status line, partial updates) come out as separate lines in the command's `output`, and a vim resize repaint is left out like less's.
+
+**Why:** a known limit of KAN-147. `render` dropped cursor moves, so vim's rows ran together (`2`, `3`, `4` became `234`, and the `~` lines and status line became one long line). Those lines never matched the repaint, so each resize recorded the screen again.
+
+COMMENT 1 of 1: Alex Gu, 2026-11-17
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/103 (commit 6f488f6). On the alternate screen, absolute cursor moves now split rows, so vim's screen and its resize repaint line up and the repaint is left out. A real vim recording went from 3093 to 1430 characters. This also fixes import and stop crashing on vim 9 sessions: pyte raised on `CSI > 4 ; 2 m`. Design: `docs/KAN-149-cursor-moved-rows.md`.

@@ -1,0 +1,24 @@
+KAN-89: 1.2.5 · 20–50 mock events with AnnotationStandard tags + acceptance tests
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-18 · 1.2.5 AutoDocs MCP server (search past terminal sessions)
+Labels:                 g6-knowledge, sprint-1
+Created:                2026-10-07
+Updated:                2026-10-22
+Resolved:               2026-10-22
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-89
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** 3–4 mock sessions exist (e.g. nginx setup, Python env, Postgres install, a failed build) with several mistake-then-fix pairs and one secret-tagged event, plus acceptance tests for each tool. Needed for M1.
+
+COMMENT 1 of 1: Nathan Nguyen, 2026-10-22
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/4
+
+4 mock sessions (35 events) are in `data/samples/mock_events/`. They have 7 mistake-then-fix pairs, 1 unresolved mistake, 1 secret-tagged event, and an answer key. The acceptance tests for all four tools are in `knowledge/tests/test_session_tools.py`: they are expected to fail until KAN-90, KAN-91 and KAN-92 build the tools. Results: 12 passed, 22 xfailed.

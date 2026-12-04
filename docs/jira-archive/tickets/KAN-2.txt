@@ -1,0 +1,26 @@
+KAN-2: 1.1.9 Live event capture (shell hooks + asciinema importer)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g1-capture, size-m
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-25, KAN-26, KAN-27, KAN-28, KAN-155, KAN-159
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-2
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 1, Capture & Privacy · **Size:** M (16–24 h)
+
+**Delivers:** shell hooks (bash/zsh) that record each command with its working directory, exit code, duration and trimmed output as a typed JSON event; an asciinema importer so the old DocStream recordings still work. Keep terminal size and resize events (the main fix found in the Group 1 research).
+
+**Done when:** live capture feeds tagging and the goal tree on real recordings and passes the contract tests.
+
+**Depends on:** event schema v1 (Shared contracts & data). Everything downstream depends on this.
+
+Source: project proposal, sections 3 and 5.

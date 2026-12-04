@@ -1,0 +1,30 @@
+KAN-31: #50 · Diffs flow to tagging, Dockerfile templates and get_file_history
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-3 · #50 File-edit context (diffs of files edited in the terminal)
+Labels:                 g1-capture, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-31
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** Group 2 tagging, Group 5's Dockerfile/automation templates and Group 6's `get_file_history` tool all consume real `file_edit` events.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#30](https://github.com/pyturtle/autodocs/pull/30) (branch `KAN-31-file-history`, stacked PR 20/25).
+
+All three consumers of the diffs are in place:
+
+* **Tagging:** streaming annotation annotates the `file_edit` instead of the editor command ([#21](https://github.com/pyturtle/autodocs/pull/21)).
+* **Templates:** `artifacts/generate` applies the recorded diffs as patches ([#25](https://github.com/pyturtle/autodocs/pull/25)).
+* **History:** `capture.fileedit.history.file_history(sessions, path)` returns every change, oldest first, with the diff, evidence id and the corrected "why".
+
+Group 6's `get_file_history` tool still needs to call `file_history`.

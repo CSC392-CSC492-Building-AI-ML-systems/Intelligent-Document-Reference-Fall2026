@@ -1,0 +1,24 @@
+KAN-109: Integration tests: golden sessions → expected outputs across groups
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-109
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** a few golden sessions run through the whole pipeline (capture → tags → artifacts and search) and their outputs are checked automatically. Supports the M3 full integration check on Nov 12.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#27](https://github.com/pyturtle/autodocs/pull/27) (branch `KAN-109-golden`, stacked PR 17/25). The test is `evals/golden/test_golden.py`, and its data is in `data/samples/golden/`.
+
+A synthetic recording goes through every stage: import and scrub → streaming annotation → post-mortem → procedure → generated script → training records. Each stage is compared with committed expected outputs and checked for leaks. Regenerate with `GOLDEN_UPDATE=1`.

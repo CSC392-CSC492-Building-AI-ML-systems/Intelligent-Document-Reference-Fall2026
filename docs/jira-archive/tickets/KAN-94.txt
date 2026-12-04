@@ -1,0 +1,19 @@
+KAN-94: 1.2.18 · One MCP endpoint with merged results and source labels
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-19 · 1.2.18 Unified local knowledge agent (sessions + documents)
+Labels:                 g6-knowledge, sprint-2
+Links:                  is blocked by KAN-86; blocks KAN-71
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-94
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** a single server searches documents and terminal events together, and every hit carries its source type, path or session + timestamp, and an excerpt.

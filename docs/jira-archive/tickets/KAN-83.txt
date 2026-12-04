@@ -1,0 +1,28 @@
+KAN-83: 2.1.26 · Factory output feeds the data flywheel (2.1.27)
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-16 · 2.1.26 Training-data factory (agent trajectories)
+Labels:                 g5-artifacts, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-83
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the flywheel's training runs (2.1.27) consume factory output directly, with no manual conversion.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#26](https://github.com/pyturtle/autodocs/pull/26) (branch `KAN-83-datasets`, stacked PR 16/25). Run it with `python -m artifacts.trainrec dataset DIR -o out`; details are in `docs/KAN-16-training-records.md` section 6.
+
+* **Files:** chat SFT and DPO files for each of train, dev and test.
+* **Splits:** grouped by same task, so near-duplicate runs never straddle train/test.
+* **Parity:** the training prompt is byte-identical to the live streaming prompt.
+
+Training itself needs GPU time and the KAN-65 approvals.

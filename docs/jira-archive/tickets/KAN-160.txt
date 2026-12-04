@@ -1,0 +1,33 @@
+KAN-160: Uploads show progress, and long recordings import faster
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-23 · Web dashboard (browser screens from the UX prototype)
+Created:                2026-11-27
+Updated:                2026-11-28
+Resolved:               2026-11-28
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-160
+
+DESCRIPTION
+------------------------------------------------------------------------------
+From the mentor meeting on Nov 26 (long sessions). Importing the mentors' 12-hour recording took 256 s with nothing shown on the page; about 90% of it is the scrubber checking every full-screen frame (capture/scrubbing/screen.py).
+
+Scope:
+
+* The upload runs in the background and the page shows which stage it is at (reading, scrubbing, finding commands, tagging), refreshing itself without JavaScript, then opens the session.
+* Make the full-screen scan faster without scanning less: skip frames that didn't change, read rows without rebuilding them per cell.
+
+Done when: an upload shows its stage while it runs, the 12-hour recording imports in under half the time with the same scrubbed output, and the dashboard and capture tests pass.
+
+COMMENT 1 of 1: Richelle Hoang, 2026-11-28
+------------------------------------------------------------------------------
+**Closing: Done when met, from PR #147 (merged 28 Nov).** Written by Cursor for Richelle.
+
+* Upload shows its stage while it runs: `/sessions/import/<id>` lists six stages and reloads itself until the session opens.
+* The 12-hour recording (1722165852) imports in 29.9 s against 327.0 s on `main`, well under half. Same output: all 46 of the mentors' recordings scrub to byte-identical `.cast` files (46 of 46 sha256 equal).
+* Tests: local CI on 562691b passed; `main` merged with #146 to #150 passed every step (2,885 passed, 53 skipped).
+
+Known from the PR: a screen full of IP addresses and host names barely speeds up (53.5 s to 51.6 s), because `screen._consolidate` was not changed.

@@ -1,0 +1,23 @@
+KAN-24: Course deliverables (ethics doc, presentation, handover, final paper)
+==============================================================================
+Type:                   Epic
+Status:                 To Do
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 course
+Created:                2026-10-07
+Updated:                2026-11-26
+Due:                    2026-12-07
+Tickets in this epic:   KAN-116, KAN-117, KAN-118, KAN-119, KAN-120, KAN-121, KAN-164
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-24
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Owner:** whole team
+
+**Delivers:** the graded course work: ethics document (Oct 22), presentation with demo and backup recording (ready Nov 20; presented Nov 23–Dec 8), candidate freeze (Nov 24), handover rehearsal (Dec 1), release and handover (Dec 3, also the working-software deadline) and final paper (Dec 7).
+
+Weekly reflective journals are individual and must be human-written, so they are not tracked here.
+
+Source: project proposal, section 3; course syllabus.

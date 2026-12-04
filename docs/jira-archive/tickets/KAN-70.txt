@@ -1,0 +1,18 @@
+KAN-70: 1.2.16 · 100+ queries across sessions and documents with expected record ids
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-13 · 1.2.16 Retrieval eval set (recall@k, MRR)
+Labels:                 g4-evals, sprint-2
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-70
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the eval set has 100+ queries over a fixed test corpus of sessions and documents, each with its expected record ids.

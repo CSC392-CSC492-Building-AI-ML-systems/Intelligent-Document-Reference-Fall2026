@@ -1,0 +1,28 @@
+KAN-124: One session store: a finished session is one annotated file every stage can find
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-3
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-124
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 12. **Done when:** stopping a live session writes one annotated session file with a unique name to one agreed location, and capture, the dashboard, artifacts and knowledge share the same default path. A test runs a live daemon session and shows each of those readers sees each event exactly once. The layout is written in `contracts/README.md` and agreed by the Group 1 and Group 2 owners.
+
+**Why:**
+
+* `capture.live` writes `<dir>/session.events.jsonl` and `<dir>/live.events.jsonl`, with fixed names. Annotations are only in the live file. `evals/integration/test_analysis_integration.py` joins the two by hand, and no product code was found doing that.
+* The dashboard and training export read `*.events.jsonl` in one flat folder. The knowledge adapter also searches subfolders.
+* Tried on Nov 5 with files laid out the way capture writes them: the dashboard's and training export's search finds 0 files, and knowledge loads each session twice, once from each file.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/72 — CI green, round-6 review findings fixed. Waiting on: layout sign-off from the Group 1 and Group 2 owners (contracts/README.md), then merge. #77 and #81 are stacked on it.

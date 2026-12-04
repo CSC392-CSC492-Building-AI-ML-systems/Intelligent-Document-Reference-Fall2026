@@ -1,0 +1,25 @@
+KAN-74: 1.1.2 · Session → Dockerfile on approved data; builds in a sandbox
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-14 · 1.1.2 → 2.1.24 Session → Dockerfile → automation scripts
+Labels:                 g5-artifacts, sprint-2
+Links:                  is blocked by KAN-38
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-74
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** first Dockerfiles are generated from approved, tagged sessions and build in a sandbox (M2 criterion: first Dockerfiles work on approved data).
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Closing per the team plan (16 Nov, row 2): built and tested on fixtures; real-data run tracked in KAN-129.
+
+Evidence on main (f9beef0): the Dockerfile renderer in `artifacts/generate` (acceptance suite uses the real renderer since PR #66, merge 5358a8d) and the Docker sandbox build in PR #34 (merge 0cb25bb, `artifacts/generate/tests/test_sandbox.py`). Verified 16 Nov: `pytest artifacts/generate/tests/test_sandbox.py` passes locally with Docker (the build test skips only when Docker or the network is missing).

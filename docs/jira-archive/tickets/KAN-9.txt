@@ -1,0 +1,26 @@
+KAN-9: 2.2.44 Local/cloud LLM router
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Danny Helou
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g3-runtime, size-m
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-53, KAN-54, KAN-55, KAN-56
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-9
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 3, Model Runtime · **Size:** M (16–24 h)
+
+**Delivers:** a router that sends scrubbed, simple events to the local model and complex summaries to a cloud model only when policy allows, and logs every routing decision.
+
+**Done when:** tests show nothing reaches the cloud without approval.
+
+**Depends on:** 1.1.8 deployment and 1.2.1 scrubbing.
+
+Source: project proposal, sections 1, 3 and 7.

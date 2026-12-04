@@ -1,0 +1,26 @@
+KAN-7: 1.1.10 Merging repeated runs into canonical procedures
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g2-understanding, size-m
+Created:                2026-10-07
+Updated:                2026-11-26
+Resolved:               2026-11-26
+Due:                    2026-11-19
+Tickets in this epic:   KAN-45, KAN-46, KAN-47, KAN-48
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-7
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 2, Live Understanding · **Size:** M (16–24 h)
+
+**Delivers:** Model 1's per-event summaries are embedded and aligned across recordings of the same task, giving one canonical procedure per task family with typos and mistakes removed.
+
+**Done when:** a small hand-labeled set of "same task, different run" pairs clusters correctly at the target precision.
+
+**Depends on:** 1.1.4. Feeds Group 5's Dockerfile and automation work.
+
+Source: project proposal, sections 1 and 3, and the Group 2 research notes.

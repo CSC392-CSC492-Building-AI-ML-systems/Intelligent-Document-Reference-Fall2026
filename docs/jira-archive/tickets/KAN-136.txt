@@ -1,0 +1,26 @@
+KAN-136: Sessions finished while servers run become searchable without a restart
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 g6-knowledge, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-136
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** after a live session stops, `agent.server`, `sessions.server` and the hint API find it within 5 s without a restart, and removing a session file removes it from results. The test uses a real daemon session.
+
+**Why:** all three load sessions once at startup (`load_events(args.sessions)`). Document folders are watched and session folders aren't. Use case 3 needs a hint from work done earlier the same day.
+
+**Depends on:** the session store task.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/77 (stacked on #72) — CI green, review findings fixed. Merge after #72, retargeted to main.

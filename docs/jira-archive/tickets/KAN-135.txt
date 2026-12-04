@@ -1,0 +1,24 @@
+KAN-135: Capture hooks and hint hooks work together in one shell
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-14
+Resolved:               2026-11-14
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-135
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** with both hooks loaded in either order, in zsh and in bash with and without bash-preexec, every failed command gives one capture event with the right exit code and at most one hint. A command typed with a leading space is treated the same way by both. Runs in CI on Linux.
+
+**Why:** use case 3 needs both running, and no test loads both. They attach to the same shell events. `capture/live/hooks/capture.bash` sets `trap ... DEBUG` directly, which can replace the DEBUG trap bash-preexec relies on, and the hint hook uses bash-preexec when it's present. This comes from reading the hooks; it hasn't been run yet.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/76 — CI green, review findings fixed (set -e, the user's DEBUG trap, subshell exit codes, $\_, ignoreboth). 34/34 pass in real bash 5.2 / zsh / bash-preexec 0.6.0.

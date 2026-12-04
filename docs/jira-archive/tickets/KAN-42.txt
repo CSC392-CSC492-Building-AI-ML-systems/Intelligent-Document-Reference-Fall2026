@@ -1,0 +1,25 @@
+KAN-42: 1.1.4 · Model 1 annotates each event as soon as Model 0 closes it
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-6 · 1.1.4 Live annotation (streaming Model 1, goal/subgoal tree)
+Labels:                 g2-understanding, sprint-2
+Links:                  is blocked by KAN-38
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-42
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** annotation runs in streaming mode on replayed event streams, using only past events as context.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#21](https://github.com/pyturtle/autodocs/pull/21) (same PR as KAN-41). The code is in `understanding/streaming/`.
+
+Each closed event is annotated straight away, and an editor command is folded into its `file_edit`. It runs on recorded replies and a no-model stand-in until Model 1 exists. In production, calls go through the model router (`runtime/model_router`). Quality against batch annotation (KAN-44) hasn't been measured.

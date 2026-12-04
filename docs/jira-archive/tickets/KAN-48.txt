@@ -1,0 +1,56 @@
+KAN-48: 1.1.10 · Same-task precision meets the target; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-7 · 1.1.10 Merging repeated runs into canonical procedures
+Labels:                 g2-understanding, sprint-4
+Links:                  is blocked by KAN-129
+Created:                2026-10-07
+Updated:                2026-11-25
+Resolved:               2026-11-25
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-48
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** pairwise same-task precision on the labeled set meets the agreed target by the Nov 19 feature cutoff.
+
+COMMENT 1 of 3: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Results recorded on main: PR #88 (merge commit 0279bcf, 16 Nov) adds `understanding/procedures/results/same_task_v1-2026-11-16.json` and a README section explaining how to re-run it.
+
+The rule-based evaluator was run on `same_task_v1.json` (19 sessions, 171 pairs: 4 same, 11 related, 156 different):
+
+* At threshold 0.4: precision 1.0, recall 0.5.
+* At the best threshold for the target: precision 1.0, recall 0.75.
+* Two repeated runs gave byte-identical files.
+
+**Target not met, so this stays open.** No target has been agreed: `evals/rules.json` leaves `same_task.precision.min` unset, and `docs/KAN-7-procedures.md` only proposes precision ≥ 0.90 on ≥ 20 same pairs. The labelled set has just 4 same pairs.
+
+**Needs Jack + Richelle:** agree the target, then label at least 16 more same-task pairs. Nothing was tuned to the labelled set.
+
+COMMENT 2 of 3: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Decision D3 (Jack, 16 Nov): keep the proposed rule, precision ≥ 0.90 with at least 20 "same" pairs. It was written on 5 Nov (KAN-45), before the result, and will not be lowered.
+
+**Result as it stands (PR #88, 0279bcf):** precision 1.00 at threshold 0.40, but only 4 "same" pairs exist among the 19 labelled sessions. All 171 pairs are already labelled, so the evidence rule is **not met**.
+
+More "same" pairs need more recordings, which need the mentors (KAN-129 / KAN-101). Left open, now marked as blocked by KAN-129, and reported as a known limitation.
+
+COMMENT 3 of 3: Jack Le, 2026-11-25
+------------------------------------------------------------------------------
+Closed on synthetic mock data (decision D13, 2026-11-25, Jack Le). Built: the SYNTHETIC_v2 mock corpus, its pair labels (`understanding/procedures/data/same_task_SYNTHETIC_v2.json`) and the README section, PR #126 (merge 31ae518). Ran: `python -m procedures.evaluate --labels procedures/data/same_task_SYNTHETIC_v2.json --sessions ../data/samples/SYNTHETIC_v2/sessions --target 0.9 --min-same 20 --out procedures/results/same_task_SYNTHETIC_v2-2026-11-25.json` from `understanding/` on the dev Mac (jack-dev-mac-m5pro). No model is involved. Mock corpus: `data/samples/SYNTHETIC_v2` (31 sessions, 9 tasks).
+
+Result **on synthetic mock data**, at the unchanged threshold 0.40 (not tuned; `same_task_score` not changed):
+
+* 39 _same_, 24 _related_ and 402 _different_ pairs.
+* Precision **1.00** (15 true merges, 0 false merges), recall **0.385** (15 of 39).
+* The D3 rule (precision ≥ 0.90 on ≥ 20 same pairs) is **met on mock data**.
+* Short vs long, as it came out: all 9 short-vs-long _same_ pairs (4 commands vs 32–34) score 0.095–0.119, so **none is merged**. No long-vs-medium pair is merged either. Every miss comes from run length.
+
+Real set re-run after the two exclusions (`1721655754`, `1722118534`: 0 commands, moved to `excluded`): `procedures/results/same_task_v1-2026-11-25.json`, 17 sessions, 4 same pairs, precision 1.00, recall 0.50 at 0.40. **Not met on real data** (4 < 20 same pairs).
+
+Not done: the real-data run on ≥ 20 _same_ pairs, which needs the repeated-task recordings from KAN-101 (Q1) / KAN-129. To finish, add those sessions to `same_task_v1.json` and run `python -m procedures.evaluate --labels procedures/data/same_task_v1.json --sessions <real sessions> --target 0.9 --min-same 20 --out procedures/results/same_task_v2-<date>.json`. Local CI: the known 27 macOS environment failures only.

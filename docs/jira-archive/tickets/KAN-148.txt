@@ -1,0 +1,22 @@
+KAN-148: Git's default pager page is recorded twice after a resize
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Alex Gu
+Priority:               Medium
+Labels:                 g1-capture, sprint-4
+Created:                2026-11-17
+Updated:                2026-11-19
+Resolved:               2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-148
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** resizing the terminal while `git log`, `git diff` or `git show` is open in git's default pager (less with `LESS=FRX`, on the main screen) does not record the page again in the command's `output`. Lines a taller window shows for the first time are still kept, and Ctrl-L or `clear` after a resize are still recorded.
+
+**Why:** a known limit of KAN-147 (`docs/KAN-147-resize-redraw.md`). `-X` keeps less off the alternate screen, and `render` only handled repaints on the alternate screen.
+
+COMMENT 1 of 1: Alex Gu, 2026-11-17
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/103 (commit 6f488f6). `render` now knows the window height and handles less -X repaints on the main screen. A real `git log` recording, resized taller and then wider, records each commit line once. Ctrl-L followed by a command is still recorded. Design: `docs/KAN-148-git-pager-resize.md`.

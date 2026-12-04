@@ -1,0 +1,23 @@
+KAN-54: 2.2.44 · Router sends simple scrubbed events local, complex ones to cloud only if allowed
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Danny Helou
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-9 · 2.2.44 Local/cloud LLM router
+Labels:                 g3-runtime, sprint-2
+Links:                  is blocked by KAN-34
+Created:                2026-10-07
+Updated:                2026-11-05
+Resolved:               2026-11-05
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-54
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the router chooses local or cloud per request according to the policy and writes a log entry for every decision.
+
+COMMENT 1 of 1: Julia Longtin, 2026-10-15
+------------------------------------------------------------------------------
+Consider if there are visible credentials before sending off-site?

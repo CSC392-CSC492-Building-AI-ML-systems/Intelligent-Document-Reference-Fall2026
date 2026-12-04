@@ -1,0 +1,23 @@
+KAN-21: Shared contracts and data (M1 foundations)
+==============================================================================
+Type:                   Epic
+Status:                 To Do
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 shared
+Created:                2026-10-07
+Updated:                2026-10-07
+Due:                    2026-10-15
+Tickets in this epic:   KAN-101, KAN-102, KAN-103, KAN-104, KAN-105, KAN-106
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-21
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Who:** every group · **Due:** M1, Oct 15
+
+**Delivers:** the shared formats everyone builds against (event schema, runtime interface, evidence ids, correction and training-record formats), the recordings inventory and permissions, mock events, and the pilot labeling round.
+
+**Why it matters:** the critical path is approved recordings and the event schema, then tagging, then everything that uses tags. Agreeing these in week one lets every group start on mock data.
+
+Source: project proposal, section 3 (milestones and dependencies).

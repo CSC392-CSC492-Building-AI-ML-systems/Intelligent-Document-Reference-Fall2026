@@ -1,0 +1,29 @@
+KAN-182: Live capture: a status line on the bottom row of a recorded terminal
+==============================================================================
+Type:                   Task
+Status:                 In Review
+Owner (Jira assignee):  Jack Le
+Reporter:               Jack Le
+Priority:               Medium
+Labels:                 g1-capture
+Created:                2026-12-03
+Updated:                2026-12-03
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-182
+
+DESCRIPTION
+------------------------------------------------------------------------------
+While a terminal is being recorded, nothing on screen says so. Show one line on the bottom row at each prompt:
+
+`● AutoDocs recording · 3 commands · 1 secret hidden`
+
+* One shared hook script for zsh (macOS default) and bash (Git Bash on Windows, Linux), so `record`, `start` in an open shell and the dashboard's Terminal window all get it.
+* The row is reserved only while the shell waits at a prompt; before a command runs the line is removed, so full-screen programs (`less`, `vim`, `tmux`) get the whole window.
+* The line is never part of a recording: it is filtered out of the raw cast before anything is scrubbed, rendered or stored.
+* Plain ASCII when the locale is not UTF-8. Off when the output is not a terminal, `TERM=dumb`, fewer than 6 rows, or `CAPTURE_STATUS=off`. Gone after stop.
+* The count of hidden values is shown in daemon mode only (spool mode scrubs at stop).
+
+Not yet run by hand on Windows (Git Bash / Windows Terminal).
+
+COMMENT 1 of 1: Jack Le, 2026-12-03
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/194 (branch `KAN-182-status-line`). Local CI on 0f1f429: 3098 passed, 29 failed, all 29 known macOS failures. Not yet run by hand on Windows.

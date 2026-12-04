@@ -1,0 +1,35 @@
+KAN-147: Resizing the terminal makes the session's information get read again
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Alex Gu
+Priority:               Medium
+Labels:                 g1-capture, sprint-4
+Created:                2026-11-15
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-147
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** resizing the terminal during a captured session only redraws what is already known: nothing is read, recorded or indexed a second time because of the resize, a test covers a session with resizes, and the PR is reviewed by a team member.
+
+**Why:** reported by Alex on Nov 15: whenever the terminal is resized, the information gets reread.
+
+**Root cause:** less, man, git's pager and vim repaint their whole screen on SIGWINCH. `render()` in `capture/live/text.py` appended that repaint as new output, so each resize stored the page again in the command's `output` (live stream, `stop` and `import`), and search, hints, tagging and post-mortems read it again.
+
+**PR:** https://github.com/pyturtle/autodocs/pull/84
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Merged: PR #84 (merge commit 27dfb16, 16 Nov), reviewed and approved by Jack after three review rounds with fix commits on Alex's branch:
+
+* Repainted lines are compared as whole lines (not substrings) and counted.
+* Repaints are only recognised on the alternate screen, so Ctrl-L after a resize no longer drops the next command.
+* A no-clear repaint must redraw every distinct line.
+* Recent screens are kept, so shrink-then-grow records each row once.
+
+How it was verified: each fix has a regression test shown to fail without it (`capture/live/tests/test_resize_redraw.py`, 23 tests). Two real `less` recordings with resizes (`less-resize.cast`, `less-jk-resize.cast`) were imported end to end with no line recorded twice. The capture suite matches the macOS baseline, and PR and main CI are green.
+
+Known limits (in `docs/KAN-147-resize-redraw.md`): vim's cursor-addressed redraws are only partly handled, and git's default pager (`LESS=FRX`, main screen) isn't de-duplicated.

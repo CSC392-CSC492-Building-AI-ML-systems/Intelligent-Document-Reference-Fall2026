@@ -1,0 +1,48 @@
+KAN-68: 2.1.27 · Experiments finished; one candidate model chosen on dev data
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-12 · 2.1.27 Data flywheel and distillation (SFT, DPO)
+Labels:                 g4-evals, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-25
+Resolved:               2026-11-25
+Due:                    2026-11-24
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-68
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** experiments are finished and one model is chosen on development data for the Nov 24 candidate freeze, with training scripts and settings saved for the handover.
+
+COMMENT 1 of 3: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done".
+
+COMMENT 2 of 3: Jack Le, 2026-11-18
+------------------------------------------------------------------------------
+Merged in PR #112 (c658ec5): selection rule `selection-v1` (`docs/KAN-12-flywheel.md` §14, dated 2026-11-18, written before any real results), `evals/flywheel/select_candidate.py`, `evals/flywheel/CANDIDATE.md` and `evals/results/flywheel/candidate.json`; acceptance test F8 now runs. CI run locally: pass.
+
+Kept open: **no candidate is chosen yet**, which the rule allows. All 7 results files are ineligible (3 CPU smoke runs on synthetic data; 4 GPU rows blocked). Before a pick: GPU runs (KAN-65), the D-TEACHER decision, human corrections for DPO, the KAN-64 margins and floor in `evals/rules.json`, and an adapter on Hugging Face. The prompt-only Model 1 is below the rule floor on dev (0.603/0.637 vs 0.9365), so it's not an automatic fallback.
+
+COMMENT 3 of 3: Jack Le, 2026-11-25
+------------------------------------------------------------------------------
+Closed on synthetic mock data (decision D13, 2026-11-25, Jack Le). Built: SFT and DPO CPU smoke runs on the mock train sessions, plus a selection demo (`evals/flywheel/synthetic/select_demo_SYNTHETIC.py`, which imports `select_candidate` without editing it), PR #130 (merge 69ff651).
+
+Ran on the dev Mac (jack-dev-mac-m5pro), CPU only, with SmolLM2-135M (the unchanged `sft_smoke_cpu.yaml` / `dpo_smoke_cpu.yaml`, 8 steps), on the 15 train sessions of mock corpus `data/samples/SYNTHETIC_v2` (31 sessions):
+
+* `python -m evals.flywheel.train_sft --config evals/flywheel/configs/sft_smoke_cpu.yaml --dataset <mock train dataset> --results evals/results/flywheel_SYNTHETIC_demo/runs/sft_smoke_cpu_SYNTHETIC_v2.json`;
+* then the same with `train_dpo` / `dpo_smoke_cpu.yaml`;
+* then `python -m evals.flywheel.synthetic.select_demo_SYNTHETIC --xml <mock xml>`.
+
+**Real outcome: no candidate.** `evals/results/flywheel/candidate.json` says no eligible candidate, and `select_candidate --check` passes. The mock runs are kept outside the folder the real selection reads.
+
+Result **on synthetic mock data**: SFT mean macro-F1 0.327, DPO 0.345, on 10 mock dev events. The demo makes both runs eligible in a temporary copy only, then runs the unchanged rule three ways:
+
+* with the rule tagger as the floor (0.796 on the same events): **no eligible candidate**;
+* with a floor of 0.15 invented for the demo: **the mock demo picks** `dpo_smoke_cpu`, exactly one (the higher mean);
+* with a duplicate run: **tie**, so no pick, as written (the team decides).
+
+Not done: the real runs (`sft_v0`, `dpo_v0` on a GPU, on real labelled sessions), which need KAN-65 (GPU, teacher) and KAN-101 (data). To finish, run `python -m evals.flywheel.train_sft --config evals/flywheel/configs/sft_v0.yaml --dataset <real dataset>` and `train_dpo` with `dpo_v0.yaml` on the GPU, then `python -m evals.flywheel.select_candidate --write`. Local CI: the known 27 macOS environment failures only.

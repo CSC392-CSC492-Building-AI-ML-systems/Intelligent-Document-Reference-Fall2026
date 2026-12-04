@@ -1,0 +1,30 @@
+KAN-13: 1.2.16 Retrieval eval set (recall@k, MRR)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g4-evals, size-s
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-69, KAN-70, KAN-71, KAN-72
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-13
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 4, Evals & Learning Loop · **Size:** S (8–12 h)
+
+**Delivers:** 100+ queries across terminal sessions and documents, each with its expected record ids, scored with recall@k and MRR against Group 6's search.
+
+**Done when:** scores are reported on the integrated search and the eval runs in CI.
+
+**Depends on:** Group 6's `search()` API and a fixed test corpus (agree the query/answer format with Group 6 early).
+
+Source: project proposal, sections 3 and 7.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Closing the epic: all children are Done (KAN-69, 70, 71, 72). The last two landed in PR #89 (merge 69b581e, 16 Nov): recall@k/MRR on the unified search, plus a retrieval gate in CI. The document- and mixed-source targets are tracked on KAN-88 and KAN-96 (Group 6 epics), which still need an agreed target.

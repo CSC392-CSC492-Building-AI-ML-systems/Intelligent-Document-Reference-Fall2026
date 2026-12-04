@@ -1,0 +1,20 @@
+KAN-144: 1.2.1 · Scrubbing PRs reviewed and merged on main (#53, #16, #17, #60)
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Alex Gu
+Priority:               High
+Epic:                   KAN-4 · 1.2.1 Scrubbing at capture time (secrets, IPs, paths)
+Labels:                 g1-capture, sprint-4
+Created:                2026-11-11
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-144
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** #53, #16, #17 and #60 are each approved by a team member who didn't write them, merged to `main` in that order, and capture and runtime tests pass on `main` after each merge. KAN-33 to KAN-36 and KAN-131 then move to Done.
+
+**Why:** `main` has only the first scrubber (PRs #1 and #3). The audit fixes, scrubbing inside capture, the privacy test and the router change are still in open PRs, so nothing scrubs at capture yet. All four merge cleanly with `main` as of Nov 11, and capture tests pass on the stack (220 passed, recall 52/52). Part of KAN-122.

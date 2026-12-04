@@ -1,0 +1,30 @@
+KAN-46: 1.1.10 · Embed event summaries and align repeated runs
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-7 · 1.1.10 Merging repeated runs into canonical procedures
+Labels:                 g2-understanding, sprint-2
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-46
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** Model 1 summaries are embedded per event and runs of the same task are aligned into one sequence on the labeled pairs.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#22](https://github.com/pyturtle/autodocs/pull/22) (branch `KAN-46-procedures`, stacked PR 12/25). The code is in `understanding/procedures/`, with notes in `docs/KAN-7-procedures.md`.
+
+How it works:
+
+* Each step is embedded as 0.6 × what was done + 0.4 × how it was described.
+* Repeated runs are aligned with Needleman–Wunsch.
+* The canonical procedure keeps only the clean steps.
+
+The same-task threshold (0.4) needs tuning on the KAN-45 labelled pairs.

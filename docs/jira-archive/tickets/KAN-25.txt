@@ -1,0 +1,18 @@
+KAN-25: 1.1.9 · Design + acceptance test for live capture (hooks, event fields, terminal size)
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-2 · 1.1.9 Live event capture (shell hooks + asciinema importer)
+Labels:                 g1-capture, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-05
+Resolved:               2026-11-05
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-25
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the capture design is written (bash/zsh hooks, which fields each event carries, how terminal size and resizes are kept) and an acceptance test is agreed. Needed for M1: every ticket has an owner, a design and an acceptance test.

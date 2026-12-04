@@ -1,0 +1,25 @@
+KAN-8: 1.1.8 Model deployment (quantized models, FastAPI, docker-compose)
+==============================================================================
+Type:                   Epic
+Status:                 To Do
+Owner (Jira assignee):  Danny Helou
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g3-runtime, size-m
+Created:                2026-10-07
+Updated:                2026-11-02
+Due:                    2026-11-19
+Tickets in this epic:   KAN-49, KAN-50, KAN-51, KAN-52, KAN-153
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-8
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 3, Model Runtime · **Size:** M (16–24 h)
+
+**Delivers:** the event classifier quantized for CPU, Model 1 served behind FastAPI (vLLM or llama.cpp), and a docker-compose deployment that replaces the current Colab/ngrok setup. Mentors asked to stay below 16B parameters.
+
+**Done when:** quantized models are faster and still pass the quality tests, measured on the agreed lab hardware.
+
+**Depends on:** runtime interface (Shared contracts & data) and 1.1.6.
+
+Source: project proposal, sections 1, 3, 5 and 7.

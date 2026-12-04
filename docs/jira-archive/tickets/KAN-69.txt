@@ -1,0 +1,26 @@
+KAN-69: 1.2.16 · Agree the query/answer format with Group 6; first 20 queries
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-13 · 1.2.16 Retrieval eval set (recall@k, MRR)
+Labels:                 g4-evals, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-69
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the eval format (query → expected record ids) matches Group 6's `search()` signature and the first 20 queries exist, including the Project 9 example queries.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review. **This is a proposal; Group 6 needs to agree to it.** `retrieval_eval/` on branch [kan-102-event-schema](https://github.com/phintruong/CSC398/tree/kan-102-event-schema) (commit 8e4dddd).
+
+The format is described in `retrieval_eval/README.md`: `expected` and `also_relevant` record ids, using evidence ids or `doc:<path>#<chunk>`. The first 20 queries are written against the mock sessions.
+
+The scorer (recall@k, MRR) accepts any `search(query, k)`. The BM25 baseline gets MRR 0.89. Nathan, can `search_events` be plugged in with `--searcher module:function`?

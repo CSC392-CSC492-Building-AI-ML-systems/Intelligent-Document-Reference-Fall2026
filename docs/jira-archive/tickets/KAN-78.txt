@@ -1,0 +1,33 @@
+KAN-78: 1.2.11 · Mistake-tagged event chains → timeline, root cause and fix
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-15 · 1.2.11 Incident post-mortem generator
+Labels:                 g5-artifacts, sprint-2
+Links:                  is blocked by KAN-38
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-78
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** a post-mortem is generated from the hand-labeled mistake examples.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#19](https://github.com/pyturtle/autodocs/pull/19) (same PR as KAN-77). The code is in `artifacts/postmortem/`. Try `python -m artifacts.postmortem data/samples/schema_v1_sessions/mock-nginx-port.events.jsonl`.
+
+It turns mistake-tagged chains into:
+
+* a timeline
+* a root cause (the bad diff plus the error lines)
+* a fix
+* lessons
+* the author's own explanations
+
+Human corrections are applied first.

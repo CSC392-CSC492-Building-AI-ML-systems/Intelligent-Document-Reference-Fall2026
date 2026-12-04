@@ -1,0 +1,18 @@
+KAN-55: 2.2.44 · All model calls in the pipeline go through the router
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Danny Helou
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-9 · 2.2.44 Local/cloud LLM router
+Labels:                 g3-runtime, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-05
+Resolved:               2026-11-05
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-55
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** summaries, tagging and Q&A calls from every group use the router instead of calling models directly.

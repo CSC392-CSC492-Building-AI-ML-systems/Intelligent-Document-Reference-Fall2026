@@ -1,0 +1,26 @@
+KAN-59: 2.1.28 · Answers attached to events using real Whisper transcription
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-10 · 2.1.28 AI voice interviewer (Whisper)
+Labels:                 g3-runtime, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-17
+Resolved:               2026-11-17
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-59
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** real Whisper output replaces the fixtures and interview answers are stored on the events they explain.
+
+COMMENT 1 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done".
+
+COMMENT 2 of 2: Alex Gu, 2026-11-17
+------------------------------------------------------------------------------
+Board update: moved to Done. PR #107 merged: spoken interview answers are transcribed with local Whisper and stored on the events they explain.

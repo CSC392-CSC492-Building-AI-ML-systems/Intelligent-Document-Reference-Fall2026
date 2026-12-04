@@ -1,0 +1,18 @@
+KAN-73: 1.1.2 · Recover the old Model 2 (Dockerizer); design + acceptance test
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-14 · 1.1.2 → 2.1.24 Session → Dockerfile → automation scripts
+Labels:                 g5-artifacts, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-73
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the earlier semester's Model 2 code is located and assessed, the integration design is written, and an acceptance test is agreed (Dockerfile builds and runs in a sandbox). Needed for M1.

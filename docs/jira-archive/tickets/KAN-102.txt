@@ -1,0 +1,35 @@
+KAN-102: Event schema v1 published (events, file_edit, evidence ids)
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-21 · Shared contracts and data (M1 foundations)
+Labels:                 shared, sprint-1
+Links:                  blocks KAN-26; blocks KAN-38
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-08
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-102
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the typed event format (plus `file_edit` events and evidence ids) is published in the repo and every group has signed off. Proposal: published in week one; the importer lets everyone start while live capture is built.
+
+COMMENT 1 of 3: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#14](https://github.com/pyturtle/autodocs/pull/14) (branch `KAN-102-event-schema`, stacked PR 4/25).
+
+Event schema v1 is in `contracts/events.py`. A session is one `*.events.jsonl` file: a `session` header (provenance plus redaction), then `command`, `resize`, `file_edit`, `annotation`, `explanation` and `correction` events. Outputs cite events as `session#event`, and `validate_session()` checks a file.
+
+This is a proposal that needs Group 1 and Group 2 sign-off. Its annotation fields still need reconciling with the AnnotationStandard v1.0 schema from KAN-37.
+
+COMMENT 2 of 3: Richelle Hoang, 2026-11-05
+------------------------------------------------------------------------------
+Phuc Truong From Group 2: we'll review #14 against AnnotationStandard v1.0 ({{understanding/tagging/schema/annotation_v1.schema.json}}), which Groups 3–6 froze on Nov 1. The {{annotation}} event should carry the v1.0 fields unchanged: {{goal}}, {{tool}}, {{result}}, {{mistake}}, plus optional {{subtools}}, {{mistake_note}} and {{secrets}}. If the event schema needs different names, that's a v1.1 change with a notice to every group. Until event ids land, tagging matches events by ({{recording_id}}, {{idx}}).
+
+COMMENT 3 of 3: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+Status: the schema is published on main (PR #14 merged; `contracts/events.py`, `contracts/README.md`). Waiting on sign-off from each group before Done.

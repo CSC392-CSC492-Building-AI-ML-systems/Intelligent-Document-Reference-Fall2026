@@ -1,0 +1,26 @@
+KAN-18: 1.2.5 AutoDocs MCP server (search past terminal sessions)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g6-knowledge, size-s
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-89, KAN-90, KAN-91, KAN-92
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-18
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 6, Knowledge & Assistance · **Size:** S (8–12 h)
+
+**Delivers:** MCP tools over terminal events: `search_events`, `how_did_i_fix`, `get_file_history` and `generate_runbook`. Built first on 20–50 mock events that use the AnnotationStandard tags, then connected to real events through one adapter. Secret-tagged events are never returned.
+
+**Done when:** the tools answer on real tagged events and pass integration checks.
+
+**Depends on:** mock events now; real tags from 1.1.6 and diffs from #50 later.
+
+Source: project proposal section 3; Group 6 research doc.

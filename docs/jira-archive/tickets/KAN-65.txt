@@ -1,0 +1,28 @@
+KAN-65: 2.1.27 · Check the mentors' correction API; book GPU time; approve teacher models
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-12 · 2.1.27 Data flywheel and distillation (SFT, DPO)
+Labels:                 g4-evals, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-25
+Resolved:               2026-11-25
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-65
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the mentors' old correction API has been reviewed, teacher models are approved and GPU time is booked in Sprint 1, and the flywheel design has an acceptance test. The shared training-record format is tracked under Shared contracts and data.
+
+COMMENT 1 of 1: Jack Le, 2026-11-25
+------------------------------------------------------------------------------
+Closed on synthetic mock data (decision D13, 2026-11-25, Jack Le). Built: the D-API decision and dated notes in `evals/flywheel/DECISIONS.md`, plus row D13 in `docs/decisions-2026-11-16.md`, PR #130 (merge 69ff651). Ran: no model run for this ticket; the KAN-68 mock smoke runs on the dev Mac (jack-dev-mac-m5pro) used CPU only, no GPU, on mock corpus `data/samples/SYNTHETIC_v2` (31 sessions).
+
+* **D-API decided: (iii) not recoverable**, by Jack Le, 2026-11-25. Evidence: the search table in `docs/KAN-12-flywheel.md` §7.1 and this comment. The correction source is the KAN-39 review CLI and the KAN-112 screen; no importer is written.
+* **D-TEACHER and D-GPU are still the mentors' and stay** `pending`. Each row gets a dated line: the 25 Nov mock runs used a CPU stand-in (Qwen2.5-0.5B), no GPU. Their `chosen` column is not filled.
+* D-MARGIN now points at the margins Jack signed in KAN-64 (0.10 mean, 0 per field; Richelle to confirm).
+
+Not done: the GPU booking, the base model with a pinned revision, and the teacher decision. Those need the mentors / budget owner (D-GPU) and the mentors with the KAN-116 owner (D-TEACHER), via KAN-101. To finish, a named person fills `chosen`, `Decided by`, `Date` and `Evidence` for D-GPU and D-TEACHER in `evals/flywheel/DECISIONS.md`. Local CI: the known 27 macOS environment failures only.

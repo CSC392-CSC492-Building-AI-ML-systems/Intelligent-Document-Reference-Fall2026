@@ -1,0 +1,20 @@
+KAN-145: 1.2.1 · Scrubber catches passwords typed inline (SQL, curl -u, docker login -p)
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Alex Gu
+Priority:               High
+Epic:                   KAN-4 · 1.2.1 Scrubbing at capture time (secrets, IPs, paths)
+Labels:                 g1-capture, sprint-4
+Created:                2026-11-11
+Updated:                2026-11-14
+Resolved:               2026-11-14
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-145
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** SQL `PASSWORD '…'` and `IDENTIFIED BY '…'`, `curl -u user:pass` and `docker login -p …` are scrubbed, they are in the planted-secret set, recall stays 100% with nothing changed in `hard_negatives`, and the PR is reviewed by a team member.
+
+**Why:** on Nov 11 capture's scrubber left all four in place (for `curl -u` it scrubbed the host but kept the password). The router catches the SQL forms since KAN-131, but capture doesn't, so they reach storage.

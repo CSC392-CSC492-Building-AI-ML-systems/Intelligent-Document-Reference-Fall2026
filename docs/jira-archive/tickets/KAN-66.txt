@@ -1,0 +1,27 @@
+KAN-66: 2.1.27 · Small training run works end to end (by Oct 29)
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-12 · 2.1.27 Data flywheel and distillation (SFT, DPO)
+Labels:                 g4-evals, sprint-2
+Links:                  is blocked by KAN-103
+Created:                2026-10-07
+Updated:                2026-11-17
+Resolved:               2026-11-17
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-66
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** a small training run completes from exported correction/training records (M2 criterion), even if the model it produces is not yet better.
+
+COMMENT 1 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done".
+
+COMMENT 2 of 2: Alex Gu, 2026-11-17
+------------------------------------------------------------------------------
+Board update: moved to Done. PR #108 merged: LoRA SFT on exported training records, scored on dev, with a CPU smoke run recorded in evals/results/flywheel/sft_smoke_cpu.json. That meets the "done when" (a small run completes, better model not required). The real GPU run is still open (docs/KAN-12-flywheel.md, "What is still open for KAN-66's real run") and feeds KAN-67/68.

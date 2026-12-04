@@ -1,0 +1,18 @@
+KAN-92: 1.2.5 · generate_runbook + secret-tag filter; integration checks; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-18 · 1.2.5 AutoDocs MCP server (search past terminal sessions)
+Labels:                 g6-knowledge, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-92
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** `generate_runbook` writes numbered steps for a goal (mistakes dropped), no tool ever returns secret-tagged content, and the server passes integration checks by the Nov 19 feature cutoff.

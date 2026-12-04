@@ -1,0 +1,29 @@
+KAN-112: Session review: goal tree, original terminal output, highlighted mistakes, tag correction
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-23 · Web dashboard (browser screens from the UX prototype)
+Labels:                 shared, sprint-2
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-112
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** one session shows as a goal/subgoal tree; clicking a step shows its original terminal output and tags with mistakes and fixes highlighted; a reviewer can correct a tag and the correction is saved (Use Case 1; human-in-the-loop for 1.1.6).
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Merged: PR #71 (merge commit 622e792, 16 Nov), after an independent review and a fix round (577ed0f). Session review now shows the session as a goal/subgoal tree. Clicking a step opens its terminal output and tags, with mistakes and fixes highlighted. A reviewer can correct a tag, and the correction is appended to the store as a `correction` event (append-only, CSRF/Host/Origin-checked, write-locked).
+
+How it was verified, in a real run of `python -m web.dashboard` on a temp store:
+
+* Correcting `mistake` from `wrong_usage` to `typo` returned 303. The correction landed in the store and showed as "corrected" on reload.
+* Ask results open the step in Session review (`?step=<id>#detail`).
+
+Review-round fixes: symlinked sessions outside the store are refused, framing is blocked, bad-byte sessions are readable, and unscrubbed sessions hide outputs. `web` has 65 tests passing. PR CI and main CI are green. Built and tested on synthetic sessions; the real-data run is tracked in KAN-129.

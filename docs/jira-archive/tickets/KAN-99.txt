@@ -1,0 +1,18 @@
+KAN-99: 2.2.32 · Hints use real events and error text; on/off/quiet controls
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-20 · 2.2.32 Proactive terminal copilot (hint after a repeated failure)
+Labels:                 g6-knowledge, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-99
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** hints come from real captured events (including trimmed error output from live capture), and `hints on|off|quiet`, a per-directory mute and a rate limit work.

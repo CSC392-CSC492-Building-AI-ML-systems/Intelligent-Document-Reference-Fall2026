@@ -1,0 +1,26 @@
+KAN-159: Importer finds commands typed inside screen and tmux
+==============================================================================
+Type:                   Story
+Status:                 In Progress
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-2 · 1.1.9 Live event capture (shell hooks + asciinema importer)
+Labels:                 g1-capture
+Created:                2026-11-27
+Updated:                2026-12-02
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-159
+
+DESCRIPTION
+------------------------------------------------------------------------------
+From the mentor meeting on Nov 26 (full-screen programs break chunking). Live capture is covered by the shell hooks, but uploads are not: 2 of the mentors' 29 raw recordings were worked inside `screen` and import as 0 commands, so the dashboard refuses them. One of them has 57 typed lines.
+
+Scope: when a recording works inside a terminal multiplexer (screen, tmux), render what it draws as a terminal would (pyte, already a capture dependency) and find the prompts on the rendered screen, matched to the typed lines.
+
+Done when: both recordings import with their commands, recordings without a multiplexer import exactly as before, and the capture tests pass.
+
+COMMENT 1 of 1: Jack Le, 2026-12-02
+------------------------------------------------------------------------------
+tmux half: PR #176 merged (2 Dec). Recordings made inside tmux 3.5+ crashed the import (pyte raised on tmux's private device-status query `CSI ? 996 n`); the scrubber's screen now ignores that query, and a real tmux 3.8 recording imports with all 8 typed commands (test: capture/live/tests/test_import_inside_tmux.py). screen half: PR #148 (28 Nov), both mentors' screen recordings import (51 and 5 commands).
+
+Left open for Nathan to close: "recordings without a multiplexer import exactly as before" is not met to the letter — per #148's own table, 1728835748 (XML) went 2 → 3 commands (a segment no longer blanked). Also, #148 lists 4 XML-only recordings that fail on both versions with a pyte TypeError; that may be the same private-query error #176 fixed — worth re-running them, which can only be done where the mentors' recordings are.

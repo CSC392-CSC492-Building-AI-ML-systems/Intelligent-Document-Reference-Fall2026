@@ -1,0 +1,18 @@
+KAN-100: 2.2.32 · Latency and usefulness checks pass; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-20 · 2.2.32 Proactive terminal copilot (hint after a repeated failure)
+Labels:                 g6-knowledge, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-100
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** hints meet the latency target on our machines, a small usefulness check is recorded, and hook install steps are written for the handover, by the Nov 19 feature cutoff.

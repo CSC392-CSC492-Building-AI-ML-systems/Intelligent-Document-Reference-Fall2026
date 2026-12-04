@@ -1,0 +1,24 @@
+KAN-111: Sessions home: list recorded sessions with date and status
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-23 · Web dashboard (browser screens from the UX prototype)
+Labels:                 shared, sprint-2
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-111
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the dashboard landing page lists sessions with their date and status, and the user can open one for review or move on to search or settings (UX prototype, section 4).
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#24](https://github.com/pyturtle/autodocs/pull/24) (branch `KAN-111-dashboard`, stacked PR 14/25). The code is in `web/dashboard/`. Run it with `python -m web.dashboard --sessions data/samples/schema_v1_sessions`, then open http://127.0.0.1:8398.
+
+The page lists sessions with their date, length, command and edit counts, and status chips. It's a local stdlib server and wasn't built from the UX prototype.

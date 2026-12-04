@@ -1,0 +1,32 @@
+KAN-106: Mock events + recorded model replies shared with every group
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-21 · Shared contracts and data (M1 foundations)
+Labels:                 shared, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-106
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** a small set of schema-valid mock events and recorded model replies sits in the repo, so every group can build and test before live capture and tagging are ready.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review. `fixtures/` on branch [kan-102-event-schema](https://github.com/phintruong/CSC398/tree/kan-102-event-schema) (commit dea82fe). Usage is in `fixtures/README.md`.
+
+There are 6 deterministic mock sessions:
+
+* an nginx typo followed by the fix, plus a clean rerun of the same task
+* a PEP 668 error fixed with a venv
+* a git merge conflict
+* a docker build typo
+* terminal resizes
+
+They include diffs, goal-tree annotations and a human correction. Recorded model replies come with a `ReplayModel`, so any group can test without calling a real model.

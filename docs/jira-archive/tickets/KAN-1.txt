@@ -1,0 +1,15 @@
+KAN-1: Hi guys
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Danny Helou
+Reporter:               Alex Gu
+Priority:               Medium
+Created:                2026-10-04
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-1
+
+DESCRIPTION
+------------------------------------------------------------------------------
+(none)

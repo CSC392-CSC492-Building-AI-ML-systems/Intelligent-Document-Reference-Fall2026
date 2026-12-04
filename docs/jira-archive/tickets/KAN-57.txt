@@ -1,0 +1,24 @@
+KAN-57: 2.1.28 · Design + consented clips and transcript fixtures
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-10 · 2.1.28 AI voice interviewer (Whisper)
+Labels:                 g3-runtime, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-57
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the interviewer design is written, consented audio clips and transcript fixtures exist to build against, and an acceptance test is agreed. Needed for M1.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Closing per the team plan (16 Nov, row 2): built and tested on fixtures; real-data run tracked in KAN-129.
+
+Evidence on main (f9beef0): the interviewer design (`docs/KAN-10-voice-interviewer.md`), consent-format clips and transcript fixtures under `data/samples/interview/` (PR #40, merge bcc72b8; the clips are synthetic placeholders, and real consented audio comes with KAN-101/KAN-129), and the acceptance test `understanding/interview/tests/test_interview_acceptance.py` (single implementation since PR #75, merge 4ec50a9). Verified 16 Nov: `pytest understanding/interview` passes (58 passed together with the sandbox tests).

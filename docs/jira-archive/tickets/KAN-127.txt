@@ -1,0 +1,53 @@
+KAN-127: Connect real Model 1 to live annotation
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-3
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-127
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 12. **Done when:** `capture.live --annotate` has an option that uses Model 1 through the router, Model 1's output is written as `annotation` events that pass `validate_session`, and the post-mortem and knowledge tools can read one live session annotated this way.
+
+**Why:** the live pipeline only runs with a stand-in today.
+
+* `--annotate` accepts only `rules`.
+* `understanding/modelio` says production should wrap the router in an object with `complete(task, evidence_ids, prompt)`, and no such wrapper exists.
+* `understanding/tagging` (Model 1) doesn't write annotations in the shared format. None of its files mention `contracts`.
+* Golden, integration and benchmark runs all use the rule stand-in or replayed replies.
+
+Follows KAN-42.
+
+COMMENT 1 of 4: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done".
+
+COMMENT 2 of 4: Alex Gu, 2026-11-16
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/103
+
+`capture.live start --annotate model1` sends each event to Model 1 through the router (task `tag_event`, local only, KAN-38 decoding, AnnotationStandard reply schema), writes `annotation` events with `model: model1` that pass `validate_session`, and the post-mortem CLI and knowledge's session loader read them (`evals/integration/test_live_model1.py`). `--annotate-timeout` (default 2 s, max 4) bounds each call. Limits are in `docs/KAN-127-live-model1.md`: it uses the streaming prompt rather than the KAN-38 XML prompt, and events a slow model misses stay unannotated.
+
+COMMENT 3 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**In progress (Richelle):** wired `python -m capture.live start --daemon --annotate model1` to `Guarded(RouterModel())` so live annotation goes through the router.
+
+PR: https://github.com/pyturtle/autodocs/pull/104
+
+Tests: `capture/live/tests/test_annotate_model1.py` — annotations validate; post-mortem + knowledge adapter can read the session. Closing once #104 merges.
+
+COMMENT 4 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Done.** Merged to `main` as https://github.com/pyturtle/autodocs/pull/104 (`b8428c6`).
+
+* CLI: `--annotate model1` → `Guarded(RouterModel())`
+* Annotations validate; post-mortem + knowledge adapter can read the session
+* Tests: `capture/live/tests/test_annotate_model1.py`

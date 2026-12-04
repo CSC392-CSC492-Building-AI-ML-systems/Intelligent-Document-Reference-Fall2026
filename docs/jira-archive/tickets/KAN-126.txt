@@ -1,0 +1,26 @@
+KAN-126: Privacy test: extend to search, MCP, hints, Q&A and the dashboard
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-126
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** the planted-secret recordings go through import and live capture into the index, and no planted value appears in the SQLite file's bytes, any MCP tool result, `ask` prompts, hint lines, dashboard HTML or logs. Runs in CI.
+
+**Why:** the Section 7 privacy test covers "storage, prompts, logs or search", and KAN-36's Done when says the full pipeline. PR #17 says: "Search is not covered: Group 6's index isn't wired to these sessions yet." `knowledge/tests/test_integration.py` checks its own test sessions, not capture's output.
+
+**Depends on:** the session store task.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/81 (stacked on #72) — CI green, review findings fixed. 71 privacy checks pass, and no planted value leaks. Merge after #72, retargeted to main.

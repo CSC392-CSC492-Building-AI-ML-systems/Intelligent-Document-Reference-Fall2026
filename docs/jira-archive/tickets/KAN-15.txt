@@ -1,0 +1,30 @@
+KAN-15: 1.2.11 Incident post-mortem generator
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g5-artifacts, size-s
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-77, KAN-78, KAN-79, KAN-80
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-15
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 5, Artifact Generation · **Size:** S (8–12 h)
+
+**Delivers:** chains of `mistake`-tagged events turned into a post-mortem: timeline, root cause and fix, shown in the Artifact generator screen.
+
+**Done when:** post-mortems generate end to end from real tagged sessions and pass integration checks.
+
+**Depends on:** 1.1.6 tags.
+
+Source: project proposal, sections 3 and 4.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Closing the epic: all children are Done. The last one, KAN-79 (post-mortems in the Artifact generator), landed with PR #71 (merge 622e792, 16 Nov).

@@ -1,0 +1,42 @@
+KAN-121: Final paper: problem, approach, architecture, evaluation, limitations, ethics
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-24 · Course deliverables (ethics doc, presentation, handover, final paper)
+Labels:                 course
+Created:                2026-10-07
+Updated:                2026-12-02
+Resolved:               2026-11-16
+Due:                    2026-12-07
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-121
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Dec 7 (20% of the grade). **Done when:** submitted, covering the problem, solution approach, system architecture, evaluation results, limitations and future work, and ethical considerations, with AI use cited per the course policy.
+
+COMMENT 1 of 5: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Partial progress (16 Nov).** Paper now points at the KAN-116 System Card path; paper README TODO #5 updated on `KAN-docs-gaps-demo`.
+
+Still blocked on team input: author list, course template, formal bibliographic citations (`[TODO: cite]`), mentor archive wording, KAN-101 permission text.
+
+COMMENT 2 of 5: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Partial on** `main` (#100/#101). Ethics System Card linked; paper README TODOs updated. Still open: author list, course template, formal bibliographic `[TODO: cite]` items, mentor wording.
+
+COMMENT 3 of 5: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+Partial progress on `main` (#101): ethics System Card linked from paper README / final-paper pointers. Still open: authors, template fill, citations, full write-up.
+
+COMMENT 4 of 5: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Taken by Richelle · still In Progress.** PR #106: paper draft updated with retrieval/tagging numbers from repo; SHA bumped.
+
+Still needed for Done: author list, remaining TODOs, submission.
+
+COMMENT 5 of 5: Jack Le, 2026-12-02
+------------------------------------------------------------------------------
+2 Dec follow-up on the paper (ticket stays Done): PR #174 fixed the stale docs listed in docs/paper/README.md; PR #178 refreshed stale statements in final-paper.md, re-ran pytest capture/scrubbing (255 passed, recall 84/84) and artifacts/acceptance (20 passed, 5 skipped), and committed the router ablation results file; PR #180 added §5.10 Model 0 results (KAN-153, to be checked by Nathan) and a §8 contributions draft for the team to correct. Remaining \[TODO\]s are for the team and mentors (authors, acknowledgement, archive/consent, prior-work survey, citations, abstract).

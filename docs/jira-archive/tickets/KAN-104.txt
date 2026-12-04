@@ -1,0 +1,29 @@
+KAN-104: Runtime interface agreed (how every group calls models)
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-21 · Shared contracts and data (M1 foundations)
+Labels:                 shared, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-104
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Who:** Group 3, with every group. **Done when:** one interface for calling models is agreed (e.g. an OpenAI-compatible endpoint with a configurable base URL), so every group codes against it while deployment and the router are built.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review. `runtime/` on branch [kan-102-event-schema](https://github.com/phintruong/CSC398/tree/kan-102-event-schema) (commit 4f44e74). Spec is in `docs/design/streaming-annotation.md` section 1.
+
+Every model call goes through `model.complete(task, evidence_ids, prompt)`. Two wrappers:
+
+* `Guarded` refuses prompts that still contain anything the scrubber would replace.
+* `Logged` records ids, sizes and latency, never prompt or reply text.
+
+Danny: the router (KAN-9) can implement this same method. `dashboard.settings.cloud_allowed(task)` reads the user's cloud policy.

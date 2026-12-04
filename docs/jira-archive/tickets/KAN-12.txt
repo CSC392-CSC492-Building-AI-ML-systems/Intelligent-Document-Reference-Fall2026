@@ -1,0 +1,26 @@
+KAN-12: 2.1.27 Data flywheel and distillation (SFT, DPO)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g4-evals, size-l
+Created:                2026-10-07
+Updated:                2026-11-26
+Resolved:               2026-11-26
+Due:                    2026-11-24
+Tickets in this epic:   KAN-65, KAN-66, KAN-67, KAN-68
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-12
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 4, Evals & Learning Loop, with Groups 3 and 5 · **Size:** L (28–40 h)
+
+**Delivers:** a correction loop where reviewed tag corrections become training records, plus learning experiments: SFT, DPO, teacher rationales and a smaller distilled model.
+
+**Done when:** a small training run works by Oct 29, first SFT results are recorded by Nov 12, and experiments finish with one candidate chosen on dev data by Nov 24 (candidate freeze).
+
+**Depends on:** the mentors' old correction API (check early), one shared training-record format, approved teacher models and GPU time booked in Sprint 1.
+
+Source: project proposal, section 3.

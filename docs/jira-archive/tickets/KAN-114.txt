@@ -1,0 +1,28 @@
+KAN-114: Ask / search: questions across sessions with citations back to Session review
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-23 · Web dashboard (browser screens from the UX prototype)
+Labels:                 shared, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-114
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** a user asks a question or searches past sessions and documents in the dashboard, each answer cites the session and step it came from, and each citation links to Session review (Use Cases 1 and 3; uses Group 6's unified endpoint).
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Merged: PR #64 (merge commit 96d2585, 16 Nov). It was retargeted to main after #63 merged, and main was merged in keeping both sides. Fixes pushed before the merge:
+
+* Ask results from sessions in store sub-folders now link to their step. Regression test: `test_a_session_in_a_subfolder_links_to_its_step`.
+* E8's Ask requests bypass the proxy.
+* A test module name clash and a row-count test broken by the merge were fixed.
+
+How it was verified: PR CI green on 5642163, and main CI green after the merge. In a real run, a nginx session imported into a store sub-folder answered `/ask?q=nginx` with 4 linked results; following the first returned the session page at `<tr id="c5">`. `python -m evals.demo` gave 12 passed, 1 skipped (B3 needs the model server). Remaining: once #71 lands, links open Session review with the step selected (`?step=<id>#detail`).

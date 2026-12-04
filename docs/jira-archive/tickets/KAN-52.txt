@@ -1,0 +1,53 @@
+KAN-52: 1.1.8 · Speed and quality tests pass on quantized models; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-8 · 1.1.8 Model deployment (quantized models, FastAPI, docker-compose)
+Labels:                 g3-runtime, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-25
+Resolved:               2026-11-25
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-52
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** quantized models are faster and still pass the quality test (section 7), and setup commands are written for the handover, by the Nov 19 feature cutoff.
+
+COMMENT 1 of 4: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done".
+
+COMMENT 2 of 4: Alex Gu, 2026-11-17
+------------------------------------------------------------------------------
+Board note: KAN-50 merged (PR #109), so this is no longer blocked. It needs the quantized weights on a real machine to measure (runtime/bench_latency.py --require-target).
+
+COMMENT 3 of 4: Jack Le, 2026-11-18
+------------------------------------------------------------------------------
+Tooling merged in PR #111 (d1c854e): `runtime/eval/quant_eval.py` (serves each GGUF on CPU one at a time, times it through the router with the KAN-49 harness, then the dev-only quality comparison against `evals/rules.json`), results in `runtime/eval/results/quant_jack-dev-mac-m5pro_20261118.json`, serving handover in `runtime/HANDOVER.md` §11.
+
+Kept open: the ticket's condition is not met yet.
+
+* Speed: **fails** on the stand-in (Qwen2.5-0.5B, dev Mac). Generation is 4–6x faster quantized, but per-event time is mostly prompt processing, so p95 doesn't drop (\~95 s either way). Phi-4 F16 doesn't fit in 24 GB, so no Phi-4 comparison.
+* Quality: **not run** — dev event XML isn't on this machine and the margins in `evals/rules.json` are unset (KAN-64).
+* Needs: latency target agreement, KAN-64 margins, dev XML, a run on the lab machine, and the choice of which quantization ships.
+
+COMMENT 4 of 4: Jack Le, 2026-11-25
+------------------------------------------------------------------------------
+Closed on synthetic mock data (decision D13, 2026-11-25, Jack Le). Built: the latency target, the mock-corpus driver `runtime/eval/quant_eval_SYNTHETIC.py` (it calls `quant_eval.main` unchanged), the mock prompts and the HANDOVER §11 notes, PR #129 (merge 4364c10).
+
+Latency target, signed by Jack Le, 2026-11-25: **p95 ≤ 30 s per event** on jack-dev-mac-m5pro, provisional until the lab machine is named (KAN-101 H1). Danny and the mentors to confirm.
+
+Ran: `python eval/quant_eval_SYNTHETIC.py run --xml <mock xml> -- --label jack-dev-mac-m5pro --model qwen2.5-0.5b,F16,… --model qwen2.5-0.5b,Q4_K_M,… --stand-in qwen2.5-0.5b --prompts eval/bench_prompts_SYNTHETIC_v2_dev.jsonl --n 10 --require-target`. Phi-4 Q4_K_M was run separately: speed only, `--n 2`. Machine: dev Mac, M5 Pro, 24 GB, shared with other apps and swapping. Prompts: the 23 mock dev events of `data/samples/SYNTHETIC_v2` (31 sessions).
+
+Result **on synthetic mock data, mock prompts, dev Mac**:
+
+* Qwen2.5-0.5B F16 (stand-in): p50 9.6 s, p95 **14.3 s**.
+* Qwen2.5-0.5B Q4_K_M (stand-in): p50 6.4 s, p95 **10.8 s**. Faster than F16 at p50 and p95 (pass), and **meets 30 s**.
+* Phi-4 Q4_K_M: **271.5 s** on the 1 of 2 calls that finished; the other hit the router's 300 s timeout. **Does not meet 30 s.** Its speed check is undecided because Phi-4 F16 (29 GB) cannot run here, so there is no Phi-4 reference row.
+* Quality on the mock dev split: measured in report mode, **undecided**, because `rules.json` is not frozen and the floor is missing. No floor was invented. Mean macro-F1: rule tagger 0.604, Qwen F16 0.214, Qwen Q4_K_M 0.214.
+
+Not done: the run on the named lab machine with real dev XML and a Phi-4 F16 reference, which needs KAN-101 H1 (machine) and M2 (Phi-4 approval). To finish, run from `runtime/` on that machine: `python eval/quant_eval.py --label <lab machine> --model phi-4,F16,… --model phi-4,Q4_K_M,… --require-target --hardware-is-agreed-lab`. Local CI: the known 27 macOS environment failures only.

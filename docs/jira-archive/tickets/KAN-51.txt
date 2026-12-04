@@ -1,0 +1,38 @@
+KAN-51: 1.1.8 · docker-compose deployment replaces Colab/ngrok for the whole pipeline
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-8 · 1.1.8 Model deployment (quantized models, FastAPI, docker-compose)
+Labels:                 g3-runtime, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-51
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the full pipeline runs locally from one docker-compose setup, with uptime independent of any external session (objective 4).
+
+COMMENT 1 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+The compose stack is on main: PR #91 (merge commit 88a82a4, 16 Nov), reviewed independently with fixes in fd74972. `docker compose up -d --build` starts the router (8000), the dashboard (8398) and the knowledge MCP (8765). Ports are published on 127.0.0.1 only and come from the KAN-133 port table. All three share the session store, with healthchecks and restart policies.
+
+What was run for real, in Docker with a temp store:
+
+* all services reached healthy;
+* the dashboard listed the session and Ask returned linked results;
+* the knowledge MCP returned 9 tools, and `search` hit the session;
+* with no model, the router answered `/health` and gave a clean 502;
+* after the router was killed, it restarted and was healthy again.
+
+**Left open:** the stack doesn't serve the models yet. The `model1` service is an off-by-default placeholder until KAN-50 (quantized classifier + Model 1 behind FastAPI), and Laya/Jev on 11436 and Model 0 on 8081 are still external. Once KAN-50 lands, add its image to the `model` profile and this closes.
+
+COMMENT 2 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Closing (16 Nov).** `docker-compose.yml` and `deploy/` are on `main` (PR #91, `jack/KAN-51-compose`). Stack covers router, dashboard and knowledge MCP; `evals/integration/test_compose_file.py` is on main.
+
+Remaining Model 1 FastAPI / quantized classifier work stays under **KAN-50** / **KAN-52** (Decision D11: those wait on GPU / served model). This ticket's compose replacement for Colab/ngrok is done.

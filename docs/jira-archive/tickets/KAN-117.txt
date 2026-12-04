@@ -1,0 +1,38 @@
+KAN-117: Presentation: slides, live demo and backup recording ready
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-24 · Course deliverables (ethics doc, presentation, handover, final paper)
+Labels:                 course, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-20
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-117
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 20 (presentations run Nov 23–Dec 8; exact date TBA). **Done when:** slides, a demo of the core functions, the key design decisions and ethical safeguards, and a backup recording of the demo are ready.
+
+COMMENT 1 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Partial progress (16 Nov).** Path B demo script landed on `KAN-docs-gaps-demo` as `docs/presentation/autodocs_demo.py`; rehearsal checklist updated for unified CI.
+
+Still open: timed Rehearsal 1, paste real outputs into `demo-script.md`, backup recording — needs a human run-through.
+
+COMMENT 2 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Partial on** `main` (#101). Path B demo script + checklist/outline refresh landed. Still open for Done: timed Rehearsal 1, backup recording, filled Expected cells where UNSET.
+
+COMMENT 3 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+Partial progress on `main` via merged PRs (#101/#102): Path B demo script (`docs/presentation/autodocs_demo.py`), demo-script / outline / rehearsal-checklist updates. Still open: live rehearsal + backup recording before the presentation.
+
+COMMENT 4 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Taken by Richelle · still In Progress.** PR #106: `docs/presentation/slides-outline.md` + rehearsal checklist rows filled from Path B demo (\~8s).
+
+Still needed for Done: final slides deck + backup recording of the live demo.

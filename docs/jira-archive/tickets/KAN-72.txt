@@ -1,0 +1,30 @@
+KAN-72: 1.2.16 · Retrieval eval runs in CI; results for the handover
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-13 · 1.2.16 Retrieval eval set (recall@k, MRR)
+Labels:                 g4-evals, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-72
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the retrieval eval runs automatically and its results are recorded for the handover, by the Nov 19 feature cutoff.
+
+COMMENT 1 of 2: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review. The retrieval eval runs in CI (`.github/workflows/eval.yml`, commit 9dcf1ad) with an MRR ≥ 0.8 gate (BM25 baseline: 0.89). Weekly runs upload the per-query results for the handover.
+
+Caveat: it scores the BM25 baseline over the mock sessions. Once Group 6's search exists, point it there with `--searcher module:function` (that's KAN-71).
+
+COMMENT 2 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Merged: PR #89 (merge commit 69b581e, 16 Nov). This adds a `retrieval eval gate` job to `.github/workflows/ci.yml`: it fails if a searcher drops below the floors in `evals/retrieval/floors.json`, which were set from the first results. Results for the handover are committed in `evals/results/retrieval/` (2026-11-16 files), and the README there gives the numbers and how to re-run them.
+
+How it was verified: the gate job passed on main CI run 43888475731. Locally, a deliberately empty searcher makes the gate exit 1 (`--searcher empty --floor`). This replaces the 5 Nov BM25-only gate described in the earlier comment.

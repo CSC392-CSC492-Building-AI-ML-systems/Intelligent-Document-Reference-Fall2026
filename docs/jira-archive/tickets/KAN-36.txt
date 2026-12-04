@@ -1,0 +1,26 @@
+KAN-36: 1.2.1 · Privacy test passes: planted secrets never reach storage, prompts, logs or search
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-4 · 1.2.1 Scrubbing at capture time (secrets, IPs, paths)
+Labels:                 g1-capture, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-36
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the section 7 privacy test passes on the full pipeline by the Nov 19 feature cutoff, with handover notes on the scrubbing rules.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#17](https://github.com/pyturtle/autodocs/pull/17) (branch `KAN-36-privacy-test`, stacked PR 7/25). The test is `capture/live/tests/test_privacy_pipeline.py`.
+
+All 52 planted secrets stay out of storage and logs, on both the import path and the live path, and no 8-character fragment of a planted secret leaks either. Scrubbing is also idempotent across every planted recording.
+
+Search isn't covered yet.

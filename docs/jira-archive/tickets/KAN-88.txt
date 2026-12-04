@@ -1,0 +1,38 @@
+KAN-88: 1.2.15 · Retrieval eval passes; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-17 · 1.2.15 IDR: offline document index over MCP
+Labels:                 g6-knowledge, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-88
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the document queries in Group 4's retrieval eval (1.2.16) meet the agreed recall@k, and setup steps are written for the handover, by the Nov 19 feature cutoff.
+
+COMMENT 1 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Evidence from PR #89 (merge commit 69b581e, 16 Nov), on the 30 `document` queries:
+
+* Unified search: recall@5 0.80, MRR@5 0.65.
+* Keyword index: recall@5 0.93, MRR@5 0.78.
+
+**Left open, needs Nathan:** no agreed recall@k exists for this eval set. The only written target is KAN-17's proposal in `knowledge/idr/eval.py` (recall@5 ≥ 0.80, MRR@5 ≥ 0.60, marked "TBD with Jack"). The unified search sits exactly on that line, so it is reported, not gated. Please confirm the target, then this can close. Handover setup steps are in `evals/results/retrieval/README.md`.
+
+COMMENT 2 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Closing per decision D1 (Jack, 16 Nov, recorded in `docs/decisions-2026-11-16.md`, PR #99 2add95d). The KAN-17 target, recall@5 ≥ 0.80 and MRR@5 ≥ 0.60 on the `document` queries, is adopted for this corpus. It was written on 22 Oct (`knowledge/idr/eval.py`), before any results.
+
+Measured on the unified search, the target is **met on both runs**:
+
+* hash embedder: 0.80 / 0.65 (PR #89, 69b581e)
+* bge-small, the product default: 0.83 / 0.69 (PR #95, 3ede582)
+
+Both results are committed in `evals/results/retrieval/`. The handover setup steps are in `evals/results/retrieval/README.md` ("Re-running it").

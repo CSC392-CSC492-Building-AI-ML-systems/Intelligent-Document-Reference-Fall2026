@@ -1,0 +1,15 @@
+KAN-169: artifacts.generate and understanding.review take a session id from the store, or the newest session
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Alex Gu
+Priority:               Medium
+Created:                2026-11-30
+Updated:                2026-12-01
+Resolved:               2026-12-01
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-169
+
+DESCRIPTION
+------------------------------------------------------------------------------
+`artifacts.postmortem` already takes a session id or defaults to the newest session in the store (`contracts.store.find`), but `artifacts.generate` and `understanding.review` need a full path. Make them take the same: a path or an id, and with no session (generate, review list) the newest one. Pairs with `capture.live list` (KAN-166), which prints the ids.

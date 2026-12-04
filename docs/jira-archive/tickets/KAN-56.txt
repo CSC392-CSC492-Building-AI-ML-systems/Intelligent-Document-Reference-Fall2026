@@ -1,0 +1,18 @@
+KAN-56: 2.2.44 · Test passes: nothing reaches the cloud without approval; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Danny Helou
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-9 · 2.2.44 Local/cloud LLM router
+Labels:                 g3-runtime, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-05
+Resolved:               2026-11-05
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-56
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the section 7 deployment test confirms no unapproved cloud calls, by the Nov 19 feature cutoff.

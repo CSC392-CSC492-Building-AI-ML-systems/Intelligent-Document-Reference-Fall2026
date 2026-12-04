@@ -1,0 +1,28 @@
+KAN-103: Correction format + one training-record format agreed
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-21 · Shared contracts and data (M1 foundations)
+Labels:                 shared, sprint-1
+Links:                  blocks KAN-66; blocks KAN-82
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-103
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Who:** Groups 3, 4 and 5. **Done when:** one format for reviewed corrections and one training-record format are written down and used by the flywheel (2.1.27) and the training-data factory (2.1.26). M1 criterion.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review (needs team agreement): [pyturtle/autodocs#20](https://github.com/pyturtle/autodocs/pull/20) (branch `KAN-81-training-records`, stacked PR 10/25). The format is in `docs/KAN-16-training-records.md`.
+
+* **Corrections** are append-only `correction` events, and the latest one per (annotation, field) wins.
+* **One** `trainrec-v1` envelope covers both SFT and preference records, with provenance.
+
+Open question: does the mentors' correction API (KAN-65) map onto this one to one?

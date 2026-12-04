@@ -1,0 +1,28 @@
+KAN-22: Testing and CI
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 shared
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-107, KAN-108, KAN-109, KAN-110, KAN-122, KAN-123, KAN-124, KAN-125, KAN-126, KAN-127, KAN-128, KAN-129, KAN-130, KAN-131, KAN-132, KAN-133, KAN-134, KAN-135, KAN-136, KAN-137, KAN-138, KAN-139, KAN-140, KAN-141, KAN-142, KAN-143
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-22
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Who:** to be decided by the team
+
+**Delivers:** the testing framework from section 7: quick checks on every pull request in GitHub Actions, contract tests on the shared event format, privacy tests with planted secrets, integration tests on golden sessions, and the weekly full model run on the mentors' machine. Tools: pytest, Inspect AI, Gitleaks, llama.cpp, Docker.
+
+Source: project proposal, section 7.
+
+COMMENT 1 of 1: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Taken by Richelle · still In Progress (epic).** PR #106 updates `docs/KAN-22-testing-and-ci.md` (107–109 Done on main; 110 runbook landed).
+
+Epic stays open until the mentors’ weekly full run (KAN-110) actually posts results.

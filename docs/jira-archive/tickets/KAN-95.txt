@@ -1,0 +1,18 @@
+KAN-95: 1.2.18 · ask tool answers with citations; link file_edit events to indexed files
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-19 · 1.2.18 Unified local knowledge agent (sessions + documents)
+Labels:                 g6-knowledge, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-95
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the local LLM answers questions from merged search results with citations (M2/M3 Q&A), and a config file's latest indexed version links to the session that last changed it.

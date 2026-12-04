@@ -1,0 +1,28 @@
+KAN-155: Importer finds commands behind zsh prompts and prompt themes it has no pattern for
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Alex Gu
+Priority:               Medium
+Epic:                   KAN-2 · 1.1.9 Live event capture (shell hooks + asciinema importer)
+Labels:                 g1-capture
+Created:                2026-11-26
+Updated:                2026-11-30
+Resolved:               2026-11-30
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-155
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:**
+
+1. The importer (`capture.live.importer.segment`) finds commands in zsh recordings.
+2. On shells that mark their prompts (bash from 5.1 and zsh turn bracketed paste on at every prompt), it finds commands whatever the prompt theme is.
+3. On bash 4.4 and 5.0, it also knows the prompt shapes `user@host dir %`, `[0] dir >` and a two-line prompt ending in an arrow.
+4. It is scored with `python -m model0.steps` on `data/samples/SYNTHETIC_steps_v1`, on `tuned_on` and once on `held_out`, and the numbers are in the PR.
+
+**Why:** KAN-153 (PR #132) found the importer found none of the 148 zsh commands in `tuned_on`, and none with the two bash prompt themes outside its patterns.
+
+**Not in this ticket:** commands recalled with the arrow keys (the screen redraw is not followed), commands typed into `vi` or a pager, and `for ...; do` loops typed over several lines.
+
+Drafted by Claude Code for Alex.
