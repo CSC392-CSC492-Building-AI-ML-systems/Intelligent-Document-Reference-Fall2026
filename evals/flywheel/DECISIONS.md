@@ -13,7 +13,7 @@ nobody has set it, it stays `UNSET` with the ticket that will set it.
 | D-API | Where is Jack's old correction API, and does it map onto our correction record? | **decided** | (iii) not recoverable | Jack Le | 2026-11-25 | search table in `docs/KAN-12-flywheel.md` §7.1; KAN-65 closing comment, https://alexsworkspace-43428909.atlassian.net/browse/KAN-65 |
 | D-TEACHER | Which teacher model(s) may we use, local or cloud? | **pending** | — | mentors + KAN-116 owner (Nathan) | — | — |
 | D-GPU | Which GPU, whose budget, which dates? | **pending** | — | mentors / budget owner (unknown) | — | — |
-| D-DATA | Which recordings may feed training? | **pending** (interim rule in force, see below) | — | Nathan (KAN-101) | — | — |
+| D-DATA | Which recordings may feed training? | **decided** | all the recordings the mentors gave us, after scrubbing (R1 to R5 in the KAN-101 access request); never committed | the mentors, relayed by Nathan Nguyen (KAN-101) | 2026-11-25, restated 2026-12-03 | KAN-153 comment, https://alexsworkspace-43428909.atlassian.net/browse/KAN-153; `docs/KAN-101-access-request.md` §2 |
 | D-TRAINREC | Is `trainrec-v1` ratified as the KAN-103 training-record format in `pyturtle/autodocs`? | **pending** | — | contracts owners (Groups 1+2) | — | — |
 | D-MARGIN | Margin a fine-tune must beat the rule floor by, for KAN-68 selection | **set** (= `evals/rules.json` `tags.mean_macro_f1.margin` 0.10 + `tags.field_macro_f1.margin` 0) | 0.10 mean, 0 per field | Jack Le (KAN-64 sign-off, PR #125; Richelle to confirm) | 2026-11-25 | `evals/rules.json`, `docs/KAN-11-pass-rules.md` §9 |
 
@@ -124,10 +124,17 @@ labels win.
 
 ## D-DATA · which recordings may feed training
 
-Status **pending** on [KAN-101](https://alexsworkspace-43428909.atlassian.net/browse/KAN-101) (Nathan).
+Status **decided** on [KAN-101](https://alexsworkspace-43428909.atlassian.net/browse/KAN-101) (Nathan). The mentors
+gave us permission to use all the recordings they gave us, for evaluation and training. Nathan relayed it on
+2026-11-25 ([KAN-153 comment](https://alexsworkspace-43428909.atlassian.net/browse/KAN-153)) and restated it on
+2026-12-03. The rows it covers are R1 to R5 in [`docs/KAN-101-access-request.md`](../../docs/KAN-101-access-request.md)
+§2. The recordings hold typed passwords and host names, so they stay under the git-ignored `data/private/` and are
+never committed.
 
-**Interim rule in force (recorded 2026-11-05, to be replaced by KAN-101's inventory):** the flywheel may export from
-**only**
+The export gate below is unchanged. A session from these recordings passes it only once it is imported with a consent
+and licence value the gate accepts; which value to give them has not been chosen.
+
+**Interim rule before 2026-12-03 (recorded 2026-11-05):** the flywheel could export from **only**
 
 1. `understanding/tagging/data/labels_v1.jsonl` on `origin/KAN-38-dev-tuning` — 19 labels, permission recorded in
    PR #7's body as *"provisional until KAN-101 confirms"*; and

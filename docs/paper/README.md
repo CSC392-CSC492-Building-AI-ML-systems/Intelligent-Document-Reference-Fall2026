@@ -80,7 +80,7 @@ Team must supply:
 5. ~~The "System Card" cited for §3.5 / §4.3 rules~~ — **done:** `docs/KAN-116-ethics-system-card.md` is on `main` (#100).
 6. A short survey of prior work on docs from command histories, shell process mining and log redaction (§2).
 7. ~~Session review and Artifact generator screens~~ — on `main` (KAN-112/113); still need screenshots / wording for §4.9 if the paper wants figures.
-8. Permission status of the 26 recordings used for same-task labels (§5.1).
+8. ~~Permission status of the 26 recordings used for same-task labels (§5.1)~~ — **done:** the mentors gave us permission to use all the recordings they gave us (`evals/flywheel/DECISIONS.md`, D-DATA; 25 Nov, restated 3 Dec).
 9. Re-run `python -m pytest capture/scrubbing` on the final commit (§5.2).
 10. Expanded tag test set results; sign-off of the 0.10 margin; streaming-vs-batch S8 (KAN-105, KAN-101, KAN-44) (§5.3).
 11. ~~Commit a results file for the same-task run~~ — `understanding/procedures/results/same_task_v1-2026-11-16.json` (cite in §5.4).
@@ -89,7 +89,7 @@ Team must supply:
 14. Re-run `pytest artifacts/acceptance -rs` and report counts and mode (§5.7).
 15. ~~Hybrid and integrated retrieval scores (KAN-71)~~ — `evals/results/retrieval/` + Decision D1/D2; still need prose refresh in §5.9 if numbers moved.
 16. ~~KAN-116 ethics document summary (§6.1)~~ — System Card on `main`; paper §6 already points at it.
-17. Who consented to the recordings in §5.3–§5.4, and on what terms (§6.1).
+17. Who consented to the recordings in §5.3–§5.4, and on what terms (§6.1). Terms: the mentors' permission to use them (D-DATA). Still open: who the people in the recordings are.
 18. Team contributions (§8): a draft from `git shortlog` and Jira assignees is in place; every member must correct
     their row and confirm the Jira-name-to-git-author matches ("Phuc Truong" / Phineas Truong).
 21. Nathan to check §5.10 (Model 0, KAN-153) against `runtime/README.md` §4–§6f and the results files.

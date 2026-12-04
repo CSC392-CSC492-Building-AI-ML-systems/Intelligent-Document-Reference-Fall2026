@@ -1,12 +1,23 @@
 # Access request to the mentors: recordings, audio, models, machines (KAN-101, draft)
 
 Ticket: [KAN-101](https://alexsworkspace-43428909.atlassian.net/browse/KAN-101), owner Nathan Nguyen.
-Drafted 19 Nov 2026 by an agent (Claude) for Danny, from what the repo already says. **This page grants nothing.**
-Every answer cell is empty on purpose: an answer is only written here by the person who got it from the mentors, with
+Drafted 19 Nov 2026 by an agent (Claude) for Danny, from what the repo already says. **This page only records answers.**
+An empty answer cell means no answer yet: an answer is only written here by the person who got it from the mentors, with
 the date and where it is recorded (email, chat link, meeting notes). "No answer yet" stays empty; it is never a default.
 
 Nathan: this is a starting point for the inventory KAN-101 asks for, so nobody has to collect the questions again.
 Change or drop anything that does not match what you have already asked.
+
+**Status on 3 Dec 2026: the recordings are answered.** The mentors gave us permission to use all the recordings
+they gave us. That covers R1 to R5 below, and the 39 labelled recordings and 5 layered sessions in their repository
+that Model 0 uses. Nathan Nguyen relayed it on 25 Nov 2026
+([KAN-153 comment](https://alexsworkspace-43428909.atlassian.net/browse/KAN-153)) and restated it on 3 Dec 2026.
+Permission to use them is not permission to commit them. They hold typed passwords and host names, so they stay
+under the git-ignored `data/private/`, and only counts, scores and weights are committed.
+
+Still open: the models (section 3), the machines (section 4), interview audio (R7, none exists), and the mentors'
+longer archive (R6), which they have not given us. Where the recordings may be stored and what may be published
+from them (the last three columns of the table below) were not asked separately.
 
 ## 1. Why this one ticket matters
 
@@ -23,13 +34,13 @@ fixtures; real run not done" ([decisions 16 Nov](decisions-2026-11-16.md), D11):
 
 ## 2. Recordings and labels
 
-What the repo and the system card record today ([system card](KAN-116-ethics-system-card.md) section 4.1). The
-consent column there is "Unknown" on every row.
+What the repo and the system card record ([system card](KAN-116-ethics-system-card.md) section 4.1). Until 3 Dec
+the consent column there was "Unknown" on every row.
 
 | # | Item | What we know | Where it lives now |
 |---|---|---|---|
 | R1 | 28 earlier recordings (26 `.rec`, 2 `.cast`) | original source unknown; contain customer-style hosts, SSH logins, password prompts | earlier AutoDocs repo; not in this repo |
-| R2 | The 4 recordings behind the 19 gold tag labels: `1727009412`, `rene.annotated1` (dev), `1727009556`, `renee_rec2` (test) | permission "provisional until KAN-101 confirms" (PR #7) | labels in `understanding/tagging/data/labels_v1.jsonl`; event XML only under `data/private/` (git-ignored) |
+| R2 | The 4 recordings behind the 19 gold tag labels: `1727009412`, `rene.annotated1` (dev), `1727009556`, `renee_rec2` (test) | permission given 3 Dec 2026 (see the table below); PR #7 had recorded it as "provisional until KAN-101 confirms" | labels in `understanding/tagging/data/labels_v1.jsonl`; event XML only under `data/private/` (git-ignored) |
 | R3 | The 19 sessions in the same-task set | labelled by task and project; 7 more excluded | `understanding/procedures/data/same_task_v1.json` (ids and task names only) |
 | R4 | Parsed XML, boundary labels and Model 1 outputs from earlier terms | 39 parsed XML, 41 boundary label files | earlier AutoDocs repo |
 | R5 | Model 0 training set `Jaiccc/model0_boundary_predict_streaming` | card licence MIT; whether the underlying recordings may stay public is unknown | Hugging Face |
@@ -40,13 +51,13 @@ Questions, per item. One row per item keeps the answer checkable later.
 
 | Item | May we evaluate on it? | May we train on it (after scrubbing)? | May it sit on personal laptops, or university machines only? | May scores from it be published? | May scrubbed excerpts be published? | Answered by / date / where recorded |
 |---|---|---|---|---|---|---|
-| R1 | Yes | Yes | | | | Nathan Nguyen, relaying the mentors, 25 Nov 2026, [KAN-153 comment](https://alexsworkspace-43428909.atlassian.net/browse/KAN-153) ("permission to use all the recordings in the mentors' repository"). They hold typed passwords, so they stay out of git and only counts are committed. The other columns are not answered yet |
-| R2 | | | | | | |
-| R3 | | | | | | |
-| R4 | | | | | | |
-| R5 | | | | | | |
-| R6 | | | | | | |
-| R7 | | | | | | |
+| R1 | Yes | Yes | | | | Nathan Nguyen, relaying the mentors, 25 Nov 2026, [KAN-153 comment](https://alexsworkspace-43428909.atlassian.net/browse/KAN-153) ("permission to use all the recordings in the mentors' repository"); restated 3 Dec 2026 as "allowed to use all the recordings they gave us". They hold typed passwords, so they stay out of git and only counts are committed. The other columns were not asked separately |
+| R2 | Yes | Yes | | | | As R1: one of the recordings the mentors gave us. Nathan Nguyen, 3 Dec 2026 |
+| R3 | Yes | Yes | | | | As R1. Nathan Nguyen, 3 Dec 2026 |
+| R4 | Yes | Yes | | | | As R1. Nathan Nguyen, 3 Dec 2026 |
+| R5 | Yes | Yes | | | | As R1. Nathan Nguyen, 3 Dec 2026 |
+| R6 | | | | | | Not given to us, so not covered yet |
+| R7 | | | | | | No audio exists |
 
 Three more, not per item:
 
@@ -56,8 +67,10 @@ Three more, not per item:
 | Q2 | Can they give recordings for the two user groups the 28 files do not cover: a senior session kept for a junior to study, and a past setup someone would search for later ([system card](KAN-116-ethics-system-card.md) section 4.3)? | | |
 | Q3 | For interview audio: which consent wording applies, and may clips be stored at all ([interviewer design](KAN-10-interviewer.md), open item 2)? | | |
 
-Interim rule until answered, already in force ([flywheel decisions](../evals/flywheel/DECISIONS.md), D-DATA): only the
-19 labels and synthetic sessions are used, and real event text stays under `data/private/` on university machines.
+Rule since 3 Dec 2026 ([flywheel decisions](../evals/flywheel/DECISIONS.md), D-DATA): the recordings in R1 to R5 may
+be used for evaluation and training. Their text stays under the git-ignored `data/private/`. Before 3 Dec the interim
+rule was: only the 19 labels and synthetic sessions are used, and real event text stays under `data/private/` on
+university machines.
 
 ## 3. Models
 

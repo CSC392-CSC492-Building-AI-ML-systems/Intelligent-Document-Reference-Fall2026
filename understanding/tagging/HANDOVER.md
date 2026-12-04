@@ -13,7 +13,7 @@ Model 1 (`openai/gpt-oss-20b` through vLLM) reads one Parser 1 event and writes 
 |---|---|
 | Schema v1.0 | Frozen Nov 1 with Groups 3–6. Changes mean v1.1 and a notice to every group |
 | 19 reviewed labels, split by session | Done. One annotator; a second-labeller check (KAN-105) hasn't started |
-| Rule baseline | 0.390 on test. Provisional until KAN-101 confirms permission for the recordings |
+| Rule baseline | 0.390 on test. Permission for the recordings was given by the mentors (KAN-101, 25 Nov, restated 3 Dec) |
 | Model 1 tags | Test 0.742, dev 0.603, prompt frozen at `642b542` |
 | KAN-40 comparison | +0.352 over the baseline, interval [+0.000, +0.434], verdict **provisional** (2 sessions) |
 
