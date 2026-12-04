@@ -129,6 +129,6 @@ From the proposal's objectives and deliverables. "Built" means it runs and is te
 
 ## 7. Disclosures
 
-- Most measured results are on synthetic data. Permission to use more of the mentors' recordings was not answered.
+- Most measured results are on synthetic data. Julia Longtin gave permission to use the mentors' recordings.
 - The full list of gaps is in the [M4 package](handover/M4-package.md).
 - Team areas and where each person's code landed: [README](../README.md#team-and-contributions).
