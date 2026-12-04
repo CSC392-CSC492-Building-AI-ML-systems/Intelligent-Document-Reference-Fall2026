@@ -193,6 +193,7 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                     return self._send(303, "", {"Location": f"/session/{quote(saved)}?added=recorded"})
                 return self._send(200, self._sessions(tagged=(q.get("tagged") or [None])[0],
                                                       deleted=(q.get("deleted") or [None])[0],
+                                                      stored=(q.get("stored") or [None])[0],
                                                       opened="noterm" not in q, attach="attach" in q))
             if u.path == "/theme":
                 return self._set_theme(q)
@@ -367,6 +368,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
                 return self._send(200, pipeline.render_import(snap))
             if snap["problem"] is not None:
                 return self._send(failed, self._sessions(problem=f"Not stored: {snap['problem']}.", form=snap["kept"]))
+            if pipeline.stored_elsewhere(sessions_dir) is not None:  # not in the folder shown: say where it went
+                return self._send(303, "", {"Location": "/?" + urlencode({"stored": snap["name"]}) + "#add"})
             # straight to the session: what was done to the recording is on its page, with its steps under it
             added = "existed" if snap["existed"] else "stored"
             self._send(303, "", {"Location": f"/session/{quote(snap['name'])}?added={added}"})
@@ -423,7 +426,8 @@ def make_handler(sessions_dir: Path, settings_path: Path, asker: Asker | None = 
             try:
                 req = pipeline.import_request(form, files, sessions_dir, folders)
                 del files  # the upload is the request's now, and the import thread's once it starts
-                job = imports.start(req, sessions_dir, settings_mod.load(settings_path)["extra_terms"], lock=write_lock)
+                job = imports.start(req, pipeline.add_target(sessions_dir), settings_mod.load(settings_path)["extra_terms"],
+                                    lock=write_lock)
             except pipeline.ImportBusy as e:
                 return self._send(409, self._sessions(problem=f"Not stored: {e}.", form=kept))
             except pipeline.PipelineError as e:
