@@ -4,6 +4,8 @@ AutoDocs records what you do in a terminal and turns it into documentation. It t
 
 It is a CSC398 project by six students, for the Linux Foundation and Human Feedback Foundation, with mentors Julia Longtin and Arthur Wolf.
 
+**Want to see it first?** The [feature tour](https://claude.ai/artifact/673yx8Afe55VAgZLWZebHX) has a short clip of each of the 24 features, recorded from the running app on made-up data.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/09-dark-session-steps.png">
   <img src="docs/images/01-session-steps.png" alt="The dashboard on a synthetic nginx session: the trail from Recorded to Documents, the steps with two mistakes and their fixes, and one failed step open with its output, its tags and the review button" width="900">
@@ -55,6 +57,20 @@ All screenshots are from the synthetic sample sessions in `data/samples/schema_v
 | <img src="docs/images/03-documents-script.png" alt="A Bash script generated from the session, with a download button" width="440"> | <img src="docs/images/04-documents-postmortem.png" alt="A post-mortem generated from the session's mistake and fix" width="440"> |
 | **Search over sessions and documents** | **The demo checks, run from Settings** |
 | <img src="docs/images/05-search-nginx.png" alt="Search results for nginx: commands from two sessions and two runbook documents" width="440"> | <img src="docs/images/08-settings-system-checks.png" alt="Settings, System: the demo checks, 12 passed, 1 skipped, 0 failed" width="440"> |
+
+Three more, from a dashboard and a terminal on a synthetic store:
+
+**Sessions.** Record a terminal or add a `.cast` file; every session shows how far it has come and what to do next.
+
+![The Sessions page: Record your terminal, Add a recording, and the list of sessions](docs/screenshots/sessions.png)
+
+**A recorded terminal.** The bottom row says that it is being recorded, how many commands so far and how many values were hidden. The line itself is never part of the recording.
+
+![A terminal with the AutoDocs status line on its bottom row](docs/screenshots/status-line.png)
+
+**Asking about a session.** The answer comes from the scrubbed session and lists the steps it used.
+
+![The Ask panel answering why a command failed, with its evidence](docs/screenshots/ask.png)
 
 ## How it works
 

@@ -35,7 +35,8 @@ LISTEN = [re.compile(r"\[int\]\$Port\s*=\s*(\d+)"),
 SHELL_INTERNAL = {"BASH_VERSION", "ZSH_VERSION", "BASH_SOURCE", "BASH_REMATCH", "PWD", "OLDPWD", "PPID", "UID",
                   "EUID", "HOSTNAME", "IFS", "PS1", "PS2", "PROMPT_COMMAND", "PIPESTATUS", "EPOCHREALTIME",
                   "SECONDS", "RANDOM", "LINENO", "FUNCNAME", "TERM", "TTY", "USER", "LANG", "TMPDIR", "OSTYPE",
-                  "BASH_COMMAND", "HISTCMD", "HISTCONTROL", "HISTIGNORE", "HISTFILE", "HISTSIZE"}
+                  "BASH_COMMAND", "HISTCMD", "HISTCONTROL", "HISTIGNORE", "HISTFILE", "HISTSIZE",
+                  "LC_ALL", "LC_CTYPE"}  # the locale: the status line reads it to choose UTF-8 or ASCII
 # Handed from `python -m capture.live start` (which exports them) to its own shell hooks: not user settings.
 SET_BY_AUTODOCS = {"CAPTURE_DIR", "CAPTURE_PY"}
 # Test harnesses that take their own parameters from the environment, such as KAN-142's clean_install.sh

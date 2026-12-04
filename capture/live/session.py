@@ -46,6 +46,7 @@ from capture.fileedit import Snapshot, targets_for_command
 from capture.fileedit.snapshot import scrub_edits
 from capture.scrubbing import Recording, Scrubber, scrub_recording, write_cast
 
+from .status import strip_status
 from .text import output_between, parse_resize, term_size
 
 SUSPENDED_EXIT = 148  # 128 + SIGTSTP: Ctrl-Z on an editor
@@ -69,7 +70,7 @@ def read_cast_lenient(text: str, fallback_header: dict | None = None) -> tuple[R
     from .importer import load_cast_tolerant  # imported here: importer needs this module's siblings
 
     header, events, skipped = load_cast_tolerant(text, fallback_header)
-    return Recording(header, events), skipped
+    return Recording(header, strip_status(events)), skipped  # the status line is not something that was run
 
 
 def remove_raw(spool: Path) -> None:

@@ -45,7 +45,10 @@ __capture_last_hist=$__capture_h
 __capture_cmdno
 __capture_seen=$__capture_n
 
+. "$(dirname "${BASH_SOURCE[0]}")/status.sh"
+
 __capture_begin() {  # the command line as typed
+    __capture_st_hide
     case "$1" in ' '*|'') return 0 ;; esac
     __capture_armed=1
     "$CAPTURE_PY" -m capture.live hook pre --dir "$CAPTURE_DIR" --cwd "$PWD" --cmd="$1" 2>/dev/null || :
@@ -53,9 +56,12 @@ __capture_begin() {  # the command line as typed
 }
 
 __capture_post() {  # exit code
+    local jobs reply
     __capture_armed=
-    "$CAPTURE_PY" -m capture.live hook post --dir "$CAPTURE_DIR" --exit "$1" \
-        --cols "${COLUMNS:-0}" --rows "${LINES:-0}" --jobs "$(jobs -p | tr '\n' ' ')" 2>/dev/null || :
+    jobs=$(jobs -p | tr '\n' ' ')
+    reply=$("$CAPTURE_PY" -m capture.live hook post --status --dir "$CAPTURE_DIR" --exit "$1" \
+        --cols "${COLUMNS:-0}" --rows "${LINES:-0}" --jobs "$jobs" 2>/dev/null) || :
+    __capture_st_reply "$reply"
     return 0
 }
 
@@ -106,6 +112,7 @@ __capture_preexec() {  # DEBUG trap. $1 is the user's $_: it's the trap's last a
     [ "$__capture_n" = "$__capture_seen" ] && return 0  # no new line since the last prompt, or already done
     __capture_prompt_entry && return 0  # a line the trap never saw (a subshell): precmd records it
     __capture_seen=$__capture_n
+    __capture_st_hide  # a typed line starts: it gets the whole window
     __capture_hist
     if [ -n "$__capture_h" ] && [ "$__capture_h" != "$__capture_last_hist" ]; then
         __capture_last_hist=$__capture_h
@@ -162,6 +169,7 @@ __capture_precmd() {  # PROMPT_COMMAND passes "$?" and, at the first prompt, `tr
     __capture_seen=$__capture_n
     __capture_status=
     [ -n "${bash_preexec_imported:-}${__bp_imported:-}" ] || __capture_list_entries
+    __capture_st_show
     return $ec  # PROMPT_COMMAND runs it as `... && :`, so a nonzero $? passed on doesn't trip set -e
 }
 
@@ -180,3 +188,6 @@ else
     unset __capture_pc
     __capture_list_entries
 fi
+# the status line: follow the window's size, and give the bottom row back when the shell ends
+[ -n "$(trap -p WINCH)" ] || trap '__capture_st_resize' WINCH
+[ -n "$(trap -p EXIT)" ] || trap '__capture_st_hide' EXIT

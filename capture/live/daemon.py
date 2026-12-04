@@ -464,7 +464,10 @@ class CaptureDaemon:
             if op == "post":
                 self.session.precmd(int(msg.get("exit", 0)), t=msg.get("t"), jobs=msg.get("jobs") or [],
                                     cols=msg.get("cols") or None, rows=msg.get("rows") or None)
-                return {"ok": True, "streamed": len(self._emit_new())}
+                streamed = len(self._emit_new())
+                return {"ok": True, "streamed": streamed,  # counts only, for the status line
+                        "commands": sum(e.get("type") == "command" for e in self.session.state["events"]),
+                        "hidden": sum(self.scrubber.map.counts().values())}
             if op == "stop":
                 return self._stop(msg)
         return {"ok": False, "error": "unknown op"}
