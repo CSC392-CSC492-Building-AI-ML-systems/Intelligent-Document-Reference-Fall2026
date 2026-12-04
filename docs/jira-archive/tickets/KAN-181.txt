@@ -1,0 +1,19 @@
+KAN-181: macOS live capture leaves its Terminal window open and writes zsh history into the repo
+==============================================================================
+Type:                   Task
+Status:                 To Do
+Owner (Jira assignee):  Jack Le
+Reporter:               Jack Le
+Priority:               Medium
+Labels:                 g1-capture
+Created:                2026-12-03
+Updated:                2026-12-03
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-181
+
+DESCRIPTION
+------------------------------------------------------------------------------
+Found on 2 Dec, recorded on 3 Dec; not being fixed yet.
+
+When a live capture is started from the dashboard on macOS, the Terminal window it opens stays open after the capture ends, and zsh writes its history file into `capture/live/hooks/zdotdir/` (inside the repo working tree).
+
+This needs a design decision before a fix: who owns the window (the dashboard, the user, or the capture), and where a capture shell's history should go (a scratch dir, `HISTFILE=/dev/null`, or the user's own history).

@@ -1,0 +1,46 @@
+KAN-134: Router bypass check: no false alarms, then make it required
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-134
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** `model_router.check_calls` reports 0 on merged `main`, a planted bypass still fails it, and it is a required check.
+
+**Why:** the check fails today, so it stays advisory and a real bypass would go unnoticed. On the merged code it reports 6 hits, all in test data or sample output: `capture/scrubbing/planted_set.py`, `contracts/fixtures/build.py`, `data/samples/golden/expected/script.sh` and `understanding/procedures/tests/test_procedures.py`. KAN-55 is marked Done on the basis that all model calls go through the router, and this check is what keeps that true.
+
+COMMENT 1 of 4: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+The false-alarm part is done in PR https://github.com/pyturtle/autodocs/pull/66 (the check passes on that branch, and a planted bypass still fails). Remaining: after #66 merges, the admin makes "router bypass check" a required check.
+
+COMMENT 2 of 4: Phuc Truong, 2026-11-14
+------------------------------------------------------------------------------
+Update (14 Nov): #66 is merged and the router bypass check passes on main (CI run on dad3cf3). The only step left is for the repo admin to make "router bypass check" a required check and drop its continue-on-error.
+
+COMMENT 3 of 4: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+PR #97 (merge 4330fa9, 16 Nov): the job is renamed `router bypass check` (no longer "advisory"), and `continue-on-error` is removed, so a bypass now turns the PR red.
+
+Proof on a never-merged branch, `KAN-134-bypass-proof`: a planted `requests.post` to api.openai.com made the job **fail** (https://github.com/pyturtle/autodocs/actions/runs/43917158319). On main the job passes.
+
+**Only the admin step is left:** a repo admin has to add `router bypass check` as a required status check on `main`. The runbook is in `docs/KAN-22-testing-and-ci.md`. Until then the team rule is that nobody merges on a red check. Leaving this open.
+
+COMMENT 4 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Closing (16 Nov).** Working part is on `main`:
+
+* PR #97 (`KAN-134-bypass-check-blocking`) removed `continue-on-error` from the `router bypass check` job; a bypass now fails the PR.
+* Proof: planted `requests.post` to `api.openai.com` on `KAN-134-bypass-proof` failed the job ([run 43917158319](https://github.com/pyturtle/autodocs/actions/runs/43917158319)).
+* Decision D6 (`docs/decisions-2026-11-16.md`): turning on GitHub branch-protection required checks stays with the repo admin; team rule until then is **nobody merges on a red check**.
+
+Ticket criteria (no false alarms, then make the check required for merges) are met for the CI job itself.

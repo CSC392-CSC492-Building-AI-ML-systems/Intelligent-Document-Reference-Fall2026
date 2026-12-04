@@ -1,0 +1,33 @@
+KAN-33: 1.2.1 · Design + acceptance test for scrubbing (planted-secret test set)
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-4 · 1.2.1 Scrubbing at capture time (secrets, IPs, paths)
+Labels:                 g1-capture, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-33
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the list of what gets scrubbed is agreed (typed passwords, tokens, keys, connection strings, IPs, hostnames, usernames, paths) and a planted-secret test set exists to measure it. Needed for M1.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-02
+------------------------------------------------------------------------------
+Ready for review: https://github.com/phintruong/CSC398/pull/1
+
+* **Design:** `docs/design/scrubbing.md` covers what gets scrubbed, what is deliberately kept, placeholders, metadata and known limitations.
+* **Planted-secret test set:** `tests/planted_set.py` builds 10 fake recordings with 52 planted values. The pass criteria are A1–A7 in section 5 of the design doc.
+
+**Needs team agreement** (section 7 of the doc):
+
+* whether to scrub private IP ranges
+* which public domains to allowlist
+* whether placeholders should match across recordings
+* who keeps the list of customer names
+* allowed values for consent and license

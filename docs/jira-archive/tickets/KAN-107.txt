@@ -1,0 +1,42 @@
+KAN-107: GitHub Actions: quick checks on every pull request (pytest, Gitleaks)
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-2
+Created:                2026-10-07
+Updated:                2026-12-02
+Resolved:               2026-11-16
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-107
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** every pull request runs unit tests and a Gitleaks secret scan automatically, and failing checks block merging.
+
+COMMENT 1 of 4: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov: the quick checks run on every PR (pytest per folder plus all folders on 3.11, gitleaks, benchmark, the retrieval gate). Since PR #97 the router bypass check also fails a PR instead of being advisory.
+
+**Only the admin step is left:** branch protection on `main`, requiring:
+
+* `tests (artifacts)`, `tests (capture)`, `tests (contracts)`, `tests (evals)`
+* `tests (knowledge)`, `tests (runtime)`, `tests (understanding)`, `tests (web)`
+* `all tests (Python 3.11)`, `gitleaks`, `router bypass check`
+
+The runbook is in `docs/KAN-22-testing-and-ci.md`. Until then: nobody merges on a red check. Leaving this open.
+
+COMMENT 2 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Doc update on PR #101** (`docs/KAN-22-testing-and-ci.md`): workflow half is Done on main; only GitHub branch-protection required-checks remain (admin / Nathan). Decision D6. Owner call whether to close for the workflow or keep open for the admin step.
+
+COMMENT 3 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Closing (16 Nov).** Workflow half Done on `main` (pytest matrix, Gitleaks, blocking bypass check). Remaining admin step (branch protection required checks) documented in `docs/KAN-22-testing-and-ci.md` and Decision D6 — not blocking this close; Nathan can flip protection when ready.
+
+COMMENT 4 of 4: Jack Le, 2026-12-02
+------------------------------------------------------------------------------
+2 Dec: PR #175 updated docs/KNOWN_MACOS_TEST_FAILURES.md: 29 failures on main 78a03da (was 27); the two new ones run a generated script with a file edit, which needs GNU patch since the 30 Nov fix, so they fail closed on a Mac without gpatch.

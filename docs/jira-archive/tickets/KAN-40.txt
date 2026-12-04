@@ -1,0 +1,70 @@
+KAN-40: 1.1.6 · Tag F1 beats the baseline on the held-out set; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-5 · 1.1.6 AnnotationStandard tagging (goal, tool, result, mistake)
+Labels:                 g2-understanding, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-25
+Resolved:               2026-11-25
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-40
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** tag macro-F1 beats the week-1 baseline by the margin set at M1, checked through the Group 4 benchmark (1.1.7), by the Nov 19 feature cutoff.
+
+COMMENT 1 of 7: Richelle Hoang, 2026-11-05
+------------------------------------------------------------------------------
+Status (Nov 5): provisional, not closable yet.
+
+* Model 1 (prompt 642b542) vs rule baseline on the test split (10 events, 2 sessions): mean macro-F1 0.742 vs 0.390, gap +0.352, 95% session-resampled interval \[+0.000, +0.434\]. Verdict: provisional (System Card 3.5 needs >= 12 test sessions).
+* Pass rule + proposed margin 0.10 in understanding/tagging/data/pass_rule_v1.json. Needs sign-off from Jack and Group 4 before any new test labels are scored.
+* Comparison tool (tagging/compare.py, callable by KAN-62) and handover notes (understanding/tagging/HANDOVER.md, docs/KAN-5-tagging.md) are in PR <link>.
+* Remaining: margin sign-off -> label test up to >= 12 sessions -> one Model 1 run + compare -> check via KAN-62 -> close only on pass.
+
+COMMENT 2 of 7: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Status note (16 Nov, Decision D11).** Comparison tooling and handover are on `main`. Provisional result: +0.352 over baseline on only 2 test sessions (needs ≥12). If no larger labelled set / GPU by 19 Nov, report as: **built and tested on fixtures; real held-out claim not closed**.
+
+COMMENT 3 of 7: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**D11 write-up on PR #101** (`understanding/tagging/HANDOVER.md` §5a).
+
+Honest cutoff status: **built and tested on fixtures; held-out claim not closed** (provisional +0.352 on 2 sessions; needs ≥12). Do not close on the provisional number.
+
+COMMENT 4 of 7: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Not closing yet.** D11 write-up is on `main` (`HANDOVER.md` §5a). Honest status: **built and tested on fixtures; held-out claim not closed** (provisional +0.352 on 2 sessions). Stays In Progress until ≥12 sessions + agreed margin, or the team explicitly accepts D11 wording as the final report without a Pass verdict.
+
+COMMENT 5 of 7: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+Status sync 16 Nov: still **In Progress**. Check + handover are on `main`; pass rule not signed off; held-out set still needs ≥12 labelled test sessions before a final beat-baseline claim. Related docs/CI hygiene closed elsewhere (KAN-38 Done).
+
+COMMENT 6 of 7: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Still In Progress on purpose.** Closing would claim “beat baseline on held-out” while the verdict is still provisional (2 test sessions, margin not signed off). Needs ≥12 labelled sessions + pass-rule sign-off.
+
+COMMENT 7 of 7: Jack Le, 2026-11-25
+------------------------------------------------------------------------------
+Closed on synthetic mock data (decision D13, 2026-11-25, Jack Le). Jack signed the margin (`tags.mean_macro_f1.margin` 0.10, `tags.field_macro_f1.margin` 0) and `pass_rule_v1.json` "agreed" as owner (KAN-64, PR #125); Richelle to confirm. Built: the mock test split and gold labels (PR #126), and the comparison and handover note (`understanding/tagging/HANDOVER.md` §5b), PR #127 (merge 8e6c947).
+
+Ran, on the dev Mac (jack-dev-mac-m5pro):
+
+* `tagging.model1 generate --split test` through the router (routing off), with `AUTODOCS_TAG_SPLIT=tagging/data/split_SYNTHETIC_v2.json`;
+* then `tagging.compare --pred <preds> --gold tagging/data/labels_SYNTHETIC_v2.jsonl --split test --out tagging/results/kan40_SYNTHETIC_v2.json`.
+
+Model: **Qwen2.5-0.5B Instruct Q4_K_M, a stand-in for Model 1**, on llama.cpp CPU. Phi-4 Q4_K_M could not run on the dev Mac that day: the machine was swapping, and the first call processed 0 of 1,497 prompt tokens in over 5 minutes. Mock corpus: `data/samples/SYNTHETIC_v2`, the 12 mock test sessions (58 events).
+
+Result **on synthetic mock data, stand-in model**:
+
+* Mean macro-F1 **0.198** (tool 0.012, result 0.477, mistake 0.104) against the rule baseline's **0.513**.
+* Gap **−0.315**, 95% session-bootstrap interval **\[−0.503, −0.228\]**, against the 0.10 margin: verdict **fail**.
+* The 0.5B stand-in answers apt/success/none for 57 of 58 events, so this only shows the pipeline runs end to end.
+
+Split guard: the few-shot leak guard accepts the mock split, and with the default `split_v1.json` it still refuses the real test sessions. The real test split was not scored.
+
+Not done: the held-out run on ≥ 12 real labelled test sessions with Model 1 (Phi-4). That needs more labelled sessions (KAN-101 R2, KAN-105) and a machine that runs Phi-4. To finish, label the real test sessions, then run `python -m tagging.model1 generate --split test --out <preds>` and `python -m tagging.compare --pred <preds> --split test --out tagging/results/kan40_v2.json` at the final audit. Local CI: the known 27 macOS environment failures only.

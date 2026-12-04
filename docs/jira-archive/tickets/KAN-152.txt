@@ -1,0 +1,30 @@
+KAN-152: Session graphs: interactive timeline, goal map and tool/mistake charts built from a session's events
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Danny Helou
+Reporter:               Danny Helou
+Priority:               Medium
+Epic:                   KAN-23 · Web dashboard (browser screens from the UX prototype)
+Created:                2026-11-19
+Updated:                2026-11-26
+Resolved:               2026-11-26
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-152
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** once a session's events have been generated and tagged, the dashboard shows it as graphs: a timeline of every step grouped by goal with mistakes, the steps that fixed them and incidents marked; the goal/subgoal tree drawn as a node map; and bar charts of steps per tool and mistakes per category. Hovering a mark shows what it is, clicking a mark opens that step in Session review, and the timeline can be filtered (mistakes, fixes, file edits, one tool) and switched between clock time and step order. The same data is available as a table. The screen is reachable from Session review.
+
+**Why:** the goal tree in Session review (KAN-112) is the only visual of a session, and it is a nested list. Nothing shows where the time went, where the mistakes cluster, or how long an incident took to fix.
+
+**Constraints:** no JavaScript and no chart library (the dashboard's CSP forbids scripts): the graphs are SVG drawn by the server, and interaction is links, native tooltips and CSS. Mistakes and fixes come from the same logic as Session review and the post-mortems (`artifacts.postmortem`), so the three always agree. Terminal output and diffs are never drawn. Every value from a session file is escaped.
+
+**Depends on:** KAN-112 (Session review), KAN-43 (goal/subgoal tree), KAN-78 (incident chains).
+
+COMMENT 1 of 1: Danny Helou, 2026-11-19
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/122 (branch `KAN-152-session-graphs`, off `main`).
+
+Built: the Session graphs screen at `/session/<file>/graphs`, linked from Session review. Timeline by goal with mistakes, fixes, file edits and incident lines; goal map; steps per tool and mistakes by category; hover tooltips, click-through to the step, highlight and axis filters, and a table of the same steps. Server-drawn SVG, no JavaScript.
+
+Tests: 20 new in `web/dashboard/tests/test_graphs.py`, all passing. Moved to In Review until the PR is merged.

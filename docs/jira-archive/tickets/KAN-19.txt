@@ -1,0 +1,30 @@
+KAN-19: 1.2.18 Unified local knowledge agent (sessions + documents)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g6-knowledge, size-m
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-93, KAN-94, KAN-95, KAN-96
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-19
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 6, Knowledge & Assistance · **Size:** M (16–24 h)
+
+**Delivers:** one MCP endpoint that searches terminal events, file edits and indexed documents together, with merged (RRF) results that each carry their source, plus an `ask` tool where the local LLM answers with citations. Links `file_edit` events to the indexed version of the same file.
+
+**Done when:** answers cite their session or file and the endpoint passes integration checks.
+
+**Depends on:** 1.2.15 and 1.2.5.
+
+Source: project proposal section 3; Group 6 research doc.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Closing the epic: all children are Done. The last one, KAN-96, closed 16 Nov under decision D2: integration checks pass, the mixed numbers are recorded, and a CI floor now guards the mixed slice (PR #96) (`docs/decisions-2026-11-16.md`).

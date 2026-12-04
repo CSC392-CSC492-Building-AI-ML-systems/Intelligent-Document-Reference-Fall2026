@@ -1,0 +1,18 @@
+KAN-53: 2.2.44 · Design the routing policy (what may leave the machine) + acceptance test
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Danny Helou
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-9 · 2.2.44 Local/cloud LLM router
+Labels:                 g3-runtime, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-05
+Resolved:               2026-11-05
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-53
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the policy is written (which data may go to a cloud model, when, and how decisions are logged) and an acceptance test is agreed. Needed for M1; feeds the Oct 22 ethics document.

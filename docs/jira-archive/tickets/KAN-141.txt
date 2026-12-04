@@ -1,0 +1,29 @@
+KAN-141: Reconcile parallel work: one implementation each, acceptance tests run on real code
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-14
+Resolved:               2026-11-14
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-141
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** each item below has one implementation and one design doc, and its acceptance tests run in CI against the code that is kept.
+
+**Why:** some work was done in parallel and doesn't connect yet.
+
+* **Interviewer:** code is in `understanding/interview` (PR #32) and fixtures are in `runtime/interview` (PR #40), with two design docs (`KAN-10-interviewer.md`, `KAN-10-voice-interviewer.md`). Neither folder imports the other, so acceptance tests A1–A8 don't run on the code.
+* **Artifacts:** the acceptance suite (PR #44) looks for `artifacts.dockerize`, but the Dockerfile renderer is in `artifacts/generate` (PR #25). Until they're connected, the suite only checks its own fixtures.
+* **Benchmark:** the pass rules (PR #41) and the harness (PR #23) both create `evals/bench` and conflict. This one has to be settled for the merge train.
+* **File history:** implemented in both `capture/fileedit/history.py` and `knowledge/sessions`.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/75 — CI green, review findings fixed. Waiting on: A1-A8 sign-off by their owners, and KAN-64 benchmark margins. Team questions: should file edits be scored as their own unit, and the model1.rule_v1 floor label.

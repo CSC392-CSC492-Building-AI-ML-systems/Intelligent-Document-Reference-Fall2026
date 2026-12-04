@@ -1,0 +1,15 @@
+KAN-166: python -m capture.live list: the sessions in the store, and whether a capture is running
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Alex Gu
+Priority:               Medium
+Created:                2026-11-30
+Updated:                2026-11-30
+Resolved:               2026-11-30
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-166
+
+DESCRIPTION
+------------------------------------------------------------------------------
+A new `list` subcommand prints one line per session in the store (date, commands, source, consent, tagged or reviewed) and any capture still recording, so nobody has to `ls` the folder.

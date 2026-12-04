@@ -1,0 +1,20 @@
+KAN-146: 1.2.1 · Scrubber catches secrets shown in full-screen programs (vim, less, htop)
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Alex Gu
+Priority:               Medium
+Epic:                   KAN-4 · 1.2.1 Scrubbing at capture time (secrets, IPs, paths)
+Labels:                 g1-capture, sprint-4
+Created:                2026-11-11
+Updated:                2026-11-14
+Resolved:               2026-11-14
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-146
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** a secret visible on screen in vim, less or htop is scrubbed even when the program draws it in pieces, the planted-secret set has full-screen recordings for this, existing recall is unchanged, and the PR is reviewed by a team member.
+
+**Why:** this is known limitation 2 in the scrubbing design doc. Full-screen programs draw with cursor moves, so a secret on screen may never appear as one string in the recording and the current rules miss it. vim sessions are left out of training for now, but they need this before they can be used.

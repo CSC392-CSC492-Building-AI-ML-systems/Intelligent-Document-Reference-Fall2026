@@ -1,0 +1,31 @@
+KAN-132: Demo smoke test: every Path B command runs on main
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-16
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-132
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 16, before Rehearsal 1 on Nov 17. **Done when:** a script runs each Path B step in `docs/presentation/demo-script.md` on merged `main`, exits 0 and saves the output for the deck, and the script's "Expected: TBD" lines are filled in. Steps that don't need a model run in CI.
+
+**Why:** Path B is the default demo and its behaviour is unverified.
+
+* Step B2, marked as the strongest step, calls `scrubbing.scrubber`, `scrubbing.score_planted` and `data/samples/planted_secrets/`. None of them exist in the merged code.
+* The router demo step uses port 8766, which is also the default for the hint API.
+
+Related: KAN-117.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Merged: PR #63 (merge commit 886f885, 16 Nov), after a fix commit 5b3ed7f. Since #72, step B4 read the developer's real `~/.autodocs/sessions`. Now every demo command gets its own HOME and AUTODOCS_SESSIONS under `--out`, and E8 bypasses http_proxy. 3 regression tests in `evals/demo/tests/test_demo_hermetic.py` were shown to fail without the fix.
+
+How it was verified: `pytest evals/demo/tests` 10 passed, plus a real `python -m evals.demo` run with an empty store: 12 passed, 1 skipped. B3 needs the classifier model on port 11436, which isn't running locally. PR CI was green.

@@ -1,0 +1,36 @@
+KAN-71: 1.2.16 · recall@k and MRR reported on the integrated search
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-13 · 1.2.16 Retrieval eval set (recall@k, MRR)
+Labels:                 g4-evals, sprint-3
+Links:                  is blocked by KAN-94
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-71
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** recall@k and MRR are reported for Group 6's unified search on the full eval set.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Merged: PR #89 (merge commit 69b581e, 16 Nov). The scorer `evals/retrieval/score.py` has adapters for the unified endpoint and the keyword index. Results on the full eval set (114 queries) are in `evals/results/retrieval/2026-11-16-*.json`.
+
+| Search | R@1 | R@5 | R@10 | MRR |
+| --- | --- | --- | --- | --- |
+| Unified (hash-64 embedder) | 0.27 | 0.66 | 0.75 | 0.58 |
+| Keyword index | 0.34 | 0.78 | 0.87 | 0.70 |
+
+Unified, broken down by source (R@5 / MRR):
+
+* sessions (72 queries): 0.62 / 0.55
+* documents (30): 0.80 / 0.67
+* mixed (12): 0.50 / 0.60
+
+How it was verified: a real scorer run (`python -m evals.retrieval.score --searcher unified --by source,kind,difficulty,split`), re-run twice with identical rankings. PR CI and main CI are green. The unified search scores below the keyword baseline with the no-model hash embedder; a bge-small run would need the model.

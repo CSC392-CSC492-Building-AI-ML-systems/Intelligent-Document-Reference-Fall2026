@@ -1,0 +1,19 @@
+KAN-163: Generated scripts refuse file edits without GNU patch, so a Mac never lands an edit on the wrong line
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Alex Gu
+Priority:               Medium
+Created:                2026-11-29
+Updated:                2026-11-30
+Resolved:               2026-11-30
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-163
+
+DESCRIPTION
+------------------------------------------------------------------------------
+On a Mac, BSD patch never reports a hunk that applied at an offset, so `apply_patch` in generated bash scripts could land an edit on a different line than recorded with no error (docs/KNOWN_MACOS_TEST_FAILURES.md §1).
+
+Fix: the script uses a GNU patch only (`gpatch` first, then `patch` when `--version` says GNU) and refuses the edit when there is none. Dockerfiles are unchanged (Ubuntu ships GNU patch).
+
+Done when: a test with a fake BSD patch shows the edit is refused, and the golden script is regenerated.

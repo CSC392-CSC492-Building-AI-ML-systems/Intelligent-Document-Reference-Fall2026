@@ -1,0 +1,15 @@
+KAN-167: sessions.tools search: command on its own line, output as a preview, failures marked
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Alex Gu
+Priority:               Medium
+Created:                2026-11-30
+Updated:                2026-11-30
+Resolved:               2026-11-30
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-167
+
+DESCRIPTION
+------------------------------------------------------------------------------
+`search` prints the command and its output run together on one line. Print the command on its own line, the output as an indented preview, mark mistakes, and exit 1 when nothing matches, as `fix` and `runbook` do.

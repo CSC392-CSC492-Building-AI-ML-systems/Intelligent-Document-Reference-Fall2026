@@ -1,0 +1,24 @@
+KAN-81: 2.1.26 · Design the trajectory export (shared training-record format)
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-16 · 2.1.26 Training-data factory (agent trajectories)
+Labels:                 g5-artifacts, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-81
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the trajectory export design uses the one training-record format agreed with Groups 3 and 4, and an acceptance test is agreed. Needed for M1.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#20](https://github.com/pyturtle/autodocs/pull/20) (same PR as KAN-103). The export design and acceptance test (T1–T6) are in `docs/KAN-16-training-records.md`.
+
+Each record's input is the target event plus up to 8 earlier events. Nothing after the target is ever included.

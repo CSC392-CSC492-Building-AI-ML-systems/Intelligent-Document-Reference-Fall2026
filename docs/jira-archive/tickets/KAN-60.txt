@@ -1,0 +1,30 @@
+KAN-60: 2.1.28 · Integration checks pass; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-10 · 2.1.28 AI voice interviewer (Whisper)
+Labels:                 g3-runtime, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-18
+Resolved:               2026-11-18
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-60
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the interviewer passes integration checks on a real session by the Nov 19 feature cutoff and is documented for the handover.
+
+COMMENT 1 of 3: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done".
+
+COMMENT 2 of 3: Alex Gu, 2026-11-17
+------------------------------------------------------------------------------
+Board update: moved to In Progress. Integration checks I1-I5 and the handover notes are on main (commit d298912, merged with PR #107), but the "done when" asks for a real session, and runtime/HANDOVER.md says there is no real session or consented clip yet (KAN-101). Move to Done once I5 runs on a consented real session.
+
+COMMENT 3 of 3: Jack Le, 2026-11-18
+------------------------------------------------------------------------------
+Merged in PR #107 (f0803f5): integration checks I1–I5 for the voice interviewer (`understanding/interview/tests/test_interview_integration.py`) and the voice section in `runtime/HANDOVER.md`. CI run locally (GitHub Actions unavailable): pass. Built and tested on the mock sessions with generated audio plus one local Whisper run; a real interview recording waits on KAN-101.

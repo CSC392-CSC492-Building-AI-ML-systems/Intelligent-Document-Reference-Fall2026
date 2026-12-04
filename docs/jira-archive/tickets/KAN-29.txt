@@ -1,0 +1,32 @@
+KAN-29: #50 · Design + acceptance test for file-edit detection
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-3 · #50 File-edit context (diffs of files edited in the terminal)
+Labels:                 g1-capture, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-29
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the detection approach is written (which editors and commands count as edits, how before/after snapshots are taken) and an acceptance test is agreed. Needed for M1.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-02
+------------------------------------------------------------------------------
+Ready for review: https://github.com/phintruong/CSC398/pull/1
+
+* **Design:** `docs/design/file-edit-detection.md` covers which editors and commands count as edits, how before/after snapshots are taken with shell hooks, the `file_edit` sidecar event format, config-file flagging, and scrubbing of diffs.
+* **Acceptance test:** Part A (command parsing and config flags) is in `tests/test_file_edit_acceptance.py`. It is skipped until the `fileedit` module exists (KAN-3). Part B lists 13 end-to-end scenarios in the doc.
+
+**Needs team agreement** (section 9 of the doc):
+
+* how to handle edits made over ssh on remote hosts (proposal: out of scope for M1)
+* the 1 MiB size limit
+* events in a sidecar file vs inline in the cast
+* whether cp/mv/rm are in v1

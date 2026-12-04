@@ -1,0 +1,32 @@
+KAN-75: 2.1.24 · Extend to automation scripts using file_edit templates and canonical procedures
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-14 · 1.1.2 → 2.1.24 Session → Dockerfile → automation scripts
+Labels:                 g5-artifacts, sprint-3
+Links:                  is blocked by KAN-47; is blocked by KAN-30
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-75
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** at least one more output type (Ansible, GitHub Actions or Bash) is generated, using `file_edit` diffs as config templates and canonical procedures from 1.1.10 as input.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#25](https://github.com/pyturtle/autodocs/pull/25) (same PR as KAN-47). The code is in `artifacts/generate/`.
+
+Automation scripts are built from `file_edit` diffs plus canonical procedures:
+
+* `set -euo pipefail` and a `DRY_RUN=1` mode
+* scrubbed values become required variables
+* edits are applied as patches that fail if the file has drifted
+* interactive programs are left as comments
+
+A test runs a generated script for real. These are deterministic templates, not the old Model 2 (KAN-73/74).

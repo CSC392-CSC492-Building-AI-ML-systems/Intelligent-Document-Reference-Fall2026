@@ -1,0 +1,22 @@
+KAN-150: Real-model smoke test checks the served Model 0 (KAN-50 follow-up to KAN-128)
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Alex Gu
+Priority:               Medium
+Labels:                 g3-runtime
+Created:                2026-11-17
+Updated:                2026-11-19
+Resolved:               2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-150
+
+DESCRIPTION
+------------------------------------------------------------------------------
+The KAN-128 smoke test (`python -m evals.real_model`) skipped its `model0` stage "until Model 0 is served (KAN-50)". KAN-50 merged (PR #109): Model 0 runs as its own boundary service at `MODEL0_URL` (default 127.0.0.1:8081) with llama.cpp behind it.
+
+**Done when:** the `model0` stage sends every chunk of the synthetic sample session to the Model 0 service and passes only if each answer is in Model 0's format for that chunk's timestamp; it runs without the router (Model 0 isn't behind it), skips with the reason when the service or its model isn't up, and is tested against the real service app with a fake llama.cpp server.
+
+COMMENT 1 of 1: Alex Gu, 2026-11-17
+------------------------------------------------------------------------------
+In review on PR #103 (branch claude/project-thread-4wt5q3, commit 21777e3). The model0 stage of `python -m evals.real_model` now sends every chunk of the sample session to the Model 0 service at $MODEL0_URL (or --model0) and fails on any answer out of Model 0's format. It runs without the router and skips when the service or its llama.cpp server is down. Three new tests run runtime/model0's real service app under uvicorn with a fake llama.cpp server. Full suite locally: 2286 passed, 50 skipped, 3 xfailed (GitHub Actions is still down for billing).

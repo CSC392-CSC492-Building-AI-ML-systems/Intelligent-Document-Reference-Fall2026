@@ -1,0 +1,24 @@
+KAN-139: Stage-failure tests: a stopped stage never hangs the shell or loses events
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-14
+Resolved:               2026-11-14
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-139
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** a test stops the model, the router, the index and the capture daemon in turn during a session. The shell never hangs or prints errors, no events are lost, events left unannotated are marked or re-annotated, hints go quiet, and `ask` falls back to search.
+
+**Why:** stages have their own fallbacks, but only isolated tests turned up (a kill test in the hint tests and a backend-error test in the router tests). None stops a stage while a session is running. Proposal objective 4 is uptime without any external session.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/82 — CI green, review findings fixed. Team decision open: a model slower than 2 s per event never annotates live (documented). Also open: the ask timeout when the router hangs rather than stops.

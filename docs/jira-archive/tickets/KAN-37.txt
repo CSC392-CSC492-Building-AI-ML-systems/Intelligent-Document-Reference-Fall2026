@@ -1,0 +1,29 @@
+KAN-37: 1.1.6 · Extended AnnotationStandard schema + week-1 tagging baseline
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-5 · 1.1.6 AnnotationStandard tagging (goal, tool, result, mistake)
+Labels:                 g2-understanding, sprint-1
+Links:                  is blocked by KAN-101
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-37
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the extended tag schema ({idx, goal, tool, result, mistake}) is frozen so Groups 3–6 can build on mock tagged events, and a baseline tagging score is documented on a hand-labeled set. The Group 2 research notes call the schema freeze the group's single highest-priority task.
+
+COMMENT 1 of 1: Richelle Hoang, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: <KAN-37 PR link> (branch {{KAN-37-tag-schema}}). Code is in {{understanding/tagging/}}.
+
+* _Schema v1.0 frozen_ ({{tagging/schema/annotation_v1.schema.json}}). Groups 3–6 signed off on Nov 1 with no changes. Any change from now on is v1.1, with a notice to every group.
+* _19 hand-labelled events_ from 4 recordings, all reviewed (Nov 1), split by session: dev 2 sessions / 9 events, test 2 sessions / 10 events.
+* _Week-1 baseline:_ the rule tagger scores mean macro-F1 _0.390_ on test (tool 0.303, result 0.489, mistake 0.378). The majority baseline scores 0.173. Saved in {{tagging/results/baseline_v1.json}}.
+
+To close: merge the PR, and KAN-101 has to confirm we may use the 4 recordings. Until then the 0.390 baseline is provisional. Agreement with a second labeller is tracked in KAN-105.

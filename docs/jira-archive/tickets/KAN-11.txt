@@ -1,0 +1,26 @@
+KAN-11: 1.1.7 Benchmark and eval harness (CI gate)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g4-evals, size-m
+Created:                2026-10-07
+Updated:                2026-11-26
+Resolved:               2026-11-26
+Due:                    2026-11-19
+Tickets in this epic:   KAN-61, KAN-62, KAN-63, KAN-64
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-11
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 4, Evals & Learning Loop · **Size:** M (16–24 h)
+
+**Delivers:** the benchmark the mentors asked for most. Event boundaries scored with F1 and WindowDiff, tags with macro-F1, descriptions with a 0–2 rubric, on about 100–200 labelled events from 12–20 sessions split by session. Quick checks run in GitHub Actions; the full run (about 8 h) runs weekly on the mentors' machine.
+
+**Done when:** the Model 0/1 baseline is reproduced (M1), pass rules are fixed before results are seen, and candidate models are compared on the dev set.
+
+**Depends on:** recordings inventory; labelled test data.
+
+Source: project proposal, sections 3 and 7.

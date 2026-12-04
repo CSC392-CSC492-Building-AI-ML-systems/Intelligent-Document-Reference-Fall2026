@@ -1,0 +1,25 @@
+KAN-30: #50 · file_edit events with before/after unified diffs
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-3 · #50 File-edit context (diffs of files edited in the terminal)
+Labels:                 g1-capture, sprint-2
+Links:                  blocks KAN-91; blocks KAN-75
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-30
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** edits made with vim, nano, `sed -i`, `>` / `>>`, `tee`, `patch` or `git apply` produce a `file_edit` event with a unified diff, and config files are flagged.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#15](https://github.com/pyturtle/autodocs/pull/15) (branch `KAN-30-file-edits`, stacked PR 5/25).
+
+The code is in `capture/fileedit/`. Edits made with vim/nano, `sed -i`, `perl -i`, redirects, `tee`, `patch` and `git apply` now produce `file_edit` events with unified diffs and an `is_config` flag. The Part A acceptance test now runs and passes, and Part B scenarios B1–B13 are tests.

@@ -1,0 +1,34 @@
+KAN-62: 1.1.7 · Benchmark suite + description rubric on the labelled test set
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-11 · 1.1.7 Benchmark and eval harness (CI gate)
+Labels:                 g4-evals, sprint-2
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-62
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the benchmark scores boundaries, tags and descriptions (0–2 rubric) on about 100–200 labelled events from 12–20 sessions, split by session with repeated runs kept in the same split.
+
+COMMENT 1 of 2: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#23](https://github.com/pyturtle/autodocs/pull/23) (branch `KAN-62-benchmark`, stacked PR 13/25). The code is in `evals/bench/`, with the design in `docs/KAN-11-benchmark.md`.
+
+What it measures:
+
+* **Model 0:** boundary F1
+* **Model 1:** tag accuracy/F1, mistake F1, goal-tree attachment
+* **Descriptions:** a rubric
+
+It exits 1 when a pass rule fails. It runs on the test sessions until the labelled test set and the KAN-61 baselines exist. The pass rules are placeholders (KAN-64), and a no-model baseline already passes them, so they should be set relative to it.
+
+COMMENT 2 of 2: Richelle Hoang, 2026-11-05
+------------------------------------------------------------------------------
+Phuc Truong From Group 2 (KAN-40): for Model 1 tags, please set the placeholder pass rule (KAN-64) from {{understanding/tagging/data/pass_rule_v1.json}} once it's signed off: mean macro-F1 over tool/result/mistake, margin 0.10 over the rule baseline, 95% interval from resampling whole sessions, and no verdict below 12 test sessions. Alternatively, call {{tagging.compare.compare()}} directly (see HANDOVER.md §6), so the benchmark and KAN-40 can't disagree. Current numbers: Model 1 0.742, rule baseline 0.390, on 10 test events.

@@ -1,0 +1,20 @@
+KAN-131: Router uses capture's scrubber
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 g3-runtime, sprint-3
+Created:                2026-11-05
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-131
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 12. **Done when:** `build_router` uses capture's scrubber by default, capture's planted-secret set runs through the router's scrub step with the same recall as capture, and a CI test covers this.
+
+**Why:** `runtime/model_router/scrub.py` calls `RegexScrubber` "a minimal placeholder", and `build_router` still uses it. This is the last check before text leaves the machine. Capture's scrubber scored 52/52 on the planted set on Nov 5. The router's tests plant their own secrets and don't use that set, so its recall on it is unknown.

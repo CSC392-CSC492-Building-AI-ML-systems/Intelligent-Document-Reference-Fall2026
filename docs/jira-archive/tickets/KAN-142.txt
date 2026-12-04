@@ -1,0 +1,24 @@
+KAN-142: Clean-machine install test: clone to working pipeline from the README
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-14
+Resolved:               2026-11-14
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-142
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** a fresh Linux container follows the README from clone to running a sample session through capture, search and one artifact. It runs weekly in CI and switches to compose once KAN-51 exists.
+
+**Why:** the course requires fully deployable software, and the only rebuild check is KAN-119's human rehearsal on Dec 1, two days before it's due. Each folder installs separately, capture has no requirements file, and tests run two different ways (from the repo root or from inside a folder). This finds those gaps while there's still time to fix them.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/78 — CI green (the clean-install job passes), review findings fixed. The compose switch is left for KAN-51.

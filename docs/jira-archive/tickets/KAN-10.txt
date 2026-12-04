@@ -1,0 +1,26 @@
+KAN-10: 2.1.28 AI voice interviewer (Whisper)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g3-runtime, size-m
+Created:                2026-10-07
+Updated:                2026-11-26
+Resolved:               2026-11-26
+Due:                    2026-11-19
+Tickets in this epic:   KAN-57, KAN-58, KAN-59, KAN-60
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-10
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 3, Model Runtime, with Group 6 · **Size:** M (16–24 h)
+
+**Delivers:** a voice agent that asks "why did you do that?" about mistake and discovery events, live or right after a session, and attaches the answers to those events.
+
+**Done when:** it works on real Whisper output, not just fixtures.
+
+**Depends on:** consented clips and transcript fixtures first; 1.1.6 tags.
+
+Source: project proposal, section 3 (dependencies).

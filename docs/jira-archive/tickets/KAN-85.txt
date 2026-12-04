@@ -1,0 +1,26 @@
+KAN-85: 1.2.15 · Design + acceptance test: Record format, search() API, MCP tool list
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-17 · 1.2.15 IDR: offline document index over MCP
+Labels:                 g6-knowledge, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-85
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the shared `Record` format and `search(query, sources, filters, k)` signature are published for other groups, the IDR tool list is fixed (`search_documents`, `get_document`, `list_recent_changes`), and the acceptance test uses the Project 9 example queries. Needed for M1.
+
+COMMENT 1 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Design doc gap closed in code (16 Nov).** Added `docs/KAN-17-idr.md` on branch `KAN-docs-gaps-demo` so links from `knowledge/README.md` / `knowledge/idr/eval.py` resolve. Ticket already Done — this is the missing doc only.
+
+COMMENT 2 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Doc gap closed on** `main`. `docs/KAN-17-idr.md` landed (#101) and re-encoded UTF-8 (#102). Ticket already Done.

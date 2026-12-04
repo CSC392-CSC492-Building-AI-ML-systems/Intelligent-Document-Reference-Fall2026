@@ -1,0 +1,27 @@
+KAN-82: 2.1.26 · Export events + tags + diffs as SFT and preference trajectories
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-16 · 2.1.26 Training-data factory (agent trajectories)
+Labels:                 g5-artifacts, sprint-2
+Links:                  is blocked by KAN-38; is blocked by KAN-103
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-82
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** tagged sessions export as clean trajectories in the shared format, on approved data.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#20](https://github.com/pyturtle/autodocs/pull/20) (same PR as KAN-103). The code is in `artifacts/trainrec/`. Run it with `python -m artifacts.trainrec export data/samples/schema_v1_sessions -o records.jsonl`.
+
+* **SFT records:** one per annotation, using the corrected labels.
+* **Preference pairs:** chosen = the human correction, rejected = the model's original.
+* **Refused:** unscrubbed sessions. **Skipped:** sessions whose consent or license isn't allowed.

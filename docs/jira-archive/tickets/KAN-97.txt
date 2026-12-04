@@ -1,0 +1,26 @@
+KAN-97: 2.2.32 · Design + acceptance test: zsh hook, latency target, hint UX
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-20 · 2.2.32 Proactive terminal copilot (hint after a repeated failure)
+Labels:                 g6-knowledge, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-97
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the hook design (zsh `precmd`, bash via bash-preexec), the latency target from failure to hint, the hint wording and the on/off/quiet controls are written, with an acceptance test. Needed for M1.
+
+COMMENT 1 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Design doc added (16 Nov).** `docs/KAN-20-copilot.md` records hook UX, 200 ms latency target and acceptance checks on branch `KAN-docs-gaps-demo`.
+
+COMMENT 2 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Doc gap closed on** `main`. `docs/KAN-20-copilot.md` (#101, UTF-8 in #102). Already Done.

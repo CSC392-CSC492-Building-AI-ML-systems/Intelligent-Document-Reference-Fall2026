@@ -1,0 +1,15 @@
+KAN-165: sessions.tools fix finds the fix in imported recordings, which carry no exit codes
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Alex Gu
+Priority:               Medium
+Created:                2026-11-30
+Updated:                2026-11-30
+Resolved:               2026-11-30
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-165
+
+DESCRIPTION
+------------------------------------------------------------------------------
+On the README's nginx sample, `python -m sessions.tools fix "nginx: [emerg]"` says "No earlier fix found" although the session holds the error and the re-run that worked. A `.cast` import has no exit statuses, so no untagged command counts as a mistake. Treat an untagged command with no exit status whose output matches the error, and that is re-run later without it, as a mistake that was fixed.

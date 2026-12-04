@@ -1,0 +1,24 @@
+KAN-140: Hostile-recording test: untrusted terminal output through every stage
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-14
+Resolved:               2026-11-14
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-140
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** a synthetic session containing HTML and script tags, terminal escape codes, injected instructions, shell metacharacters and oversized output goes through the whole pipeline. It is escaped in the dashboard, clean in hint lines, framed as data in `ask` and runbook prompts, and can't run as code in generated scripts and Dockerfiles.
+
+**Why:** recorded output is untrusted, and the Group 6 ethics notes call search results a prompt-injection channel. Stages have their own defences, such as `escape` in the dashboard and stripping control characters from hints. A search of the merged code found no test using prompt-injection or `<script>` input. Section 7 also asks that tools handle bad input.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/74 — CI green, review findings fixed (escape codes in generated scripts, dashboard escaping, prompt framing). Out of scope, still open: the streaming annotator's prompt has no data framing.

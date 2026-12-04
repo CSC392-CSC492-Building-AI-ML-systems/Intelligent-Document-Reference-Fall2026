@@ -1,0 +1,28 @@
+KAN-133: Whole-system config: every setting and port in one place
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-3
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-133
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 12, because KAN-51 needs it. **Done when:** `.env.example` lists the name and default of every setting the code reads, docs and compose (KAN-51) use one port table, and a test fails if two services default to the same port or a setting is missing from the file.
+
+**Why:**
+
+* `.env.example` lists only `HF_TOKEN`, `DATABASE_URL`, `JWT_SECRET` and `ML_URL`, three of them from last semester's web app. It has none of `ROUTER_URL`, `MODEL0_URL`, `LOCAL_BASE_URL`, `CLOUD_ALLOWED` or `AUTODOCS_SETTINGS`.
+* Ports were chosen folder by folder: router 8000, local model 8080, Model 0 8081, dashboard 8398, knowledge 8765, hint API and router demo both 8766, sessions 8767.
+* `docs/KAN-8-model-deployment.md` still asks whether `JEV_BASE_URL` is on 11435 or 11436.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/79 — CI green, review findings fixed. Open question for the router owner: with no .env, the router sends model `jev-latest` to Laya on 11436; someone who can run Laya should confirm it accepts that.

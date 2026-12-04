@@ -1,0 +1,15 @@
+KAN-168: Dashboard: download a session's file, and delete a session after a confirmation page
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Alex Gu
+Reporter:               Alex Gu
+Priority:               Medium
+Created:                2026-11-30
+Updated:                2026-12-01
+Resolved:               2026-12-01
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-168
+
+DESCRIPTION
+------------------------------------------------------------------------------
+The dashboard has no way to get a session's file out or to remove a session. Add Download (the .events.jsonl as an attachment) and Delete (a confirmation page, then a POST with the page's token that removes the file and its scrubbed .cast) at the bottom of the Steps page. The sample sessions inside the repository are never deleted.

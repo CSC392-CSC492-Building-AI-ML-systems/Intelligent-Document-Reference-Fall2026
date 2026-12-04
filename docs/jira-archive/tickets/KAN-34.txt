@@ -1,0 +1,27 @@
+KAN-34: 1.2.1 · Scrubber replaces secrets, IPs and paths with consistent placeholders
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-4 · 1.2.1 Scrubbing at capture time (secrets, IPs, paths)
+Labels:                 g1-capture, sprint-2
+Links:                  blocks KAN-54
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-34
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** detection combines known secret patterns, high-randomness strings and anything typed after a password prompt, and replacements keep the structure models need (same secret → same placeholder).
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-02
+------------------------------------------------------------------------------
+Ready for review: https://github.com/phintruong/CSC398/pull/1
+
+The scrubber is in `scrubber/`. Run it with `python -m scrubber in.cast -o out.cast`. It catches typed passwords, known token formats, key=value secrets, private keys, connection strings, high-randomness strings, IPs, hostnames, usernames and paths. Each value gets the same placeholder everywhere (for example `<PASSWORD_1>`), and event timing is unchanged.
+
+Results: it caught all 52 planted values (52/52) in the KAN-33 test set. The recording made only of things that should be kept came out unchanged. I also regenerated the set with 300 different seeds: no leaks and nothing wrongly scrubbed.

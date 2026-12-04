@@ -1,0 +1,24 @@
+KAN-137: Contract tests for readers: every reader handles every fixture and damaged file
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-14
+Resolved:               2026-11-14
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-137
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** one parametrized test feeds the six schema-v1 sessions and truncated, malformed and unscrubbed files to every reader: the knowledge adapter, dashboard, post-mortem, training export, procedures and review. None crash, and each reports or skips bad input clearly. Runs in CI.
+
+**Why:** KAN-108's Done when says "every group's reader and writer", and `contracts/tests/test_contracts.py` (PR #18) tests writers only. Damaged files reach only the post-mortem and training export CLIs (`evals/integration`), and the contract check in `knowledge/` skips until PR #14 merges.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/80 — CI green, review findings fixed. 150 reader cases (6 readers x 25 inputs) plus 3 write-path cases. Team choice still open: should the training export refuse a session with damaged lines? (It currently exports the readable part and reports the skips.)

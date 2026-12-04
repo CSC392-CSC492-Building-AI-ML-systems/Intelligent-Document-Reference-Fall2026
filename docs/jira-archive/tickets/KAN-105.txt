@@ -1,0 +1,58 @@
+KAN-105: Pilot labeling: two people label 3–5 excerpts
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-21 · Shared contracts and data (M1 foundations)
+Labels:                 shared, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-25
+Resolved:               2026-11-25
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-105
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** two team members have independently labeled 3–5 pilot excerpts with the extended tags, so labeling consistency can be checked. M1 success criterion.
+
+COMMENT 1 of 4: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+The labelling packet and agreement scorer are on main: PR #87 (merge commit 40519eb, 16 Nov).
+
+**To do the labelling (about 30 min each):**
+
+* `cd understanding && python -m tagging.data.pilot_packet build --labellers <you>,<teammate>` builds the packet: 4 synthetic excerpts, 25 rows per labeller, with instructions and one blank CSV per person.
+* Each person fills their own CSV without looking at the other's.
+* Then run `python -m tagging.data.pilot_agreement score <a.csv> <b.csv>`. It gives Cohen's kappa per tag plus PABAK, leave-one-excerpt-out and a disagreement list. It refuses machine-made or copied forms.
+
+How it was verified: tests in `understanding/tagging/tests`; a real build matched the committed packet byte for byte; a blank form was correctly reported NOT READY. PR CI and main CI are green.
+
+**Still open, needs Jack + one teammate** to label. The committed demo scores come from synthetic labels and are marked as not a measurement of human agreement.
+
+COMMENT 2 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Tools are on main (PR #87).** Packet + agreement scorer exist under `understanding/tagging/data/pilot_*`. Remaining work: two humans independently fill `labels_A.csv` / `labels_B.csv` and run `python -m tagging.data.pilot_agreement score ...` (target Cohen's kappa ≥ 0.6). SYNTHETIC demo is not a substitute.
+
+Richelle can take labeller A; need a second person for B (\~30 min).
+
+COMMENT 3 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+Reminder (16 Nov): pilot forms must be filled by **two humans** independently — do not have an AI/model fill `labels_A.csv` / `labels_B.csv`.
+
+* Forms: `understanding/tagging/data/pilot_packet/labels_A.csv` and `labels_B.csv` (repo `pyturtle/autodocs` on `main`)
+* Excerpts + README in the same folder
+* After both are READY: `python -m tagging.data.pilot_agreement validate` then `score` from `understanding/`
+
+Tracking note also in AutoDocs-Winter2026 `MY-TICKETS.md` §2.
+
+COMMENT 4 of 4: Jack Le, 2026-11-25
+------------------------------------------------------------------------------
+Closed on synthetic mock data (decision D13, 2026-11-25, Jack Le). Built: nothing new. The pilot packet and agreement scorer already on `main` were checked (PR #130, merge 69ff651, records the check).
+
+What happened: `understanding/tagging/data/pilot_packet/labels_A.csv` and `labels_B.csv` have **not been filled by people** (all 25 rows of each still say `__YOUR_NAME__`), so both forms were **left untouched** and no real agreement was scored.
+
+Ran instead: `python -m tagging.data.pilot_packet synthetic-demo` from `understanding/` on the dev Mac (jack-dev-mac-m5pro). It validated and scored two machine-made forms end to end (25 shared events, every field scored). The output was byte-identical to the committed `tagging/results/pilot_SYNTHETIC_demo/`. Its kappas describe a fixed perturbation, not people, and the report itself says they must not be quoted as agreement. So there are **no agreement numbers to report**, on mock or real data.
+
+Not done: the real pilot, two people labelling the 25 commands independently (about 30 minutes each). To finish, fill both forms, then from `understanding/` run `python -m tagging.data.pilot_agreement validate tagging/data/pilot_packet/labels_A.csv` (and `labels_B.csv`), then `python -m tagging.data.pilot_agreement score tagging/data/pilot_packet/labels_A.csv tagging/data/pilot_packet/labels_B.csv --json tagging/results/pilot_agreement_v1.json`. Local CI: the known 27 macOS environment failures only.

@@ -1,0 +1,30 @@
+KAN-122: Merge train: land all open PR stacks on main
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-3
+Created:                2026-11-05
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-10
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-122
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 10. **Done when:** every ready PR is merged to `main` in a written order, conflicts are resolved, every folder's tests pass on `main`, and any PR held back is listed with the reason.
+
+**Why:** `main` has 11 of 52 PRs. The other 41 are a 22-PR stack (#14–#35), a 4-PR stack (#7, #8, #36, #37), a 7-PR stack (#46–#52) and 8 single PRs (#38–#45). The M3 check on Nov 12 is on the integrated system, so this comes first.
+
+**Trial merge on Nov 5:** everything merges except two PRs. #41 conflicts on `evals/bench/__init__.py` and `evals/bench/tests/conftest.py`, and #44 conflicts on `artifacts/README.md`.
+
+Test results with those two left out, on Windows (zsh and pty tests skipped):
+
+* capture: 194 passed
+* understanding: 94 passed
+* runtime: 346 passed
+* knowledge: 257 passed
+* pipeline suite (capture, contracts, understanding, artifacts, evals, web): 446 passed, 4 failed. The failures are line-ending problems, covered by the CI task.

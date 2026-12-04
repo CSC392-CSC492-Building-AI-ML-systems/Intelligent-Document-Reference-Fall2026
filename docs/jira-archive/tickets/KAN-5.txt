@@ -1,0 +1,37 @@
+KAN-5: 1.1.6 AnnotationStandard tagging (goal, tool, result, mistake)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g2-understanding, size-m
+Created:                2026-10-07
+Updated:                2026-11-26
+Resolved:               2026-11-26
+Due:                    2026-11-19
+Tickets in this epic:   KAN-37, KAN-38, KAN-39, KAN-40
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-5
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 2, Live Understanding · **Size:** M (16–24 h)
+
+**Delivers:** Model 1 output extended from {idx, summary, depth} to {idx, goal, tool, result, mistake}, using the AnnotationStandard tags, with a human review step so corrections can be kept.
+
+**Done when:** tagging F1 on a held-out set beats the documented baseline set in week 1.
+
+**Depends on:** recordings inventory and event schema v1. This is the critical-path item: Dockerfiles, search, post-mortems and the training-data factory all use its tags.
+
+Source: project proposal, sections 1 and 3, and the Group 2 research notes.
+
+COMMENT 1 of 1: Richelle Hoang, 2026-11-05
+------------------------------------------------------------------------------
+Status (Nov 5):
+
+* KAN-37 schema + baseline: In Review. Schema v1.0 frozen; baseline 0.390 on test (provisional until KAN-101).
+* KAN-38 Model 1 tags: In Review. Test 0.742 vs 0.390.
+* KAN-39 live tagging + review: In Review (#31). It still uses a no-model stand-in; Model 1 has to be plugged in.
+* KAN-40 beat the baseline: In Progress. +0.352, provisional (2 test sessions). Needs margin sign-off and at least 12 labelled test sessions.
+
+Risk: labelling about 100 more test events is unlikely to finish by Nov 19. If it doesn't, the epic ends with "provisional, rule agreed, N of 12 test sessions labelled".

@@ -1,0 +1,19 @@
+KAN-86: 1.2.15 · Watcher → Docling → SQLite hybrid index; search_documents over MCP
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-17 · 1.2.15 IDR: offline document index over MCP
+Labels:                 g6-knowledge, sprint-2
+Links:                  blocks KAN-94
+Created:                2026-10-07
+Updated:                2026-11-05
+Resolved:               2026-11-05
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-86
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** a watched folder of PDFs and text files is indexed (watchdog queue, Docling with OCR, chunks in SQLite FTS5 + sqlite-vec, fused with RRF) and `search_documents` answers through an MCP server (M2: MCP search works on approved data).

@@ -1,0 +1,87 @@
+KAN-123: M3 integration check: every ticket's working part on main, gaps listed
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-3
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-123
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 12. **Done when:** on merged `main`, a table lists every story and task with its working part and the test or command that shows it, or else the gap. The table says where the first SFT results stand and is posted where the team can see it.
+
+**Why:** this is the M3 success criterion in the proposal ("every ticket has a working part in the integrated system, gaps listed; first SFT results recorded"), and no ticket owns it. KAN-109 only supports it. The same table becomes the list of test results KAN-120 needs.
+
+**Blocked by:** the merge train task.
+
+COMMENT 1 of 6: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+Blocked until the open PRs (#66-#83) merge; then the table gets written against main.
+
+COMMENT 2 of 6: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Draft table for Phuc to check: PR #92 (`docs/KAN-123-integration-check.md`, on main f2e605f, 16 Nov). The PRs this was blocked on have merged.
+
+It has one row per story/task, each with its working part on main, the test or command that shows it, the merged PR, and any gap. Summary of the 123 stories/tasks:
+
+* 86 have a working part on main with no gap.
+* 23 have a working part but an open gap.
+* 13 have nothing on main yet.
+
+Six are Done in Jira but the table shows a gap: KAN-28, 32, 85, 93, 97, 116.
+
+**First SFT results:** none exist yet. No training run has happened (KAN-66/67/68), and it is waiting on the GPU, teacher-model and data decisions (KAN-65). The dataset builder (`artifacts/trainrec`) works on main.
+
+The rows for KAN-51 (PR #91) and KAN-143 (in progress) change once those land. Phuc: please check the rows, then close.
+
+COMMENT 3 of 6: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Evening refresh (16 Nov).** Branch `KAN-123-integration-table` rebased/merged onto current `main` (`2add95d` + refresh commit).
+
+Stale morning gaps fixed in `docs/KAN-123-integration-check.md`:
+
+* **KAN-51** compose on main → Done
+* **KAN-134** bypass check blocking → Done (admin branch-protection still D6)
+* **KAN-88** Decision D1 → Done / no gap
+* **KAN-96** Decision D2 → Done / no gap
+* **KAN-143** dashboard e2e real → Done / no gap
+* **KAN-48** Decision D3: target kept; still open (only 4 same pairs)
+
+Morning pytest numbers left as historical; please re-run before closing. Per Decision D8: verify rows, merge, then you close.
+
+COMMENT 4 of 6: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+The M3 integration table is merged: PR #92 (merge commit d56ca20, 16 Nov), `docs/KAN-123-integration-check.md`. Every row was checked against main 2add95d: each file, test node and command it names exists and was run.
+
+Summary of the 123 stories/tasks:
+
+* 94 Done in Jira
+* 88 with a working part on main and no gap
+* 22 with something on main but an open gap
+* 12 with nothing on main yet
+
+The "Known limitations" section covers:
+
+* the D9 list;
+* the 6 Done tickets with gaps (KAN-28, 32, 85, 93, 97, 116), not reopened per D8;
+* KAN-48 (D3);
+* the model/GPU/real-recording tickets, reported as "built and tested on fixtures; real run not done" (D11).
+
+**First SFT results:** none yet; they wait on KAN-65/KAN-101. Decisions are in `docs/decisions-2026-11-16.md`.
+
+Phuc: please check the rows and close this ticket.
+
+COMMENT 5 of 6: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Ready for owner close.** Table is on `main` (#92). Ethics doc gap for KAN-116 is closed (#100). Design-doc gaps for KAN-85/93/97 are in PR #101. Please verify the evening table once more and set Done when satisfied (Decision D8).
+
+COMMENT 6 of 6: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Closing (16 Nov, D8).** Integration table is on `main` (#92). Follow-up gaps from that table for KAN-116 / design docs are closed via #100–#102. Please confirm and keep Done; reopen only if a row is wrong.

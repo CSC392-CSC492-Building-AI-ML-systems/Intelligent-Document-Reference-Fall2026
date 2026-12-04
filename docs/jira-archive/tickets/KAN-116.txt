@@ -1,0 +1,32 @@
+KAN-116: Ethics document: consent, capture and cloud policies, correction provenance, generated-code safety
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-24 · Course deliverables (ethics doc, presentation, handover, final paper)
+Labels:                 course, sprint-2
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-22
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-116
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Thu Oct 22, 11:59 PM (7% of the grade). **Done when:** submitted, covering consent, capture and cloud policies, correction provenance and generated-code safety, with fairness, transparency, privacy and accountability tied to concrete technical choices.
+
+COMMENT 1 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Repo gap closed (16 Nov).** The System Card is now on branch `KAN-116-ethics-in-repo` as `docs/KAN-116-ethics-system-card.md`, with the final paper and `docs/README.md` pointing at it.
+
+PR: https://github.com/pyturtle/autodocs/pull/new/KAN-116-ethics-in-repo
+
+Ticket was already Done in Jira; this removes the KAN-123 "missing from repo" gap.
+
+COMMENT 2 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**PR-ready branch:** https://github.com/pyturtle/autodocs/pull/new/KAN-116-ethics-in-repo-v2
+
+(`docs/KAN-116-ethics-system-card.md` + paper/docs pointers). Please open the PR while signed into GitHub (`gh` is not installed on this machine).

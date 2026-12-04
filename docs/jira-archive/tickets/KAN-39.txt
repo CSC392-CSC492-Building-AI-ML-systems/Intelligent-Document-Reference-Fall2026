@@ -1,0 +1,30 @@
+KAN-39: 1.1.6 · Tagging runs on live events with human review and correction
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-5 · 1.1.6 AnnotationStandard tagging (goal, tool, result, mistake)
+Labels:                 g2-understanding, sprint-3
+Links:                  is blocked by KAN-27; blocks KAN-91
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-39
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** live events are tagged as they arrive, a reviewer can accept or correct tags (Session review screen), and corrections are saved for the flywheel (M2: one correction goes through review and export).
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#31](https://github.com/pyturtle/autodocs/pull/31) (branch `KAN-39-review`, stacked PR 21/25). The code is in `understanding/review/`.
+
+Commands: `python -m understanding.review list|correct|accept`.
+
+* Corrections are append-only and validated.
+* It also works on a capture daemon's `live.events.jsonl` while the session is running.
+
+Post-mortems, training records and preference pairs all pick up corrections. Live tags come from the no-model stand-in until Model 1 plugs in.

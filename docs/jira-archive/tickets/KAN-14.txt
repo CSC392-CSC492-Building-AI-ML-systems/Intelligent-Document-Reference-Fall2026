@@ -1,0 +1,30 @@
+KAN-14: 1.1.2 → 2.1.24 Session → Dockerfile → automation scripts
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g5-artifacts, size-l
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-73, KAN-74, KAN-75, KAN-76, KAN-158
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-14
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 5, Artifact Generation · **Size:** M → L (16–40 h)
+
+**Delivers:** the old "Model 2" revived and integrated: an annotated session becomes a Dockerfile first, then other automation (Ansible, GitHub Actions, Bash). `file_edit` diffs become config templates; canonical procedures from 1.1.10 are the natural input.
+
+**Done when:** generated Dockerfiles build and run in a sandbox, and tools handle bad input without crashing.
+
+**Depends on:** 1.1.6 tags, #50 diffs, 1.1.10 canonical procedures.
+
+Source: project proposal, sections 3, 5 and 7.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Closing the epic: all children are Done (KAN-73, 74, 75, 76). KAN-74 was closed on 16 Nov per the team plan as "built and tested on fixtures; real-data run tracked in KAN-129".

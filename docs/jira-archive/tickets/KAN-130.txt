@@ -1,0 +1,30 @@
+KAN-130: One CI workflow for every folder, and one command that runs all tests
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-3
+Created:                2026-11-05
+Updated:                2026-11-14
+Resolved:               2026-11-14
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-130
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 12. **Done when:** one workflow runs every folder plus the cross-group tests on each PR into `main`, one documented command runs everything locally, and the retrieval tests pass on both Windows and Linux checkouts.
+
+**Why:**
+
+* Two workflows overlap and neither runs everything. `ci.yml` (PR #38) covers knowledge, understanding, runtime and capture. `pipeline-tests.yml` (PR #35) covers capture, contracts, understanding, artifacts, evals and web.
+* `pytest` from the repo root stops during collection: two files are named `test_fixtures.py`, and `model_router` can't be imported. Cross-group tests need `capture.*` and the top-level packages in `knowledge/` to work in one run.
+* 4 tests in `evals/retrieval` fail on a Windows checkout. `core.autocrlf` adds carriage returns, so the frozen corpus hashes no longer match (`runbook-index.md` is 923 bytes on disk and 900 in git).
+
+Branch protection stays with KAN-107.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/73 — CI green, review findings fixed. After merge, the admin needs to update the required checks in branch protection (new: tests (contracts), tests (artifacts), tests (evals), tests (web), all tests (Python 3.11); removed: tests (3.11), tests (3.12)).

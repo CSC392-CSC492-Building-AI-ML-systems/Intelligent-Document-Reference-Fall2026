@@ -1,0 +1,41 @@
+KAN-157: Scrubber hides Wi-Fi passwords and a password typed bare at the shell
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-4 · 1.2.1 Scrubbing at capture time (secrets, IPs, paths)
+Labels:                 g1-capture
+Created:                2026-11-27
+Updated:                2026-11-28
+Resolved:               2026-11-28
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-157
+
+DESCRIPTION
+------------------------------------------------------------------------------
+From the mentor meeting on Nov 26: a Wi-Fi password typed as plain text at the shell was stored and shown in the session.
+
+Measured on main (0d433d9) with a made-up password:
+
+* 4 of 18 ways of typing or showing a Wi-Fi password are caught (nmcli `password X`, `wpa_passphrase`, `psk=`, `WIFI_PSK=`, nmcli `-s` output, netsh "Key Content", prompts that say "key" are missed).
+* A password typed bare at a bash prompt (answered "command not found") ends up in the stored command, the tag, the summary and the post-mortem title.
+
+Scope:
+
+* Detect the Wi-Fi forms above, and prompts such as "Network key:" and "Wi-Fi key for X:".
+* Hide a one-word line the shell answered with "command not found" (bash, zsh, sh, busybox, fish), in imports and in live capture (exit 127), unless it is a known command name or a near typo of one.
+* A step whose command is only a hidden value is not tagged, not put in a script and not an incident.
+
+Done when: the 18-case probe catches every case except `echo X`, the bare-typed case is hidden in the stored session, tags, script and post-mortem, and the capture tests pass.
+
+COMMENT 1 of 1: Richelle Hoang, 2026-11-28
+------------------------------------------------------------------------------
+**Closing: Done when met, from PR #146 (merged 28 Nov).** Written by Cursor for Richelle.
+
+* 18-case Wi-Fi probe: 17 of 18 caught; the one left is `echo VALUE`, as the Done when allows.
+* Bare-typed password: hidden in the stored session, tags, script and post-mortem (a placeholder-only command is not tagged, not a script step, not an incident).
+* Tests: local CI on 303fcf1 passed every step (2,723 passed, 53 skipped); `main` merged with #146 to #150 passed too (2,885 passed, 53 skipped).
+* Hand check on 28 Nov through the dashboard's Capture page: `nmcli ... password X`, `nmcli ... wifi-sec.psk X` and `wpa_passphrase SSID X` were all stored as the same `<PASSWORD_n>`.
+
+Not checked, from the PR: a password typed bare at the shell in a real live capture (tests use made-up sessions).

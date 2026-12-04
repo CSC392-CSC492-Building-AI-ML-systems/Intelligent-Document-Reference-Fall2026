@@ -1,0 +1,26 @@
+KAN-23: Web dashboard (browser screens from the UX prototype)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 shared
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-12
+Tickets in this epic:   KAN-111, KAN-112, KAN-113, KAN-114, KAN-115, KAN-152, KAN-154, KAN-156, KAN-160
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-23
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Who:** to be decided by the team
+
+**Delivers:** the browser screens from section 4: Sessions home, Session review (goal tree, terminal output, tag correction), Artifact generator, Ask/search with citations, and Privacy & cloud settings. The sixth surface, the working terminal hint, is covered by 2.2.32.
+
+Source: project proposal, sections 4 and 5.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Closing the epic: all children are Done. The last three landed on 16 Nov: KAN-114 Ask (PR #64, 96d2585), and KAN-112 Session review plus KAN-113 Artifact generator (PR #71, 622e792). The end-to-end dashboard test is KAN-143, which sits under KAN-22 and is tracked there.

@@ -1,0 +1,19 @@
+KAN-91: 1.2.5 · Adapter to real tagged events; get_file_history on file_edit diffs
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-18 · 1.2.5 AutoDocs MCP server (search past terminal sessions)
+Labels:                 g6-knowledge, sprint-3
+Links:                  is blocked by KAN-39; is blocked by KAN-30
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-91
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** one adapter maps Group 1/2 events to the `Record` format so the tools run on real tagged sessions, and `get_file_history` returns real diffs newest first.

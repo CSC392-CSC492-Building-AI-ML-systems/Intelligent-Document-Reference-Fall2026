@@ -1,0 +1,46 @@
+KAN-154: New web UI: improve the Pipeline and Records screens
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-23 · Web dashboard (browser screens from the UX prototype)
+Created:                2026-11-25
+Updated:                2026-11-26
+Resolved:               2026-11-26
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-154
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:**
+
+1. A live capture can be started and stopped from the dashboard (the Capture page), without typing a command.
+2. A session can be tagged again with a different tagger (for example the local model after the rules), keeping the earlier tags and any corrections in the file.
+3. Imported steps no longer show "exit None" in Session review.
+4. A document result on Ask and Records opens somewhere, instead of being plain text.
+5. Every changed screen is checked in light and dark and at phone width.
+
+**Why:** the Pipeline and Records screens went in under the epic with no story of their own (PR #115). They let a demo run from the browser: add a recording, see each session by stage, tag with rules or the local model, run the 13 demo checks, and browse the search index. The items above are the gaps found while building and demoing them.
+
+**Already merged:** Pipeline and Records (PR #115), Session graphs next to them (KAN-152, PR #122).
+
+**Constraints:** same as the rest of the dashboard: standard library only, no JavaScript (the CSP forbids scripts), loopback only, every value from a session file escaped, forms carry the per-instance token. Nothing is imported into a session folder inside the repository.
+
+**Depends on:** KAN-112 (Session review), KAN-114 (Ask), capture's start and stop commands for item 1.
+
+**Changed while building it (26 Nov):** Nathan asked for the dashboard to be one flow (add a recording, see it processed, read it, search, capture live). The Pipeline page became part of Sessions, Capture got its own page, Records moved under Search, Session review became the Steps tab of a session. Item 1 originally said "from the Pipeline page".
+
+Scope drafted by Claude from the 19 to 23 Nov work; Nathan to edit.
+
+COMMENT 1 of 1: Nathan Nguyen, 2026-11-26
+------------------------------------------------------------------------------
+Merged in PR #134 (https://github.com/pyturtle/autodocs/pull/134) on 26 Nov, main at 1c63f90. Checked on a local run (Actions is still blocked by billing): 2613 passed, 53 skipped, 0 failed on the merge result.
+
+1. Capture page starts and stops a recording: done. Tried by hand on Windows (Git Bash). The macOS and Linux terminal launchers have not run.
+2. Tag again with the other tagger, keeping earlier tags and corrections: done. Tried with the rules; the local model only against a stand-in in the tests.
+3. "exit status not recorded" on imported steps: done.
+4. A document result opens the document page: done.
+5. Light, dark and phone width: checked by screenshot and a design lint.
+
+Left for later: the Graphs page is hard to read on a phone, and an upload shows no progress while it is scrubbed and tagged.

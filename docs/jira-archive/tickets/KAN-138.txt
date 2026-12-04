@@ -1,0 +1,24 @@
+KAN-138: Correction round trip: one review correction shows up in every later stage
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-14
+Resolved:               2026-11-14
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-138
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** a correction made with `understanding.review` changes the output of post-mortem, search, `generate_runbook` and training export, the training record keeps the author, and one test covers the whole path.
+
+**Why:** M2 asked for "one correction goes through review and export", and the mentors want corrections to become training data. Each stage has unit tests for corrections, but neither `evals/integration` nor `evals/golden` uses one. KAN-112 adds the screen for this later.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/83 — CI green, approved in review with no findings.

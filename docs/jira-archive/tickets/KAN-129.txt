@@ -1,0 +1,33 @@
+KAN-129: Run approved real recordings through the whole pipeline
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Links:                  blocks KAN-48
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-129
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** approved recordings from KAN-101 run through import, scrubbing, annotation, post-mortem, script generation and search on a local machine, with nothing added to git. Pass or fail and the failure reason are recorded for each recording, and each bug is filed.
+
+**Why:** every integration check so far uses synthetic or mock sessions (PR #33 says so). Proposal objective 5 is a demo on real, not mocked, data, and KAN-28 and KAN-60 both require real recordings.
+
+**Blocked by:** KAN-101, still In Progress.
+
+COMMENT 1 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done". KAN-48 (same-task precision) is blocked by this ticket: it needs more recordings to reach 20 "same" pairs.
+
+COMMENT 2 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Taken by Richelle · still In Progress.** PR #106: `python -m evals.real_recordings` skip-safe pipeline (import→scrub→annotate→postmortem→search) writes pass/fail JSON when `AUTODOCS_REAL_RECORDINGS_DIR` is set.
+
+Still blocked on **KAN-101** approved recordings.

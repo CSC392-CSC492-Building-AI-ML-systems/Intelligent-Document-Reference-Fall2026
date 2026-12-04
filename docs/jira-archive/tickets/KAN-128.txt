@@ -1,0 +1,45 @@
+KAN-128: Real-model smoke test: every model caller through the router to a served model
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-128
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** with a local model served by llama.cpp, a script runs Model 1 tagging, the interviewer, `generate_runbook` and `ask` through the router. Each returns valid output and the time per stage is recorded. Model 0 is added once KAN-50 exists. The script skips cleanly without a model and runs with the weekly job (KAN-110).
+
+**Why:** these callers have only been tested with stubs or replayed replies. PR #51 says "No real model has written a runbook", and the end-to-end check in PR #52 used a stub model behind the real router.
+
+COMMENT 1 of 4: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done".
+
+COMMENT 2 of 4: Alex Gu, 2026-11-16
+------------------------------------------------------------------------------
+PR: https://github.com/pyturtle/autodocs/pull/103
+
+`python -m evals.model_smoke` runs Model 1 tagging, the interviewer, `generate_runbook` and `ask` through the router to the served local model. It records seconds per stage in `data/private/model_smoke/summary.json`, skips Model 0 until KAN-50, and skips everything with exit 0 when there is no router or model. It's tested against the real router app with a fake llama.cpp server.
+
+Left before Done: run it once against a real llama.cpp model and post the summary here, then add it to the weekly job (KAN-110).
+
+COMMENT 3 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+PR https://github.com/pyturtle/autodocs/pull/105 — `python -m evals.real_model` smokes tagging / interview / runbook / ask through the router; skips cleanly without a served model; CI fence added. Closing once merged.
+
+COMMENT 4 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Done.** Merged https://github.com/pyturtle/autodocs/pull/105 (`0e043fc`).
+
+* `python -m evals.real_model` — tagging, interviewer, generate_runbook, ask through the router
+* Skips cleanly without a served model (exit 0); `--require-model` fails instead
+* CI job `real-model smoke (KAN-128)` on every run; weekly uploads report
+* Full timed run still needs llama.cpp / local model behind the router when available

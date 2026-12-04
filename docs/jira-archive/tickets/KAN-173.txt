@@ -1,0 +1,21 @@
+KAN-173: Dashboard: softer dark theme (lighter greys, less contrast and saturation)
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Jack Le
+Priority:               Medium
+Created:                2026-12-02
+Updated:                2026-12-02
+Resolved:               2026-12-02
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-173
+
+DESCRIPTION
+------------------------------------------------------------------------------
+The dark theme is near-black (page at \~17% lightness) with near-white text and a bright amber accent, which reads as too dark and too high-contrast. Move it to a softer dark palette in the style of Discord's: mid-dark greys, slightly dimmer text, a calmer blue-violet accent, less saturated red/green.
+
+Done when: only the dark tokens in web/dashboard/pages.py change (the light theme is untouched); text still meets WCAG AA (4.5:1 for body text, 3:1 for large text and UI marks) on every dark surface; screenshots before/after in the PR; dashboard tests pass.
+
+COMMENT 1 of 1: Jack Le, 2026-12-02
+------------------------------------------------------------------------------
+Closing: merged in PR #183 (main 09df33f, CI green). Only the dark tokens in web/dashboard/pages.py changed, plus desaturated event-graph box fills and the Ask pill now using the accent. Contrast checked on every dark pair: body text 9.6:1 on the page (was 16.5:1), muted 5.4:1 / 4.6:1 on cards, white on accent buttons 5.0:1, red/green on their tints 4.7:1 / 5.2:1. Screens checked in a browser in dark and light; dashboard tests pass.

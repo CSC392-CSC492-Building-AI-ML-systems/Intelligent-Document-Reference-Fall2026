@@ -1,0 +1,26 @@
+KAN-93: 1.2.18 · Design: merge vs route, provenance format, acceptance test
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-19 · 1.2.18 Unified local knowledge agent (sessions + documents)
+Labels:                 g6-knowledge, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-93
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the approach is chosen (start with merged RRF results, keep separate per-source tools), the provenance shown on each result is defined, and an acceptance test is agreed. Needed for M1.
+
+COMMENT 1 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Design doc added (16 Nov).** `docs/KAN-19-unified-knowledge.md` records the merge-vs-route decision and provenance on branch `KAN-docs-gaps-demo`.
+
+COMMENT 2 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Doc gap closed on** `main`. `docs/KAN-19-unified-knowledge.md` (#101, UTF-8 in #102). Already Done.

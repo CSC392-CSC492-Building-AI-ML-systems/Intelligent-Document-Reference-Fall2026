@@ -1,0 +1,28 @@
+KAN-120: M4 release + handover package (working software due Dec 3)
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-24 · Course deliverables (ethics doc, presentation, handover, final paper)
+Labels:                 course, sprint-4
+Created:                2026-10-07
+Updated:                2026-12-02
+Resolved:               2026-11-16
+Due:                    2026-12-03
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-120
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Thu Dec 3 (working software, 28% of the grade). **Done when:** the final audit is done on the deployed model, every ticket's test result is listed, and the handover is delivered: source and architecture notes, formats and API contracts, setup commands, sample recordings, training scripts and settings, model versions with results, and a clear README.
+
+COMMENT 1 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Taken by Richelle · still In Progress.** PR #106: `docs/handover/M4-package.md` indexes handovers, contracts, setup, samples, results, and open gaps.
+
+Still needed for Done (Dec 3): final audit on deployed model + every ticket’s test result filled in.
+
+COMMENT 2 of 2: Jack Le, 2026-12-02
+------------------------------------------------------------------------------
+2 Dec: PR #181 refreshed docs/handover/M4-package.md for the M4 release (current result files, an honest gaps table, what landed 26 Nov–2 Dec) and corrected README/AGENTS.md/KAN-22, which still said GitHub Actions cannot run (it has run again since 1 Dec).

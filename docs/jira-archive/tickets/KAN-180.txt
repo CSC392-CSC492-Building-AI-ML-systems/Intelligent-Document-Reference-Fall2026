@@ -1,0 +1,23 @@
+KAN-180: Importer: accept a UTF-8 byte-order mark; refuse v2 recordings whose times run backwards
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Jack Le
+Priority:               Medium
+Labels:                 g1-capture
+Created:                2026-12-03
+Updated:                2026-12-03
+Resolved:               2026-12-03
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-180
+
+DESCRIPTION
+------------------------------------------------------------------------------
+Found in the 3 Dec demo test run.
+
+1. A valid recording saved with a UTF-8 BOM is refused ("can't be read as a terminal recording"). Fix: strip one leading BOM before the header search in `capture/live/importer.py`.
+2. A recording whose event lines are in reverse time order imports silently as one nonsense command. Fix (if it fits as a guard near the parse loop): refuse an asciicast v2 file where more than a small share of events go backwards in time, with the reason "event times run backwards"; a single out-of-order event still imports. Input is never re-sorted.
+
+COMMENT 1 of 1: Jack Le, 2026-12-03
+------------------------------------------------------------------------------
+Pull request: https://github.com/pyturtle/autodocs/pull/193 (not merged). Both parts done (7a and 7b). edge.py files: the BOM recording imports with 2 commands; the reversed one is refused with HTTP 400 "event times run backwards". Conflicts with #189 only in test_pipeline.py (both add a test at the end); rebase whichever merges second.

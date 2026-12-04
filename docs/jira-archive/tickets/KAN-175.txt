@@ -1,0 +1,33 @@
+KAN-175: Scrubber takes "$PWD":/app for a password
+==============================================================================
+Type:                   Task
+Status:                 In Review
+Owner (Jira assignee):  Jack Le
+Reporter:               Jack Le
+Priority:               Medium
+Labels:                 g1-capture
+Created:                2026-12-03
+Updated:                2026-12-03
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-175
+
+DESCRIPTION
+------------------------------------------------------------------------------
+Found in the 3 Dec demo test run.
+
+`docker run -v "$PWD":/app -w /app ...` is stored as `-v "$PWD":<PASSWORD_1> -w <PASSWORD_1>`, so the generated script is wrong.
+
+Cause: `_KEY_VALUE` in `capture/scrubbing/detect.py` matches `PWD":/app` with key `PWD`; the learned value `/app` is then replaced everywhere.
+
+Fix: in `detect_assignments`, skip a match whose key is a shell variable reference (`$PWD`, `${PWD}`) or exactly `PWD`/`OLDPWD`. Keys such as `DB_PWD` and `MYSQL_PWD` still match.
+
+COMMENT 1 of 2: Jack Le, 2026-12-03
+------------------------------------------------------------------------------
+Pull request: https://github.com/pyturtle/autodocs/pull/188 (not merged). edge.py commands: "Long option soup" now found, exact. Conflicts with #187 only in test_scrubber.py (both add tests at the end); rebase whichever merges second.
+
+COMMENT 2 of 2: Nathan Nguyen, 2026-12-03
+------------------------------------------------------------------------------
+Held at In Review; the other six fixes from the 3 Dec run (KAN-174, 176 to 180) are merged.
+
+PR #188 fixes `"$PWD":/app`, but it also stops scrubbing a default password written inside braces, which main catches today: `${DB_PASSWORD:-value}`, `${API_TOKEN:=value}` and `${DB_PASSWORD=value}`. A narrower check that keeps both behaviours is in the PR comment (260 scrubber tests pass with it): https://github.com/pyturtle/autodocs/pull/188#issuecomment-7393369891
+
+The branch also needs main merged in: #187 added tests at the same place in `test_scrubber.py`, so keep both blocks.

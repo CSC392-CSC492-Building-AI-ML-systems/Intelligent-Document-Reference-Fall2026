@@ -1,0 +1,44 @@
+KAN-38: 1.1.6 · Model 1 outputs goal/tool/result/mistake tags on pilot events
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-5 · 1.1.6 AnnotationStandard tagging (goal, tool, result, mistake)
+Labels:                 g2-understanding, sprint-2
+Links:                  is blocked by KAN-102; blocks KAN-74; blocks KAN-78; blocks KAN-82; blocks KAN-42
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-38
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** Model 1 produces the extended tags on the pilot excerpts and imported recordings, and reviewed hand-labeled examples are shared so Dockerfile, search and factory work can start before live predictions are ready.
+
+COMMENT 1 of 4: Richelle Hoang, 2026-11-05
+------------------------------------------------------------------------------
+Two stacked PRs: <first KAN-38 PR link> (branch {{KAN-38-model1-tags}}: prompt, constrained schema, runner) and <second KAN-38 PR link> (branch {{KAN-38-dev-tuning}}: dev tuning + test score).
+
+* Model 1 ({{gpt-oss-20b}}, vLLM) outputs the extended tags, forced to schema v1.0. {{summary}}/{{depth}} stay in the output for the web app and goal tree.
+* _Dev tuning:_ 5 prompt rounds on dev only. Round 4 was frozen at commit {{642b542}} (dev 0.637).
+* _Test, run once (Nov 5):_ _0.742_ mean macro-F1 vs the 0.390 baseline (tool 0.750, result 0.697, mistake 0.778; 9, 8 and 8 of 10 events correct). Dev scores 0.603 under the same setup. Run on an RTX 4080 16 GB (lab machine) with 5 GB of weights offloaded to RAM so the full 131k context fits; all 10 events seen whole. Scores in {{tagging/results/model1_v1.json}}.
+* The 19 reviewed labels are shared with the other groups once KAN-37 merges.
+
+To close: merge both PRs, and line up event ids with KAN-102 (#14). Optional: rerun on a GPU with 24 GB or more as a confirmation, with no prompt changes.
+
+COMMENT 2 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Status note (16 Nov, Decision D11).** Code + recorded test score (macro-F1 0.742 vs baseline 0.390) are on `main`. A full re-run still needs vLLM + GPU + event XML. If there is no model by 19 Nov, report as: **built and tested on fixtures / lab run recorded; real served-model path not done** (same rule for KAN-40).
+
+COMMENT 3 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**D11 write-up on PR #101** (`understanding/tagging/HANDOVER.md` §5a).
+
+Honest cutoff status if no new GPU run: **built and tested on fixtures + recorded lab score (test 0.742); served-model path not the closing claim.** Keep In Progress until the team accepts that wording as the M3 report.
+
+COMMENT 4 of 4: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Closing (16 Nov, Decision D11).** Code + recorded lab result (test macro-F1 0.742) are on `main`. Closing as: **built and tested on fixtures / lab run recorded; real served-model path not done.** Handover §5a: `understanding/tagging/HANDOVER.md`.

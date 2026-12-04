@@ -1,0 +1,33 @@
+KAN-161: Ask-autodocs MCP server: project guide and scrubber checks for Claude
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Phuc Truong
+Priority:               Medium
+Created:                2026-11-27
+Updated:                2026-12-02
+Resolved:               2026-12-02
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-161
+
+DESCRIPTION
+------------------------------------------------------------------------------
+A read-only MCP server (`python -m capture.ask_autodocs`) so a mentor or team member can connect Claude (Claude Code or Claude Desktop) and ask about autodocs.
+
+**What it answers**
+
+* How to use autodocs, task by task: `project_guide` and the `how_do_i` prompt give the exact commands from the READMEs, each citing its doc (install, dashboard, record, import, review tags, generate, search, connect Claude, Docker, tests).
+* Will a command's secret be hidden: `check_command` runs the text through the real scrubber (`capture.scrubbing.scrub_recording`) and lists what is hidden and what stays visible.
+* How things work: `search_docs` / `read_doc` over the repo's Markdown docs, kept inside the repo; `list_rules` / `explain_rule` from the scrubber code.
+
+**Done when**
+
+* The tools and prompts work over stdio, with an audit log that never stores arguments, a rate limit and size-capped results.
+* Every command in the guide is checked against the README it cites by a test.
+* docs/ask-autodocs-mcp.md covers install, connecting Claude, the tools and the gaps it found.
+
+**Found on first use:** `nmcli … password VALUE` and Wi-Fi `psk` values are not scrubbed. The fix belongs to KAN-157; this ticket does not change the scrubber.
+
+COMMENT 1 of 1: Jack Le, 2026-12-02
+------------------------------------------------------------------------------
+Closing: merged in PR #143 (30 Nov). Checked against "Done when": the server runs over stdio with read-only tools, an audit log without arguments (\~/.autodocs/mcp/audit.log), a 60/min rate limit and 100 KB result cap; test_guide.py checks every guide command against the README it cites; docs/ask-autodocs-mcp.md covers install, connecting Claude, the tools and the gaps. The nmcli/psk gap went to KAN-157 as the ticket says. Full test suite on main 78a03da (2 Dec, macOS) has no failures in capture/ask_autodocs.

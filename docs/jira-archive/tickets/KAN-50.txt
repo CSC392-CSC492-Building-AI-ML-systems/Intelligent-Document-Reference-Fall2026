@@ -1,0 +1,26 @@
+KAN-50: 1.1.8 · Quantized classifier on CPU; Model 1 served behind FastAPI
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-8 · 1.1.8 Model deployment (quantized models, FastAPI, docker-compose)
+Labels:                 g3-runtime, sprint-2
+Created:                2026-10-07
+Updated:                2026-11-17
+Resolved:               2026-11-17
+Due:                    2026-10-29
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-50
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the classifier runs quantized on CPU and Model 1 is reachable through a FastAPI service (vLLM or llama.cpp underneath), using the shared runtime interface.
+
+COMMENT 1 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done".
+
+COMMENT 2 of 2: Alex Gu, 2026-11-17
+------------------------------------------------------------------------------
+Board update: moved to Done. PR #109 merged: quantized Model 0 and Model 1 on CPU with llama.cpp (runtime/serve/), Model 0 behind its FastAPI boundary service (runtime/model0, port 8081), Model 1 behind the router. Follow-ups: KAN-52 (speed/quality on the quantized models) is now unblocked, and KAN-150 adds Model 0 to the real-model smoke test.

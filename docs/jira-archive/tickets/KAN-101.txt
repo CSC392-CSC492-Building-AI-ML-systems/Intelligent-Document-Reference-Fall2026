@@ -1,0 +1,18 @@
+KAN-101: Recordings, audio and model access: inventory + permissions from the mentors
+==============================================================================
+Type:                   Task
+Status:                 In Progress
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               High
+Epic:                   KAN-21 · Shared contracts and data (M1 foundations)
+Labels:                 shared, sprint-1
+Links:                  blocks KAN-61; blocks KAN-37
+Created:                2026-10-07
+Updated:                2026-11-05
+Due:                    2026-10-08
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-101
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the team has a list of the recordings, interview audio and models it may use, with the mentors' permission for each. Proposal deadline: Oct 8. Critical path: tagging and the baseline cannot start on real data without it.

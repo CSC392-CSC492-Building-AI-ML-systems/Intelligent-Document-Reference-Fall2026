@@ -1,0 +1,25 @@
+KAN-47: 1.1.10 · Canonical procedures feed Dockerfile and automation generation
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-7 · 1.1.10 Merging repeated runs into canonical procedures
+Labels:                 g2-understanding, sprint-3
+Links:                  blocks KAN-75
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-47
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** merged canonical procedures (typos and mistakes removed) are available to Group 5 as input for Dockerfiles and automation scripts.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#25](https://github.com/pyturtle/autodocs/pull/25) (branch `KAN-75-automation`, stacked PR 15/25). The code is in `artifacts/generate/`, with safety rules in `docs/KAN-14-automation.md`.
+
+Canonical procedures feed `python -m artifacts.generate script|dockerfile <sessions>`. Sandbox builds are KAN-76 ([#34](https://github.com/pyturtle/autodocs/pull/34)).

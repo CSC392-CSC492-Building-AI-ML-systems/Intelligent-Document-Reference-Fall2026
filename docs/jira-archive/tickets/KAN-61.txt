@@ -1,0 +1,29 @@
+KAN-61: 1.1.7 · Reproduce the Model 0/1 baseline scores (M1)
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-11 · 1.1.7 Benchmark and eval harness (CI gate)
+Labels:                 g4-evals, sprint-1
+Links:                  is blocked by KAN-101
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-61
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** baseline scores for the current Model 0 and Model 1 can be reproduced (boundary F1 and WindowDiff, tag macro-F1), which is an M1 success criterion, and the benchmark's acceptance test is agreed.
+
+COMMENT 1 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done".
+
+COMMENT 2 of 2: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Taken by Richelle · still In Progress.** PR #106: committed fixture rule-floor baseline `evals/results/baseline_m1_rule_floor.json`; Model 0 WindowDiff documented as N/A in `docs/KAN-11-benchmark.md`.
+
+Still needed for Done: reproduce on agreed labelled real sessions + agree acceptance test with Group 4.

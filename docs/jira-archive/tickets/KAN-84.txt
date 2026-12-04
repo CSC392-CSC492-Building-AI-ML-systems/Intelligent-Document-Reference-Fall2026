@@ -1,0 +1,30 @@
+KAN-84: 2.1.26 · Integration checks pass; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-16 · 2.1.26 Training-data factory (agent trajectories)
+Labels:                 g5-artifacts, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-84
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the factory passes integration checks by the Nov 19 feature cutoff and is documented for the handover.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#33](https://github.com/pyturtle/autodocs/pull/33) (same PR as KAN-80).
+
+The training-data factory runs end to end:
+
+* on every imported recording (records validate, no planted value reaches training data)
+* on a live daemon session, all the way to a dataset
+* through the CLI on damaged files
+
+The golden test (KAN-109, [#27](https://github.com/pyturtle/autodocs/pull/27)) pins the exact records.

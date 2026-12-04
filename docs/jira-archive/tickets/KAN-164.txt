@@ -1,0 +1,18 @@
+KAN-164: Final paper: formal references for the tools and methods in §2
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Alex Gu
+Priority:               Medium
+Epic:                   KAN-24 · Course deliverables (ethics doc, presentation, handover, final paper)
+Created:                2026-11-29
+Updated:                2026-11-30
+Resolved:               2026-11-30
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-164
+
+DESCRIPTION
+------------------------------------------------------------------------------
+Fill the "\[TODO: cite\]" markers in docs/paper/final-paper.md §2 with a numbered References list (asciinema, shell hooks, pyte, Shannon entropy, Gitleaks, Needleman–Wunsch, FTS5/BM25, sqlite-vec, RRF, bge, Docling, MCP, vLLM, llama.cpp, gpt-oss, SFT/DPO/LoRA, Whisper, Bowyer et al. 2025).
+
+Left as TODO on purpose: earlier student repositories, phintruong/CSC398, routing classifiers (TypeSafe Jev, Laya) and the prior-work survey.

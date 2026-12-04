@@ -1,0 +1,18 @@
+KAN-49: 1.1.8 · Design + measure baseline latency on the agreed lab hardware
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-8 · 1.1.8 Model deployment (quantized models, FastAPI, docker-compose)
+Labels:                 g3-runtime, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-49
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the deployment design is written, per-event latency of the current models is measured on the agreed hardware (the proposal sets the numeric latency target at M1), and an acceptance test is agreed.

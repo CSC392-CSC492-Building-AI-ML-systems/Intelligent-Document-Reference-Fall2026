@@ -1,0 +1,26 @@
+KAN-162: Dashboard: light/dark switch in the top bar, and a polish pass (no blank cells, graphs readable at phone width)
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Phuc Truong
+Priority:               Medium
+Created:                2026-11-27
+Updated:                2026-12-02
+Resolved:               2026-12-02
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-162
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Light mode switch.** The dashboard's light theme only appears when the computer is set to light. Add a System / Light / Dark switch to the top bar that overrides it. The CSP forbids scripts, so it is a plain link (`/theme?set=light`) that stores a `theme` cookie and goes back to the same page.
+
+**Polish pass** (a checklist audit of every screen at 1512, 1280 and 390 px, dark and light):
+
+* No blank table cells: Browse records' Outcome column and the Graphs step table show "—".
+* At phone width a graph keeps its own size and scrolls in its box, instead of every graph being stretched to 560 px (the goal map came out at twice the size and cut off).
+
+**Done when:** the switch works whichever theme the computer is set to, on desktop and phone, and returns to the page it was used on. No screen scrolls sideways at 390 px. The dashboard tests pass.
+
+COMMENT 1 of 1: Jack Le, 2026-12-02
+------------------------------------------------------------------------------
+Closing: merged in PR #144 (30 Nov). Checked on main 78a03da on 2 Dec with the demo sessions: /theme?set=dark|light switches the theme and returns to the page it was used on; at 390 px (emulated phone viewport) no page scrolls sideways (scrollWidth = 390 on home, session, graphs, search, settings, documents); graphs keep their size and scroll inside their box; a crawl of \~200 dashboard pages found no blank table cells. Dashboard tests pass.

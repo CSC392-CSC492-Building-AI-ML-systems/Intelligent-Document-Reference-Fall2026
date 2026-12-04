@@ -1,0 +1,36 @@
+KAN-45: 1.1.10 · Design + hand-labeled same-task pairs for merging
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-7 · 1.1.10 Merging repeated runs into canonical procedures
+Labels:                 g2-understanding, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-45
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the merge approach is written and a small hand-labeled set of "same task, different run" pairs exists to measure it, with a target precision agreed. Needed for M1.
+
+COMMENT 1 of 1: Richelle Hoang, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: \[pyturtle/autodocs#NN|[https://github.com/pyturtle/autodocs/pull/NN%5D](https://github.com/pyturtle/autodocs/pull/NN%5D)  (branch {{KAN-45-merge-pairs}}, stacked on #22 / KAN-46). The design is in {{docs/KAN-7-procedures.md}} under "Design and evaluation (KAN-45)". The labels are in {{understanding/procedures/data/same_task_v1.json}}, and the evaluator is {{understanding/procedures/evaluate.py}}.
+
+How it works:
+
+* A pair is two whole sessions. It is labelled _same_ (same task), _related_ (same project, different task) or _different_.
+* Only _same_ counts as a positive, so merging a _related_ pair is a false merge. Precision matters more than recall, because a wrong merge puts foreign steps into a Dockerfile or script.
+* 19 of the 26 old DocStream recordings are labelled, and 7 are excluded with reasons. That gives 4 same, 11 related and 156 different pairs.
+
+Results with KAN-46's {{same_task_score}}:
+
+* At 0.4 (the current default): precision 1.00, recall 2/4.
+* At 0.33: precision 1.00, recall 3/4. The highest negative scores 0.29, so the margin is small.
+* Only 4 same pairs, so the target can't be confirmed yet.
+
+Needs a decision: \[\~Jack Le\], can you sign off on the target for KAN-48? I propose precision ≥ 0.90, measured on at least 20 same pairs. Getting there needs new recordings: 5 tasks × 4 runs each, recorded with the live capture hooks. The doc lists which tasks to ask the mentors for.

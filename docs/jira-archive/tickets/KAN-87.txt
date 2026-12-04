@@ -1,0 +1,18 @@
+KAN-87: 1.2.15 · Inclusion/Exclusion Zones + CSV/JSON change tracking (list_recent_changes)
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-17 · 1.2.15 IDR: offline document index over MCP
+Labels:                 g6-knowledge, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-87
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** zones are set in one config file (exclusion wins, safe defaults such as `.git`, `.ssh`, `.env`), excluding a folder deletes its records, and previous versions of CSV/JSON files answer "what changed" queries.

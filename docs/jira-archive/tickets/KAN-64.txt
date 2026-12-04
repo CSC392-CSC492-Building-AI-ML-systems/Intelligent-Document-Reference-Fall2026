@@ -1,0 +1,24 @@
+KAN-64: 1.1.7 · Pass rules frozen; candidate models compared on the dev set
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Richelle Hoang
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-11 · 1.1.7 Benchmark and eval harness (CI gate)
+Labels:                 g4-evals, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-64
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** pass rules are written down before results are seen and candidate models are compared on the development set, ready for the Nov 24 candidate freeze. Held-out confirmation happens once, at the final audit.
+
+COMMENT 1 of 1: Richelle Hoang, 2026-11-16
+------------------------------------------------------------------------------
+**Taken by Richelle · still In Progress.** PR #106: `evals/results/dev_compare_proposal.md` + links from pass-rules docs. Margins in `evals/rules.json` remain unset on purpose (no freeze without team sign-off).
+
+Still needed for Done: freeze rules before results + compare candidates on dev.

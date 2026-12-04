@@ -1,0 +1,35 @@
+KAN-27: 1.1.9 · Live capture streams events into tagging and the goal tree
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-2 · 1.1.9 Live event capture (shell hooks + asciinema importer)
+Labels:                 g1-capture, sprint-3
+Links:                  blocks KAN-39
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-27
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** events from a live session reach Group 2's tagging and the goal/subgoal tree without manual steps (M2 criterion: live capture and file context feed tagging and the goal tree).
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#54](https://github.com/pyturtle/autodocs/pull/54) (branch `KAN-27-capture-daemon`; replaces #29, which GitHub closed when the stack was reordered). The code is `capture/live/daemon.py`, with docs in `docs/KAN-2-live-capture.md` under "Daemon mode".
+
+To try it: `eval "$(python -m capture.live start --annotate rules --dir runs/s1 ...)"` (the daemon is now the default).
+
+* The daemon keeps state and the placeholder map in memory.
+* Each closed command is scrubbed and appended to `live.events.jsonl`, and streamed through the annotator into the goal tree. The cast is re-scrubbed whole each time, so a secret split across hook calls is never streamed raw.
+* At stop, annotations, corrections and explanations from the live file are kept in the final session.
+* A test runs the real bash hooks against a detached daemon.
+
+Caveats:
+
+* The annotator is a no-model stand-in until Model 1 plugs in.
+* A value recognised as secret only later can't be pulled back from events already streamed. The final files are re-scrubbed, though.

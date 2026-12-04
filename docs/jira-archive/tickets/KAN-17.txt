@@ -1,0 +1,30 @@
+KAN-17: 1.2.15 IDR: offline document index over MCP
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g6-knowledge, size-m
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-85, KAN-86, KAN-87, KAN-88
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-17
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 6, Knowledge & Assistance · **Size:** M (16–24 h)
+
+**Delivers:** the shared local search engine plus the document side of it: a watchdog file watcher, Docling extraction with OCR, chunks stored in SQLite (FTS5 keywords + sqlite-vec vectors, fused with RRF), Inclusion/Exclusion Zones, and MCP tools `search_documents`, `get_document` and `list_recent_changes`.
+
+**Done when:** the Project 9 example queries pass in Group 4's retrieval eval (1.2.16).
+
+**Depends on:** nothing. Build first; the other Group 6 items reuse this engine.
+
+Source: project proposal section 3; Group 6 research doc.
+
+COMMENT 1 of 1: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Closing the epic: all children are Done. The last one, KAN-88, closed 16 Nov under decision D1: the document target was met on both embedders (`docs/decisions-2026-11-16.md`).

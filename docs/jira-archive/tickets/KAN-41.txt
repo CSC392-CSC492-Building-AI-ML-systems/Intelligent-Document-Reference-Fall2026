@@ -1,0 +1,24 @@
+KAN-41: 1.1.4 · Design + acceptance test for streaming annotation (past context only)
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-6 · 1.1.4 Live annotation (streaming Model 1, goal/subgoal tree)
+Labels:                 g2-understanding, sprint-1
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-10-15
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-41
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the streaming design is written (annotate each event when Model 0 closes it, no future lookahead) and the acceptance margin against batch quality is agreed. Needed for M1.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#21](https://github.com/pyturtle/autodocs/pull/21) (branch `KAN-41-streaming-annotation`, stacked PR 11/25). Design and acceptance test are in `docs/KAN-6-streaming-annotation.md`.
+
+Annotation uses past context only: a spy model in the tests fails if a prompt ever contains text from a future event.

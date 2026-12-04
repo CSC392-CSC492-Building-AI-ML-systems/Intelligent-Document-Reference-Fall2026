@@ -1,0 +1,26 @@
+KAN-179: Session chat: enforce the 500-character limit and do not show raw JSON replies
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Jack Le
+Priority:               Medium
+Labels:                 shared
+Created:                2026-12-03
+Updated:                2026-12-03
+Resolved:               2026-12-03
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-179
+
+DESCRIPTION
+------------------------------------------------------------------------------
+Found in the 3 Dec demo test run.
+
+A 5,000-character question, and a prompt-injection style question, both came back as JSON copied from the evidence records. No secret came out (the model only receives scrubbed steps).
+
+Cause: `web/dashboard/session_chat.py`. The textarea has `maxlength=500` but the server does not enforce it, and `answer()` returns whatever the model replies.
+
+Fix: the server refuses questions over 500 characters without calling the model; a reply that is JSON or repeats an evidence record verbatim is replaced by a fixed sentence plus the evidence list. The prompt, router call and evidence selection do not change.
+
+COMMENT 1 of 1: Jack Le, 2026-12-03
+------------------------------------------------------------------------------
+Pull request: https://github.com/pyturtle/autodocs/pull/192 (not merged). edge.py requests: the 5,000-character question now gets "Questions can be at most 500 characters." and the override attempt gets the fixed sentence, not JSON.

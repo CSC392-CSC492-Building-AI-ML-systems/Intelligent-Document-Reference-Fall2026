@@ -1,0 +1,30 @@
+KAN-118: Candidate freeze: experiments done; data, prompts and scorers frozen
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-24 · Course deliverables (ethics doc, presentation, handover, final paper)
+Labels:                 course, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-25
+Resolved:               2026-11-25
+Due:                    2026-11-24
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-118
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 24. **Done when:** one model is chosen on development data and the data, prompts and scorers are frozen for the final audit.
+
+COMMENT 1 of 1: Jack Le, 2026-11-25
+------------------------------------------------------------------------------
+Closed: the candidate freeze, recorded on purpose with no candidate (decision D13, 2026-11-25, Jack Le). Built: freeze manifest and FREEZE.md §2/§6, PR #131 (merge f706f95). Ran: `python -m evals.flywheel.freeze --write --record-no-candidate`, then `python -m evals.flywheel.freeze --verify`, on the dev Mac (jack-dev-mac-m5pro), on a clean `main` at 69ff651.
+
+* Freeze commit: `69ff651`. Manifest: `evals/results/freeze/freeze-2026-11-24.json`. 11 files hashed.
+* Tag: `candidate-freeze-2026-11-24`, on merge commit f706f95, pushed. `freeze --verify` passes on `main` after the merge.
+* Outcome: **no candidate chosen** (KAN-68: no eligible candidate). `evals/rules.json` is partly signed (KAN-64, PR #125) but not frozen.
+* **The final audit is not allowed** under a no-candidate freeze. It was not run, and `evals/results/freeze/final_audit.json` does not exist. The real test split was not scored.
+* Frozen one day after the planned date. The FREEZE.md §6 note was checked against `git log`: the only hashed file that changed between 24 and 25 Nov is `evals/rules.json` (the J1–J7 sign-off, commit ab40ed7), recorded before the freeze. `candidate.json` was regenerated in the same commit and still says no eligible candidate.
+
+Not done: a freeze with a real candidate and the final audit. That needs KAN-68 to pick a candidate from GPU runs on real data (KAN-65 GPU, KAN-101 data), then a second, recorded freeze. Local CI: the known 27 macOS environment failures only.

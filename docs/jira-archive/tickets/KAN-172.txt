@@ -1,0 +1,25 @@
+KAN-172: Tests: remove skip/xfail markers whose reason no longer holds
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Jack Le
+Priority:               Medium
+Created:                2026-12-02
+Updated:                2026-12-02
+Resolved:               2026-12-02
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-172
+
+DESCRIPTION
+------------------------------------------------------------------------------
+The repo has about 96 skip/xfail markers. Some point at work that has since merged (for example the SQL password case in docs/KAN-10-interviewer.md A5, fixed by KAN-145).
+
+Acceptance criteria:
+
+* Every marker is listed with its reason and whether the reason still holds (evidence: the PR or file that changed it).
+* Markers whose reason no longer holds are removed and the test passes in CI; docs that mention them are updated.
+* Markers that still hold are left alone.
+
+COMMENT 1 of 1: Jack Le, 2026-12-02
+------------------------------------------------------------------------------
+Closing: merged in PR #179 (2 Dec). 149 skip/xfail sites classified in docs/KAN-172-skip-xfail-audit.md; 9 removed (each waited for a file or PR now on main; each test passes); the SQL-password-in-prose xfail still fails (KAN-145's rule needs a CREATE/ALTER USER|ROLE or GRANT statement), so its reason was corrected and it was made strict; 2 dead skips in the frozen flywheel acceptance file kept because that file is in the KAN-118 freeze manifest; the rest are environmental and hold.

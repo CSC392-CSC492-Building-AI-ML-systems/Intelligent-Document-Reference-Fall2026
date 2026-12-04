@@ -1,0 +1,26 @@
+KAN-16: 2.1.26 Training-data factory (agent trajectories)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Unassigned
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g5-artifacts, size-m
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-81, KAN-82, KAN-83, KAN-84
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-16
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 5, Artifact Generation · **Size:** M (16–24 h)
+
+**Delivers:** events, tags and diffs exported as clean agent trajectories (SFT and preference data) in the one shared training-record format.
+
+**Done when:** factory output feeds the data flywheel (2.1.27) and passes integration checks.
+
+**Depends on:** 1.1.6 tags, #50 diffs, the shared training-record format.
+
+Source: project proposal, section 3.

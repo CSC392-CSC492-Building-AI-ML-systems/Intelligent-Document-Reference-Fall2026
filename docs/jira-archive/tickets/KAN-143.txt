@@ -1,0 +1,38 @@
+KAN-143: Dashboard end-to-end test: review, correct, generate, ask
+==============================================================================
+Type:                   Task
+Status:                 Done
+Owner (Jira assignee):  Phuc Truong
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-22 · Testing and CI
+Labels:                 shared, sprint-4
+Created:                2026-11-05
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-143
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Due:** Nov 19. **Done when:** a test drives the running dashboard against real backends: open a session in Session review, correct a tag, generate and export a post-mortem, ask a question, and follow the citation back to the right step in Session review.
+
+**Why:** each screen ticket (KAN-112, KAN-113, KAN-114, KAN-79) can pass alone while the chain is broken, and this chain is demo Path A. `web/dashboard` has no connection to `knowledge/` yet.
+
+**Blocked by:** the dashboard stack decision (D2) and those screens. Run it before Rehearsal 1 on Nov 17 if the screens exist by then, since Path A is only used if it runs end to end at that rehearsal.
+
+COMMENT 1 of 2: Phuc Truong, 2026-11-13
+------------------------------------------------------------------------------
+Blocked on the Session review (KAN-112) and Artifact generator (KAN-113) screens and the dashboard stack decision (D2). Not started.
+
+COMMENT 2 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Merged: PR #93 (merge commit 4fd71bb, 16 Nov). `evals/e2e/test_e2e_dashboard.py` drives the running dashboard (`python -m web.dashboard --port 0` as a real process) against a store made by a real live capture (bash on a pty, rule-tagged). Over HTTP it:
+
+* opens the session in Session review;
+* posts a tag correction like a browser and checks it: 303, exactly one correction line appended, shown as corrected on reload; a cross-site Origin or a bad token gets 403 with no write;
+* generates the post-mortem, previews it, and downloads it (200, `text/markdown`, carrying the corrected incident name);
+* asks a question and follows the first citation to `/session/<rel>?step=<id>#detail`, landing on the cited step;
+* checks that the planted secret appears in no page and no file.
+
+How it was verified: 3 local runs with no flakes (about 7 s for the dashboard test), PR CI green, main CI green. Thanks to the (dashboard) work in #64 and #71; no web bugs were found.

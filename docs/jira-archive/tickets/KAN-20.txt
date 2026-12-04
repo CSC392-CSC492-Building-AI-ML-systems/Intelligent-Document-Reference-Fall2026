@@ -1,0 +1,26 @@
+KAN-20: 2.2.32 Proactive terminal copilot (hint after a repeated failure)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Nathan Nguyen
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g6-knowledge, size-m
+Created:                2026-10-07
+Updated:                2026-11-16
+Resolved:               2026-11-16
+Due:                    2026-11-19
+Tickets in this epic:   KAN-97, KAN-98, KAN-99, KAN-100
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-20
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 6, Knowledge & Assistance · **Size:** M (16–24 h)
+
+**Delivers:** a shell hook (zsh first, bash via bash-preexec) that sends a failed command, its exit code and directory to a local API, which searches past events and prints at most one short hint with the earlier fix. Users can turn hints on, off or quiet. It never runs a command itself.
+
+**Done when:** hints appear within the latency target on real events and the on/off controls work.
+
+**Depends on:** 1.2.5 (`how_did_i_fix`); real error text from 1.1.9 later.
+
+Source: project proposal sections 2–4; Group 6 research doc.

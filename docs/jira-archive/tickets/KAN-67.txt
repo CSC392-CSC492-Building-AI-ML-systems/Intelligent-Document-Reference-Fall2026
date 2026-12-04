@@ -1,0 +1,26 @@
+KAN-67: 2.1.27 · First SFT results recorded; DPO and distillation experiments running
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-12 · 2.1.27 Data flywheel and distillation (SFT, DPO)
+Labels:                 g4-evals, sprint-3
+Created:                2026-10-07
+Updated:                2026-11-18
+Resolved:               2026-11-18
+Due:                    2026-11-12
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-67
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** first SFT results are recorded in the benchmark and the other experiments (DPO, teacher rationales, a smaller distilled model) are running (M3 criterion).
+
+COMMENT 1 of 2: Jack Le, 2026-11-16
+------------------------------------------------------------------------------
+Status 16 Nov (decision D11): this waits on a served model, GPU time or real recordings (KAN-101, KAN-65); nothing will be started before the mentors answer. The parts that run without a model are built and tested on fixtures. If there is still no model at the Nov 19 cutoff, it is reported as "built and tested on fixtures; real run not done".
+
+COMMENT 2 of 2: Jack Le, 2026-11-18
+------------------------------------------------------------------------------
+Merged in PR #110 (6c10010): DPO trainer, router-only teacher rationales, distillation data tool, results table (`docs/KAN-12-flywheel.md` §13), and the R4 fix in `artifacts/trainrec` (pairs only when a trained field changes). CPU smoke runs on the sample sessions (not results): DPO dev F1 0.48, distillation with a rules stand-in 0.51. `sft_v0`, `dpo_v0`, `rat_v0`, `distil_v0` are recorded as blocked: they need GPU time (KAN-65) and the D-TEACHER decision. CI run locally: pass.

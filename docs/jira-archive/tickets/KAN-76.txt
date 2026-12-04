@@ -1,0 +1,27 @@
+KAN-76: 2.1.24 · Generated files build and run in sandbox tests; handover notes
+==============================================================================
+Type:                   Story
+Status:                 Done
+Owner (Jira assignee):  Jack Le
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Epic:                   KAN-14 · 1.1.2 → 2.1.24 Session → Dockerfile → automation scripts
+Labels:                 g5-artifacts, sprint-4
+Created:                2026-10-07
+Updated:                2026-11-12
+Resolved:               2026-11-12
+Due:                    2026-11-19
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-76
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Done when:** the section 7 test passes (generated files build and run in a sandbox; tools handle bad input) by the Nov 19 feature cutoff.
+
+COMMENT 1 of 1: Phuc Truong, 2026-11-05
+------------------------------------------------------------------------------
+Ready for review: [pyturtle/autodocs#34](https://github.com/pyturtle/autodocs/pull/34) (branch `KAN-76-sandbox`, stacked PR 24/25). The test is `artifacts/generate/tests/test_sandbox.py`.
+
+* **Dockerfile:** a generated Dockerfile is built and run with no network, a read-only root filesystem, no capabilities and memory/pid limits.
+* **Script:** a generated script runs as an unprivileged user in a throwaway container.
+
+It skips without Docker. It covers the deterministic generator, not the old Model 2 (KAN-73/74).

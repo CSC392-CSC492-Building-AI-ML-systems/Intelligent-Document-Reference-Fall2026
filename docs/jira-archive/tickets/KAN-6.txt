@@ -1,0 +1,26 @@
+KAN-6: 1.1.4 Live annotation (streaming Model 1, goal/subgoal tree)
+==============================================================================
+Type:                   Epic
+Status:                 Done
+Owner (Jira assignee):  Danny Helou
+Reporter:               Nathan Nguyen
+Priority:               Medium
+Labels:                 g2-understanding, size-s
+Created:                2026-10-07
+Updated:                2026-11-26
+Resolved:               2026-11-26
+Due:                    2026-11-19
+Tickets in this epic:   KAN-41, KAN-42, KAN-43, KAN-44
+Jira:                   https://alexsworkspace-43428909.atlassian.net/browse/KAN-6
+
+DESCRIPTION
+------------------------------------------------------------------------------
+**Group:** 2, Live Understanding · **Size:** S (8–12 h)
+
+**Delivers:** Model 1 switched from batch to streaming: each event is annotated as soon as Model 0 closes it, using only past events, and the goal/subgoal tree updates during the session.
+
+**Done when:** streaming-mode quality is within an agreed margin of batch-mode quality.
+
+**Depends on:** 1.1.6 tagging.
+
+Source: project proposal, sections 1 and 3, and the Group 2 research notes.
