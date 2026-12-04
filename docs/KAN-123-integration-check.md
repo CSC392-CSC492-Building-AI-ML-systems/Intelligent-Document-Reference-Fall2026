@@ -61,7 +61,7 @@ Every row whose gap is not "none", in key order. Details are in the table. KAN-3
 | KAN-85 | Done | Design doc not on main: `knowledge/README.md` links `docs/KAN-17-idr.md`, which does not exist. Code and tests are there. |
 | KAN-93 | Done | Design doc (merge vs route, provenance) is not on main as a file; the decision is only visible in code and tests. |
 | KAN-97 | Done | Design doc (`docs/KAN-20-*`) not on main; the hook, latency target and UX are in code, README and tests. |
-| KAN-101 | In Progress | Not done: no real recordings, audio or permissions in the repo; D-DATA is `pending`. This blocks KAN-28/32/60/129 and the real-data side of KAN-40/66. |
+| KAN-101 | In Progress | Not done: no real recordings, audio or permissions in the repo; D-DATA is `pending`. This blocks KAN-28/32/60/129 and the real-data side of KAN-40/66. **Update 3 Dec 2026:** the mentors' permission is recorded and D-DATA is decided ([KAN-101](KAN-101-access-request.md)); the recordings stay out of git. |
 | KAN-105 | To Do | Tools only: the packet and agreement scorer are on main, but two people have not labelled yet (only a SYNTHETIC demo report). |
 | KAN-107 | In Progress | Bypass check blocks; admin step left: the workflow is on main and the `router bypass check` job now fails the PR (#97), but making the checks required on `main` (branch protection) is the repo admin's step (D6). Until then: nobody merges on a red check. |
 | KAN-110 | To Do | Job exists but is off (`vars.FULL_BENCH_ENABLED`); it has never run on the mentors' machine and there is no labelled gold set. |
@@ -307,7 +307,7 @@ One row per story and task, grouped by epic (live Jira parent). The Jira status 
 
 | key | summary | Jira status | working part on main | test or command that shows it | merged PR(s) | gap |
 |---|---|---|---|---|---|---|
-| KAN-101 | Recordings, audio and model access: inventory + permissions from the mentors | In Progress | (nothing on main) | (none) | - | Not done: no real recordings, audio or permissions in the repo; D-DATA is `pending`. This blocks KAN-28/32/60/129 and the real-data side of KAN-40/66. |
+| KAN-101 | Recordings, audio and model access: inventory + permissions from the mentors | In Progress | (nothing on main) | (none) | - | Not done: no real recordings, audio or permissions in the repo; D-DATA is `pending`. This blocks KAN-28/32/60/129 and the real-data side of KAN-40/66. **Update 3 Dec 2026:** the mentors' permission is recorded and D-DATA is decided ([KAN-101](KAN-101-access-request.md)); the recordings stay out of git. |
 | KAN-102 | Event schema v1 published (events, file_edit, evidence ids) | Done | `contracts/events.py` | `contracts/tests/test_events.py` (47 passed) | #14 | none |
 | KAN-103 | Correction format + one training-record format agreed | Done | `contracts/events.py`<br>`artifacts/trainrec/core.py` | `artifacts/trainrec/tests/test_trainrec.py` (14 passed) | #20 | none (DECISIONS.md still lists trainrec-v1 ratification as `pending`) |
 | KAN-104 | Runtime interface agreed (how every group calls models) | Done | `runtime/model_router/client.py`<br>`runtime/README.md` | `runtime/tests/test_app.py` (8 passed) | #11 | none |
@@ -388,7 +388,7 @@ What exists on `main`:
 | Training scripts (`export.py`, `train_sft.py`, `predict.py`, DPO, distillation) | `evals/flywheel/README.md` lists them under KAN-66/67 | **not on `main`**, "not started" |
 | Results | `evals/results/flywheel/` | **only `.gitkeep`**. The folder rule is that even a failed run writes a results file, so an empty folder means no run |
 | Freeze manifest | `evals/FREEZE.md` | "structure only", every value `UNSET` (KAN-118) |
-| Decisions the run needs | `evals/flywheel/DECISIONS.md` | D-API (old correction API), D-TEACHER, D-GPU, D-DATA, D-TRAINREC all **`pending`** |
+| Decisions the run needs | `evals/flywheel/DECISIONS.md` | D-API (old correction API), D-TEACHER, D-GPU, D-DATA, D-TRAINREC all **`pending`** on 16 Nov (D-DATA decided since, 3 Dec) |
 
 Blockers, in order: no GPU decision (D-GPU; the doc's fallback is a CPU LoRA on a model of 0.5B parameters or
 less, "not yet run here"), no approved real data (D-DATA / KAN-101; only 19 gold tag labels, 9 of them dev), and

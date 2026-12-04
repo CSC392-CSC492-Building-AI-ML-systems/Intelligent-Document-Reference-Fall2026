@@ -60,7 +60,7 @@ Docker stack (optional): [`deploy/README.md`](../../deploy/README.md), `docker-c
 
 | Gap | Ticket |
 |---|---|
-| Results on real recordings beyond the 4 labelled sessions: the mentors' permission rows R2–R7 are unanswered | KAN-101 |
+| Tag results on real recordings beyond the 4 labelled sessions. Permission is no longer the gap: the mentors allowed use of all the recordings they gave us (3 Dec 2026); the runs are not done | KAN-101 |
 | Labelled 100–200-event benchmark set | KAN-62, KAN-101 |
 | Model 0 WindowDiff on labelled data (N/A so far; the KAN-153 grouper reports boundary F1, paper §5.10) | KAN-61, KAN-101 |
 | Real dev floor `baseline_m1.json` on labelled data | KAN-61, KAN-101 |

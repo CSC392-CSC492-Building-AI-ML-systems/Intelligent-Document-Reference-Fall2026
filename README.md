@@ -307,7 +307,7 @@ On the course repository the Gitleaks job is red: `gitleaks-action` asks for a p
 
 ## Safety rules
 
-1. **No real data in git.** Recordings come from real customer deployments; only fake or scrubbed samples go in `data/samples/`.
+1. **No real data in git.** Recordings come from real customer deployments; only fake or scrubbed samples go in `data/samples/`. The mentors gave us permission to use all the recordings they gave us ([KAN-101](docs/KAN-101-access-request.md)). That permission is to use them, not to commit them: they hold typed passwords and host names, so they stay under the git-ignored `data/private/`.
 2. **No secrets in git.** Keys go in `.env`, which is gitignored; `.env.example` lists every setting with its default and no real values. The one port table is [docs/KAN-133-settings-and-ports.md](docs/KAN-133-settings-and-ports.md).
 3. **No model weights or other large files.** They go on Hugging Face or the mentors' storage.
 4. **If git ignores a file you want to commit, ask before changing `.gitignore`.**

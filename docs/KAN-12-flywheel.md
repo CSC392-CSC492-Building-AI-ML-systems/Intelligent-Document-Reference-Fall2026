@@ -300,8 +300,9 @@ few dozen records does not need an A100-week. Ask for hours, not weeks, and spen
 5. **Does `old` become required on value-changing corrections?** (KAN-39 / B2.) §2.1 R1. Without it there is no DPO.
 6. **Is `TRAINED_FIELDS` as defined in §2.1 R4 accepted?** (KAN-39 / B2 + Richelle.)
 7. **Which recordings may feed training?** ([KAN-101](https://alexsworkspace-43428909.atlassian.net/browse/KAN-101),
-   Nathan.) Until it lands: `labels_v1.jsonl` (permission "provisional until KAN-101 confirms", PR #7 body) and
-   synthetic sessions only.
+   Nathan.) **Answered 3 Dec 2026:** all the recordings the mentors gave us, after scrubbing and never committed
+   ([`DECISIONS.md`](../evals/flywheel/DECISIONS.md), D-DATA). Before that: `labels_v1.jsonl` (permission
+   "provisional until KAN-101 confirms", PR #7 body) and synthetic sessions only.
 8. **Which scorer is "the benchmark"?** `understanding/tagging/score.py` (Richelle) or the reference `bench/` port.
    Decided by [KAN-61](https://alexsworkspace-43428909.atlassian.net/browse/KAN-61) /
    [KAN-64](https://alexsworkspace-43428909.atlassian.net/browse/KAN-64); this epic uses `tagging/score.py` and will

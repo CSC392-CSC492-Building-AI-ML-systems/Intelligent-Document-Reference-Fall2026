@@ -80,7 +80,7 @@ AutoDocs takes a recorded session and produces:
 ### 1.4 Scope of claims
 
 This is a one-term student project. Most components are tested on synthetic or mock sessions. The evaluations that
-use real recordings use earlier teams' recordings held outside git, with permission recorded as provisional
+use real recordings use earlier teams' recordings held outside git, with the mentors' permission to use them
 (§6.1). We report what was measured and state what was not.
 
 ---
@@ -475,10 +475,9 @@ yet, and nothing it generates is executed (`web/README.md`).
 | 39 labelled older recordings (698 commands: dev 29 / 538, test 10 / 160) and the mentors' 5 layered sessions (111 commands), labelled at two levels by one AI labeller | real | labels no (`data/private/`); results files yes | Model 0 task and step-group starts | `runtime/README.md` §4–§6; `runtime/eval/results/model0_groups_*_v8_20261202.json` |
 | Scripted sessions `held_out` to `held_out_4`, 24 recordings each, starts written in the script | synthetic | yes | Model 0 task and step-group starts | `data/samples/SYNTHETIC_sessions_v1/` |
 
-The real recordings come from earlier work, not from AutoDocs' own live capture. Permission for the tagging
-recordings is recorded as "provisional until KAN-101 confirms" (`understanding/tagging/HANDOVER.md` §1;
-`evals/flywheel/DECISIONS.md`, D-DATA). [TODO: record the permission status of the 26 recordings used for
-same-task labels.] No recording made with AutoDocs' live capture on real work, and no consented interview audio, is
+The real recordings come from earlier work, not from AutoDocs' own live capture. The mentors gave us permission to
+use all the recordings they gave us, which includes the tagging recordings and the 26 used for same-task labels
+(`evals/flywheel/DECISIONS.md`, D-DATA; `docs/KAN-101-access-request.md` §2). No recording made with AutoDocs' live capture on real work, and no consented interview audio, is
 used in any result below (`docs/handover-analysis.md` §5; `docs/handover-capture-and-privacy.md` §6;
 `docs/KAN-10-interviewer.md`). That is blocked on KAN-101.
 
@@ -755,9 +754,10 @@ checked every number above against the committed files and raised the following;
 - **No evaluation on AutoDocs' own captures of real work.** All capture, scrubbing, post-mortem and artifact checks
   ran on synthetic or mock sessions. The importer is expected to miss unfamiliar prompt shapes on real recordings
   (`docs/handover-capture-and-privacy.md` §6).
-- **Permissions are provisional.** The tagging labels' permission is "provisional until KAN-101 confirms". The
-  training export allows only those labels and synthetic sessions until KAN-101 lists which recordings may be used
-  (`evals/flywheel/DECISIONS.md`, D-DATA).
+- **Permission covers use, not publication.** The mentors gave us permission to use all the recordings they gave us
+  (relayed 25 Nov, restated 3 Dec 2026; `evals/flywheel/DECISIONS.md`, D-DATA). The recordings hold typed passwords
+  and host names, so they stay out of git and only counts and scores are published. The training export's consent
+  gate is unchanged, so these sessions still need an accepted consent value before they can be exported.
 - **Consent vocabulary.** Sessions carry `provenance.consent` and `license`, and the training export accepts only
   `recorded-by-owner`, `consented` or `synthetic` with an allowed license. The agreed consent and license vocabulary
   does not exist yet, so interview consent records accept only `synthetic` (`docs/KAN-10-interviewer.md`).
