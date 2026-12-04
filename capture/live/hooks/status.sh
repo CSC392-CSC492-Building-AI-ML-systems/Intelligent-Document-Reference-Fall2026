@@ -7,9 +7,9 @@
 # runs the line is removed and the whole window is given back, so vim, less, tmux and anything
 # else that draws the screen itself behaves as it does without the line.
 #
-# It is shown when the output is a terminal that understands the escapes (macOS Terminal and
-# iTerm2, Git Bash's mintty and Windows Terminal, Linux terminals), not when TERM is dumb, the
-# window has fewer than 6 rows, or CAPTURE_STATUS=off. A locale that isn't UTF-8 gets plain ASCII.
+# It is shown when the output is a terminal, not when TERM is dumb, the window has fewer than
+# 6 rows, or CAPTURE_STATUS=off. A locale that isn't UTF-8 gets plain ASCII. The escapes are the
+# VT100 ones (save and restore cursor, scroll region, index); not yet run by hand on Windows.
 #
 # asciinema records these drawings with the rest of the terminal; capture/live/status.py removes
 # them from the recording, so they are never part of a command's output or of the saved .cast.

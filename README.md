@@ -41,6 +41,30 @@ It is a CSC398 project by six students, for the Linux Foundation and Human Feedb
 | Dashboard | All of the above in a browser, on your own machine | [web/](web/README.md) |
 | MCP servers | Ask an AI assistant about your sessions, or about this project | [knowledge/](knowledge/README.md), [TA guide](docs/TA-GUIDE.md) |
 
+### Screenshots
+
+Taken from a dashboard on this machine with synthetic sessions.
+
+**Sessions.** Record a terminal or add a `.cast` file; every session shows how far it has come and what to do next.
+
+![The Sessions page: Record your terminal, Add a recording, and the list of sessions](docs/screenshots/sessions.png)
+
+**A recorded terminal.** The bottom row says that it is being recorded, how many commands so far and how many values were hidden. The line itself is never part of the recording.
+
+![A terminal with the AutoDocs status line on its bottom row](docs/screenshots/status-line.png)
+
+**Reviewing a step.** The steps grouped by goal, with the mistake and its fixes marked; the password in the `curl` command was replaced before storage.
+
+![A session's steps with one mistake opened: its output and its tags](docs/screenshots/review-step.png)
+
+**Asking about a session.** The answer comes from the scrubbed session and lists the steps it used.
+
+![The Ask panel answering why a command failed, with its evidence](docs/screenshots/ask.png)
+
+**Documents.** A reviewed session becomes a post-mortem, a Bash script and a Dockerfile.
+
+![The Documents tab of a session showing its post-mortem](docs/screenshots/post-mortem.png)
+
 ## How it works
 
 ```mermaid

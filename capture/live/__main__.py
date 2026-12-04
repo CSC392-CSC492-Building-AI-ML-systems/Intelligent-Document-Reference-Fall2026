@@ -41,7 +41,7 @@ from contracts import store as session_store
 
 from .importer import import_cast
 from .listing import cmd_list
-from .session import Session
+from .session import SPOOL, Session
 from .status import reply_line
 
 HOOKS = Path(__file__).resolve().parent / "hooks"
@@ -205,8 +205,9 @@ def cmd_hook(a: argparse.Namespace) -> int:
             s.precmd(a.exit, jobs=(a.jobs or "").split(), cols=a.cols or None, rows=a.rows or None)
             if a.status:  # spool mode scrubs at stop: how many values are hidden isn't known yet
                 print(reply_line(sum(e.get("type") == "command" for e in s.state["events"]), None))
-    except FileNotFoundError:  # no capture here any more (stopped or purged): the status line goes away
-        if a.status:
+    except FileNotFoundError:
+        # the status line goes away only when the capture itself is gone (stopped or purged), not for any missing file
+        if a.status and a.dir and not (Path(a.dir) / SPOOL).exists():
             print("stopped")
         print("capture hook: FileNotFoundError", file=sys.stderr)
     except Exception as e:  # never break the user's shell, never echo values

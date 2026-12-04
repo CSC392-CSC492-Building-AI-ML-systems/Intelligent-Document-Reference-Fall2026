@@ -6,7 +6,7 @@ every drawing of it out of the raw cast before anything is scrubbed, rendered or
 a session's outputs and its saved .cast are the same with the line on or off.
 
 Each drawing is one write that starts with :data:`STATUS_START` (save cursor, then a colour
-setting no program sends) and ends with the next restore cursor. The first drawing at a
+setting written in a form programs don't use) and ends with the next restore cursor. The first drawing at a
 prompt has :data:`STATUS_ROOM` in front of it, which frees the bottom row.
 """
 

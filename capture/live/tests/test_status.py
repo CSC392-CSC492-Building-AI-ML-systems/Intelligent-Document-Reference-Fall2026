@@ -187,9 +187,10 @@ def _shell(tmp_path, shell, **extra):
     env = {"PATH": os.environ["PATH"], "HOME": str(home), "TERM": "xterm-256color", "LANG": "en_US.UTF-8",
            "PYTHONPATH": str(REPO), "CAPTURE_PY": sys.executable, "CAPTURE_DIR": str(tmp_path / "run"), **extra}
     Session.start(tmp_path / "run", source="S", consent="C", license="L", memory=False)
-    argv = [shell, "-i"] if shell == "zsh" else [shell, "--rcfile", str(home / ".bashrc"), "-i"]
+    argv = [shell, "-d", "-i"] if shell == "zsh" else [shell, "--rcfile", str(home / ".bashrc"), "-i"]
     term = _Terminal(argv, env)
-    # wait for the first prompt: keys typed before the shell has set up its terminal can lose a character
+    # zsh -d: without the machine's own zshrc (Ubuntu's runs compinit, which can stop to ask a question).
+    # Wait for the first prompt before typing.
     assert term.until(lambda t: t.screen.display[t.screen.cursor.y].strip() in ("%", "$")), term.screen.display
     term.send(f"cd {tmp_path} && source {HOOKS}/capture.{shell}\n")
     return term
@@ -222,7 +223,8 @@ def test_the_line_is_on_the_bottom_row_at_a_prompt_and_gone_while_a_command_runs
 
 @pytest.mark.parametrize("shell", SHELLS)
 def test_the_line_can_be_turned_off_and_falls_back_to_ascii(tmp_path, shell):
-    off = _shell(tmp_path / "off", shell, CAPTURE_STATUS="off") if (tmp_path / "off").mkdir() is None else None
+    (tmp_path / "off").mkdir()
+    off = _shell(tmp_path / "off", shell, CAPTURE_STATUS="off")
     try:
         off.send("echo marker-$((40 + 2))\n")
         assert off.until(lambda t: any("marker-42" == ln.strip() for ln in t.screen.display))

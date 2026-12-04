@@ -36,7 +36,7 @@ add-zsh-hook precmd __capture_precmd
 add-zsh-hook zshexit __capture_st_hide || :
 # zsh clears everything below the prompt when it draws it, lists completions or clears the screen, the status
 # line included. So draw the prompt first and the line after it, and draw the line again before each redraw.
-# Every line ends in `|| :`: under errexit a hook that can't be added must not end the shell.
+# Under errexit a hook that can't be added must not end the shell, hence the `if` and the `|| :`.
 if autoload -Uz add-zle-hook-widget 2>/dev/null; then
     __capture_st_init() { (( __capture_st_rows )) && { zle -R; __capture_st_paint }; return 0 }
     __capture_st_redraw() { __capture_st_paint; return 0 }
